@@ -2,7 +2,6 @@ import { Link, useParams } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useI18n } from '../lib/i18n.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
-import { albums as fallbackAlbums, tracks as fallbackTracks } from '../data/catalog.js'
 import { useAlbums, useTracks, findByIdOrSlug, slugify } from '../lib/supabaseCatalog.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -19,11 +18,13 @@ export default function Album() {
   const { id } = useParams()
   const player = usePlayer()
   const showToast = useToast()
-  // Supabase read layer (B1); static catalog is the fallback.
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026):
+  // while the DB answers, the lists are empty and the loading state
+  // below shows; when the DB fails, the error state shows.
   const { data: sbAlbums, isLoading: albumsLoading, isError: albumsError, refetch: refetchAlbums } = useAlbums()
   const { data: sbTracks, isLoading: tracksLoading } = useTracks()
-  const albums = sbAlbums || fallbackAlbums
-  const tracks = sbTracks || fallbackTracks
+  const albums = sbAlbums ?? []
+  const tracks = sbTracks ?? []
   // B1/H8: the route id may be a slug ('annamalaiyar') or a DB uuid —
   // the raw uuid match alone sent every slug link to "No results".
   const album = findByIdOrSlug(albums, id)

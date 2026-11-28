@@ -1,16 +1,16 @@
-// Admin fallback banner (pasted-report C6) — the admin pages render
-// the static catalog when Supabase reads fail, which used to look
-// exactly like live data. This banner makes that visible.
+// Admin error banner — the admin pages show an honest error when
+// the Supabase reads fail, never demo data.
 //
-// Why this shape: the catalog hooks (supabaseCatalog.js) never enter
-// an error state — their fetchers swallow read failures and return
-// the static fallback — so there is no hook error to read. The only
-// signal the read layer exposes is getCatalogSource() ('supabase' |
-// 'fallback'). Once the page's queries have settled, this banner
-// reads it; when it says 'fallback' it runs one tiny probe query of
-// its own so the banner can show the REAL error (code + message),
-// not a guess. Retry re-runs the page's queries (via onRetry) and
-// re-probes.
+// Why this shape: the catalog hooks (supabaseCatalog.js) throw on
+// read failure, and the admin pages render their own error states —
+// but the Dashboard and list pages share this banner so the failure
+// is visible at the top with the REAL error (code + message), not a
+// guess. The only signal the read layer exposes is
+// getCatalogSource() ('supabase' | 'error' | 'unknown'). Once the
+// page's queries have settled with an error, this banner reads it;
+// when it says 'error' it runs one tiny probe query of its own so
+// the banner can show the REAL error. Retry re-runs the page's
+// queries (via onRetry) and re-probes.
 import { useEffect, useState } from 'react'
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js'
 import { getCatalogSource } from '../lib/supabaseCatalog.js'
@@ -25,7 +25,7 @@ export default function FallbackBanner({ loading, onRetry }) {
   const [probe, setProbe] = useState(null) // null | { version, ok, error? }
   const [probeVersion, setProbeVersion] = useState(0)
 
-  const showBanner = !loading && getCatalogSource() === 'fallback'
+  const showBanner = !loading && getCatalogSource() === 'error'
   // "Not configured" is derived during render, not probed: with no
   // Supabase client there is nothing to probe.
   const notConfigured = !isSupabaseConfigured || !supabase

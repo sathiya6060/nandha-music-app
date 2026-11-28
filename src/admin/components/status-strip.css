@@ -52,7 +52,8 @@
   color: #f87171;
 }
 
-.admin-status-strip__value--unknown {
+.admin-status-strip__value--unknown,
+.admin-status-strip__value--loading {
   color: #94a3b8;
 }
 

@@ -14,8 +14,14 @@
  *
  * When Supabase is configured, the app layer queries the `tracks` /
  * `albums` / `artists` / `playlists` tables (see
- * supabase/migrations/001_schema.sql) and uses this file only as the
- * offline fallback. The shapes here mirror those tables.
+ * supabase/migrations/001_schema.sql). Since 28 Nov 2026 this file
+ * is NO LONGER served as the catalog — no page renders from it while
+ * the DB is loading or unreachable; the app shows a loading state,
+ * then an honest error state. This file survives only as the source
+ * of real constants: REAL_TRACK_ID (Song of the Day default), the
+ * Vaazhvinil story text (mapTrack gap-fills the story from here
+ * when the DB story column is empty), getDaypart, and the local
+ * silent-mp3 audio path. The shapes here mirror those tables.
  */
 
 // ---------------------------------------------------------------------------
@@ -52,7 +58,7 @@ const realTrack = {
   storyEn: 'A song about the Girivalam at Thiruvannamalai — the devotee’s wish to walk around the sacred Arunachala hill at least once in this life.',
   storyCredit: 'Composer & writer: Siddha Guruji',
   // Lyrics live in the DB (lyrics table) — the source of truth.
-  // This fallback carries NO lyrics: the 4 opening lines that used
+  // This entry carries NO lyrics: the 4 opening lines that used
   // to sit here leaked into the editor and created a phantom
   // English lyrics row on save (28 Nov 2026). When the DB is
   // unreachable, the player shows "Lyrics coming soon", never

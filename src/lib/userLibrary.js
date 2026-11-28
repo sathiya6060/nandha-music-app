@@ -166,7 +166,7 @@ export async function syncLike(trackId, liked) {
 /** Write one follow through to followed_artists (fire-and-forget). */
 export async function syncFollow(artistId, following) {
   if (!isRemoteSyncOn() || !supabase) return { ok: false, reason: 'local-only' }
-  // Fallback-catalog artist ids are slugs, not uuids — those stay local.
+  // Local-only artist ids are slugs, not uuids — those stay local.
   if (!isUuid(artistId)) return { ok: false, reason: 'local-only' }
   try {
     if (following) {

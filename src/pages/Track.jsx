@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { getTrack as getFallbackTrack, tracks as fallbackTracks } from '../data/catalog.js'
 import { useTrack, useTracks, findByIdOrSlug } from '../lib/supabaseCatalog.js'
 import { shareOrDownloadStoryCard } from '../lib/shareCard.js'
 import TrackRow from '../components/TrackRow.jsx'
@@ -30,33 +29,26 @@ export default function Track() {
   const [cardState, setCardState] = useState('')
   const [cardBusy, setCardBusy] = useState(false)
 
-  // Supabase read layer first (B1); the static catalog is the sync
-  // fallback so there is no loading flash and the page still works
-  // offline / when Supabase is unreachable.
-  const { data: sbTrack, isLoading: trackLoading, isError: trackError, refetch: refetchTrack } = useTrack(id)
-  const { data: sbTracks, isLoading: tracksLoading, isError: tracksError } = useTracks()
+  // Supabase read layer first (B1) — no static fallback (28 Nov 2026):
+  // while the DB answers, nothing has resolved yet and the loading
+  // state below shows; when the DB fetch actually failed
+  // (unreachable / error) the error state below shows — but NOT when
+  // the DB was reached and the track is simply absent (deleted). In
+  // that case the page must show Not Found (28 Nov 2026: a deleted
+  // Vaazhvinil used to render its full page from the static catalog).
   // M17: resolve from the already-loaded list first — on client-side
   // nav from Home the list is in hand, so the page renders at once
   // instead of flashing "No results found" while the single fetch
   // is still in flight (live repro 28 Nov 2026: 1 s flash in the
-  // harness, longer in the cloud browser). The single fetch is the
-  // fallback for direct loads; the static catalog is the last resort.
-  // The static fallback applies while the DB is still answering
-  // (the instant placeholder — no loading flash on direct loads)
-  // and when the DB fetch actually failed (unreachable / error) —
-  // but NOT when the DB was reached and the track is simply absent
-  // (deleted). In that case the page must show Not Found (28 Nov
-  // 2026: a deleted Vaazhvinil still rendered its full page from
-  // the fallback catalog). A loading-only fallback cannot mask a
-  // deletion: once both queries settle without error, the fallback
-  // drops out and the Not Found branch below renders.
-  const dbFailed = trackError || tracksError
-  const dbPending = trackLoading || tracksLoading
+  // harness, longer in the cloud browser). The single fetch covers
+  // direct loads.
+  const { data: sbTrack, isLoading: trackLoading, isError: trackError, refetch: refetchTrack } = useTrack(id)
+  const { data: sbTracks, isLoading: tracksLoading } = useTracks()
   const track =
-    findByIdOrSlug(sbTracks, id) ?? sbTrack ?? (dbFailed || dbPending ? getFallbackTrack(id) : null)
+    findByIdOrSlug(sbTracks, id) ?? sbTrack ?? null
   // L20: the "more from this album" list reads this too — the
   // Supabase-only list left it empty while the catalog was loading.
-  const allTracks = sbTracks || fallbackTracks
+  const allTracks = sbTracks ?? []
 
   // Per-route title + OG tags (S7): "<song> — <artist> | Nandha Music",
   // absolute og:url + the track cover. Cleanup restores site defaults.

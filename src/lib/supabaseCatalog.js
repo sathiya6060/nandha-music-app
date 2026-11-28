@@ -1,10 +1,19 @@
 // Nandha Music — Supabase catalog READ layer (Phase 1 / B1).
 //
 // Public pages and the player read through this module, NOT through
-// src/data/catalog.js directly. catalog.js is FALLBACK ONLY: when
-// Supabase is unconfigured, unreachable, errors, or returns no rows,
-// the static catalog (today's 1 real track) is used so the app keeps
-// working offline.
+// src/data/catalog.js directly. There is NO static fallback any more
+// (28 Nov 2026, user order: no demo data anywhere, only real data
+// from the full database): when Supabase is unconfigured, unreachable
+// or errors, the fetchers below THROW so React Query shows its error
+// state — the pages show a neutral loading state while the DB
+// answers, then an honest error / empty state, never the static
+// catalog as if it were live data. An empty table is a legitimate
+// empty catalog (rows [], source 'supabase').
+//
+// catalog.js still holds the real song story (mapTrack gap-fills the
+// Vaazhvinil story from it until an admin fills the DB story column)
+// and the REAL_TRACK_ID / getDaypart constants — it is no longer
+// served as the catalog.
 //
 // Shape: DB rows are mapped to the UI shape catalog.js already uses
 // (titleEn/titleTa, artist, album, audio128/audio320, cover, ...).
@@ -27,10 +36,6 @@ import { queryClientOptions } from './cache.js'
 import { cardCoverUrl } from './coverUrl.js'
 import { foldForSearch, trackMatchesQuery } from './searchMatch.js'
 import {
-  tracks as fallbackTracks,
-  albums as fallbackAlbums,
-  artists as fallbackArtists,
-  playlists as fallbackPlaylists,
   getDaypart,
   getTrack as getFallbackTrack,
   REAL_TRACK_ID,
@@ -52,15 +57,27 @@ export function clearCatalogRowCache() {
   albumsRowsCache = null
 }
 
-// Last source that served catalog data ('supabase' | 'fallback').
-// Read-only diagnostic for smoke tests (window.nandhaCatalog, main.jsx).
-let lastSource = 'fallback'
+// Last source that settled catalog data: 'unknown' until the first
+// fetch settles, 'supabase' when the DB answered, 'error' when the DB
+// could not be reached. There is no 'fallback' source any more
+// (28 Nov 2026): the old boot value 'fallback' is what made the
+// admin StatusStrip flash "Fallback demo data" on every cold load
+// before the first fetch settled. Read-only diagnostic for smoke
+// tests (window.nandhaCatalog, main.jsx).
+let lastSource = 'unknown'
 export function getCatalogSource() {
   return lastSource
 }
 
+// Whether any catalog fetch has settled yet. The admin StatusStrip
+// uses this (not the source value) to tell "still loading" apart
+// from "the DB answered".
+export function isCatalogSourceSettled() {
+  return catalogSourceSettled
+}
+
 // Admin shell subscription (admin redesign — shell): the env chip
-// ("Live" / "Demo data" / "Checking…") needs to re-render when a
+// ("Live" / "Offline" / "Checking…") needs to re-render when a
 // fetch settles. setCatalogSource() is the single place that assigns
 // lastSource — every fetcher below goes through it — and it notifies
 // listeners on the first settle and on every flip (a repeat of the
@@ -71,7 +88,7 @@ export function getCatalogSource() {
 let catalogSourceSettled = false
 const catalogSourceListeners = new Set()
 export function setCatalogSource(value) {
-  const next = value === 'supabase' ? 'supabase' : 'fallback'
+  const next = value === 'supabase' ? 'supabase' : value === 'error' ? 'error' : 'unknown'
   const changed = next !== lastSource
   const firstSettle = !catalogSourceSettled
   lastSource = next
@@ -259,26 +276,21 @@ export function mapTrack(row, artistsById = new Map(), albumsById = new Map()) {
     syncedLyrics: null,
   }
   // The seeded track's story lives only in the static catalog
-  // until an admin fills the DB columns — carry it over so
-  // Discover, Song of the Day and the player story card keep working.
-  // DB values win when present; the fallback only fills gaps.
-  // Lyrics are DB-owned (lyrics table): the fallback only fills the
-  // gap when the track has no lines at all, and must never
-  // overwrite DB lines (28 Nov 2026: the 4-line placeholder
-  // overwrote the 40 DB lines in the editor and a save then
-  // created a phantom English lyrics row).
+  // (the real song story, not demo data) until an admin fills the
+  // DB columns — carry it over so Discover, Song of the Day and the
+  // player story card keep working. DB values win when present;
+  // the static copy only fills gaps.
+  // Lyrics are DB-owned (lyrics table) — the static catalog carries
+  // no lyrics at all, so nothing here can overwrite DB lines
+  // (28 Nov 2026: the 4-line placeholder used to overwrite the 40
+  // DB lines in the editor, and a save then created a phantom
+  // English lyrics row).
   if (track.slug === REAL_TRACK_ID) {
     const fb = getFallbackTrack(REAL_TRACK_ID)
     if (fb) {
       if (!track.storyTa) track.storyTa = fb.storyTa
       if (!track.storyEn) track.storyEn = fb.storyEn
       track.storyCredit = fb.storyCredit
-      if (track.lyricsTa.length === 0 && Array.isArray(fb.lyricsTa) && fb.lyricsTa.length > 0) {
-        track.lyricsTa = fb.lyricsTa
-      }
-      if (track.lyricsEn.length === 0 && Array.isArray(fb.lyricsEn) && fb.lyricsEn.length > 0) {
-        track.lyricsEn = fb.lyricsEn
-      }
     }
   }
   return track
@@ -308,18 +320,21 @@ function mapPlaylist(row, tracksByDbId = new Map()) {
 }
 
 // ---------------------------------------------------------------------------
-// Raw fetchers — Supabase first, static fallback on any failure/empty.
-// Each returns { list, source } internally; the exported fetch* helpers
-// return just the list (fallback applied) for hook consumption.
-// ---------------------------------------------------------------------------
+// Raw fetchers — Supabase only. Each returns { rows, source } internally;
+// the exported fetch* helpers return just the list for hook consumption.
+// 28 Nov 2026: there is no static fallback any more. When the DB cannot
+// be reached (or is not configured) the fetcher THROWS so React Query
+// shows its error state — the pages never render the static catalog as
+// if it were live data. An empty table is a legitimate empty catalog
+// (rows [], source 'supabase').
 
 // Track column lists. FULL includes the M2 columns from
 // 002_gapfix_columns.sql; LEGACY is the pre-002 list. Until 002 is
 // applied live, a FULL select fails with Postgres 42703 (undefined
 // column) — queryTracks() retries once with LEGACY so the catalog
-// keeps serving Supabase data instead of dropping to the static
-// fallback. Writes do NOT retry: a missing column on save must fail
-// loudly (see supabaseAdmin.js), never silently drop fields.
+// keeps serving Supabase data instead of erroring. Writes do NOT
+// retry: a missing column on save must fail loudly (see
+// supabaseAdmin.js), never silently drop fields.
 const TRACK_COLUMNS_FULL =
   'id, slug, title_en, title_ta, artist_id, album_id, composer, lyricist, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date, hook_start_sec, hook_duration_sec, description, story, scheduled_at'
 const TRACK_COLUMNS_LEGACY =
@@ -338,14 +353,18 @@ async function fetchArtistsRows() {
   if (artistsRowsCache && Date.now() - artistsRowsCache.at < ROW_CACHE_TTL_MS) {
     return { rows: artistsRowsCache.rows, source: 'supabase' }
   }
-  if (!isSupabaseConfigured || !supabase) return { rows: null, source: 'fallback' }
+  if (!isSupabaseConfigured || !supabase) {
+    setCatalogSource('error')
+    throw new Error('Supabase is not configured')
+  }
   const { data, error } = await supabase
     .from('artists')
     .select('id, name, name_ta, bio_en, bio_ta, socials')
     .order('name', { ascending: true })
-  if (error || !Array.isArray(data) || data.length === 0) {
-    if (error) console.warn('[supabaseCatalog] artists read failed, using fallback:', error.message)
-    return { rows: null, source: 'fallback' }
+  if (error || !Array.isArray(data)) {
+    if (error) console.warn('[supabaseCatalog] artists read failed:', error.message)
+    setCatalogSource('error')
+    throw error || new Error('artists read returned no data')
   }
   artistsRowsCache = { at: Date.now(), rows: data }
   return { rows: data, source: 'supabase' }
@@ -355,21 +374,28 @@ async function fetchAlbumsRows() {
   if (albumsRowsCache && Date.now() - albumsRowsCache.at < ROW_CACHE_TTL_MS) {
     return { rows: albumsRowsCache.rows, source: 'supabase' }
   }
-  if (!isSupabaseConfigured || !supabase) return { rows: null, source: 'fallback' }
+  if (!isSupabaseConfigured || !supabase) {
+    setCatalogSource('error')
+    throw new Error('Supabase is not configured')
+  }
   const { data, error } = await supabase
     .from('albums')
     .select('id, title_en, title_ta, artist_id, genre, cover_url, release_date, status')
     .order('release_date', { ascending: false, nullsFirst: false })
-  if (error || !Array.isArray(data) || data.length === 0) {
-    if (error) console.warn('[supabaseCatalog] albums read failed, using fallback:', error.message)
-    return { rows: null, source: 'fallback' }
+  if (error || !Array.isArray(data)) {
+    if (error) console.warn('[supabaseCatalog] albums read failed:', error.message)
+    setCatalogSource('error')
+    throw error || new Error('albums read returned no data')
   }
   albumsRowsCache = { at: Date.now(), rows: data }
   return { rows: data, source: 'supabase' }
 }
 
 async function fetchTracksRows({ publishedOnly = true } = {}) {
-  if (!isSupabaseConfigured || !supabase) return { rows: null, source: 'fallback' }
+  if (!isSupabaseConfigured || !supabase) {
+    setCatalogSource('error')
+    throw new Error('Supabase is not configured')
+  }
   const { data, error } = await queryTracks((columns) => {
     let query = supabase
       .from('tracks')
@@ -378,9 +404,10 @@ async function fetchTracksRows({ publishedOnly = true } = {}) {
     if (publishedOnly) query = query.eq('status', 'published')
     return query
   })
-  if (error || !Array.isArray(data) || data.length === 0) {
-    if (error) console.warn('[supabaseCatalog] tracks read failed, using fallback:', error.message)
-    return { rows: null, source: 'fallback' }
+  if (error || !Array.isArray(data)) {
+    if (error) console.warn('[supabaseCatalog] tracks read failed:', error.message)
+    setCatalogSource('error')
+    throw error || new Error('tracks read returned no data')
   }
   return { rows: data, source: 'supabase' }
 }
@@ -390,46 +417,38 @@ async function fetchJoinContext() {
   const [artistsRes, albumsRes] = await Promise.all([fetchArtistsRows(), fetchAlbumsRows()])
   const artistsById = new Map()
   const albumsById = new Map()
-  const artistList = artistsRes.rows
-    ? artistsRes.rows.map(mapArtist)
-    : [...fallbackArtists]
-  const albumList = albumsRes.rows
-    ? albumsRes.rows.map((r) => mapAlbum(r, new Map(artistList.map((a) => [a.id, a]))))
-    : [...fallbackAlbums]
+  const artistList = (artistsRes.rows || []).map(mapArtist)
+  const albumList = (albumsRes.rows || []).map((r) =>
+    mapAlbum(r, new Map(artistList.map((a) => [a.id, a]))),
+  )
   for (const a of artistList) artistsById.set(a.id, a)
   for (const al of albumList) albumsById.set(al.id, al)
   return { artistsById, albumsById, artistList, albumList }
 }
 
 async function fetchArtists() {
-  const { rows } = await fetchArtistsRows()
-  const list = rows ? rows.map(mapArtist) : [...fallbackArtists]
-  setCatalogSource(rows ? 'supabase' : 'fallback')
-  return list
+  const { rows, source } = await fetchArtistsRows()
+  setCatalogSource(source)
+  return rows.map(mapArtist)
 }
 
 async function fetchAlbums() {
   const { artistsById } = await fetchJoinContext()
-  const { rows } = await fetchAlbumsRows()
-  const list = rows ? rows.map((r) => mapAlbum(r, artistsById)) : [...fallbackAlbums]
-  setCatalogSource(rows ? 'supabase' : 'fallback')
-  return list
+  const { rows, source } = await fetchAlbumsRows()
+  setCatalogSource(source)
+  return rows.map((r) => mapAlbum(r, artistsById))
 }
 
 async function fetchTracks({ publishedOnly = true } = {}) {
   const { artistsById, albumsById } = await fetchJoinContext()
-  const { rows } = await fetchTracksRows({ publishedOnly })
-  if (!rows) {
-    setCatalogSource('fallback')
-    return [...fallbackTracks].filter((t) => !publishedOnly || t.status === 'published')
-  }
-  setCatalogSource('supabase')
+  const { rows, source } = await fetchTracksRows({ publishedOnly })
+  setCatalogSource(source)
   const list = rows.map((r) => mapTrack(r, artistsById, albumsById))
   registerTrackDbIds(list)
   // H17: fetchTrack attached lyrics, fetchTracks did not — so the
   // player (which plays list tracks) showed "Lyrics coming soon"
   // even though the lyrics table has rows. One lyrics query for the
-  // whole list; DB rows win, fallback lines stay when there are none.
+  // whole list; DB rows win, the lists stay empty when there are none.
   try {
     const lyricsByTrack = await fetchLyricsMap()
     for (const track of list) {
@@ -441,38 +460,34 @@ async function fetchTracks({ publishedOnly = true } = {}) {
       }
     }
   } catch {
-    /* lyrics are optional — keep the fallback lines */
+    /* lyrics are optional — a failure leaves the lists empty */
   }
   return list
 }
 
 async function fetchPlaylists({ admin = false } = {}) {
   if (!isSupabaseConfigured || !supabase) {
-    setCatalogSource('fallback')
-    return [...fallbackPlaylists]
+    setCatalogSource('error')
+    throw new Error('Supabase is not configured')
   }
   const { artistsById, albumsById } = await fetchJoinContext()
   const { rows: trackRows } = await fetchTracksRows({ publishedOnly: false })
   const tracksByDbId = new Map()
-  if (trackRows) {
-    for (const r of trackRows) {
-      const mapped = mapTrack(r, artistsById, albumsById)
-      tracksByDbId.set(r.id, mapped)
-    }
-    registerTrackDbIds([...tracksByDbId.values()])
-  } else {
-    for (const t of fallbackTracks) tracksByDbId.set(t.id, t)
+  for (const r of trackRows) {
+    const mapped = mapTrack(r, artistsById, albumsById)
+    tracksByDbId.set(r.id, mapped)
   }
+  registerTrackDbIds([...tracksByDbId.values()])
   let query = supabase
     .from('playlists')
     .select('id, title_en, title_ta, description_en, description_ta, cover_url, is_curated, playlist_tracks(track_id, position)')
     .order('created_at', { ascending: false })
   if (!admin) query = query.eq('is_curated', true)
   const { data, error } = await query
-  if (error || !Array.isArray(data) || data.length === 0) {
-    if (error) console.warn('[supabaseCatalog] playlists read failed, using fallback:', error.message)
-    setCatalogSource('fallback')
-    return [...fallbackPlaylists]
+  if (error || !Array.isArray(data)) {
+    if (error) console.warn('[supabaseCatalog] playlists read failed:', error.message)
+    setCatalogSource('error')
+    throw error || new Error('playlists read returned no data')
   }
   setCatalogSource('supabase')
   return data.map((row) => {
@@ -485,10 +500,9 @@ async function fetchPlaylists({ admin = false } = {}) {
  *  Exported for tests (see fetchTrack.test.js). */
 export async function fetchTrack(idOrSlug) {
   if (!idOrSlug) return null
-  const fb = getFallbackTrack(String(idOrSlug))
   if (!isSupabaseConfigured || !supabase) {
-    setCatalogSource('fallback')
-    return fb
+    setCatalogSource('error')
+    throw new Error('Supabase is not configured')
   }
   const { artistsById, albumsById } = await fetchJoinContext()
   let row = null
@@ -519,7 +533,7 @@ export async function fetchTrack(idOrSlug) {
   }
   if (!row && (firstError || secondError)) {
     console.warn(
-      '[supabaseCatalog] track read failed, using fallback:',
+      '[supabaseCatalog] track read failed:',
       (firstError || secondError).message,
     )
     // M17: a query error is not a 404 — throw so React Query marks
@@ -533,16 +547,16 @@ export async function fetchTrack(idOrSlug) {
   if (!row) {
     // The DB answered and the track is simply absent (deleted) —
     // that is a 404, not an outage. Return null so the Track page
-    // shows Not Found; the static fallback is only for when the DB
-    // itself cannot be reached (28 Nov 2026: a deleted Vaazhvinil
-    // still rendered its full page from the fallback catalog).
+    // shows Not Found (28 Nov 2026: a deleted Vaazhvinil used to
+    // render its full page from the static catalog — the fallback
+    // is gone, so a deletion now shows Not Found as it should).
     setCatalogSource('supabase')
     return null
   }
   setCatalogSource('supabase')
   const track = mapTrack(row, artistsById, albumsById)
   registerTrackDbIds([track])
-  // Lyrics (no rows seeded today — empty is fine, fallback lines stay).
+  // Lyrics (empty is fine — the lists stay empty).
   try {
     const lyrics = await fetchLyricsForTrack(row.id)
     if (lyrics.ta.length > 0 || lyrics.en.length > 0) {
@@ -551,7 +565,7 @@ export async function fetchTrack(idOrSlug) {
       track.syncedLyrics = lyrics.synced
     }
   } catch {
-    /* lyrics are optional — keep the fallback lines */
+    /* lyrics are optional — a failure leaves the lists empty */
   }
   return track
 }

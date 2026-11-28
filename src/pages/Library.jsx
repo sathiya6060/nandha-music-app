@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { artists as fallbackArtists, tracks as fallbackTracks } from '../data/catalog.js'
 import { useArtists, useTracks } from '../lib/supabaseCatalog.js'
 import { getLikedIds } from '../components/TrackRow.jsx'
 import { getPinnedTracks, unpinTrack } from '../lib/pwa.js'
@@ -40,11 +39,20 @@ export function getFollowedArtistIds() {
 export default function Library() {
   const { t, tp } = useI18n()
   const player = usePlayer()
-  // Supabase read layer (B1); static catalog is the fallback.
-  const { data: sbTracks } = useTracks()
-  const { data: sbArtists } = useArtists()
-  const allTracks = sbTracks || fallbackTracks
-  const allArtists = sbArtists || fallbackArtists
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
+  const { data: sbTracks, isError: tracksError, refetch: refetchTracks } = useTracks()
+  const { data: sbArtists, isError: artistsError, refetch: refetchArtists } = useArtists()
+  const allTracks = sbTracks ?? []
+  const allArtists = sbArtists ?? []
+  const catalogError = tracksError || artistsError
+  const catalogErrorBanner = catalogError ? (
+    <div className="error-state" role="alert" style={{ marginBottom: 16 }}>
+      {t('common.loadFailed')}{' '}
+      <button type="button" className="btn btn-primary btn-sm" onClick={() => { void refetchTracks(); void refetchArtists() }}>
+        {t('common.retry')}
+      </button>
+    </div>
+  ) : null
   const [userPlaylists, setUserPlaylists] = useState(() => getUserPlaylists())
   // #8/H11: the liked COUNT is the raw localStorage set size — an id
   // with no catalog track still counted. Keep the id set in state and
@@ -103,6 +111,16 @@ export default function Library() {
   const hasAnything = userPlaylists.length > 0 || likedCount > 0 || followedArtists.length > 0 || pinnedTracks.length > 0 || hiddenTracks.length > 0
 
   if (!hasAnything) {
+    if (catalogError) {
+      return (
+        <div>
+          <div className="page-head">
+            <h1 className="page-head__title">{t('library.title')}</h1>
+          </div>
+          {catalogErrorBanner}
+        </div>
+      )
+    }
     return (
       <div>
         <div className="page-head">
@@ -122,6 +140,8 @@ export default function Library() {
       <div className="page-head">
         <h1 className="page-head__title">{t('library.title')}</h1>
       </div>
+
+      {catalogErrorBanner}
 
       <section className="section" aria-label={t('liked.title')}>
         <div className="section-head">

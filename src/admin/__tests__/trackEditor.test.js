@@ -264,25 +264,26 @@ describe('TrackEditor', () => {
   })
 
   it('shows the DB lyrics (40 Tamil lines) on reopen, never the 4 fallback lines', async () => {
-    // The DB row is still in flight: the form must NOT initialise
-    // from the synchronous fallback entry.
+    // The DB row is still in flight: the editor shows a loading
+    // state — there is no form to initialise until the DB row
+    // arrives (PR #18: the static fallback is gone, so nothing
+    // initialises from a local entry any more).
     mockTrackState.track = null
     mockTrackState.loading = true
     const { container, act, rerender, cleanup } = await renderEditor(
       '/admin/tracks/vaazhvinil-orumurayenum/edit',
     )
     try {
-      await clickStep(container, act, 'admin.editorStepLyrics')
-      const taBefore = textareaFor(container, 'admin.lyricsTa')
-      expect(taBefore.value).toBe('')
+      expect(container.innerHTML).not.toContain('admin.lyricsTa')
 
       // The real DB track arrives a moment later — the form must
-      // re-initialise from it (same id, so an id-only guard blocks
+      // initialise from it (same id, so an id-only guard blocks
       // this and the stale 4 fallback lines survive).
       mockTrackState.track = VAAZHVINIL_DB_TRACK
       mockTrackState.loading = false
       await rerender()
 
+      await clickStep(container, act, 'admin.editorStepLyrics')
       const taAfter = textareaFor(container, 'admin.lyricsTa')
       const enAfter = textareaFor(container, 'admin.lyricsEn')
       const lines = taAfter.value.split('\n')

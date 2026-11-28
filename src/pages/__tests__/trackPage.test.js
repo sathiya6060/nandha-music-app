@@ -5,9 +5,12 @@
 // page used the fallback whenever the DB did not resolve the
 // track, conflating "deleted" with "DB unreachable". The fix:
 // the fallback applies ONLY when a DB fetch actually failed; a
-// DB-reached absence shows Not Found. These tests render the REAL
-// Track page in jsdom with mocked data hooks and fail on the old
-// unconditional fallback.
+// DB-reached absence shows Not Found. PR #18 (28 Nov 2026):
+// the static fallback is gone entirely — while the DB answers,
+// the page shows a loading state; when the DB fetch fails, an
+// error state; a DB-reached absence shows Not Found. These tests
+// render the REAL Track page in jsdom with mocked data hooks and
+// fail on the old fallback behaviour.
 import { describe, it, expect, vi } from 'vitest'
 import {
   installDom,
@@ -126,7 +129,7 @@ describe('Track page', () => {
     }
   })
 
-  it('renders the fallback while the queries are still loading (no loading flash)', async () => {
+  it('shows a loading state while the queries are still loading — never the track', async () => {
     resetState()
     mockPageState.tracks = null
     mockPageState.tracksLoading = true
@@ -134,17 +137,18 @@ describe('Track page', () => {
     mockPageState.trackLoading = true
     const { container, cleanup } = await renderTrackPage('/track/vaazhvinil-orumurayenum')
     try {
-      // The fallback is the instant placeholder while the DB is
-      // still answering — the page must not sit on "Loading…" for
-      // the full query time on a direct load.
-      expect(container.innerHTML).toContain('Vaazhvinil Orumurayenum')
-      expect(container.innerHTML).not.toContain('common.loading')
+      // PR #18: the static fallback is gone — no instant placeholder
+      // while the DB is still answering; the page shows "Loading…"
+      // and must not show the track title before the DB confirms it.
+      expect(container.innerHTML).toContain('common.loading')
+      expect(container.innerHTML).not.toContain('Vaazhvinil Orumurayenum')
+      expect(container.innerHTML).not.toContain('வாழ்வினில் ஒருமுறையேனும்')
     } finally {
       await cleanup()
     }
   })
 
-  it('renders the fallback track when the DB fetch actually failed', async () => {
+  it('shows an error state when the DB fetch actually failed — never a substitute track', async () => {
     resetState()
     mockPageState.tracks = undefined
     mockPageState.tracksError = true
@@ -152,8 +156,9 @@ describe('Track page', () => {
     mockPageState.trackError = true
     const { container, cleanup } = await renderTrackPage('/track/vaazhvinil-orumurayenum')
     try {
-      expect(container.innerHTML).toContain('Vaazhvinil Orumurayenum')
-      expect(container.innerHTML).toContain('வாழ்வினில் ஒருமுறையேனும்')
+      expect(container.innerHTML).toContain('common.loadFailed')
+      expect(container.innerHTML).not.toContain('Vaazhvinil Orumurayenum')
+      expect(container.innerHTML).not.toContain('வாழ்வினில் ஒருமுறையேனும்')
     } finally {
       await cleanup()
     }

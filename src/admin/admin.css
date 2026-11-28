@@ -238,7 +238,7 @@
 .admin-menu-item:hover {
   background: var(--admin-surface-2);
 }
-/* Environment chip: Live (green) / Demo data (amber) / Checking… (neutral). */
+/* Environment chip: Live (green) / Offline (red) / Checking… (neutral). */
 .admin-env-chip {
   display: inline-flex;
   align-items: center;
@@ -263,10 +263,10 @@
   color: #166534;
   border-color: #86efac;
 }
-.admin-env-chip--demo {
-  background: var(--admin-sand);
-  color: #92400e;
-  border-color: var(--admin-gold);
+.admin-env-chip--error {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
 }
 .admin-env-chip--checking {
   background: var(--admin-surface-2);

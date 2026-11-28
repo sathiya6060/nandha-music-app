@@ -35,13 +35,13 @@ function roleLabelKey(role) {
 
 function envChipClass(env) {
   if (env === 'live') return 'admin-env-chip admin-env-chip--live'
-  if (env === 'demo') return 'admin-env-chip admin-env-chip--demo'
+  if (env === 'error') return 'admin-env-chip admin-env-chip--error'
   return 'admin-env-chip admin-env-chip--checking'
 }
 
 function envLabelKey(env) {
   if (env === 'live') return 'admin.envLive'
-  if (env === 'demo') return 'admin.envDemo'
+  if (env === 'error') return 'admin.envError'
   return 'admin.envChecking'
 }
 
@@ -52,7 +52,7 @@ function AdminLayoutInner() {
   // Environment chip: 'checking' until the first catalog fetch
   // settles; onCatalogSourceChange calls back immediately when a
   // fetch has already settled, so a late mount still shows Live /
-  // Demo data instead of sticking on "Checking…".
+  // Offline instead of sticking on "Checking…".
   const [env, setEnv] = useState('checking')
   const [newMenuOpen, setNewMenuOpen] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
@@ -67,7 +67,7 @@ function AdminLayoutInner() {
   useEffect(
     () =>
       onCatalogSourceChange((source) => {
-        setEnv(source === 'supabase' ? 'live' : 'demo')
+        setEnv(source === 'supabase' ? 'live' : source === 'error' ? 'error' : 'checking')
       }),
     [],
   )

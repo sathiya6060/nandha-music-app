@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
-import { tracks as fallbackTracks } from '../data/catalog.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { usePlayer } from '../player/PlayerContext.jsx'
 import { isLiked, toggleLiked } from '../components/TrackRow.jsx'
@@ -127,13 +126,15 @@ function DiscoverCard({ track, index, isActive, onPrev, onNext, isFirst, isLast,
 export function DiscoverFeed({ style }) {
   const { t } = useI18n()
   const player = usePlayer()
-  // Supabase read layer (B1); static catalog is the fallback.
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026):
+  // while the DB answers, the feed is empty and the loading state
+  // below shows; when the DB fails, the error state shows.
   // Lyrics rendering here is unchanged (see DiscoverCard below).
-  const { data: sbTracks, isLoading } = useTracks()
+  const { data: sbTracks, isLoading, isError, refetch } = useTracks()
   // Memoised: the autoplay effect deps on `feed` (M18) — a fresh
   // array every render would re-run it on every render.
   const feed = useMemo(
-    () => (sbTracks || fallbackTracks).filter((tr) => tr.status === 'published'),
+    () => (sbTracks ?? []).filter((tr) => tr.status === 'published'),
     [sbTracks],
   )
   const [index, setIndex] = useState(0)
@@ -216,12 +217,12 @@ export function DiscoverFeed({ style }) {
       clearTimeout(seekTimer.current)
       clearTimeout(stopTimer.current)
     }
-    // M18: the autoplay MUST re-run when the feed swaps from the
-    // static fallback to the Supabase tracks — with only [index] as a
-    // dep it played the fallback track's hook and never re-ran for the
-    // real track. `feed` (new identity when sbTracks lands) re-runs
-    // it; the now-playing / first-run guards above still prevent a
-    // restart of the track that is already playing.
+    // M18: the autoplay MUST re-run when the feed loads — with only
+    // [index] as a dep it would play the first card before the catalog
+    // landed and never re-run for the real tracks. `feed` (new
+    // identity when sbTracks lands) re-runs it; the now-playing /
+    // first-run guards above still prevent a restart of the track
+    // that is already playing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, feed])
 
@@ -246,6 +247,16 @@ export function DiscoverFeed({ style }) {
     // M18: while the catalog is loading, say so — the old code showed
     // "No results" on every first paint, then swapped in the feed.
     if (isLoading) return <p role="status">{t('common.loading')}</p>
+    if (isError) {
+      return (
+        <p role="alert">
+          {t('common.loadFailed')}{' '}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => refetch()}>
+            {t('common.retry')}
+          </button>
+        </p>
+      )
+    }
     return <p role="status">{t('common.noResults')}</p>
   }
 

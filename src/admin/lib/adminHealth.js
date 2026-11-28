@@ -10,13 +10,15 @@
  * Fold the three admin health signals into one snapshot.
  *
  * @param {object} input
- * @param {'supabase'|'fallback'|string} [input.catalogSource] — from
- *   getCatalogSource() in src/lib/supabaseCatalog.js.
+ * @param {'supabase'|'error'|'unknown'|string} [input.catalogSource] — from
+ *   getCatalogSource() in src/lib/supabaseCatalog.js. 'unknown' means no
+ *   fetch has settled yet (the strip must show a neutral loading state,
+ *   never the error label); anything unrecognised is treated the same.
  * @param {boolean} [input.roleWarning] — from getAdminRoleWarning()
  *   in src/lib/supabaseAdmin.js (true = the user_roles row is missing).
  * @param {'ok'|'fail'|'unknown'} [input.storage] — from
  *   checkStorageHealth() below.
- * @returns {{ dataSource: {status: 'live'|'fallback', labelKey: string},
+ * @returns {{ dataSource: {status: 'live'|'error'|'loading', labelKey: string},
  *   role: {status: 'ok'|'missing'|'unknown'},
  *   storage: {status: 'ok'|'fail'|'unknown'} }}
  */
@@ -24,7 +26,9 @@ export function getHealthSnapshot({ catalogSource, roleWarning, storage } = {}) 
   const dataSource =
     catalogSource === 'supabase'
       ? { status: 'live', labelKey: 'admin.statusDataLive' }
-      : { status: 'fallback', labelKey: 'admin.statusDataFallback' }
+      : catalogSource === 'error'
+        ? { status: 'error', labelKey: 'admin.statusDataError' }
+        : { status: 'loading', labelKey: 'admin.statusDataLoading' }
   const role =
     roleWarning === true
       ? { status: 'missing' }

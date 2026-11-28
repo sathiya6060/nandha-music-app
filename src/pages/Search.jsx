@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { tracks as fallbackTracks } from '../data/catalog.js'
 import { useTracks, searchTracksIn } from '../lib/supabaseCatalog.js'
 import { recordNoResultSearch } from '../lib/adminStore.js'
 import {
@@ -20,10 +19,14 @@ const RESULT_CAP = 20
 const DEBOUNCE_MS = 300
 const TILE_TONES = ['gold', 'slate', 'sand', 'steel']
 
+// Stable empty list: `sbTracks ?? []` mints a fresh array every
+// render, which re-runs the memos below and trips exhaustive-deps.
+const EMPTY_LIST = []
+
 /**
  * Route '/search'.
  * 300ms debounced input, searchTracksIn() over the Supabase catalog
- * read layer (static catalog fallback), 20-result cap. Zero-result
+ * read layer (no static fallback), 20-result cap. Zero-result
  * queries are logged via adminStore.recordNoResultSearch (L7: the old
  * inline logger wrote a different shape, so admin Analytics counts
  * stayed 0). Genre chips show when the query is empty. Accepts ?q= and
@@ -32,13 +35,13 @@ const TILE_TONES = ['gold', 'slate', 'sand', 'steel']
 export default function Search() {
   const { t, tp } = useI18n()
   const player = usePlayer()
-  // Supabase read layer (B1); static catalog is the fallback.
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   // M17: isLoading gates the empty state + no-result analytics below —
-  // while the catalog loads, results run over the 1-track fallback and
-  // a query matching only Supabase tracks must not flash "No results"
-  // or pollute the admin no-result counts.
-  const { data: sbTracks, isLoading: tracksLoading } = useTracks()
-  const allTracks = sbTracks || fallbackTracks
+  // while the catalog loads, results are empty and a query matching
+  // only Supabase tracks must not flash "No results" or pollute the
+  // admin no-result counts.
+  const { data: sbTracks, isLoading: tracksLoading, isError: tracksError, refetch: refetchTracks } = useTracks()
+  const allTracks = sbTracks ?? EMPTY_LIST
   const [searchParams, setSearchParams] = useSearchParams()
   const initialQuery = searchParams.get('q') || searchParams.get('genre') || ''
   const [query, setQuery] = useState(initialQuery)
@@ -116,10 +119,11 @@ export default function Search() {
   }, [debounced, searching])
 
   // Log zero-result queries (once per settled query) for admin analytics.
-  // M17: never while the catalog is still loading — the fallback has
-  // 1 track, so a Supabase-only match would log a false no-result.
+  // M17: never while the catalog is still loading or failed — the
+  // results are empty until the DB answers, so a Supabase-only match
+  // would log a false no-result.
   const noResults =
-    !tracksLoading && debounced.trim() !== '' && !searching && results.length === 0
+    !tracksLoading && !tracksError && debounced.trim() !== '' && !searching && results.length === 0
   useEffect(() => {
     if (noResults) recordNoResultSearch(debounced.trim())
   }, [noResults, debounced])
@@ -156,10 +160,17 @@ export default function Search() {
         // the catalog loads. Once results exist they stay visible while
         // the next keystroke debounces — no more results/skeleton
         // flicker on every key. M17: while the catalog loads the
-        // fallback is 1 track, so the skeleton (not the EmptyState)
+        // results are empty, so the skeleton (not the EmptyState)
         // is what a Supabase-only match sees until loading settles.
         <div className="section" aria-label={t('common.loading')}>
           <Skeleton height={64} lines={4} />
+        </div>
+      ) : tracksError && debounced.trim() !== '' ? (
+        <div className="error-state" role="alert">
+          {t('common.loadFailed')}{' '}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => refetchTracks()}>
+            {t('common.retry')}
+          </button>
         </div>
       ) : debounced.trim() === '' ? (
         <>
@@ -202,7 +213,9 @@ export default function Search() {
                 <h2 className="section-title">{t('home.browseGenre')}</h2>
               </div>
             </div>
-            {genreCounts.length === 0 ? (
+            {tracksLoading ? (
+              <Skeleton height={64} />
+            ) : genreCounts.length === 0 ? (
               <span style={{ color: 'var(--muted)' }}>{t('common.noResults')}</span>
             ) : (
               <div className="browse-grid">

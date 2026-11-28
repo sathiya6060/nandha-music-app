@@ -7,7 +7,6 @@
 // location, so there is no city data anywhere; the panel was
 // removed rather than fabricated.
 import { useEffect, useMemo, useState } from 'react'
-import { tracks } from '../data/catalog.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { supabase } from '../lib/supabase.js'
 import { getMergedTracks, getNoResultSearches } from '../lib/adminStore.js'
@@ -149,10 +148,10 @@ function DataTable({ caption, columns, rows }) {
 
 export default function Analytics() {
   const { t, lang } = useI18n()
-  // Supabase read layer (B1, all statuses for admin); static catalog +
-  // local overrides are the fallback.
+  // Supabase read layer (B1, all statuses for admin); local overrides
+  // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
-  const mergedTracks = useMemo(() => getMergedTracks(sbTracks || tracks), [sbTracks])
+  const mergedTracks = useMemo(() => getMergedTracks(sbTracks ?? []), [sbTracks])
   const noResultSearches = useMemo(() => getNoResultSearches(), [])
   const [rangeDays, setRangeDays] = useState(7)
   // null = not loaded / query failed; [] = loaded, no plays in range.

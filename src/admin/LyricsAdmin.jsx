@@ -1,6 +1,5 @@
 // Synced lyrics admin — per-track lines with timestamps (mm:ss).
 import { useMemo, useState } from 'react'
-import { tracks as catalogTracks } from '../data/catalog.js'
 import { useTracks, shapeLyricsRows } from '../lib/supabaseCatalog.js'
 import { supabase } from '../lib/supabase.js'
 import {
@@ -60,11 +59,11 @@ function formatTime(sec) {
 export default function LyricsAdmin() {
   const { user, isAdmin } = useAuth()
   const { t } = useI18n()
-  // Supabase read layer (B1, all statuses for admin); static catalog +
-  // local overrides are the fallback.
+  // Supabase read layer (B1, all statuses for admin); local overrides
+  // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const adminTracks = useMemo(
-    () => getMergedTracks(sbTracks || catalogTracks).filter((tr) => tr.status !== 'deleted'),
+    () => getMergedTracks(sbTracks ?? []).filter((tr) => tr.status !== 'deleted'),
     [sbTracks],
   )
   const [trackId, setTrackId] = useState('')
@@ -111,9 +110,8 @@ export default function LyricsAdmin() {
         return
       }
     }
-    // No DB row for this track (fallback/static catalog) — the local
-    // copy is all there is; saving still goes to Supabase or fails
-    // loudly in handleSave.
+    // No DB row for this track — the local copy is all there is;
+    // saving still goes to Supabase or fails loudly in handleSave.
     const saved = loadSyncedLyrics()[id]
     if (saved?.lines) {
       setLines(saved.lines.map((l) => ({ time: l.time || '', ta: l.ta || '', en: l.en || '' })))

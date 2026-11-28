@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { albums as fallbackAlbums, artists as fallbackArtists, tracks as fallbackTracks } from '../data/catalog.js'
 import { useAlbums, useArtists, useTracks, findByIdOrSlug } from '../lib/supabaseCatalog.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -32,13 +31,13 @@ export default function Artist() {
   const { id } = useParams()
   const player = usePlayer()
   const showToast = useToast()
-  // Supabase read layer (B1); static catalog is the fallback.
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   const { data: sbArtists, isLoading: artistsLoading, isError: artistsError, refetch: refetchArtists } = useArtists()
   const { data: sbAlbums, isLoading: albumsLoading } = useAlbums()
   const { data: sbTracks, isLoading: tracksLoading } = useTracks()
-  const artists = sbArtists || fallbackArtists
-  const albums = sbAlbums || fallbackAlbums
-  const tracks = sbTracks || fallbackTracks
+  const artists = sbArtists ?? []
+  const albums = sbAlbums ?? []
+  const tracks = sbTracks ?? []
   // B1/H8: the route id may be a slug ('nandha-music') or a DB uuid.
   const artist = findByIdOrSlug(artists, id)
   const [following, setFollowing] = useState(() => (artist ? getFollowedArtistIds().has(artist.id) : false))

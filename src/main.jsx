@@ -22,7 +22,7 @@ if (typeof window !== 'undefined') {
 // reports the free-tier guard state for the smoke tests / debugging.
 if (typeof window !== 'undefined') {
   window.nandhaRedisGuard = { getStatus: getRedisGuardStatus }
-  // B1: which source served the catalog ('supabase' | 'fallback').
+  // B1: which source served the catalog ('supabase' | 'error' | 'unknown').
   window.nandhaCatalog = { getSource: getCatalogSource }
 }
 

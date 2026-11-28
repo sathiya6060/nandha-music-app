@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
-import { tracks as fallbackTracks } from '../data/catalog.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -84,13 +83,18 @@ function buildPressKitText(bestTracks, trackCount) {
  * facts are authored press copy (Tamil-first, Tamil + English) and the
  * track/video titles are proper nouns from the catalog.
  */
+
+// Stable empty list: `sbTracks ?? []` mints a fresh array every
+// render, which re-runs the memos below and trips exhaustive-deps.
+const EMPTY_LIST = []
+
 export default function EPK() {
   const { t, tp } = useI18n()
   const player = usePlayer()
   const [downloaded, setDownloaded] = useState(false)
-  // Supabase read layer (B1); static catalog is the fallback.
-  const { data: sbTracks } = useTracks()
-  const tracks = sbTracks || fallbackTracks
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
+  const { data: sbTracks, isError: tracksError } = useTracks()
+  const tracks = sbTracks ?? EMPTY_LIST
 
   const bestTracks = useMemo(() => {
     const sorted = [...(tracks || [])].sort((a, b) => (b.plays || 0) - (a.plays || 0))
@@ -129,6 +133,10 @@ export default function EPK() {
         <h1 className="page-head__title">Nandha Music</h1>
         <p className="tagline">{t('app.tagline')}</p>
       </div>
+
+      {tracksError && (
+        <p role="alert" style={{ color: 'var(--muted)' }}>{t('common.loadFailed')}</p>
+      )}
 
       <section className="section" aria-label={t('epk.bio')}>
         <div className="hero-card" style={{ alignItems: 'flex-start', flexDirection: 'column' }}>
