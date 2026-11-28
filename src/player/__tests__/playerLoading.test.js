@@ -12,29 +12,14 @@
 // REAL PlayerProvider + the REAL TrackCard / TrackRow / PlayerBar in
 // jsdom with a deferred mint, and fail on the old code (no isLoading,
 // no spinner, playPause re-mints).
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
+import './playerTestMocks.js'
 import {
   mockMalaiyoram,
   playerMockState,
   resetPlayerMockState,
   renderPlayerProvider,
 } from '../../lib/__tests__/testHelpers.js'
-
-// Shared PlayerProvider mocks (28 Nov 2026, PR #17) — the nine
-// vi.mock blocks used to be copied into every player render test;
-// they live in testHelpers.js now (see playerMockModules there).
-// One-line async factories: mock factories are hoisted and cannot
-// reference top-level imports, so the helper is imported inside
-// each factory.
-vi.mock('../../lib/auth.jsx', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.auth)
-vi.mock('../../lib/cache.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.cache)
-vi.mock('../../lib/supabaseCatalog.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.supabaseCatalog)
-vi.mock('../../lib/mixes.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.mixes)
-vi.mock('../../lib/pwa.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.pwa)
-vi.mock('../../lib/i18n.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.i18n)
-vi.mock('../../lib/toast.jsx', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.toast)
-vi.mock('../../lib/userLibrary.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.userLibrary)
-vi.mock('../../lib/signedAudio.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.signedAudio)
 
 const malaiyoram = mockMalaiyoram()
 

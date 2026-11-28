@@ -9,7 +9,11 @@
 // helper-only test would stay green if play() stopped calling the
 // helper, so the provider is the guard. jsdom is a devDependency
 // for these render tests; nothing about it ships to the browser.
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
+import './playerTestMocks.js'
+// (This file used to mock only six modules — the real i18n / toast /
+// userLibrary modules loaded fine — but the shared set mocks all
+// nine, so every player render test drives the same modules.)
 import {
   mockVaazhvinil,
   mockMalaiyoram,
@@ -18,24 +22,6 @@ import {
   resetPlayerMockState,
   renderPlayerProvider,
 } from '../../lib/__tests__/testHelpers.js'
-
-// Shared PlayerProvider mocks (28 Nov 2026, PR #17) — the vi.mock
-// blocks used to be copied into every player render test; they live
-// in testHelpers.js now (see playerMockModules there). One-line
-// async factories: mock factories are hoisted and cannot reference
-// top-level imports, so the helper is imported inside each factory.
-// (This file used to mock only six modules — the real i18n / toast /
-// userLibrary modules loaded fine — but the shared set mocks all
-// nine, so every player render test drives the same modules.)
-vi.mock('../../lib/auth.jsx', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.auth)
-vi.mock('../../lib/cache.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.cache)
-vi.mock('../../lib/supabaseCatalog.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.supabaseCatalog)
-vi.mock('../../lib/mixes.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.mixes)
-vi.mock('../../lib/pwa.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.pwa)
-vi.mock('../../lib/i18n.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.i18n)
-vi.mock('../../lib/toast.jsx', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.toast)
-vi.mock('../../lib/userLibrary.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.userLibrary)
-vi.mock('../../lib/signedAudio.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.signedAudio)
 
 const vaazhvinil = mockVaazhvinil()
 const malaiyoram = mockMalaiyoram()
