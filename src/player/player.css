@@ -373,6 +373,16 @@
   transition: transform 0.12s var(--nm-ease, cubic-bezier(0.23, 1, 0.32, 1)), box-shadow 0.2s var(--nm-ease, cubic-bezier(0.23, 1, 0.32, 1));
 }
 .player-play-btn:active { transform: scale(0.94); }
+/* Loading (28 Nov 2026): while a track is minting, the play button
+   is disabled and shows a spinner instead of a stale Play icon — the
+   tap already registered. Same gold, no layout change. */
+.player-play-btn:disabled,
+.mobile-player-play:disabled {
+  cursor: default;
+  opacity: 0.92;
+}
+.player-play-btn:disabled:active,
+.mobile-player-play:disabled:active { transform: none; }
 
 /* Play/pause icon pop: the icon remounts on the play-state change
    (key={isPlaying} in JSX) and pops in over 180ms, so the toggle reads

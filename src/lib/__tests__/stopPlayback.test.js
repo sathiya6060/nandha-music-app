@@ -15,6 +15,7 @@ describe('stopPlayback state contract', () => {
       queue: [],
       queueIndex: 0,
       isPlaying: false,
+      isLoading: false,
       currentTime: 0,
       duration: 0,
       isPlayerOpen: false,

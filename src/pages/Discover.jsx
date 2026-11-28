@@ -5,6 +5,7 @@ import { useTracks } from '../lib/supabaseCatalog.js'
 import { usePlayer } from '../player/PlayerContext.jsx'
 import { isLiked, toggleLiked } from '../components/TrackRow.jsx'
 import Icon, { HeartIcon } from '../components/Icons.jsx'
+import Spinner from '../components/Spinner.jsx'
 
 /**
  * Discover swipe feed — vertical full-screen hook cards.
@@ -37,6 +38,10 @@ function DiscoverCard({ track, index, isActive, onPrev, onNext, isFirst, isLast,
   const current = player?.track ?? player?.current
   const isCurrent = !!current && current.id === track.id
   const isPlaying = isCurrent && !!player?.isPlaying
+  // 28 Nov 2026: while this card's track is minting its signed URL
+  // the action shows a spinner + disables, so the tap reads as
+  // instant instead of dead.
+  const isThisLoading = isCurrent && Boolean(player?.isLoading)
   const title = track.titleTa || track.titleEn || 'Untitled'
   // First lyric line only. Never fall back to the title here — the
   // title-as-lyric fallback printed the same title twice on every
@@ -99,10 +104,20 @@ function DiscoverCard({ track, index, isActive, onPrev, onNext, isFirst, isLast,
           type="button"
           className="discover-card__action"
           onClick={handlePlayPause}
-          disabled={!playable}
-          aria-label={isPlaying ? `${t('common.pause')}: ${title}` : `${t('common.play')}: ${title}`}
+          disabled={!playable || isThisLoading}
+          aria-label={
+            isThisLoading
+              ? t('common.loading')
+              : isPlaying
+                ? `${t('common.pause')}: ${title}`
+                : `${t('common.play')}: ${title}`
+          }
         >
-          <Icon name={isPlaying ? 'pause' : 'play'} size={24} />
+          {isThisLoading ? (
+            <Spinner size={24} />
+          ) : (
+            <Icon name={isPlaying ? 'pause' : 'play'} size={24} />
+          )}
         </button>
       </div>
     </article>

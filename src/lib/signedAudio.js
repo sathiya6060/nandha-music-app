@@ -34,6 +34,15 @@ const SIGNED_URL_TTL_MS = 300_000
 // quality switch inside one session does not mint a fresh URL each time.
 const REUSE_CUTOFF_MS = 60_000
 
+// A mint that never answers must not hang the player forever (28 Nov
+// 2026: the first Play click looked dead for ~10s while the mint was
+// in flight, with no feedback at all). Bound the Edge Function call —
+// on timeout the request is aborted and resolvePlayableUrl returns
+// null, so the player clears its loading state with the "Could not
+// play" notice instead of spinning forever. 15s is generous: a cold
+// mint measures ~2.3s, a warm one ~1.6s.
+export const SIGNED_URL_FETCH_TIMEOUT_MS = 15_000
+
 // fileName -> { url, fetchedAt }
 const cache = new Map()
 
@@ -71,15 +80,36 @@ async function getSignedAudioUrl(fileName) {
   ) {
     return cached.url
   }
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: config.supabaseAnonKey,
-      Authorization: `Bearer ${config.supabaseAnonKey}`,
-    },
-    body: JSON.stringify({ track: fileName }),
+  // Race the fetch against the timeout (not just an AbortSignal):
+  // a hung request must settle the race even if the underlying
+  // fetch ignores the abort signal.
+  const controller = new AbortController()
+  let timeoutId
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      controller.abort()
+      reject(new Error('signed_url_timeout'))
+    }, SIGNED_URL_FETCH_TIMEOUT_MS)
   })
+  let res
+  try {
+    const fetchPromise = fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: config.supabaseAnonKey,
+        Authorization: `Bearer ${config.supabaseAnonKey}`,
+      },
+      body: JSON.stringify({ track: fileName }),
+      signal: controller.signal,
+    })
+    // A late abort rejection (after the timeout already won the
+    // race) must not surface as an unhandled rejection.
+    fetchPromise.catch(() => {})
+    res = await Promise.race([fetchPromise, timeoutPromise])
+  } finally {
+    clearTimeout(timeoutId)
+  }
   if (!res.ok) {
     const err = new Error(`signed_url_failed_${res.status}`)
     err.status = res.status

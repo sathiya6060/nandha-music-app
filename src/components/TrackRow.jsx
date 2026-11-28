@@ -5,6 +5,7 @@ import { usePlayer } from '../player/PlayerContext.jsx'
 import { useToast } from '../lib/toast.jsx'
 import { syncLike } from '../lib/userLibrary.js'
 import Icon, { HeartIcon } from './Icons.jsx'
+import Spinner from './Spinner.jsx'
 
 const LIKED_KEY = 'nandha-liked'
 
@@ -75,6 +76,10 @@ export default function TrackRow({ track, index, queue, onPlay }) {
   const rawPlaying = player?.isPlaying
   const isCurrent = !!current && current.id === track.id
   const isThisPlaying = isCurrent && (typeof rawPlaying === 'function' ? !!rawPlaying() : !!rawPlaying)
+  // 28 Nov 2026: while this row's track is minting its signed URL
+  // the cover shows a spinner + disables, so the tap reads as
+  // instant instead of dead.
+  const isThisLoading = isCurrent && Boolean(player?.isLoading)
 
   function handlePlay() {
     // H9: the row's play button used to restart the current track —
@@ -118,12 +123,19 @@ export default function TrackRow({ track, index, queue, onPlay }) {
         type="button"
         className="track-row__cover-btn"
         onClick={handlePlay}
-        aria-label={`${t('common.play')}: ${title}`}
+        disabled={isThisLoading}
+        aria-busy={isThisLoading || undefined}
+        aria-label={isThisLoading ? t('common.loading') : `${t('common.play')}: ${title}`}
       >
         {track.cover ? (
           <img className="track-row__cover" src={track.cover} alt="" loading="lazy" width={800} height={800} />
         ) : (
           <span className="cover-placeholder track-row__cover" aria-hidden="true">N</span>
+        )}
+        {isThisLoading && (
+          <span className="track-row__loading" aria-hidden="true">
+            <Spinner size={20} />
+          </span>
         )}
       </button>
       <div className="track-row__info">
@@ -160,9 +172,20 @@ export default function TrackRow({ track, index, queue, onPlay }) {
           type="button"
           className="track-row__play"
           onClick={handlePlay}
-          aria-label={isThisPlaying ? `${t('common.pause')}: ${title}` : `${t('common.play')}: ${title}`}
+          disabled={isThisLoading}
+          aria-label={
+            isThisLoading
+              ? t('common.loading')
+              : isThisPlaying
+                ? `${t('common.pause')}: ${title}`
+                : `${t('common.play')}: ${title}`
+          }
         >
-          <Icon name={isThisPlaying ? 'pause' : 'play'} size={18} />
+          {isThisLoading ? (
+            <Spinner size={18} />
+          ) : (
+            <Icon name={isThisPlaying ? 'pause' : 'play'} size={18} />
+          )}
         </button>
       </div>
     </article>

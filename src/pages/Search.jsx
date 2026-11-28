@@ -14,6 +14,7 @@ import { usePlayer } from '../player/PlayerContext.jsx'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
+import Spinner from '../components/Spinner.jsx'
 
 const RESULT_CAP = 20
 const DEBOUNCE_MS = 300
@@ -251,8 +252,16 @@ export default function Search() {
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => player?.play?.(results[0], results)}
+                    disabled={Boolean(player?.isLoading && player?.track?.id === results[0].id)}
+                    aria-busy={(player?.isLoading && player?.track?.id === results[0].id) || undefined}
                   >
-                    {t('common.play')}
+                    {player?.isLoading && player?.track?.id === results[0].id ? (
+                      <>
+                        <Spinner size={16} /> {t('common.loading')}
+                      </>
+                    ) : (
+                      t('common.play')
+                    )}
                   </button>
                 </div>
               </div>

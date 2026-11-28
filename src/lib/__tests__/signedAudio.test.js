@@ -136,6 +136,26 @@ describe('resolvePlayableUrl', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down') }))
     await expect(signedAudio.resolvePlayableUrl(SIGNED, '128')).resolves.toBeNull()
   })
+
+  it('a mint that never answers times out instead of hanging forever (28 Nov 2026: the first Play click looked dead for ~10s while the mint was in flight)', async () => {
+    // A fetch that never settles + fake timers: the 15s timeout must
+    // reject the mint so resolvePlayableUrl returns null and the
+    // player can clear its loading state with the notice — instead
+    // of spinning forever on a hung Edge Function call.
+    vi.useFakeTimers()
+    try {
+      const fetchMock = vi.fn(() => new Promise(() => {}))
+      vi.stubGlobal('fetch', fetchMock)
+      const pending = signedAudio.resolvePlayableUrl(SIGNED, '128')
+      await vi.advanceTimersByTimeAsync(signedAudio.SIGNED_URL_FETCH_TIMEOUT_MS)
+      await expect(pending).resolves.toBeNull()
+      // The request carries an AbortSignal so a real hung fetch is
+      // actually aborted, not just raced away from.
+      expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('resolvePlayableUrl — no Supabase configured', () => {

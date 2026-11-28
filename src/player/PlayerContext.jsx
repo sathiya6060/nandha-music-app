@@ -46,6 +46,7 @@ export function stoppedPlayerState() {
     queue: [],
     queueIndex: 0,
     isPlaying: false,
+    isLoading: false,
     currentTime: 0,
     duration: 0,
     isPlayerOpen: false,
@@ -239,6 +240,16 @@ export function PlayerProvider({ children }) {
   const [sleepTimer, setSleepTimerState] = useState(null)
   const [sleepRemainingSec, setSleepRemainingSec] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
+  // 28 Nov 2026 (live-verify): the first Play click looked dead for
+  // ~10s — the signed URL is minted async and nothing in the UI
+  // changed while the mint was in flight. isLoading is true from the
+  // moment a track load starts until playback actually starts (or
+  // fails), so every Play surface can show a spinner + disable its
+  // button instead of a stale Play icon. Cleared on the audio 'play'
+  // event and on every failure path — a load that never starts must
+  // never leave a spinner behind.
+  const [isLoading, setIsLoading] = useState(false)
+  const isLoadingRef = useRef(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolumeState] = useState(readVolume)
@@ -267,6 +278,9 @@ export function PlayerProvider({ children }) {
   useEffect(() => {
     queueRef.current = queue
   }, [queue])
+  useEffect(() => {
+    isLoadingRef.current = isLoading
+  }, [isLoading])
   useEffect(() => {
     queueIndexRef.current = queueIndex
   }, [queueIndex])
@@ -468,6 +482,7 @@ export function PlayerProvider({ children }) {
         // the element first, so a failure is silence, not a wrong song.
         audio.removeAttribute('src')
         audio.load()
+        setIsLoading(false)
         if (!silent) {
           showNotice('Could not play this track — try again')
           setIsPlaying(false)
@@ -494,11 +509,16 @@ export function PlayerProvider({ children }) {
       const startPlayback = () => {
         audio
           .play()
-          .then(() => setIsPlaying(true))
+          .then(() => {
+            setIsPlaying(true)
+            setIsLoading(false)
+          })
           .catch(() => {
             // Autoplay blocked (e.g. iOS needs a gesture) — stay paused,
-            // the user can tap play. Not an error.
+            // the user can tap play. Not an error. Clear loading so the
+            // Play button returns instead of spinning forever.
             setIsPlaying(false)
+            setIsLoading(false)
           })
       }
 
@@ -564,6 +584,10 @@ export function PlayerProvider({ children }) {
       loadSeqRef.current += 1
       signedRetryRef.current = null
       pinnedFallbackRef.current = null
+      // The load has started: the signed URL is minted async, so the
+      // UI shows a spinner from this instant — the tap must never
+      // look dead while the mint is in flight (28 Nov 2026).
+      setIsLoading(true)
       // Fire-and-forget: the signed URL is minted async, but the track IS
       // playable, so loadTrackAt still returns true synchronously (callers
       // rely on it to decide whether to skip on). attachSrc shows a notice
@@ -779,6 +803,12 @@ export function PlayerProvider({ children }) {
     const audio = audioRef.current
     const current = trackRef.current
     if (!audio || !current) return
+    // 28 Nov 2026: a second Play tap while the first mint is still in
+    // flight used to re-mint and discard the in-flight URL (the live
+    // "dead 10s, then the second tap started it"). While loading, the
+    // tap is a no-op — the button is disabled in the UI too, and this
+    // guard covers keyboard / Media Session / programmatic calls.
+    if (isLoadingRef.current) return
     if (audio.paused) {
       if (!isPlayable(current, qualityRef.current)) {
         showNotice(UNPLAYABLE_NOTICE)
@@ -795,9 +825,10 @@ export function PlayerProvider({ children }) {
       }
       // (Re)attach src if it was cleared (e.g. after a skip or an
       // unplayable stop). The signed URL is minted async; attachSrc
-      // starts playback itself.
+      // starts playback itself. Show loading from this instant.
       if (!audio.src) {
         loadSeqRef.current += 1
+        setIsLoading(true)
         attachSrc(audio, current, qualityRef.current, { autoplay: true })
         return
       }
@@ -1005,6 +1036,7 @@ export function PlayerProvider({ children }) {
     previewEndedRef.current = false
     setPreviewEnded(false)
     setIsPlaying(false)
+    setIsLoading(false)
     setCurrentTime(0)
     setDuration(0)
     setIsPlayerOpen(false)
@@ -1058,6 +1090,7 @@ export function PlayerProvider({ children }) {
     previewEndedRef.current = stopped.previewEnded
     setPreviewEnded(stopped.previewEnded)
     setIsPlaying(stopped.isPlaying)
+    setIsLoading(stopped.isLoading)
     setCurrentTime(stopped.currentTime)
     setDuration(stopped.duration)
     setIsPlayerOpen(stopped.isPlayerOpen)
@@ -1290,6 +1323,7 @@ export function PlayerProvider({ children }) {
       const stopOnUnplayable = () => {
         showNotice(UNPLAYABLE_NOTICE)
         setIsPlaying(false)
+        setIsLoading(false)
         audio.removeAttribute('src')
         audio.load()
       }
@@ -1324,7 +1358,10 @@ export function PlayerProvider({ children }) {
                 /* ignore */
               }
             }
-            audio.play().catch(() => setIsPlaying(false))
+            audio.play().catch(() => {
+              setIsPlaying(false)
+              setIsLoading(false)
+            })
           }
           if (audio.readyState >= 1) onMeta()
           else audio.addEventListener('loadedmetadata', onMeta)
@@ -1348,7 +1385,10 @@ export function PlayerProvider({ children }) {
           pinnedBlobRef.current = pinned
           audio.src = pinned
           audio.load()
-          audio.play().catch(() => setIsPlaying(false))
+          audio.play().catch(() => {
+            setIsPlaying(false)
+            setIsLoading(false)
+          })
           return
         }
       }
@@ -1357,7 +1397,12 @@ export function PlayerProvider({ children }) {
       stopOnUnplayable()
     }
 
-    const onPlay = () => setIsPlaying(true)
+    const onPlay = () => {
+      setIsPlaying(true)
+      // Playback actually started — the load is over, whatever
+      // started it (mint, resume, retry, pinned fallback).
+      setIsLoading(false)
+    }
     const onPause = () => setIsPlaying(false)
 
     audio.addEventListener('timeupdate', onTimeUpdate)
@@ -1404,6 +1449,7 @@ export function PlayerProvider({ children }) {
       queue,
       queueIndex,
       isPlaying,
+      isLoading,
       currentTime,
       duration,
       volume,
@@ -1453,6 +1499,7 @@ export function PlayerProvider({ children }) {
       queue,
       queueIndex,
       isPlaying,
+      isLoading,
       currentTime,
       duration,
       volume,
