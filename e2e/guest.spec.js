@@ -95,3 +95,33 @@ test('clicking a track opens the mini player', async ({ page }) => {
   await expect(bar).toBeVisible()
   await expect(bar.getByText(TRACK_TA)).toBeVisible()
 })
+
+test('guest play uses the public preview clip and never mints a signed URL (PR #20)', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'unconfigured', 'no backend in CI — no track to play')
+  // Guests must never call get-audio-url (the anon mint is closed);
+  // they play the pre-cut 5 s clip from the public `previews`
+  // bucket. Observe every request (a passive listener, not a route:
+  // <audio> media fetches are not reliably visible to page.route)
+  // and assert the mint is never called — even after the 5 s clip
+  // ends — while the preview clip IS fetched.
+  const mintCalls = []
+  const previewCalls = []
+  page.on('request', (request) => {
+    const url = request.url()
+    if (url.includes('/functions/v1/get-audio-url')) mintCalls.push(url)
+    if (url.includes('/storage/v1/object/public/previews/')) previewCalls.push(url)
+  })
+  await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })
+  await page.getByRole('button', { name: TRACK_TA }).first().click()
+  const bar = page.locator('.player-bar')
+  await expect(bar).toBeVisible()
+  await expect(bar.getByText(TRACK_TA)).toBeVisible()
+  await expect.poll(() => previewCalls.length, { timeout: 30000 }).toBeGreaterThan(0)
+  // Wait past the 5 s clip: the preview-end banner shows, the
+  // player stays on the track, and still no mint happened.
+  await page.waitForTimeout(8000)
+  expect(mintCalls).toHaveLength(0)
+  await expect(page.getByText(/Preview ended/i).first()).toBeVisible({ timeout: 10000 })
+  await expect(bar.getByText(TRACK_TA)).toBeVisible()
+})
