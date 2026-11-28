@@ -9,89 +9,28 @@
 // helper-only test would stay green if play() stopped calling the
 // helper, so the provider is the guard. jsdom is a devDependency
 // for these render tests; nothing about it ships to the browser.
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
+import './playerTestMocks.js'
+// (This file used to mock only six modules — the real i18n / toast /
+// userLibrary modules loaded fine — but the shared set mocks all
+// nine, so every player render test drives the same modules.)
 import {
-  installDom,
   mockVaazhvinil,
   mockMalaiyoram,
   mockMarakka,
+  playerMockState,
+  resetPlayerMockState,
+  renderPlayerProvider,
 } from '../../lib/__tests__/testHelpers.js'
-
-vi.mock('../../lib/auth.jsx', () => ({
-  useAuth: () => ({ user: null, isAdmin: false, loading: false }),
-}))
-
-vi.mock('../../lib/cache.js', () => ({
-  recordPlay: () => {},
-  flushPlays: async () => {},
-}))
-
-vi.mock('../../lib/supabaseCatalog.js', () => ({
-  useTracks: () => ({ data: [], isLoading: false }),
-}))
-
-vi.mock('../../lib/mixes.js', () => ({
-  getRadioCandidates: () => [],
-}))
-
-vi.mock('../../lib/pwa.js', () => ({
-  getPinnedAudioBlobUrl: async () => null,
-}))
-
-// The signed-audio mock is mutable so load-error tests can make the
-// mint fail on the signed retry (isSigned + a counting resolveImpl)
-// while the play() tests keep the default success behaviour.
-const mockSignedAudio = vi.hoisted(() => ({
-  isSigned: false,
-  resolveImpl: async () => 'https://example.test/audio.mp3',
-}))
-
-vi.mock('../../lib/signedAudio.js', () => ({
-  resolvePlayableUrl: (...args) => mockSignedAudio.resolveImpl(...args),
-  isSignedTrack: () => mockSignedAudio.isSigned,
-  dropSignedAudioUrl: () => {},
-  dropAllSignedAudioUrls: () => {},
-  fileNameOf: (t) => t?.id || '',
-}))
 
 const vaazhvinil = mockVaazhvinil()
 const malaiyoram = mockMalaiyoram()
 const marakka = mockMarakka()
 
+// The render harness lives in testHelpers.js (renderPlayerProvider)
+// — this file used to carry its own copy.
 async function renderPlayer() {
-  installDom('https://nandhamusic.pages.dev/', { media: true })
-  const { createElement: h, act } = await import('react')
-  const { createRoot } = await import('react-dom/client')
-  const { PlayerProvider, usePlayer } = await import('../PlayerContext.jsx')
-
-  let latestPlayer = null
-  function Probe() {
-    latestPlayer = usePlayer()
-    return null
-  }
-
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  await act(async () => {
-    root.render(h(PlayerProvider, null, h(Probe)))
-  })
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 50))
-  })
-  return {
-    get player() {
-      return latestPlayer
-    },
-    act,
-    container,
-    cleanup: async () => {
-      await act(async () => {
-        root.unmount()
-      })
-      container.remove()
-    },
-  }
+  return renderPlayerProvider()
 }
 
 describe('PlayerProvider play()', () => {
@@ -141,14 +80,13 @@ describe('PlayerProvider load error (28 Nov 2026 live-verify)', () => {
   // STOP — never silently play a different song. Natural end-advance
   // (onEnded → next) is untouched.
   const resetSignedMock = () => {
-    mockSignedAudio.isSigned = false
-    mockSignedAudio.resolveImpl = async () => 'https://example.test/audio.mp3'
+    resetPlayerMockState()
   }
 
   it('a failed signed retry stops with the notice — never plays the next track', async () => {
-    mockSignedAudio.isSigned = true
+    playerMockState.signedAudio.isSigned = true
     let mintCalls = 0
-    mockSignedAudio.resolveImpl = async () => {
+    playerMockState.signedAudio.resolveImpl = async () => {
       mintCalls += 1
       // First mint (initial load) succeeds; the signed retry fails.
       return mintCalls === 1 ? 'https://example.test/malaiyoram.mp3' : null
@@ -178,10 +116,10 @@ describe('PlayerProvider load error (28 Nov 2026 live-verify)', () => {
   })
 
   it('a second load error (retry used up, no pinned copy) also stops — never skips', async () => {
-    mockSignedAudio.isSigned = true
+    playerMockState.signedAudio.isSigned = true
     // Every mint succeeds, so the signed retry re-attaches — but the
     // element fails again, reaching the final fallback.
-    mockSignedAudio.resolveImpl = async () => 'https://example.test/audio.mp3'
+    playerMockState.signedAudio.resolveImpl = async () => 'https://example.test/audio.mp3'
     const rendered = await renderPlayer()
     try {
       await rendered.act(async () => {
