@@ -18,6 +18,11 @@ const { mockState, invokeCalls, lsStore } = vi.hoisted(() => {
     budget: 100,
     url: 'https://example.upstash.io',
     token: 'read-only-token',
+    // PR #19: the signed-in session the guard must forward as the
+    // Authorization header on write-proxy calls. null = guest.
+    session: { access_token: 'session-jwt-token' },
+    sessionError: false,
+    invokeError: null,
   }
   const invokeCalls = []
   const lsStore = new Map()
@@ -45,9 +50,16 @@ vi.mock('../config.js', () => {
 
 vi.mock('../supabase.js', () => ({
   supabase: {
+    auth: {
+      getSession: async () => {
+        if (mockState.sessionError) throw new Error('session read failed')
+        return { data: { session: mockState.session } }
+      },
+    },
     functions: {
       invoke: async (...args) => {
         invokeCalls.push(args)
+        if (mockState.invokeError) return { data: null, error: mockState.invokeError }
         return { data: { ok: true }, error: null }
       },
     },
@@ -84,6 +96,9 @@ async function loadGuard() {
 beforeEach(() => {
   mockState.configured = true
   mockState.budget = 100
+  mockState.session = { access_token: 'session-jwt-token' }
+  mockState.sessionError = false
+  mockState.invokeError = null
   invokeCalls.length = 0
   lsStore.clear()
   fetchMock = vi.fn(async () => missResponse())
@@ -257,5 +272,63 @@ describe('write proxy gating', () => {
     expect(v).toBe('from-loader')
     expect(fetchMock).not.toHaveBeenCalled()
     expect(guard.getRedisGuardStatus().redisConfigured).toBe(false)
+  })
+})
+
+describe('write proxy auth (PR #19)', () => {
+  it('sends the signed-in user JWT as Authorization on DEL', async () => {
+    await loadGuard()
+    const ok = await guard.redisDelViaProxy('home')
+    expect(ok).toBe(true)
+    expect(invokeCalls).toHaveLength(1)
+    expect(invokeCalls[0][0]).toBe('redis-cache')
+    expect(invokeCalls[0][1].headers).toEqual({
+      Authorization: 'Bearer session-jwt-token',
+    })
+  })
+
+  it('sends the signed-in user JWT as Authorization on the fire-and-forget SET', async () => {
+    await loadGuard()
+    await guard.cachedFetch('home', async () => ({ tracks: [] }), { priority: 'high' })
+    // The SET is fire-and-forget — let it run.
+    await new Promise((r) => setTimeout(r, 0))
+    expect(invokeCalls).toHaveLength(1)
+    expect(invokeCalls[0][1].body.op).toBe('set')
+    expect(invokeCalls[0][1].headers).toEqual({
+      Authorization: 'Bearer session-jwt-token',
+    })
+  })
+
+  it('guest (no session) sends no user Authorization header', async () => {
+    mockState.session = null
+    await loadGuard()
+    const ok = await guard.redisDelViaProxy('home')
+    expect(ok).toBe(true)
+    expect(invokeCalls).toHaveLength(1)
+    // No headers key at all: the client sends the anon key, and the
+    // function rejects the write with 401 (fail closed server-side).
+    expect(invokeCalls[0][1].headers).toBeUndefined()
+  })
+
+  it('a 401 from the function fails closed and Home still loads from the loader', async () => {
+    mockState.invokeError = new Error('FunctionsHttpError: 401')
+    await loadGuard()
+    const ok = await guard.redisDelViaProxy('home')
+    expect(ok).toBe(false)
+    // The failed write never throws into the UI: cachedFetch still
+    // returns the loader value.
+    const v = await guard.cachedFetch('home', async () => 'from-loader', {
+      priority: 'high',
+    })
+    expect(v).toBe('from-loader')
+  })
+
+  it('a session-read failure still invokes (without user header) instead of throwing', async () => {
+    mockState.sessionError = true
+    await loadGuard()
+    const ok = await guard.redisDelViaProxy('home')
+    expect(ok).toBe(true)
+    expect(invokeCalls).toHaveLength(1)
+    expect(invokeCalls[0][1].headers).toBeUndefined()
   })
 })
