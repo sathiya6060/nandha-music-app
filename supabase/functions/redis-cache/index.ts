@@ -21,6 +21,10 @@
 // track-like objects (the shape useTracks() returns). Anything else
 // is rejected with 400, so a forged feed cannot carry arbitrary
 // titles, cover URLs, or audio URLs to every visitor.
+// PR #19 (N1 / C3 residual): SET/DEL additionally require a verified
+// user JWT (role 'authenticated') — anonymous writes are rejected
+// with 401. Reads are unaffected: they go direct browser -> Upstash
+// with the read-only token and never touch this function.
 // DEL tolerates mixed key arrays: the client sends 'home' together
 // with dead keys ('tracks', 'search', 'track:<id>') that are never
 // SET anywhere (see review M35) — only the home key is deleted, the
@@ -31,8 +35,11 @@
 // - UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN come from the
 //   function's env vars (Supabase dashboard -> Edge Functions ->
 //   redis-cache -> Secrets). NEVER hard-coded, NEVER sent to the client.
-// - The anon key the app sends only passes the Edge Function's JWT
-//   check; it grants no Upstash access by itself.
+// - WRITES REQUIRE A VERIFIED USER JWT (PR #19): the gateway's
+//   "Verify JWT" must stay ON — it verifies the JWT signature, and
+//   isAuthenticatedCaller() below only reads the role claim from that
+//   already-verified token (N3: if the toggle were ever off, a forged
+//   role claim would pass). The anon key (role 'anon') gets 401.
 // - Best-effort per-IP rate limit (30/min) stops casual abuse loops.
 // - Value size capped at 1 MB and TTL at 1 day; a failed write is
 //   NOT fatal — the app keeps serving from memory/localStorage/source.
@@ -52,7 +59,9 @@
 //
 // Deploy (no CLI needed): Supabase dashboard -> Edge Functions ->
 // "Create a new function", name `redis-cache`, paste this file, set
-// the two UPSTASH_* secrets, Deploy. Leave "Verify JWT" ON (default).
+// the two UPSTASH_* secrets, Deploy. Leave "Verify JWT" ON (default)
+// — the role check below trusts the gateway's signature verification
+// (N3); turning it off would let forged JWTs write the home feed.
 // DO NOT deploy until the Upstash database + read-only token exist.
 // Until then the app works identically with Redis off (guard fallback).
 // CODE FIXED, NEEDS DEPLOY — run after this file lands:
@@ -123,6 +132,27 @@ function json(
     status,
     headers: { ...headers, "Content-Type": "application/json" },
   });
+}
+
+// Is the caller's JWT a verified user session (role 'authenticated')
+// rather than the public anon key (role 'anon')? Same pattern as
+// get-audio-url's isAuthenticatedCaller: the gateway has already
+// verified the JWT signature ("Verify JWT" ON); decoding the payload
+// here only reads its role claim — it grants nothing by itself.
+// Anything unparseable is treated as anonymous.
+function isAuthenticatedCaller(req: Request): boolean {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const payload = JSON.parse(
+      atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")),
+    ) as { role?: unknown };
+    return payload.role === "authenticated";
+  } catch {
+    return false;
+  }
 }
 
 async function upstash(
@@ -240,7 +270,10 @@ function validHomeValue(value: unknown): boolean {
   });
 }
 
-serve(async (req) => {
+// Exported for tests (supabase/functions/redis-cache/index.test.ts):
+// importing this module must NOT start a server — serve() only runs
+// when the file is the Deno entrypoint.
+export async function handleRequest(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
   const headers = corsHeaders(origin);
 
@@ -271,6 +304,24 @@ serve(async (req) => {
   const { op } = body as { op?: unknown };
   if (op !== "set" && op !== "del") {
     return json({ error: "op_not_allowed" }, 403, headers);
+  }
+
+  // PR #19 (N1 / C3 residual): SET/DEL require a verified user JWT.
+  // The gateway ("Verify JWT" ON) verifies the JWT signature; the
+  // role claim above only distinguishes a user session (role
+  // 'authenticated') from the public anon key (role 'anon'). Guests
+  // can still READ the home feed — reads go direct browser -> Upstash
+  // with the read-only token and never touch this function — only
+  // writes are gated. Anonymous writes fail closed with 401; the app
+  // treats a failed write as a plain cache skip (never a crash).
+  // Residual, documented: open self-registration means ANY signed-in
+  // user can still write a schema-valid feed. Admin-only would close
+  // that, but it would also stop cache population on ordinary
+  // (guest/listener) Home visits — the cache is filled by whoever
+  // loads Home first — so the bar stays at verified-user JWT. Full
+  // closure would need server-side DB verification of SET values.
+  if (!isAuthenticatedCaller(req)) {
+    return json({ error: "unauthorized" }, 401, headers);
   }
 
   const restUrl = Deno.env.get("UPSTASH_REDIS_REST_URL");
@@ -329,4 +380,8 @@ serve(async (req) => {
   const r = await upstash(restUrl, restToken, ["DEL", ...allowed]);
   if (!r.ok) return json({ error: "upstash_failed", detail: r.detail }, 502, headers);
   return json({ ok: true, deleted: allowed.length }, 200, headers);
-});
+}
+
+if (import.meta.main) {
+  serve(handleRequest);
+}
