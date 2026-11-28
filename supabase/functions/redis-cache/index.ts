@@ -135,19 +135,22 @@ function json(
 }
 
 // Is the caller's JWT a verified user session (role 'authenticated')
-// rather than the public anon key (role 'anon')? Same pattern as
-// get-audio-url's isAuthenticatedCaller: the gateway has already
-// verified the JWT signature ("Verify JWT" ON); decoding the payload
-// here only reads its role claim — it grants nothing by itself.
-// Anything unparseable is treated as anonymous.
+// rather than the public anon key (role 'anon')? Same approach as
+// get-audio-url's isAuthenticatedCaller, in a tighter shape: the
+// gateway has already verified the JWT signature ("Verify JWT" ON);
+// decoding the payload here only reads its role claim — it grants
+// nothing by itself. Anything unparseable is treated as anonymous.
+// (Written compactly on purpose: the longhand copy of this helper is
+// duplicated across the Edge Functions, and a shared module would
+// break the single-file dashboard deploy path — see the header.)
 function isAuthenticatedCaller(req: Request): boolean {
-  const auth = req.headers.get("authorization") || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  const parts = token.split(".");
-  if (parts.length !== 3) return false;
+  const [, payloadB64] = (req.headers.get("authorization") ?? "")
+    .replace(/^Bearer /, "")
+    .split(".");
+  if (!payloadB64) return false;
   try {
     const payload = JSON.parse(
-      atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")),
+      atob(payloadB64.replace(/-/g, "+").replace(/_/g, "/")),
     ) as { role?: unknown };
     return payload.role === "authenticated";
   } catch {
