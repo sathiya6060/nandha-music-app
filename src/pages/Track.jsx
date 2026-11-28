@@ -10,6 +10,7 @@ import HideButton from '../components/HideButton.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
 import Icon from '../components/Icons.jsx'
+import Spinner from '../components/Spinner.jsx'
 import { usePlayer, formatTime } from '../player/PlayerContext.jsx'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
@@ -179,8 +180,20 @@ export default function Track() {
             {track.durationSec ? ` · ${formatTime(track.durationSec)}` : ''}
           </p>
           <div className="detail-head__actions">
-            <button type="button" className="btn btn-primary" onClick={playTrack}>
-              {t('common.play')}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={playTrack}
+              disabled={Boolean(player?.isLoading)}
+              aria-busy={player?.isLoading || undefined}
+            >
+              {player?.isLoading ? (
+                <>
+                  <Spinner size={16} /> {t('common.loading')}
+                </>
+              ) : (
+                t('common.play')
+              )}
             </button>
             <button type="button" className="btn" onClick={share}>
               {shared ? t('player.copied') : t('common.share')}

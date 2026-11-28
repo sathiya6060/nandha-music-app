@@ -3,6 +3,7 @@ import { usePlayer, formatTime } from './PlayerContext.jsx'
 import { useI18n } from '../lib/i18n.js'
 import { formatSleepRemaining } from '../lib/sleepTimer.js'
 import Icon from '../components/Icons.jsx'
+import Spinner from '../components/Spinner.jsx'
 import QueuePanel from './QueuePanel.jsx'
 import SleepTimerSheet from './SleepTimerSheet.jsx'
 import PreviewBanner from './PreviewBanner.jsx'
@@ -73,6 +74,7 @@ export default function PlayerBar() {
   const {
     track,
     isPlaying,
+    isLoading,
     currentTime,
     duration,
     volume,
@@ -239,14 +241,34 @@ export default function PlayerBar() {
           type="button"
           className="player-play-btn"
           onClick={playPause}
-          aria-label={isPlaying ? t('common.pause') : t('common.play')}
-          title={isPlaying ? t('common.pause') : t('common.play')}
+          disabled={isLoading}
+          aria-label={
+            isLoading
+              ? t('common.loading')
+              : isPlaying
+                ? t('common.pause')
+                : t('common.play')
+          }
+          title={
+            isLoading
+              ? t('common.loading')
+              : isPlaying
+                ? t('common.pause')
+                : t('common.play')
+          }
         >
-          {/* key remounts the icon on play-state change so the pop
-              animation replays — the toggle reads as instant. */}
-          <span key={isPlaying ? 'pause' : 'play'} className="player-play-icon">
-            {isPlaying ? <IconPause /> : <IconPlay />}
-          </span>
+          {/* Loading (28 Nov 2026): while the signed URL is being
+              minted the button shows a spinner instead of a stale
+              Play icon, so the tap reads as instant. */}
+          {isLoading ? (
+            <Spinner size={22} />
+          ) : (
+            /* key remounts the icon on play-state change so the pop
+            animation replays — the toggle reads as instant. */
+            <span key={isPlaying ? 'pause' : 'play'} className="player-play-icon">
+              {isPlaying ? <IconPause /> : <IconPlay />}
+            </span>
+          )}
         </button>
 
         <button

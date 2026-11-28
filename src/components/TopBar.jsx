@@ -22,7 +22,13 @@ import LanguageSwitcher from './LanguageSwitcher.jsx'
  */
 export default function TopBar() {
   const { t } = useI18n()
-  const { user, isAdmin, signOut } = useAuth()
+  // 28 Nov 2026 (live-verify): the header briefly showed "Sign in /
+  // Sign up" after sign-in, before the account button appeared —
+  // user is null while the session is still settling, and the old
+  // render keyed the signed-out buttons off user alone. While
+  // loading is true the header shows a neutral 40px placeholder
+  // (the avatar's exact footprint) and NEVER the signed-out buttons.
+  const { user, isAdmin, signOut, loading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -105,7 +111,9 @@ export default function TopBar() {
 
       <div className="topbar__actions">
         <LanguageSwitcher />
-        {!user ? (
+        {loading ? (
+          <div className="topbar__auth-loading" aria-hidden="true" />
+        ) : !user ? (
           <div className="topbar__auth">
             <Link className="btn btn-ghost topbar__auth-btn" to="/login">
               {t('nav.signIn')}

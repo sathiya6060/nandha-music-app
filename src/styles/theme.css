@@ -416,6 +416,19 @@ input[type="search"]::-webkit-search-decoration {
   flex-shrink: 0;
   border-radius: var(--radius-sm);
   overflow: hidden;
+  position: relative;
+}
+.track-row__cover-btn:disabled { cursor: default; }
+/* Track-row loading overlay (28 Nov 2026): same spinner-on-scrim as
+   the card, at row scale, while this row's track is minting. */
+.track-row__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 23, 0.55);
+  color: #fff;
 }
 .track-row__cover-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .track-row__cover-btn .track-row__cover { width: 100%; height: 100%; }
@@ -479,6 +492,46 @@ input[type="search"]::-webkit-search-decoration {
   border-radius: var(--radius);
   object-fit: cover;
 }
+/* Loading spinner (28 Nov 2026): Play feedback while the signed URL
+   is being minted. Transform-only rotation; inherits currentColor so
+   each surface sets its own colour. The 3/4 ring reads as a spinner;
+   with reduced motion it is a static ring. */
+.nm-spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  border-top-color: transparent;
+  animation: nm-spin 0.8s linear infinite;
+}
+@keyframes nm-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nm-spinner { animation: none; }
+}
+
+/* Header auth loading placeholder (28 Nov 2026): while the session
+   is settling, the header shows this 40px circle — the avatar's
+   exact footprint — instead of the signed-out buttons, so a
+   signed-in user never sees a "Sign in" flash. No layout shift when
+   the account button appears. */
+.topbar__auth-loading {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  animation: nm-pulse 1.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+@keyframes nm-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topbar__auth-loading { animation: none; opacity: 0.7; }
+}
+
 .track-card__title {
   margin: 10px 0 2px;
   font-size: 0.95rem;
@@ -508,6 +561,23 @@ input[type="search"]::-webkit-search-decoration {
   cursor: pointer;
   display: block;
   width: 100%;
+}
+/* The play button is the cover: it anchors the loading overlay. */
+.track-card__play-btn { position: relative; }
+.track-card__play-btn:disabled { cursor: default; }
+/* Track-card loading overlay (28 Nov 2026): while this track's
+   signed URL is being minted the cover shows a spinner on a dark
+   scrim, so the tap reads as instant. Same footprint as the cover —
+   no shift when the spinner clears. */
+.track-card__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 23, 0.55);
+  border-radius: var(--radius);
+  color: #fff;
 }
 .card-link:hover { text-decoration: none; }
 .track-card__artist {

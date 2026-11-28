@@ -6,6 +6,7 @@ import { shareOrDownloadStoryCard } from '../lib/shareCard.js'
 import { formatSleepRemaining } from '../lib/sleepTimer.js'
 import Logo from '../components/Logo.jsx'
 import Icon from '../components/Icons.jsx'
+import Spinner from '../components/Spinner.jsx'
 import PinButton from '../components/PinButton.jsx'
 import HideButton from '../components/HideButton.jsx'
 import LyricsPanel from './LyricsPanel.jsx'
@@ -116,6 +117,7 @@ export default function MobilePlayer() {
   const {
     track,
     isPlaying,
+    isLoading,
     currentTime,
     duration,
     volume,
@@ -533,13 +535,24 @@ export default function MobilePlayer() {
               type="button"
               className="mobile-player-play"
               onClick={playPause}
-              aria-label={isPlaying ? t('common.pause') : t('common.play')}
+              disabled={isLoading}
+              aria-label={
+                isLoading
+                  ? t('common.loading')
+                  : isPlaying
+                    ? t('common.pause')
+                    : t('common.play')
+              }
             >
-              {/* key remounts the icon on play-state change so the pop
-                  animation replays — the toggle reads as instant. */}
-              <span key={isPlaying ? 'pause' : 'play'} className="player-play-icon">
-                {isPlaying ? <IconPause /> : <IconPlay />}
-              </span>
+              {isLoading ? (
+                <Spinner size={24} />
+              ) : (
+                /* key remounts the icon on play-state change so the pop
+                    animation replays — the toggle reads as instant. */
+                <span key={isPlaying ? 'pause' : 'play'} className="player-play-icon">
+                  {isPlaying ? <IconPause /> : <IconPlay />}
+                </span>
+              )}
             </button>
             <button
               type="button"
