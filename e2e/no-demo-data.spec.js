@@ -30,6 +30,35 @@ const PAGES = [
   '/epk',
 ]
 
+// Shared hung-DB setup for the two tests below: a fresh SW-blocked page
+// whose data hosts never answer — the stalled mobile network, in
+// miniature. The service worker serves API calls from its own context,
+// where page.route cannot hang them, so it stays blocked here too.
+// `hangUpstash` also hangs the Redis cache host, so nothing at all can
+// serve the page (Home's feed is Redis-guarded; the track page has no
+// Redis path, but hanging it keeps the two tests' setup identical).
+async function withHungPage(browser, { url, hangUpstash }, run) {
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  const hung = await context.newPage()
+  await hung.route('**/rest/v1/*', () => {})
+  await hung.route('**/auth/v1/*', () => {})
+  if (hangUpstash) await hung.route('**/easy-mallard-223080.upstash.io/**', () => {})
+  try {
+    await hung.goto(url)
+    await dismissCookies(hung)
+    await run(hung)
+  } finally {
+    await context.close()
+  }
+}
+
+// Shared hung-DB settle assertions: no page may be left on skeletons
+// once it has settled, and no demo wording may appear.
+async function expectHungSettled(hung, where) {
+  await expect(hung.locator('.loading-skeleton')).toHaveCount(0)
+  await expectNoDemoWords(hung, where)
+}
+
 test('no demo/fallback wording on any main page', async ({ page }) => {
   for (const url of PAGES) {
     await page.goto(url)
@@ -107,14 +136,7 @@ test('DB unreachable shows an honest error, never the fallback track', async ({ 
 
 test('hung DB shows an error within a bounded time, never endless skeletons', async ({ browser, page }) => {
   await detectMode(page)
-  const context = await browser.newContext({ serviceWorkers: 'block' })
-  const hung = await context.newPage()
-  // Never fulfill — the stalled mobile network, in miniature.
-  await hung.route('**/rest/v1/*', () => {})
-  await hung.route('**/auth/v1/*', () => {})
-  try {
-    await hung.goto('/')
-    await dismissCookies(hung)
+  await withHungPage(browser, { url: '/', hangUpstash: false }, async (hung) => {
     // Home's feed is Redis-guarded: with Supabase hung, a WARM cache
     // still serves real tracks (by design — cached/progressive
     // content, not a bug); with a cold cache the honest error shows.
@@ -126,34 +148,19 @@ test('hung DB shows an error within a bounded time, never endless skeletons', as
         /couldn.t load the music/i.test(document.body.innerText),
       { timeout: 35000 },
     )
-    await expect(hung.locator('.loading-skeleton')).toHaveCount(0)
-    await expectNoDemoWords(hung, '/ (DB hung)')
-  } finally {
-    await context.close()
-  }
+    await expectHungSettled(hung, '/ (DB hung)')
+  })
 })
 
 test('hung DB on a track page shows an honest error, never endless skeletons', async ({ browser, page }) => {
   await detectMode(page)
-  const context = await browser.newContext({ serviceWorkers: 'block' })
-  const hung = await context.newPage()
-  // Never fulfill — Supabase AND the Redis cache host, so nothing can
-  // serve the track (fetchTrack has no Redis path at all).
-  await hung.route('**/rest/v1/*', () => {})
-  await hung.route('**/auth/v1/*', () => {})
-  await hung.route('**/easy-mallard-223080.upstash.io/**', () => {})
-  try {
-    await hung.goto('/track/vaazhvinil-orumurayenum')
-    await dismissCookies(hung)
+  await withHungPage(browser, { url: '/track/vaazhvinil-orumurayenum', hangUpstash: true }, async (hung) => {
     // 10s fetch timeout + 1 React Query retry (+~1s backoff) + 10s
     // timeout ≈ 21–24s. Before the fix this never resolved at all.
     await expect(hung.getByText(LOAD_FAILED).first()).toBeVisible({ timeout: 35000 })
     await expect(hung.getByText(TRACK_TA)).toHaveCount(0)
-    await expect(hung.locator('.loading-skeleton')).toHaveCount(0)
-    await expectNoDemoWords(hung, '/track (DB hung)')
-  } finally {
-    await context.close()
-  }
+    await expectHungSettled(hung, '/track (DB hung)')
+  })
 })
 
 test('every main page shows real content within a bounded time', async ({ page }) => {

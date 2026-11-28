@@ -46,7 +46,10 @@ test('track page renders', async ({ page }) => {
   const mode = await detectMode(page)
   test.skip(mode === 'unconfigured', 'no backend in CI — error state instead')
   await page.goto('/track/vaazhvinil-orumurayenum')
-  await expect(page.getByText(TRACK_TA).first()).toBeVisible()
+  // fetchTrack is unguarded (no Redis path) and runs several
+  // sequential REST calls — cold behind the dev egress proxy it can
+  // take well over Playwright's 5s default.
+  await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
 })
 
 test('clicking a track title opens the track page (no false not-found)', async ({ page }) => {

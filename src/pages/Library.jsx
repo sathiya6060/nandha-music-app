@@ -6,7 +6,7 @@ import { getLikedIds } from '../components/TrackRow.jsx'
 import { getPinnedTracks, unpinTrack } from '../lib/pwa.js'
 import { getHiddenIds, unhideTrack } from '../lib/hiddenTracks.js'
 import { usePlayer, isPlayable } from '../player/PlayerContext.jsx'
-import EmptyState from '../components/EmptyState.jsx'
+import PageEmptyState from '../components/PageEmptyState.jsx'
 import Icon from '../components/Icons.jsx'
 
 export const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
@@ -122,16 +122,11 @@ export default function Library() {
       )
     }
     return (
-      <div>
-        <div className="page-head">
-          <h1 className="page-head__title">{t('library.title')}</h1>
-        </div>
-        <EmptyState
-          title={t('library.empty')}
-          message={t('library.emptyHint')}
-          action={<Link className="btn btn-primary" to="/search">{t('search.browse')}</Link>}
-        />
-      </div>
+      <PageEmptyState
+        title={t('library.title')}
+        emptyTitle={t('library.empty')}
+        emptyMessage={t('library.emptyHint')}
+      />
     )
   }
 

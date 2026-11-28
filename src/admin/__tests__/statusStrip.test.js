@@ -109,40 +109,42 @@ describe('StatusStrip (no demo data flash)', () => {
     mockCatalog.reset()
   })
 
-  it('never shows demo/fallback wording while the catalog has not settled', async () => {
+  // Renders the strip — optionally after settling the source first —
+  // and asserts it shows `present` and never any fallback wording or
+  // the `absent` keys. The three settled-state tests below share this
+  // shape; only the source, the shown key and the hidden keys differ.
+  async function expectStripLabel({ source = null, present, absent = [] }) {
+    if (source) mockCatalog.set(source)
     const { container, cleanup } = await renderStrip()
     try {
-      expect(container.innerHTML).toContain('admin.statusDataLoading')
+      expect(container.innerHTML).toContain(present)
       expect(container.innerHTML).not.toContain('admin.statusDataFallback')
       expect(container.innerHTML).not.toContain('Fallback demo data')
       expect(container.innerHTML).not.toContain('Demo data')
+      for (const key of absent) expect(container.innerHTML).not.toContain(key)
     } finally {
       await cleanup()
     }
+  }
+
+  it('never shows demo/fallback wording while the catalog has not settled', async () => {
+    await expectStripLabel({ present: 'admin.statusDataLoading' })
   })
 
   it('shows "Supabase connected" once the source settles to supabase', async () => {
-    mockCatalog.set('supabase')
-    const { container, cleanup } = await renderStrip()
-    try {
-      expect(container.innerHTML).toContain('admin.statusDataLive')
-      expect(container.innerHTML).not.toContain('admin.statusDataFallback')
-      expect(container.innerHTML).not.toContain('admin.statusDataLoading')
-    } finally {
-      await cleanup()
-    }
+    await expectStripLabel({
+      source: 'supabase',
+      present: 'admin.statusDataLive',
+      absent: ['admin.statusDataLoading'],
+    })
   })
 
   it('shows the honest error label once the source settles to error', async () => {
-    mockCatalog.set('error')
-    const { container, cleanup } = await renderStrip()
-    try {
-      expect(container.innerHTML).toContain('admin.statusDataError')
-      expect(container.innerHTML).not.toContain('admin.statusDataFallback')
-      expect(container.innerHTML).not.toContain('admin.statusDataLoading')
-    } finally {
-      await cleanup()
-    }
+    await expectStripLabel({
+      source: 'error',
+      present: 'admin.statusDataError',
+      absent: ['admin.statusDataLoading'],
+    })
   })
 
   it('flips from "Checking…" to "Supabase connected" the moment the source settles after mount', async () => {

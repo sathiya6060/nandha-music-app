@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { getLikedIds } from '../components/TrackRow.jsx'
 import { pruneLikedIds } from '../lib/userLibrary.js'
 import TrackRow from '../components/TrackRow.jsx'
-import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
+import { Skeleton } from '../components/EmptyState.jsx'
+import PageEmptyState from '../components/PageEmptyState.jsx'
 import { usePlayer } from '../player/PlayerContext.jsx'
 
 /**
@@ -86,16 +86,11 @@ export default function Liked() {
 
   if (likedTracks.length === 0) {
     return (
-      <div>
-        <div className="page-head">
-          <h1 className="page-head__title">{t('liked.title')}</h1>
-        </div>
-        <EmptyState
-          title={t('liked.empty')}
-          message={t('liked.emptyHint')}
-          action={<Link className="btn btn-primary" to="/search">{t('search.browse')}</Link>}
-        />
-      </div>
+      <PageEmptyState
+        title={t('liked.title')}
+        emptyTitle={t('liked.empty')}
+        emptyMessage={t('liked.emptyHint')}
+      />
     )
   }
 
