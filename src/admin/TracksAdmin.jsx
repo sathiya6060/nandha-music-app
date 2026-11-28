@@ -4,7 +4,6 @@
 // shared useAdminList hook + AdminList components.
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { tracks as catalogTracks, albums as catalogAlbums } from '../data/catalog.js'
 import { useTracks, useAlbums } from '../lib/supabaseCatalog.js'
 import {
   supabaseWritesEnabled,
@@ -88,12 +87,12 @@ export default function TracksAdmin() {
   const statusLabel = (s) => t(STATUS_LABEL_KEYS[normalizeStatus(s)] || 'admin.statusDraft')
   const genreLabel = (g) => (GENRE_LABEL_KEYS[g] ? t(GENRE_LABEL_KEYS[g]) : g || '—')
 
-  // Supabase read layer (B1, all statuses for admin); static catalog +
-  // local overrides are the fallback.
+  // Supabase read layer (B1, all statuses for admin); local overrides
+  // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const { data: sbAlbums, isLoading: albumsLoading, refetch: refetchAlbums } = useAlbums()
-  const adminTracks = useMemo(() => getMergedTracks(sbTracks || catalogTracks), [version, sbTracks])
-  const albumOptions = sbAlbums || catalogAlbums
+  const adminTracks = useMemo(() => getMergedTracks(sbTracks ?? []), [version, sbTracks])
+  const albumOptions = sbAlbums ?? []
   // Page-specific filters (search/sort/page/selection live in the hook).
   const preFiltered = useMemo(
     () =>
@@ -146,7 +145,7 @@ export default function TracksAdmin() {
       // M33: keep going through failures and report per-track — the
       // old loop broke on the first failure, leaving earlier tracks
       // published with only a count reported. H1: tracks are saved
-      // by slug as well as by dbId (fallback-served tracks have no
+      // by slug as well as by dbId (local-override tracks have no
       // dbId but do have a DB row), so nothing is silently skipped.
       let done = 0
       const failed = []

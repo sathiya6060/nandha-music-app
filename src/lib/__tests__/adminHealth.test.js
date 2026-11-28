@@ -14,15 +14,19 @@ describe('getHealthSnapshot', () => {
     })
   })
 
-  it('reports fallback data source with the fallback label key', () => {
-    const snap = getHealthSnapshot({ catalogSource: 'fallback', roleWarning: false, storage: 'ok' })
-    expect(snap.dataSource).toEqual({ status: 'fallback', labelKey: 'admin.statusDataFallback' })
+  it('reports an error data source with the error label key', () => {
+    const snap = getHealthSnapshot({ catalogSource: 'error', roleWarning: false, storage: 'ok' })
+    expect(snap.dataSource).toEqual({ status: 'error', labelKey: 'admin.statusDataError' })
   })
 
-  it('treats any non-supabase catalog source as fallback', () => {
-    expect(getHealthSnapshot({ catalogSource: undefined }).dataSource.status).toBe('fallback')
-    expect(getHealthSnapshot({}).dataSource.status).toBe('fallback')
-    expect(getHealthSnapshot({ catalogSource: 'whatever' }).dataSource.status).toBe('fallback')
+  it('reports a loading data source while the source is still unknown', () => {
+    expect(getHealthSnapshot({ catalogSource: 'unknown' }).dataSource).toEqual({
+      status: 'loading',
+      labelKey: 'admin.statusDataLoading',
+    })
+    expect(getHealthSnapshot({ catalogSource: undefined }).dataSource.status).toBe('loading')
+    expect(getHealthSnapshot({}).dataSource.status).toBe('loading')
+    expect(getHealthSnapshot({ catalogSource: 'whatever' }).dataSource.status).toBe('loading')
   })
 
   it('reports a missing role when the role warning is set', () => {

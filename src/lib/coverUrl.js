@@ -2,7 +2,7 @@
 //
 // S9 generated an 800px WebP for the seeded cover
 // (/assets/vaazhvinil-cover-800.webp, ~119 KB vs the 1.5 MB 3000px JPG)
-// but only the static fallback used it: the Supabase path passed the
+// but only the old local catalog used it: the Supabase path passed the
 // stored cover_url straight through, so every card and the player
 // downloaded the full 3000px file.
 //

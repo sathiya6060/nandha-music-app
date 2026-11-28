@@ -1,23 +1,27 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { tracks as fallbackTracks } from '../data/catalog.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { getLikedIds } from '../components/TrackRow.jsx'
 import { pruneLikedIds } from '../lib/userLibrary.js'
 import TrackRow from '../components/TrackRow.jsx'
-import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
+import { Skeleton } from '../components/EmptyState.jsx'
+import PageEmptyState from '../components/PageEmptyState.jsx'
 import { usePlayer } from '../player/PlayerContext.jsx'
 
 /**
  * Route '/liked' — tracks in the localStorage liked set ('nandha-liked').
  */
+
+// Stable empty list: `sbTracks ?? []` mints a fresh array every
+// render, which re-runs the effect below and trips exhaustive-deps.
+const EMPTY_LIST = []
+
 export default function Liked() {
   const { t, tp } = useI18n()
   const player = usePlayer()
-  // Supabase read layer (B1); static catalog is the fallback.
-  const { data: sbTracks, isLoading } = useTracks()
-  const allTracks = sbTracks || fallbackTracks
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
+  const { data: sbTracks, isLoading, isError, refetch } = useTracks()
+  const allTracks = sbTracks ?? EMPTY_LIST
   const [likedTracks, setLikedTracks] = useState(() => {
     const ids = getLikedIds()
     return allTracks.filter((tr) => ids.has(tr.id))
@@ -29,10 +33,12 @@ export default function Liked() {
       setLikedTracks(allTracks.filter((tr) => ids.has(tr.id)))
     }
     // #8/H11: prune liked ids with no catalog track — but ONLY once
-    // the Supabase catalog has loaded. Before that, a Supabase-only
-    // liked id looks orphan against the 1-track fallback and would be
-    // deleted on a direct load (the direct-load vs in-app mismatch).
-    if (sbTracks) pruneLikedIds(allTracks.map((tr) => tr.id))
+    // the Supabase catalog has loaded successfully. Before that, a
+    // Supabase-only liked id looks orphan against the empty list
+    // and would be deleted on a direct load (the direct-load vs
+    // in-app mismatch). Never prune when the catalog read failed —
+    // the likes are still there, the DB just did not answer.
+    if (sbTracks && !isError) pruneLikedIds(allTracks.map((tr) => tr.id))
     sync()
     window.addEventListener('nandha-liked-changed', sync)
     window.addEventListener('storage', sync)
@@ -40,7 +46,7 @@ export default function Liked() {
       window.removeEventListener('nandha-liked-changed', sync)
       window.removeEventListener('storage', sync)
     }
-  }, [allTracks, sbTracks])
+  }, [allTracks, sbTracks, isError])
 
   function playAll() {
     if (likedTracks.length > 0) player?.play?.(likedTracks[0], likedTracks)
@@ -62,18 +68,29 @@ export default function Liked() {
     )
   }
 
-  if (likedTracks.length === 0) {
+  if (isError && likedTracks.length === 0) {
     return (
       <div>
         <div className="page-head">
           <h1 className="page-head__title">{t('liked.title')}</h1>
         </div>
-        <EmptyState
-          title={t('liked.empty')}
-          message={t('liked.emptyHint')}
-          action={<Link className="btn btn-primary" to="/search">{t('search.browse')}</Link>}
-        />
+        <div className="error-state" role="alert">
+          {t('common.loadFailed')}{' '}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => refetch()}>
+            {t('common.retry')}
+          </button>
+        </div>
       </div>
+    )
+  }
+
+  if (likedTracks.length === 0) {
+    return (
+      <PageEmptyState
+        title={t('liked.title')}
+        emptyTitle={t('liked.empty')}
+        emptyMessage={t('liked.emptyHint')}
+      />
     )
   }
 

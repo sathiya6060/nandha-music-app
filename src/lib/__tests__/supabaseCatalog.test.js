@@ -2,7 +2,7 @@
 // the original for OG, and reads the 002 columns instead of hardcoded
 // hook values.
 import { describe, it, expect } from 'vitest'
-import { mapTrack, slugify, findByIdOrSlug, getCatalogSource, setCatalogSource, onCatalogSourceChange } from '../supabaseCatalog.js'
+import { mapTrack, slugify, findByIdOrSlug, getCatalogSource, setCatalogSource, onCatalogSourceChange, isCatalogSourceSettled } from '../supabaseCatalog.js'
 
 const baseRow = {
   id: '33333333-4444-5555-6666-777777777777',
@@ -107,11 +107,16 @@ describe('slugify / findByIdOrSlug', () => {
 })
 
 // Admin redesign — shell: onCatalogSourceChange drives the env chip
-// ("Checking…" until the first fetch settles, then Live / Demo data).
+// ("Checking…" until the first fetch settles, then Live / Offline).
 // NOTE: these tests share the module-level settled flag and must run
 // in file order — the first test asserts the pre-settle behaviour
 // before any test in this block settles the source.
 describe('onCatalogSourceChange', () => {
+  it('boots unknown and unsettled — never "fallback"', () => {
+    expect(getCatalogSource()).toBe('unknown')
+    expect(isCatalogSourceSettled()).toBe(false)
+  })
+
   it('does not call the listener immediately before any fetch settles', () => {
     const seen = []
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
@@ -119,12 +124,13 @@ describe('onCatalogSourceChange', () => {
     unsubscribe()
   })
 
-  it('notifies on the first settle, even when the value stays fallback', () => {
+  it('notifies on the first settle, and coerces an invalid value to unknown', () => {
     const seen = []
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
     setCatalogSource('fallback')
-    expect(seen).toEqual(['fallback'])
-    expect(getCatalogSource()).toBe('fallback')
+    expect(seen).toEqual(['unknown'])
+    expect(getCatalogSource()).toBe('unknown')
+    expect(isCatalogSourceSettled()).toBe(true)
     unsubscribe()
   })
 
@@ -132,12 +138,12 @@ describe('onCatalogSourceChange', () => {
     const seen = []
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
     // Already settled, so subscribing calls back immediately.
-    expect(seen).toEqual(['fallback'])
+    expect(seen).toEqual(['unknown'])
     setCatalogSource('supabase')
     setCatalogSource('supabase')
-    setCatalogSource('fallback')
-    setCatalogSource('fallback')
-    expect(seen).toEqual(['fallback', 'supabase', 'fallback'])
+    setCatalogSource('error')
+    setCatalogSource('error')
+    expect(seen).toEqual(['unknown', 'supabase', 'error'])
     unsubscribe()
   })
 
@@ -147,23 +153,23 @@ describe('onCatalogSourceChange', () => {
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
     expect(seen).toEqual(['supabase'])
     unsubscribe()
-    setCatalogSource('fallback')
+    setCatalogSource('error')
   })
 
   it('stops notifying after unsubscribe', () => {
     const seen = []
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
-    expect(seen).toEqual(['fallback'])
+    expect(seen).toEqual(['error'])
     unsubscribe()
     setCatalogSource('supabase')
-    expect(seen).toEqual(['fallback'])
-    setCatalogSource('fallback')
+    expect(seen).toEqual(['error'])
+    setCatalogSource('error')
   })
 
-  it('keeps getCatalogSource in sync and coerces unknown values to fallback', () => {
+  it('keeps getCatalogSource in sync and coerces unknown values to unknown', () => {
     setCatalogSource('supabase')
     expect(getCatalogSource()).toBe('supabase')
     setCatalogSource('whatever')
-    expect(getCatalogSource()).toBe('fallback')
+    expect(getCatalogSource()).toBe('unknown')
   })
 })

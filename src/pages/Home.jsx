@@ -276,7 +276,9 @@ export default function Home() {
 
   // Home feed through the Supabase catalog read layer (B1), with the
   // Redis guard (high priority) on the tracks query: memory ->
-  // localStorage -> Redis -> Supabase -> static catalog fallback.
+  // localStorage -> Redis -> Supabase. No static fallback (28 Nov
+  // 2026): while the DB answers, the list is empty and the skeleton
+  // shows; when the DB fails, the error state shows.
   // Search is deliberately NOT wired through Redis — unique queries
   // would burn the budget.
   const tracksQuery = useTracks({ publishedOnly: true, guardKey: 'home' })

@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase.js'
 import { getAdminRoleWarning, onAdminRoleWarning } from '../../lib/supabaseAdmin.js'
-import { getCatalogSource } from '../../lib/supabaseCatalog.js'
+import { getCatalogSource, isCatalogSourceSettled, onCatalogSourceChange } from '../../lib/supabaseCatalog.js'
 import { useAuth } from '../../lib/auth.jsx'
 import { useI18n } from '../../lib/i18n.js'
 import { getHealthSnapshot, checkStorageHealth } from '../lib/adminHealth.js'
@@ -19,13 +19,24 @@ export default function StatusStrip() {
   const { t } = useI18n()
   const { user } = useAuth()
   const [roleWarning, setRoleWarning] = useState(() => getAdminRoleWarning())
-  const [catalogSource, setCatalogSource] = useState(() => getCatalogSource())
+  // 28 Nov 2026: the data source starts 'unknown' (no fetch settled
+  // yet), NOT 'fallback' — the old boot value is what made the strip
+  // flash "Fallback demo data" on every cold load until the storage
+  // probe settled. While unknown the strip shows a neutral
+  // "Checking…" instead. The strip subscribes to the source so it
+  // flips the moment the first fetch settles, instead of waiting
+  // for the storage probe.
+  const [catalogSource, setCatalogSource] = useState(() =>
+    isCatalogSourceSettled() ? getCatalogSource() : 'unknown',
+  )
   const [storage, setStorage] = useState('unknown')
   const [fixOpen, setFixOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef(null)
 
   useEffect(() => onAdminRoleWarning(setRoleWarning), [])
+
+  useEffect(() => onCatalogSourceChange(setCatalogSource), [])
 
   // One storage probe on mount; the catalog source is re-read when
   // the probe settles (the page's queries have usually settled by
@@ -55,7 +66,7 @@ export default function StatusStrip() {
 
   const snapshot = getHealthSnapshot({ catalogSource, roleWarning, storage })
   const isBad =
-    snapshot.dataSource.status === 'fallback' ||
+    snapshot.dataSource.status === 'error' ||
     snapshot.role.status === 'missing' ||
     snapshot.storage.status === 'fail'
 

@@ -13,7 +13,7 @@
 // hardcoded in AdminLayout (another agent's file) with no shared
 // read path, so there is nothing for a settings field to read or write.
 import { useMemo, useState } from 'react'
-import { tracks as catalogTracks, REAL_TRACK_ID } from '../data/catalog.js'
+import { REAL_TRACK_ID } from '../data/catalog.js'
 import { useTracks, getSongOfTheDayFrom } from '../lib/supabaseCatalog.js'
 import {
   getMergedTracks,
@@ -58,12 +58,13 @@ export default function SiteSettings() {
   const { user, isAdmin } = useAuth()
   const { t, lang } = useI18n()
   const showToast = useToast()
-  // Supabase read layer (B1, all statuses for admin); static catalog +
-  // local overrides are the fallback. Site settings themselves stay
-  // localStorage-backed (no DB table for them in this phase).
+  // Supabase read layer (B1, all statuses for admin); local overrides
+  // merge over the DB list — no static fallback (28 Nov 2026). Site
+  // settings themselves stay localStorage-backed (no DB table for
+  // them in this phase).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const adminTracks = useMemo(
-    () => getMergedTracks(sbTracks || catalogTracks).filter((tr) => tr.status !== 'deleted'),
+    () => getMergedTracks(sbTracks ?? []).filter((tr) => tr.status !== 'deleted'),
     [sbTracks],
   )
   const [form, setForm] = useState(() => loadSiteSettings())

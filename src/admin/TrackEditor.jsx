@@ -16,7 +16,6 @@
 // shows a Retry button.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { tracks, albums as fallbackAlbums, artists as fallbackArtists, getTrack } from '../data/catalog.js'
 import { useTrack, useAlbums, useArtists } from '../lib/supabaseCatalog.js'
 import { resolvePlayableUrl } from '../lib/signedAudio.js'
 import {
@@ -129,20 +128,23 @@ export default function TrackEditor() {
   const showToast = useToast()
   const isNew = !id || id === 'new'
 
-  // Supabase read layer (B1) first; static catalog + local overrides
-  // are the fallback while it loads / when Supabase is unreachable.
+  // Supabase read layer (B1) first — no static fallback (28 Nov 2026):
+  // the form stays EMPTY_FORM until the DB row arrives (see the init
+  // effect below), and the dropdowns are empty lists until then.
   const { data: sbTrack, isLoading: trackLoading, refetch: refetchTrack } = useTrack(isNew ? null : id)
   const { data: sbAlbums, isLoading: albumsLoading, refetch: refetchAlbums } = useAlbums()
   const { data: sbArtists, isLoading: artistsLoading, refetch: refetchArtists } = useArtists()
-  const albums = sbAlbums || fallbackAlbums
-  const artists = sbArtists || fallbackArtists
+  const albums = sbAlbums ?? []
+  const artists = sbArtists ?? []
 
   const localExisting = useMemo(() => {
     if (isNew) return null
     try {
-      return getTrack(id) || getMergedTracks(tracks).find((tr) => tr.id === id) || null
+      // Local admin overrides only (a track created/edited locally
+      // that has not synced yet) — never the static catalog.
+      return getMergedTracks([]).find((tr) => tr.id === id) || null
     } catch {
-      return getMergedTracks(tracks).find((tr) => tr.id === id) || null
+      return null
     }
   }, [id, isNew])
   const existing = sbTrack ?? localExisting
@@ -170,14 +172,14 @@ export default function TrackEditor() {
   const [peaks, setPeaks] = useState(null)
   const [hookPlaying, setHookPlaying] = useState(false)
   // Only initialise the form once per track id — the Supabase row
-  // arriving after the static fallback must not wipe typed input.
+  // arriving after a local-override init must not wipe typed input.
   // initializedRef records WHICH source the form came from: a
-  // fallback init is upgraded to the DB row when it arrives, but
-  // only while the user has not typed yet (form still pristine).
-  // Initialising from the fallback's placeholder lines used to
-  // leave the editor showing 4 stale lines instead of the DB's 40
-  // Tamil lines — and a save then wrote the stale English lines as
-  // a real lyrics row (28 Nov 2026).
+  // local-override init is upgraded to the DB row when it arrives,
+  // but only while the user has not typed yet (form still pristine).
+  // Initialising from stale placeholder lines used to leave the
+  // editor showing 4 stale lines instead of the DB's 40 Tamil
+  // lines — and a save then wrote the stale English lines as a
+  // real lyrics row (28 Nov 2026).
   const initializedRef = useRef(null) // { id, fromDb } | null
   const initialFormRef = useRef(EMPTY_FORM)
   const audioFileRef = useRef(null)
@@ -257,19 +259,19 @@ export default function TrackEditor() {
 
   useEffect(() => {
     if (!existing) return
-    // While the DB row is still loading, do NOT initialise from the
-    // static fallback — the DB row arrives a moment later, and its
-    // lyrics are the source of truth. Initialising from the fallback
+    // While the DB row is still loading, do NOT initialise from a
+    // local override — the DB row arrives a moment later, and its
+    // lyrics are the source of truth. Initialising from stale lines
     // first is what left the editor showing 4 stale lines instead
     // of the DB's 40 (28 Nov 2026).
     if (trackLoading) return
     const fromDb = existing === sbTrack
     const prev = initializedRef.current
     if (prev && prev.id === existing.id) {
-      // Already initialised for this id. Upgrade a fallback init to
-      // the DB row only while the user has not typed yet (form still
-      // equals the values we initialised from) — typed input is
-      // never wiped.
+      // Already initialised for this id. Upgrade a local-override
+      // init to the DB row only while the user has not typed yet
+      // (form still equals the values we initialised from) — typed
+      // input is never wiped.
       if (prev.fromDb || !fromDb) return
       if (JSON.stringify(formRefLatest.current) !== JSON.stringify(initialFormRef.current)) return
     }

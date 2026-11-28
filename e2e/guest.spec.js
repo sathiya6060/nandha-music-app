@@ -1,47 +1,67 @@
 // E2E — guest flows (no sign-in). Nandha Music, 28 Nov 2026.
-// These tests must pass in two environments:
+// These tests must pass in two environments (see e2e/mode.js):
 //  - local: real Supabase backend (.env present), 3 live tracks.
-//  - CI: no env vars, local-catalog fallback (1 track), no audio file.
-// So they assert UI/navigation only — never audio playback, never a
-// track count, never a backend value.
+//  - CI: no env vars — the Supabase client is null, fetchers throw,
+//    and pages show their honest error state, never demo data
+//    (PR #18 removed the local-catalog fallback entirely).
+// So backend-only tests skip in CI; UI/navigation tests run in both.
 import { test, expect } from '@playwright/test'
-
-const TRACK_TA = 'வாழ்வினில் ஒருமுறையேனும்'
+import { TRACK_TA, LOAD_ERROR, detectMode, dismissCookies } from './mode.js'
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
-  // Dismiss the cookie banner so it never covers the mini player.
-  const accept = page.getByRole('button', { name: 'Accept' })
-  if (await accept.isVisible()) await accept.click()
+  await detectMode(page)
+  await dismissCookies(page)
 })
 
 test('home loads with the real track', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'unconfigured', 'no backend in CI — error state instead of tracks')
   // Track cards show the Tamil title; the English title is only on the
   // Song-of-the-Day card, whose pick changes daily — do not assert it.
-  // Long timeout: the Home feed fetches the backend first and falls back
-  // to the local catalog, which is slow behind the dev egress proxy.
+  // Long timeout: the Home feed fetches the backend first, which is
+  // slow behind the dev egress proxy.
   await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
 })
 
+test('home shows an honest error state when no backend is configured', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'backend', 'backend present — tracks load instead')
+  await expect(page.getByText(LOAD_ERROR).first()).toBeVisible({ timeout: 30000 })
+  await expect(page.getByText(TRACK_TA)).toHaveCount(0)
+})
+
 test('search finds the track', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'unconfigured', 'no backend in CI — nothing to search')
   await page.goto('/search')
   // Two search inputs exist (header + main) — use the main one.
   await page.locator('#main input[type="search"]').fill('Vaazhvinil')
-  await expect(page.getByText(TRACK_TA).first()).toBeVisible()
+  // /search runs its own UNGUARDED tracks query (different React Query
+  // key from Home's Redis-guarded one), so it fetches cold and needs
+  // the long timeout behind the dev egress proxy.
+  await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
 })
 
 test('track page renders', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'unconfigured', 'no backend in CI — error state instead')
   await page.goto('/track/vaazhvinil-orumurayenum')
-  await expect(page.getByText(TRACK_TA).first()).toBeVisible()
+  // fetchTrack is unguarded (no Redis path) and runs several
+  // sequential REST calls — cold behind the dev egress proxy it can
+  // take well over Playwright's 5s default.
+  await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
 })
 
 test('clicking a track title opens the track page (no false not-found)', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'unconfigured', 'no backend in CI — no track link to click')
   // M17 regression: the Track page used to render "No results found"
   // while its fetch was still in flight on client-side nav (live
   // repro 28 Nov 2026: the dead end persisted in the cloud browser).
   // The title link exists once the home feed loads; the click
-  // auto-waits for it. Vaazhvinil is the one track in the CI fallback
-  // catalog, so this runs in both environments.
+  // auto-waits for it — but the feed itself can take ~30s behind the
+  // dev egress proxy, so wait for the link explicitly first.
+  await expect(page.locator('a[href="/track/vaazhvinil-orumurayenum"]').first()).toBeVisible({ timeout: 30000 })
   await page.locator('a[href="/track/vaazhvinil-orumurayenum"]').first().click()
   await expect(page).toHaveURL(/\/track\/vaazhvinil-orumurayenum$/)
   await expect(page.getByText(TRACK_TA).first()).toBeVisible()
@@ -65,7 +85,11 @@ test('admin redirects to login when signed out', async ({ page }) => {
 })
 
 test('clicking a track opens the mini player', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'unconfigured', 'no backend in CI — no track to play')
   // The track card play button carries the Tamil title in its label.
+  // The feed can take ~30s behind the dev egress proxy — wait for it.
+  await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })
   await page.getByRole('button', { name: TRACK_TA }).first().click()
   const bar = page.locator('.player-bar')
   await expect(bar).toBeVisible()

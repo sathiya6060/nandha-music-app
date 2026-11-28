@@ -741,9 +741,10 @@ export async function saveAlbumToSupabase(uiAlbum, { coverFile = null, trackIds 
   const title = (uiAlbum.titleEn || '').trim() || (uiAlbum.titleTa || '').trim()
   if (!title) throw new Error('An album title is required.')
   // C5: never save membership from a list that is not loaded yet —
-  // the editor's 1-track fallback snapshot would null every real
-  // member. Callers pass trackIdsLoaded=false while useTracks is
-  // still loading; the save is refused instead of wiping membership.
+  // an empty snapshot while the list is still loading would null
+  // every real member. Callers pass trackIdsLoaded=false while
+  // useTracks is still loading; the save is refused instead of
+  // wiping membership.
   if (!trackIdsLoaded) {
     throw new Error('Track list is not loaded yet — wait for it to load, then save again.')
   }

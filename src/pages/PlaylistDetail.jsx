@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useI18n, localizedTitle, localizedDescription } from '../lib/i18n.js'
 import { moveItemInList } from '../lib/playlistOrder.js'
-import { playlists as fallbackPlaylists, tracks as fallbackTracks } from '../data/catalog.js'
 import { usePlaylists, useTracks } from '../lib/supabaseCatalog.js'
 import { getUserPlaylists, USER_PLAYLISTS_KEY } from './Library.jsx'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
 import Icon from '../components/Icons.jsx'
 import { usePlayer } from '../player/PlayerContext.jsx'
 import { syncPlaylists } from '../lib/userLibrary.js'
@@ -36,15 +36,23 @@ function tracksInOrder(orderedIds, orderOverride, allTracks) {
  * with up/down reorder buttons (persisted for user playlists), play-all,
  * share button (copies the page URL).
  */
+
+// Stable empty list: `sbX ?? []` mints a fresh array every render,
+// which re-runs the effect below and trips exhaustive-deps.
+const EMPTY_LIST = []
+
 export default function PlaylistDetail() {
   const { t, tp, lang } = useI18n()
   const { id } = useParams()
   const player = usePlayer()
-  // Supabase read layer (B1); static catalog is the fallback.
-  const { data: sbPlaylists } = usePlaylists()
-  const { data: sbTracks } = useTracks()
-  const curatedPlaylists = sbPlaylists || fallbackPlaylists
-  const allTracks = sbTracks || fallbackTracks
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026):
+  // while the DB answers, the playlist has not resolved yet and the
+  // loading state below shows; when the DB fails, the error state
+  // shows. (User playlists resolve from localStorage at once.)
+  const { data: sbPlaylists, isLoading: playlistsLoading, isError: playlistsError, refetch: refetchPlaylists } = usePlaylists()
+  const { data: sbTracks, isLoading: tracksLoading, isError: tracksError, refetch: refetchTracks } = useTracks()
+  const curatedPlaylists = sbPlaylists ?? EMPTY_LIST
+  const allTracks = sbTracks ?? EMPTY_LIST
   const [playlist, setPlaylist] = useState(() => findPlaylist(id, curatedPlaylists))
   const [order, setOrder] = useState(null) // user reordering (array of ids)
   const [shareMsg, setShareMsg] = useState('')
@@ -82,6 +90,16 @@ export default function PlaylistDetail() {
     return resetPageMeta
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playlist, lang])
+
+  // M17: while the lists are still loading and the playlist has not
+  // resolved yet, show a loading state — never "No results found".
+  if ((playlistsLoading || tracksLoading) && !playlist) {
+    return <DetailLoading />
+  }
+
+  if ((playlistsError || tracksError) && !playlist) {
+    return <DetailLoadError onRetry={() => { void refetchPlaylists(); void refetchTracks() }} />
+  }
 
   if (!playlist) {
     return (

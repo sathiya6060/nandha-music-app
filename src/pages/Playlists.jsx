@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n, localizedTitle } from '../lib/i18n.js'
-import { playlists as fallbackPlaylists } from '../data/catalog.js'
 import { usePlaylists } from '../lib/supabaseCatalog.js'
 import { getUserPlaylists, USER_PLAYLISTS_KEY } from './Library.jsx'
 import { useToast } from '../lib/toast.jsx'
@@ -25,9 +24,9 @@ function saveUserPlaylists(list) {
 export default function Playlists() {
   const { t, tp, lang } = useI18n()
   const showToast = useToast()
-  // Supabase read layer (B1); static catalog is the fallback.
-  const { data: sbPlaylists } = usePlaylists()
-  const playlists = sbPlaylists || fallbackPlaylists
+  // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
+  const { data: sbPlaylists, isError: playlistsError, refetch: refetchPlaylists } = usePlaylists()
+  const playlists = sbPlaylists ?? []
   const [userPlaylists, setUserPlaylists] = useState(() => getUserPlaylists())
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -127,6 +126,15 @@ export default function Playlists() {
           <div className="grid-cards">{userPlaylists.map(playlistCard)}</div>
         )}
       </section>
+
+      {playlistsError && (
+        <div className="error-state" role="alert" style={{ marginBottom: 16 }}>
+          {t('common.loadFailed')}{' '}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => refetchPlaylists()}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
 
       {playlists.length > 0 && (
         <section className="section" aria-label={t('playlists.curated')}>

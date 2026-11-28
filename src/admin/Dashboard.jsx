@@ -10,7 +10,6 @@
 // fail and the metrics are hidden (not shown as 0).
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { tracks, albums, artists } from '../data/catalog.js'
 import { useTracks, useAlbums, useArtists } from '../lib/supabaseCatalog.js'
 import { supabase } from '../lib/supabase.js'
 import { getMergedTracks, getActivityLog } from '../lib/adminStore.js'
@@ -77,21 +76,22 @@ function Sparkline({ buckets, label }) {
 export default function Dashboard() {
   const { user } = useAuth()
   const { t, lang } = useI18n()
-  // Supabase read layer (B1, all statuses for admin); static catalog +
-  // local overrides are the fallback.
+  // Supabase read layer (B1, all statuses for admin); local overrides
+  // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const { data: sbAlbums, isLoading: albumsLoading, refetch: refetchAlbums } = useAlbums()
   const { data: sbArtists, isLoading: artistsLoading, refetch: refetchArtists } = useArtists()
-  const albumList = sbAlbums || albums
-  const artistList = sbArtists || artists
+  const albumList = sbAlbums ?? []
+  const artistList = sbArtists ?? []
   // While the DB list is still loading, merge NOTHING — the static
   // fallback's 1 track used to paint as "Total tracks 1" and flip
   // to live data after ~5s (28 Nov 2026). Once the query settles
-  // without data (DB down), the fallback renders as before.
+  // without data (DB down), the list stays empty and the error state
+  // above shows.
   const tracksPending = tracksLoading && !sbTracks
   const mergedTracks = useMemo(
-    () => getMergedTracks(sbTracks ?? (tracksLoading ? [] : tracks)),
-    [sbTracks, tracksLoading],
+    () => getMergedTracks(sbTracks ?? []),
+    [sbTracks],
   )
   const activity = useMemo(() => getActivityLog(), [])
   // Plays 7d / Likes / Followers: null = no data (query failed or

@@ -2,7 +2,6 @@
 // List scaffolding (search/sort/page/selection/delete) lives in the
 // shared useAdminList hook + AdminList components.
 import { useMemo, useState } from 'react'
-import { tracks as catalogTracks, playlists as catalogPlaylists } from '../data/catalog.js'
 import { useTracks, usePlaylists } from '../lib/supabaseCatalog.js'
 import {
   supabaseWritesEnabled,
@@ -46,12 +45,12 @@ const EMPTY_PLAYLIST = { name: '', description: '', trackIds: [] }
 export default function PlaylistsAdmin() {
   const { user, isAdmin } = useAuth()
   const { t } = useI18n()
-  // Supabase read layer (B1, admin sees all playlists); static catalog
-  // + local overrides are the fallback.
+  // Supabase read layer (B1, admin sees all playlists); local overrides
+  // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const { data: sbPlaylists, isLoading: playlistsLoading, refetch: refetchPlaylists } = usePlaylists({ admin: true })
   const adminTracks = useMemo(
-    () => getMergedTracks(sbTracks || catalogTracks).filter((tr) => tr.status !== 'deleted'),
+    () => getMergedTracks(sbTracks ?? []).filter((tr) => tr.status !== 'deleted'),
     [sbTracks],
   )
   const [version, setVersion] = useState(0)
@@ -60,7 +59,7 @@ export default function PlaylistsAdmin() {
   const cover = useCoverFile()
   const showToast = useToast()
 
-  const mergedPlaylists = useMemo(() => getMergedPlaylists(sbPlaylists || catalogPlaylists), [version, sbPlaylists])
+  const mergedPlaylists = useMemo(() => getMergedPlaylists(sbPlaylists ?? []), [version, sbPlaylists])
   const playlistName = (pl) => pl.name || pl.titleTa || pl.titleEn || ''
   const playlistTrackCount = (pl) => (Array.isArray(pl.trackIds) ? pl.trackIds.length : 0)
   const list = useAdminList({

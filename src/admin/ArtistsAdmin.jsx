@@ -2,7 +2,6 @@
 // List scaffolding (search/sort/page/selection/delete) lives in the
 // shared useAdminList hook + AdminList components.
 import { useMemo, useState } from 'react'
-import { artists } from '../data/catalog.js'
 import { useArtists } from '../lib/supabaseCatalog.js'
 import {
   supabaseWritesEnabled,
@@ -65,10 +64,10 @@ export default function ArtistsAdmin() {
   const photo = useCoverFile()
   const showToast = useToast()
 
-  // Supabase read layer (B1); static catalog + local overrides are
-  // the fallback.
+  // Supabase read layer (B1); local overrides merge over the DB list —
+  // no static fallback (28 Nov 2026).
   const { data: sbArtists, isLoading: artistsLoading, refetch: refetchArtists } = useArtists()
-  const mergedArtists = useMemo(() => getMergedArtists(sbArtists || artists), [version, sbArtists])
+  const mergedArtists = useMemo(() => getMergedArtists(sbArtists ?? []), [version, sbArtists])
   const artistName = (a) => a.nameTa || a.name || a.nameEn || ''
   const list = useAdminList({
     t,

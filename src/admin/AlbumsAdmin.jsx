@@ -2,7 +2,6 @@
 // List scaffolding (search/sort/page/selection/delete) lives in the
 // shared useAdminList hook + AdminList components.
 import { useMemo, useState } from 'react'
-import { tracks as catalogTracks, albums as catalogAlbums } from '../data/catalog.js'
 import { useTracks, useAlbums } from '../lib/supabaseCatalog.js'
 import {
   supabaseWritesEnabled,
@@ -46,18 +45,18 @@ const EMPTY_ALBUM = { titleTa: '', titleEn: '', releaseDate: '', trackIds: [] }
 export default function AlbumsAdmin() {
   const { user, isAdmin } = useAuth()
   const { t } = useI18n()
-  // Supabase read layer (B1, all statuses for admin); static catalog +
-  // local overrides are the fallback.
+  // Supabase read layer (B1, all statuses for admin); local overrides
+  // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const { data: sbAlbums, isLoading: albumsLoading, refetch: refetchAlbums } = useAlbums()
-  const adminTracks = useMemo(() => getMergedTracks(sbTracks || catalogTracks), [sbTracks])
+  const adminTracks = useMemo(() => getMergedTracks(sbTracks ?? []), [sbTracks])
   const [version, setVersion] = useState(0)
   const [editing, setEditing] = useState(null) // album id or 'new'
   const [form, setForm] = useState(EMPTY_ALBUM)
   const cover = useCoverFile()
   const showToast = useToast()
 
-  const mergedAlbums = useMemo(() => getMergedAlbums(sbAlbums || catalogAlbums), [version, sbAlbums])
+  const mergedAlbums = useMemo(() => getMergedAlbums(sbAlbums ?? []), [version, sbAlbums])
   const albumTrackCount = (a) => (Array.isArray(a.trackIds)
     ? a.trackIds.length
     : adminTracks.filter((tr) => tr.albumId === a.id).length)
@@ -90,8 +89,8 @@ export default function AlbumsAdmin() {
   }
 
   const startEdit = (album) => {
-    // C5: never derive the edit's track list from the 1-track static
-    // fallback while the real list is still loading — wait instead.
+    // C5: never derive the edit's track list from an empty list while
+    // the real list is still loading — wait instead.
     if (tracksLoading) {
       list.setError(t('admin.tracksLoading'))
       return
