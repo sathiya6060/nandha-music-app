@@ -33,6 +33,19 @@ import { sanitizeQueue } from '../lib/validateStored.js'
 // plain static imports; recordPlay / audioUrl are called directly.
 export const PREVIEW_SECONDS = 5
 
+/**
+ * Double-tap grace (28 Nov 2026, PR #17): a second Play tap that
+ * lands within this window after a Play request is an accidental
+ * double-tap, not a deliberate Pause / restart. Live: two taps
+ * ~466 ms apart stopped the song at 0:00 — the warm signed-URL
+ * mint resolves in ~0 ms (cached URL), so PR #16's isLoading
+ * no-op, which only covers the mint window, had already cleared
+ * and the second tap toggled Pause / reloaded the track. 700 ms
+ * covers double-taps while a deliberate Pause 700 ms+ after Play
+ * still works at once.
+ */
+export const DOUBLE_TAP_GRACE_MS = 700
+
 /** Pure guest-gate predicate, exported for tests (see guestGate.test.js). */
 export function guestPreviewEnded(currentTime, isGuest) {
   return Boolean(isGuest) && currentTime >= PREVIEW_SECONDS
@@ -250,6 +263,12 @@ export function PlayerProvider({ children }) {
   // never leave a spinner behind.
   const [isLoading, setIsLoading] = useState(false)
   const isLoadingRef = useRef(false)
+  const isPlayingRef = useRef(false)
+  // 28 Nov 2026 (PR #17): ms timestamp of the last user-initiated
+  // Play request (play() or the play branch of playPause). A second
+  // tap inside DOUBLE_TAP_GRACE_MS is a double-tap, not a Pause /
+  // restart — see the guards in play() and playPause().
+  const lastPlayRequestAtRef = useRef(0)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolumeState] = useState(readVolume)
@@ -281,6 +300,9 @@ export function PlayerProvider({ children }) {
   useEffect(() => {
     isLoadingRef.current = isLoading
   }, [isLoading])
+  useEffect(() => {
+    isPlayingRef.current = isPlaying
+  }, [isPlaying])
   useEffect(() => {
     queueIndexRef.current = queueIndex
   }, [queueIndex])
@@ -767,6 +789,27 @@ export function PlayerProvider({ children }) {
   const play = useCallback(
     (trackToPlay, queueList, opts = {}) => {
       if (!trackToPlay) return
+      // 28 Nov 2026 (PR #17): a rapid double-tap on a Play button
+      // used to reload the already-playing track (new mint, src
+      // reset, the player ended stopped at 0:00). A second Play
+      // for the SAME track while it is loading, or within the grace
+      // window after the last Play request, is a duplicate tap —
+      // ignore it. A different track still switches immediately,
+      // and a later tap restarts the track as before. queueRef /
+      // queueIndexRef are updated synchronously by play() itself,
+      // so the current-track read here is fresh even for taps in
+      // the same tick (trackRef only syncs via effect).
+      const currentNow =
+        queueRef.current[queueIndexRef.current] || trackRef.current
+      if (currentNow && currentNow.id === trackToPlay.id) {
+        if (isLoadingRef.current) return
+        if (
+          isPlayingRef.current &&
+          Date.now() - lastPlayRequestAtRef.current < DOUBLE_TAP_GRACE_MS
+        )
+          return
+      }
+      lastPlayRequestAtRef.current = Date.now()
       // M4 / M23: for a guest, a hook at/past the 5s preview limit is
       // forced to 0 — otherwise the gate pauses immediately and the
       // guest hears nothing. Signed-in users keep hook playback.
@@ -823,6 +866,10 @@ export function PlayerProvider({ children }) {
         audio.currentTime = 0
         setCurrentTime(0)
       }
+      // 28 Nov 2026 (PR #17): stamp every user-initiated Play
+      // request — a second tap inside the grace window must not
+      // pause the track that just started (see the pause branch).
+      lastPlayRequestAtRef.current = Date.now()
       // (Re)attach src if it was cleared (e.g. after a skip or an
       // unplayable stop). The signed URL is minted async; attachSrc
       // starts playback itself. Show loading from this instant.
@@ -837,6 +884,15 @@ export function PlayerProvider({ children }) {
         .then(() => setIsPlaying(true))
         .catch(() => setIsPlaying(false))
     } else {
+      // 28 Nov 2026 (PR #17): a Play tap that lands just after
+      // playback started is a double-tap, not a deliberate Pause —
+      // live, the second tap stopped the song at 0:00. Ignore
+      // pause intents inside the grace window after a Play request;
+      // a deliberate Pause after the window still pauses at once,
+      // and keyboard / Media Session pause (same playPause path)
+      // work the same way.
+      if (Date.now() - lastPlayRequestAtRef.current < DOUBLE_TAP_GRACE_MS)
+        return
       audio.pause()
       setIsPlaying(false)
     }
@@ -1260,6 +1316,18 @@ export function PlayerProvider({ children }) {
     }
 
     const onEnded = () => {
+      // 28 Nov 2026 (PR #17): a guest preview ending is not a
+      // natural track end. If the 5s gate already stopped this
+      // track, 'ended' firing must STOP here — never advance to a
+      // song the user did not ask for. (Live: a guest preview end
+      // auto-advanced to Vaazhvinil once and stayed put another
+      // time — inconsistent; the consistent behaviour is stop +
+      // banner on the same track.)
+      if (guestRef.current && previewEndedRef.current) {
+        audio.pause()
+        setIsPlaying(false)
+        return
+      }
       const current = trackRef.current
       if (current && playCountedRef.current !== current.id) {
         playCountedRef.current = current.id
