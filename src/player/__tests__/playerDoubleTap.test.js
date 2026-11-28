@@ -20,131 +20,58 @@
 // the grace window) instead of mocked clocks.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
-  installDom,
   mockVaazhvinil,
   mockMalaiyoram,
+  playerMockState,
+  resetPlayerMockState,
+  renderPlayerProvider,
 } from '../../lib/__tests__/testHelpers.js'
 
-vi.mock('../../lib/auth.jsx', () => ({
-  useAuth: () => ({ user: null, isAdmin: false, loading: false }),
-}))
-
-vi.mock('../../lib/cache.js', () => ({
-  recordPlay: () => {},
-  flushPlays: async () => {},
-}))
-
-// Mutable so the preview-end test can offer a catalog for the
-// radio advance to pick from (with an empty catalog the old code
-// also stops, and the test would not discriminate).
-const mockCatalog = vi.hoisted(() => ({ data: [] }))
-
-vi.mock('../../lib/supabaseCatalog.js', () => ({
-  useTracks: () => ({ data: mockCatalog.data, isLoading: false }),
-}))
-
-// Mutable so the preview-end test can offer a radio candidate.
-const mockMixes = vi.hoisted(() => ({ candidates: [] }))
-
-vi.mock('../../lib/mixes.js', () => ({
-  getRadioCandidates: () => mockMixes.candidates,
-}))
-
-vi.mock('../../lib/pwa.js', () => ({
-  getPinnedAudioBlobUrl: async () => null,
-}))
-
-vi.mock('../../lib/i18n.js', () => ({
-  useI18n: () => ({ lang: 'en', setLang: () => {}, t: (k) => k, tp: (k) => k, locales: ['en'] }),
-}))
-
-vi.mock('../../lib/toast.jsx', () => ({
-  useToast: () => null,
-}))
-
-vi.mock('../../lib/userLibrary.js', () => ({
-  syncLike: async () => ({ ok: false }),
-}))
-
-// The signed-audio mock counts mints — the double-tap tests assert a
-// second tap does NOT mint again.
-const mockSignedAudio = vi.hoisted(() => ({
-  isSigned: false,
-  mintCalls: 0,
-  resolveImpl: async () => 'https://example.test/audio.mp3',
-}))
-
-vi.mock('../../lib/signedAudio.js', () => ({
-  resolvePlayableUrl: (...args) => {
-    mockSignedAudio.mintCalls += 1
-    return mockSignedAudio.resolveImpl(...args)
-  },
-  isSignedTrack: () => mockSignedAudio.isSigned,
-  dropSignedAudioUrl: () => {},
-  dropAllSignedAudioUrls: () => {},
-  fileNameOf: (t) => t?.id || '',
-}))
+// Shared PlayerProvider mocks (28 Nov 2026, PR #17) — the nine
+// vi.mock blocks used to be copied into every player render test;
+// they live in testHelpers.js now (see playerMockModules there).
+// One-line async factories: mock factories are hoisted and cannot
+// reference top-level imports, so the helper is imported inside
+// each factory.
+vi.mock('../../lib/auth.jsx', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.auth)
+vi.mock('../../lib/cache.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.cache)
+vi.mock('../../lib/supabaseCatalog.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.supabaseCatalog)
+vi.mock('../../lib/mixes.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.mixes)
+vi.mock('../../lib/pwa.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.pwa)
+vi.mock('../../lib/i18n.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.i18n)
+vi.mock('../../lib/toast.jsx', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.toast)
+vi.mock('../../lib/userLibrary.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.userLibrary)
+vi.mock('../../lib/signedAudio.js', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.signedAudio)
 
 const malaiyoram = mockMalaiyoram()
 const vaazhvinil = mockVaazhvinil()
 
 async function renderPlayer() {
-  installDom('https://nandhamusic.pages.dev/', { media: true })
-  const { createElement: h, act } = await import('react')
-  const { createRoot } = await import('react-dom/client')
-  const { PlayerProvider, usePlayer } = await import('../PlayerContext.jsx')
-
-  let latestPlayer = null
-  function Probe() {
-    latestPlayer = usePlayer()
-    return null
-  }
-
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  await act(async () => {
-    root.render(h(PlayerProvider, null, h(Probe)))
-  })
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 50))
-  })
+  const rendered = await renderPlayerProvider()
   // Count audio.load() calls: a duplicate Play reloads the element
   // (src reset + load), which is what stops the song in a real
   // browser. The mock's load is a no-op, so wrap it to count.
-  const audioEl = container.querySelector('audio')
+  // (Do NOT spread `rendered` into a new object — its `player` is a
+  // live getter and spreading would freeze a stale snapshot.)
   const origLoad = window.HTMLMediaElement.prototype.load
   let loadCalls = 0
   window.HTMLMediaElement.prototype.load = function (...args) {
     loadCalls += 1
     return origLoad.apply(this, args)
   }
-  return {
-    get player() {
-      return latestPlayer
-    },
-    act,
-    container,
-    audioEl,
-    get loadCalls() {
-      return loadCalls
-    },
-    cleanup: async () => {
-      window.HTMLMediaElement.prototype.load = origLoad
-      await act(async () => {
-        root.unmount()
-      })
-      container.remove()
-    },
+  const origCleanup = rendered.cleanup
+  Object.defineProperty(rendered, 'loadCalls', {
+    get: () => loadCalls,
+  })
+  rendered.cleanup = async () => {
+    window.HTMLMediaElement.prototype.load = origLoad
+    await origCleanup()
   }
+  return rendered
 }
 
 beforeEach(() => {
-  mockSignedAudio.isSigned = false
-  mockSignedAudio.mintCalls = 0
-  mockSignedAudio.resolveImpl = async () => 'https://example.test/audio.mp3'
-  mockMixes.candidates = []
-  mockCatalog.data = []
+  resetPlayerMockState()
 })
 
 describe('PlayerProvider double-tap (PR #17)', () => {
@@ -156,7 +83,7 @@ describe('PlayerProvider double-tap (PR #17)', () => {
         await new Promise((r) => setTimeout(r, 50))
       })
       expect(rendered.player.isPlaying).toBe(true)
-      expect(mockSignedAudio.mintCalls).toBe(1)
+      expect(playerMockState.signedAudio.mintCalls).toBe(1)
       const loadsAfterFirst = rendered.loadCalls
       expect(loadsAfterFirst).toBe(1)
 
@@ -166,7 +93,7 @@ describe('PlayerProvider double-tap (PR #17)', () => {
         rendered.player.play(malaiyoram, [malaiyoram])
         await new Promise((r) => setTimeout(r, 50))
       })
-      expect(mockSignedAudio.mintCalls).toBe(1)
+      expect(playerMockState.signedAudio.mintCalls).toBe(1)
       expect(rendered.loadCalls).toBe(loadsAfterFirst)
       expect(rendered.player.isPlaying).toBe(true)
       expect(rendered.player.track?.id).toBe('malaiyoram-veesiya-kaatre')
@@ -177,7 +104,7 @@ describe('PlayerProvider double-tap (PR #17)', () => {
         rendered.player.play(malaiyoram, [malaiyoram])
         await new Promise((r) => setTimeout(r, 50))
       })
-      expect(mockSignedAudio.mintCalls).toBe(2)
+      expect(playerMockState.signedAudio.mintCalls).toBe(2)
       expect(rendered.player.isPlaying).toBe(true)
     } finally {
       await rendered.cleanup()
@@ -231,7 +158,7 @@ describe('PlayerProvider double-tap (PR #17)', () => {
         rendered.player.play(vaazhvinil, [malaiyoram, vaazhvinil])
         await new Promise((r) => setTimeout(r, 50))
       })
-      expect(mockSignedAudio.mintCalls).toBe(2)
+      expect(playerMockState.signedAudio.mintCalls).toBe(2)
       expect(rendered.player.track?.id).toBe('vaazhvinil-orumurayenum')
       expect(rendered.player.isPlaying).toBe(true)
     } finally {
@@ -246,8 +173,8 @@ describe('Guest preview end never advances (PR #17)', () => {
     // must stop the advance when the 5s preview gate already fired.
     // The catalog must be non-empty or pickRadioCandidate returns
     // null before the mocked getRadioCandidates is even consulted.
-    mockMixes.candidates = [vaazhvinil]
-    mockCatalog.data = [malaiyoram, vaazhvinil]
+    playerMockState.mixes.candidates = [vaazhvinil]
+    playerMockState.catalog.data = [malaiyoram, vaazhvinil]
     const rendered = await renderPlayer()
     try {
       await rendered.act(async () => {
@@ -255,7 +182,7 @@ describe('Guest preview end never advances (PR #17)', () => {
         await new Promise((r) => setTimeout(r, 50))
       })
       expect(rendered.player.isPlaying).toBe(true)
-      expect(mockSignedAudio.mintCalls).toBe(1)
+      expect(playerMockState.signedAudio.mintCalls).toBe(1)
 
       // Drive the guest preview to its 5s end via the real
       // timeupdate gate.
@@ -274,7 +201,7 @@ describe('Guest preview end never advances (PR #17)', () => {
         await new Promise((r) => setTimeout(r, 50))
       })
       expect(rendered.player.track?.id).toBe('malaiyoram-veesiya-kaatre')
-      expect(mockSignedAudio.mintCalls).toBe(1)
+      expect(playerMockState.signedAudio.mintCalls).toBe(1)
       expect(rendered.player.previewEnded).toBe(true)
     } finally {
       await rendered.cleanup()

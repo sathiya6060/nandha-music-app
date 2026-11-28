@@ -176,6 +176,139 @@ export async function setSearch(container, act, value) {
   })
 }
 
+// Shared PlayerProvider module mocks (28 Nov 2026, PR #17).
+// playerLoading, playerPlay and playerDoubleTap each carried the
+// same vi.mock blocks (~38 lines) — SonarQube flagged the copies
+// as duplicated new code on PR #17, so the mock modules live here
+// once. Use via async vi.mock factories (mock factories are hoisted
+// and cannot reference top-level imports — same pattern as
+// mockAdminStoreBase above):
+//   vi.mock('../../lib/auth.jsx', async () => (await import('../../lib/__tests__/testHelpers.js')).playerMockModules.auth)
+// Mutable state the tests drive (mint counter / impl, radio
+// candidates, catalog) lives on `playerMockState` — reset it in
+// beforeEach via resetPlayerMockState(). Each test file gets its own
+// module instance (vitest isolates files), so state never leaks
+// between files.
+export const playerMockState = {
+  signedAudio: {
+    isSigned: false,
+    mintCalls: 0,
+    resolveImpl: async () => 'https://example.test/audio.mp3',
+  },
+  mixes: { candidates: [] },
+  catalog: { data: [] },
+}
+
+export const playerMockModules = {
+  auth: { useAuth: () => ({ user: null, isAdmin: false, loading: false }) },
+  cache: { recordPlay: () => {}, flushPlays: async () => {} },
+  supabaseCatalog: {
+    useTracks: () => ({ data: playerMockState.catalog.data, isLoading: false }),
+  },
+  mixes: { getRadioCandidates: () => playerMockState.mixes.candidates },
+  pwa: { getPinnedAudioBlobUrl: async () => null },
+  i18n: {
+    useI18n: () => ({
+      lang: 'en',
+      setLang: () => {},
+      t: (k) => k,
+      tp: (k) => k,
+      locales: ['en'],
+    }),
+  },
+  toast: { useToast: () => null },
+  userLibrary: { syncLike: async () => ({ ok: false }) },
+  signedAudio: {
+    resolvePlayableUrl: (...args) => {
+      playerMockState.signedAudio.mintCalls += 1
+      return playerMockState.signedAudio.resolveImpl(...args)
+    },
+    isSignedTrack: () => playerMockState.signedAudio.isSigned,
+    dropSignedAudioUrl: () => {},
+    dropAllSignedAudioUrls: () => {},
+    fileNameOf: (t) => t?.id || '',
+  },
+}
+
+export function resetPlayerMockState() {
+  playerMockState.signedAudio.isSigned = false
+  playerMockState.signedAudio.mintCalls = 0
+  playerMockState.signedAudio.resolveImpl = async () =>
+    'https://example.test/audio.mp3'
+  playerMockState.mixes.candidates = []
+  playerMockState.catalog.data = []
+}
+
+// Shared PlayerProvider render harness (28 Nov 2026, PR #17).
+// playerPlay and playerDoubleTap each carried their own copy of
+// this harness (~21 lines) — SonarQube flagged them as duplicated
+// new code on PR #17, so it lives here once. Renders the REAL
+// PlayerProvider in jsdom with a Probe that captures the latest
+// player value, and settles 50 ms so effects + the async mint
+// resolve. Pass `track` to also render the real TrackCard /
+// TrackRow / PlayerBar inside a MemoryRouter (playerLoading's
+// loading-state tests); otherwise only the Probe renders.
+// Returns the probe getter, act, container, the <audio> element,
+// and cleanup.
+export async function renderPlayerProvider({ track = null } = {}) {
+  installDom('https://nandhamusic.pages.dev/', { media: true })
+  const { createElement: h, act } = await import('react')
+  const { createRoot } = await import('react-dom/client')
+  const { PlayerProvider, usePlayer } = await import(
+    '../../player/PlayerContext.jsx'
+  )
+
+  let latestPlayer = null
+  function Probe() {
+    latestPlayer = usePlayer()
+    return null
+  }
+
+  const providerKids = [h(Probe)]
+  let tree
+  if (track) {
+    const { MemoryRouter } = await import('react-router-dom')
+    const { default: TrackCard } = await import(
+      '../../components/TrackCard.jsx'
+    )
+    const { default: TrackRow } = await import(
+      '../../components/TrackRow.jsx'
+    )
+    const { default: PlayerBar } = await import('../../player/PlayerBar.jsx')
+    providerKids.push(
+      h(TrackCard, { track }),
+      h(TrackRow, { track, index: 0, queue: [track] }),
+      h(PlayerBar),
+    )
+    tree = h(MemoryRouter, null, h(PlayerProvider, null, ...providerKids))
+  } else {
+    tree = h(PlayerProvider, null, ...providerKids)
+  }
+
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  await act(async () => {
+    root.render(tree)
+  })
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 50))
+  })
+  return {
+    get player() {
+      return latestPlayer
+    },
+    act,
+    container,
+    audioEl: container.querySelector('audio'),
+    cleanup: async () => {
+      await act(async () => {
+        root.unmount()
+      })
+      container.remove()
+    },
+  }
+}
 // Shared adminStore mock base for the render tests (28 Nov 2026).
 // trackEditor.test.js and adminListPages.test.js each carried the same
 // label-key literals + normalizeStatus inside their vi.mock factories
