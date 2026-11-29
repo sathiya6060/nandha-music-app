@@ -6,7 +6,7 @@
 //    (PR #18 removed the local-catalog fallback entirely).
 // So backend-only tests skip in CI; UI/navigation tests run in both.
 import { test, expect } from '@playwright/test'
-import { TRACK_TA, LOAD_ERROR, detectMode, dismissCookies } from './mode.js'
+import { TRACK_TA, LOAD_ERROR, LOAD_FAILED, detectMode, dismissCookies } from './mode.js'
 
 test.beforeEach(async ({ page }) => {
   await detectMode(page)
@@ -28,6 +28,20 @@ test('home shows an honest error state when no backend is configured', async ({ 
   test.skip(mode === 'backend', 'backend present — tracks load instead')
   await expect(page.getByText(LOAD_ERROR).first()).toBeVisible({ timeout: 30000 })
   await expect(page.getByText(TRACK_TA)).toHaveCount(0)
+  // PR #18's error/retry UI: the error state offers a retry and the
+  // page is settled — no skeletons left behind.
+  await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible()
+  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
+})
+
+test('track page shows an honest error with retry when no backend is configured', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'backend', 'backend present — track loads instead')
+  await page.goto('/track/vaazhvinil-orumurayenum')
+  await expect(page.getByText(LOAD_FAILED).first()).toBeVisible({ timeout: 30000 })
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(page.getByText(TRACK_TA)).toHaveCount(0)
+  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
 })
 
 test('search finds the track', async ({ page }) => {
