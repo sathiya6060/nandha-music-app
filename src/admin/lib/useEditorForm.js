@@ -49,20 +49,32 @@ export function useOrderedTracks({ form, setForm, setConfirmState }) {
 }
 
 // A single image file + its preview URL (Albums / Playlists cover,
-// Artists photo). Picking a file revokes the previous blob URL so
-// repeated picks do not leak object URLs. `setPreview` lets the page
-// show the stored image when opening the editor; `reset` clears both
-// for a fresh form.
+// Artists photo, TrackEditor cover). Picking a file revokes the
+// previous blob URL so repeated picks do not leak object URLs.
+// `setPreview` lets the page show the stored image when opening the
+// editor; `reset` clears both for a fresh form.
 export function useCoverFile() {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
 
-  const onChange = (e) => {
-    const picked = e.target.files?.[0]
+  // Pick a file programmatically (the caller validates first, e.g.
+  // TrackEditor's validateCoverFile): same revoke + blob-preview as
+  // the input onChange below.
+  const acceptFile = (picked) => {
     if (!picked) return
     setFile(picked)
     if (preview && preview.startsWith('blob:')) URL.revokeObjectURL(preview)
     setPreview(URL.createObjectURL(picked))
+  }
+
+  const onChange = (e) => {
+    acceptFile(e.target.files?.[0])
+  }
+
+  // Clear the picked file after a successful save; the preview stays
+  // so the editor keeps showing the saved cover.
+  const clearFile = () => {
+    setFile(null)
   }
 
   const reset = () => {
@@ -70,5 +82,5 @@ export function useCoverFile() {
     setPreview('')
   }
 
-  return { file, preview, onChange, setPreview, reset }
+  return { file, preview, onChange, setPreview, reset, setFile: acceptFile, clearFile }
 }
