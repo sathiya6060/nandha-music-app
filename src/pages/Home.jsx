@@ -129,7 +129,7 @@ function SongOfTheDay({ tracksList }) {
   }
 
   return (
-    <section className="section" aria-label={t('home.songOfTheDay')}>
+    <section className="section" aria-label={t('home.songOfTheDay')} data-testid="song-of-the-day">
       <div className="section-head">
         <div>
           <h2 className="section-title">{t('home.songOfTheDay')}</h2>
@@ -407,7 +407,7 @@ export default function Home() {
               <MadeForYou tracksList={homeTracks} />
 
               {daypartTracks.length > 0 && (
-              <section className="section" aria-label={`${daypart.labelTa} · ${daypart.labelEn}`}>
+              <section className="section" aria-label={`${daypart.labelTa} · ${daypart.labelEn}`} data-testid="daypart-section">
                 <div className="section-head">
                   <div>
                     <h2 className="section-title">
@@ -424,7 +424,7 @@ export default function Home() {
               </section>
               )}
 
-              <section className="section" aria-label={t('home.dailyMix')}>
+              <section className="section" aria-label={t('home.dailyMix')} data-testid="daily-mix">
                 <div className="section-head">
                   <div>
                     <h2 className="section-title">{t('home.dailyMix')}</h2>
