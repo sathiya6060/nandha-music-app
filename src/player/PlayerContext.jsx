@@ -29,10 +29,12 @@ import {
   formatTime,
   guestPreviewEnded,
   isPlayable,
+  canPlayOfflinePinned,
 
   stoppedPlayerState,
 } from './playerHelpers.js'
 import { useMediaSession } from './useMediaSession.js'
+
 import { useAuth } from '../lib/auth.jsx'
 import { recordPlay, flushPlays } from '../lib/cache.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
@@ -354,9 +356,6 @@ export function PlayerProvider({ children }) {
   useEffect(() => {
     guestRef.current = isGuest
   }, [isGuest, guestRef])
-  useEffect(() => {
-    authLoadingRef.current = authLoading
-  }, [authLoading])
   useEffect(() => {
     previewEndedRef.current = previewEnded
   }, [previewEnded, previewEndedRef])
