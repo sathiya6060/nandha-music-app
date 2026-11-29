@@ -147,7 +147,7 @@ export function PlayerProvider({ children }) {
   // session is still restoring, so a signed-in listener is briefly
   // treated as a guest — the sign-in effect below clears the prompt
   // as soon as the session lands.
-  const { user, loading: authLoading } = useAuth()
+  const { user } = useAuth()
   const isGuest = !user
   const audioRef = useRef(null)
   const prefetchRef = useRef(null)
