@@ -12,7 +12,7 @@ vi.mock('../../lib/i18n.js', async (importOriginal) => {
   }
 })
 
-vi.mock('../../player/usePlayer.js', () => ({
+vi.mock('../../player/PlayerContext.jsx', () => ({
   usePlayer: () => ({ previewEnded: false, notice: null }),
 }))
 

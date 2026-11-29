@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { useTracks, searchTracksIn } from '../lib/supabaseCatalog.js'
 import { recordNoResultSearch } from '../lib/adminStore.js'
+import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -135,7 +136,11 @@ export default function Search() {
   const noResults =
     !tracksLoading && !tracksError && debounced.trim() !== '' && !searching && results.length === 0
   useEffect(() => {
-    if (noResults) recordNoResultSearch(debounced.trim())
+    if (noResults) {
+      recordNoResultSearch(debounced.trim())
+      // Item #5: no-results event — query LENGTH only, never the text.
+      track(ANALYTICS_EVENTS.SEARCH_NO_RESULTS, { queryLength: debounced.trim().length })
+    }
   }, [noResults, debounced])
 
   return (

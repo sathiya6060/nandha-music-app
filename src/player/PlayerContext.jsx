@@ -27,6 +27,7 @@ import { getHiddenIds } from '../lib/hiddenTracks.js'
 import { sleepEndsAt, sleepRemainingMs } from '../lib/sleepTimer.js'
 import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
 import { clampGuestSeek, clampGuestHookStart, clampGuestResume } from '../lib/guestGate.js'
+import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import {
   resolvePlayableUrl,
   isSignedTrack,
@@ -765,6 +766,13 @@ export function PlayerProvider({ children }) {
           return
       }
       lastPlayRequestAtRef.current = Date.now()
+      // Item #5: play-start event (consent-gated, no PII — track id +
+      // genre only; guest flag tells the funnel apart, never the user).
+      trackAnalytics(ANALYTICS_EVENTS.PLAY_START, {
+        trackId: trackToPlay.id,
+        genre: trackToPlay.genre,
+        guest: Boolean(guestRef.current),
+      })
       // M4 / M23: for a guest, a hook at/past the 5s preview limit is
       // forced to 0 — otherwise the gate pauses immediately and the
       // guest hears nothing. Signed-in users keep hook playback.
@@ -869,6 +877,8 @@ export function PlayerProvider({ children }) {
     if (ended) {
       previewEndedRef.current = true
       setPreviewEnded(true)
+      // Item #5: gate hit via seeking past 5s (track id only, no PII).
+      trackAnalytics(ANALYTICS_EVENTS.GATE_HIT, { trackId: trackRef.current?.id })
       audio.pause()
       setIsPlaying(false)
     } else {
@@ -1206,6 +1216,8 @@ export function PlayerProvider({ children }) {
       if (!previewEndedRef.current && guestPreviewEnded(t, guestRef.current)) {
         previewEndedRef.current = true
         setPreviewEnded(true)
+        // Item #5: the 5s guest gate fired (track id only, no PII).
+        trackAnalytics(ANALYTICS_EVENTS.GATE_HIT, { trackId: trackRef.current?.id })
         audio.pause()
         setIsPlaying(false)
       }
