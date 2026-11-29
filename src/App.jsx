@@ -24,6 +24,7 @@ import MobilePlayer from './player/MobilePlayer.jsx'
 import AartiAlarmWatcher from './components/AartiAlarmWatcher.jsx'
 import { ToastProvider } from './lib/toast.jsx'
 import { syncAllOnSignIn, clearSyncUser } from './lib/userLibrary.js'
+import { syncRecentSearchesOnSignIn, clearRecentSyncUser } from './lib/serverSearch.js'
 // Search is imported eagerly (not lazy): it is the most-visited route
 // from the top bar, and a lazy chunk made every search flash a bare
 // "Loading…" before the page's own skeleton appeared.
@@ -187,9 +188,12 @@ function AppShell() {
       if (syncedUserRef.current === user.id) return
       syncedUserRef.current = user.id
       syncAllOnSignIn(user).catch(() => {})
+      // Item 18: recent searches sync alongside the library merge.
+      syncRecentSearchesOnSignIn(user).catch(() => {})
     } else if (syncedUserRef.current) {
       syncedUserRef.current = null
       clearSyncUser()
+      clearRecentSyncUser()
     }
   }, [user])
   // Mobile audit item 1: when no player is active, don't reserve the
