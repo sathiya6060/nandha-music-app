@@ -4,7 +4,7 @@ import { useTracks } from '../lib/supabaseCatalog.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 
 const CONTACT_EMAIL = 'officialnandhamusic@gmail.com'
 // L19: the press-kit photo grid used the 3000px cover for a 140px
