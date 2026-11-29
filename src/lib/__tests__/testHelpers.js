@@ -190,6 +190,7 @@ export async function setSearch(container, act, value) {
 // module instance (vitest isolates files), so state never leaks
 // between files.
 export const playerMockState = {
+  auth: { user: null },
   signedAudio: {
     isSigned: false,
     mintCalls: 0,
@@ -197,16 +198,36 @@ export const playerMockState = {
   },
   mixes: { candidates: [] },
   catalog: { data: [] },
+  pwa: { pinnedBlobUrl: null, pinned: false, blobCalls: [] },
 }
 
 export const playerMockModules = {
-  auth: { useAuth: () => ({ user: null, isAdmin: false, loading: false }) },
+  auth: {
+    useAuth: () => ({
+      user: playerMockState.auth.user,
+      isAdmin: false,
+      loading: false,
+    }),
+  },
   cache: { recordPlay: () => {}, flushPlays: async () => {} },
   supabaseCatalog: {
     useTracks: () => ({ data: playerMockState.catalog.data, isLoading: false }),
   },
   mixes: { getRadioCandidates: () => playerMockState.mixes.candidates },
-  pwa: { getPinnedAudioBlobUrl: async () => null },
+  pwa: {
+    // Mirrors the real fail-closed contract (pwa.js): the pinned
+    // blob is served only when the caller says the user is signed
+    // in. Tests drive the blob via playerMockState.pwa.pinnedBlobUrl.
+    getPinnedAudioBlobUrl: async (track, opts) => {
+      playerMockState.pwa.blobCalls.push([track, opts])
+      return opts?.isSignedIn === true
+        ? playerMockState.pwa.pinnedBlobUrl
+        : null
+    },
+    isTrackPinned: async () => playerMockState.pwa.pinned,
+    cachePinnedTrack: async () => ({ ok: true }),
+    unpinTrack: async () => true,
+  },
   i18n: {
     useI18n: () => ({
       lang: 'en',
@@ -231,12 +252,16 @@ export const playerMockModules = {
 }
 
 export function resetPlayerMockState() {
+  playerMockState.auth.user = null
   playerMockState.signedAudio.isSigned = false
   playerMockState.signedAudio.mintCalls = 0
   playerMockState.signedAudio.resolveImpl = async () =>
     'https://example.test/audio.mp3'
   playerMockState.mixes.candidates = []
   playerMockState.catalog.data = []
+  playerMockState.pwa.pinnedBlobUrl = null
+  playerMockState.pwa.pinned = false
+  playerMockState.pwa.blobCalls = []
 }
 
 // Shared PlayerProvider render harness (28 Nov 2026, PR #17).

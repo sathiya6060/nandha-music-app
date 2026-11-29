@@ -10,6 +10,7 @@ import { syncLike } from '../lib/userLibrary.js'
 import { formatDuration, isLiked, toggleLiked } from '../lib/trackUtils.js'
 import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import Icon, { HeartIcon } from './Icons.jsx'
+import PinButton from './PinButton.jsx'
 import Spinner from './Spinner.jsx'
 import AddToPlaylistPicker from './AddToPlaylistPicker.jsx'
 
@@ -159,6 +160,9 @@ export default function TrackRow({ track, index, queue, onPlay }) {
         >
           <Icon name="queueAdd" size={20} />
         </button>
+        {/* Item 19: download-for-offline pin (signed-in only — the
+            button itself gates guests with a sign-in notice). */}
+        <PinButton track={track} variant="icon" />
         <span className="atp-menu-wrap" ref={menuRef}>
           <button
             type="button"

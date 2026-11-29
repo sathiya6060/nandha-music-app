@@ -11,6 +11,7 @@ import { clearLocalData } from '../lib/localData.js'
 import { buildDataExport, downloadDataExport } from '../lib/dataExport.js'
 import { CONSENT_CHANGED_EVENT, clearConsent, getConsent } from '../lib/consent.js'
 import LanguageSwitcher from '../components/LanguageSwitcher.jsx'
+import OfflineStorage from '../components/OfflineStorage.jsx'
 import versionInfo from '../version.json'
 
 // Item 7 (27 Nov 2026): the ONE settings surface — /settings is a
@@ -190,6 +191,13 @@ export default function Settings() {
           </div>
           <LanguageSwitcher />
         </div>
+      </section>
+
+      {/* Item 19: offline downloads — storage used vs quota, downloads
+          total, queued plays, remove-all. */}
+      <section className="settings-section" aria-label={t('offline.storage')}>
+        <h2>{t('offline.storage')}</h2>
+        <OfflineStorage />
       </section>
 
       <section className="settings-section" aria-label={t('settings.notifications')}>

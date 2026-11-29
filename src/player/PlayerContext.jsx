@@ -29,10 +29,13 @@ import {
   formatTime,
   guestPreviewEnded,
   isPlayable,
+  resolveAudioUrl,
+  canPlayOfflinePinned,
 
   stoppedPlayerState,
 } from './playerHelpers.js'
 import { useMediaSession } from './useMediaSession.js'
+
 import { useAuth } from '../lib/auth.jsx'
 import { recordPlay, flushPlays } from '../lib/cache.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
@@ -489,7 +492,9 @@ export function PlayerProvider({ children }) {
     // guard covers keyboard / Media Session / programmatic calls.
     if (isLoadingRef.current) return
     if (audio.paused) {
-      if (!isPlayable(current, qualityRef.current)) {
+      // Item 19: resume also works for a catalog-less pinned track
+      // playing offline (same bypass as loadTrackAt).
+      if (!canPlayOfflinePinned(current) && !isPlayable(current, qualityRef.current)) {
         showNotice(UNPLAYABLE_NOTICE)
         skipToNextPlayable(queueIndexRef.current)
         return
@@ -1020,10 +1025,13 @@ export function PlayerProvider({ children }) {
       }
       // Pinned fallback (PT-019): the network failed but a cached copy
       // exists — play it instead of skipping. Once per track, so a
-      // failing blob cannot loop back here forever.
+      // failing blob cannot loop back here forever. Item 19: the
+      // fallback is signed-in only, like the offline branch above.
       if (current && pinnedFallbackRef.current !== current.id) {
         pinnedFallbackRef.current = current.id
-        const pinned = await getPinnedAudioBlobUrl(current)
+        const pinned = await getPinnedAudioBlobUrl(current, {
+          isSignedIn: !guestRef.current,
+        })
         if (pinned) {
           if (pinnedBlobRef.current) URL.revokeObjectURL(pinnedBlobRef.current)
           pinnedBlobRef.current = pinned

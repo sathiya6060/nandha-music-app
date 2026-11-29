@@ -27,6 +27,7 @@ const FONT_CACHE = 'nandha-fonts-v2'
 
 const MAX_COVERS = 200
 const MAX_FONTS = 30
+const MAX_API = 50
 const COVER_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 const API_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
@@ -180,6 +181,26 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+// Item 19 — Background Sync: when a queued-play flush was
+// registered ('nandha-play-flush'), wake the page so it can flush
+// the durable play queue. The worker cannot insert into Supabase
+// itself (the session lives in the page), so it only messages the
+// clients; registerServiceWorker() forwards the message to
+// flushPlays(). If no client is open, the queue flushes on the next
+// app launch (App.jsx calls flushPlays on mount) or on the next
+// 'online' event.
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'nandha-play-flush') return
+  event.waitUntil(
+    (async () => {
+      const clients = await self.clients.matchAll({ includeUncontrolled: true })
+      clients.forEach((client) => {
+        client.postMessage({ type: 'nandha-flush-plays' })
+      })
+    })(),
+  )
+})
+
 // --- fetch routing ------------------------------------------------------
 
 /** True for Google Fonts (stylesheet + font files) — the only
@@ -251,14 +272,24 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 2. API / metadata — network-first, 5-minute cache fallback.
+  // M8 fix (item 19): NEVER cache a response to a request that
+  // carries an Authorization header — the response may be
+  // per-user, and the old code stored it under the request URL for
+  // any later caller on the device. The cache is also capped at 50
+  // entries (oldest first) — it used to grow without bound. In
+  // practice the Supabase client sends Authorization on every
+  // request, so almost nothing is cached any more: the offline
+  // fallback for catalog reads is the app's honest error state,
+  // and offline playback is the pinned-audio path (section 1).
   if (isApiRequest(request)) {
     event.respondWith(
       (async () => {
         try {
           const response = await fetch(request)
-          if (response.ok) {
+          if (response.ok && !request.headers.has('authorization')) {
             const cache = await caches.open(API_CACHE)
             cache.put(request, response.clone()).catch(() => {})
+            trimCache(API_CACHE, MAX_API).catch(() => {})
           }
           return response
         } catch {

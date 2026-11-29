@@ -8,6 +8,7 @@ import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
 import { resolvePlayableUrl } from '../lib/signedAudio.js'
 import { PREVIEW_SECONDS, UNPLAYABLE_NOTICE } from './playerConstants.js'
 import { isPlayable } from './playerUtils.js'
+import { canPlayOfflinePinned } from './playerHelpers.js'
 
 /**
  * @param {Object} deps provider refs + stable setters/callbacks
@@ -76,7 +77,7 @@ export function useAudioEngine({
       // plays do not leak object URLs.
       let url = null
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        url = await getPinnedAudioBlobUrl(trackToLoad)
+        url = await getPinnedAudioBlobUrl(trackToLoad, { isSignedIn: !guestRef.current })
       }
       if (!url) url = await resolvePlayableUrl(trackToLoad, qualityValue)
       if (seq !== loadSeqRef.current) return false
@@ -147,7 +148,7 @@ export function useAudioEngine({
       }
       return true
     },
-    [showNotice, loadSeqRef, pinnedBlobRef, setCurrentTime, setIsLoading, setIsPlaying],
+    [showNotice, loadSeqRef, pinnedBlobRef, guestRef, setCurrentTime, setIsLoading, setIsPlaying],
   )
 
   /** Load (but do not necessarily play) the track at `index`. Returns false
@@ -185,7 +186,7 @@ export function useAudioEngine({
         prefetchRef.current = null
       }
 
-      if (!isPlayable(nextTrack, qualityRef.current)) {
+      if (!isPlayable(nextTrack, qualityRef.current) && !canPlayOfflinePinned(nextTrack)) {
         showNotice(UNPLAYABLE_NOTICE)
         audio.removeAttribute('src')
         audio.load()

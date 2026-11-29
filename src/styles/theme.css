@@ -2000,6 +2000,14 @@ input[type="search"]::-webkit-search-decoration {
 span.pinned-row__main { cursor: default; }
 .pinned-row__title { font-size: 0.95rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pinned-row__artist { font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pinned-row__size { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+
+/* Offline storage meter (item 19) — brand tokens only, no new hues. */
+.storage-meter { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin: 12px 0 6px; }
+.storage-meter__fill { height: 100%; border-radius: 999px; background: var(--gold); transition: width 0.3s ease; }
+.storage-meter__label { font-size: 0.85rem; color: var(--muted); margin: 0 0 4px; }
+.offline-storage__actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.offline-storage .storage-meter__label:last-child { margin-bottom: 0; }
 
 /* Playlist drag-reorder (PT-009): the up/down buttons stay the
    keyboard path; drag is the pointer path. */
