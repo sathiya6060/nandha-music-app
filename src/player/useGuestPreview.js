@@ -13,7 +13,7 @@ import { PREVIEW_SECONDS } from './playerConstants.js'
 /**
  * @param {Object} params
  * @param {boolean} params.isGuest
- * @param {Object|null} params.user signed-in user (null while restoring)
+
  * @param {Object|null} params.track current track
  * @param {number} params.currentTime
  * @param {import('react').RefObject<HTMLAudioElement|null>} params.audioRef
@@ -25,7 +25,7 @@ import { PREVIEW_SECONDS } from './playerConstants.js'
  *   previewSecondsLeft: number|null,
  *   dismissPreviewPrompt: () => void }}
  */
-export function useGuestPreview({ isGuest, user, track, currentTime, audioRef, setCurrentTime }) {
+export function useGuestPreview({ isGuest, track, currentTime, audioRef, setCurrentTime }) {
   const [previewEnded, setPreviewEnded] = useState(false)
   const guestRef = useRef(isGuest)
   const previewEndedRef = useRef(false)
