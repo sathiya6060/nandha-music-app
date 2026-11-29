@@ -76,6 +76,22 @@ export function isPlayable(track, quality = '128') {
   return Boolean(resolveAudioUrl(track, quality))
 }
 
+/**
+ * Item 19 — a pinned track whose catalog row never loaded (offline)
+ * carries pinnedOffline: true (Library's synthetic fallback) and no
+ * audio URL, so isPlayable would reject it before the pinned blob
+ * is ever tried. When offline, let it through: the blob lookup in
+ * attachSrc is the real check, and the signed-in gate inside
+ * getPinnedAudioBlobUrl still applies — a guest never gets the bytes.
+ */
+export function canPlayOfflinePinned(track) {
+  return (
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false &&
+    track?.pinnedOffline === true
+  )
+}
+
 export function formatTime(s) {
   if (!Number.isFinite(s) || s < 0) return '0:00'
   const m = Math.floor(s / 60)
