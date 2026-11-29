@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { recordConsent } from '../lib/analytics.js'
 import { usePlayer } from '../player/PlayerContext.jsx'
-
-const CONSENT_KEY = 'nandha-consent'
+import {
+  CONSENT_CHANGED_EVENT,
+  getConsent,
+  recordConsent,
+} from '../lib/consent.js'
 
 /**
  * Cookie consent banner (Fix 9). Shown on first visit only; the choice is
- * stored in localStorage under 'nandha-consent'. Declining changes nothing
+ * stored in localStorage under 'nandha-consent' as a versioned record
+ * { choice, timestamp, version } (src/lib/consent.js — the same
+ * contract the analytics work records against). Declining changes nothing
  * about how the app works — consent only governs optional/marketing
  * cookies, and the app sets none (see /cookies). The banner never blocks
  * the app: it sits above the bottom nav and can be dismissed either way.
+ *
+ * Re-opening: Settings → "Change cookie choices" clears the record,
+ * which dispatches CONSENT_CHANGED_EVENT — this banner listens for it
+ * and asks again without a reload.
  *
  * 27 Nov 2026 (mobile audit, item 1): the old banner was ~220px tall on
  * phones — the text links carried min-height:44px inline-flex, which
@@ -28,12 +36,10 @@ export default function ConsentBanner() {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
-    try {
-      if (!localStorage.getItem(CONSENT_KEY)) setVisible(true)
-    } catch {
-      // Storage unavailable — show the banner; the choice just won't persist.
-      setVisible(true)
-    }
+    const check = () => setVisible(getConsent() === null)
+    check()
+    window.addEventListener(CONSENT_CHANGED_EVENT, check)
+    return () => window.removeEventListener(CONSENT_CHANGED_EVENT, check)
   }, [])
 
   // Never cover (or be covered over) the gate prompt / notice buttons:
@@ -44,8 +50,11 @@ export default function ConsentBanner() {
   if (!visible || previewEnded || notice) return null
 
   const choose = (value) => {
-    // Item #5: record the choice with a timestamp (analytics.js) —
-    // no analytics event or script loads before this accept.
+    // recordConsent (consent.js) stores { choice, timestamp, version }
+    // and dispatches the change event — the banner hides for this visit
+    // either way, even if storage is unavailable (then it simply asks
+    // again next visit). No analytics event or script loads before this
+    // accept (item #5 reads the same record — see analytics.js).
     recordConsent(value)
     setVisible(false)
   }

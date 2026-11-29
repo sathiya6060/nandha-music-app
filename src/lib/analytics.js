@@ -65,9 +65,26 @@ function writeStorage(key, value) {
   }
 }
 
-/** True only when the user accepted the consent banner. */
+/**
+ * True only when the user accepted the consent banner.
+ *
+ * The banner records via consent.js (item #15), which stores a
+ * versioned JSON record { choice, timestamp, version } under this
+ * same key — so accept that record as well as the legacy plain
+ * 'accepted' string this module's own recordConsent() writes.
+ * Without this, a versioned record would read as "no consent" and
+ * no event would ever be sent.
+ */
 export function hasConsent() {
-  return readStorage(CONSENT_KEY) === 'accepted'
+  const raw = readStorage(CONSENT_KEY)
+  if (raw === 'accepted') return true
+  if (!raw) return false
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && parsed.choice === 'accepted'
+  } catch {
+    return false
+  }
 }
 
 /**
