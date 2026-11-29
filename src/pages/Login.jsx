@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { ADMIN_EMAILS, mapAuthError } from '../lib/authHelpers.js'
+import { ADMIN_EMAILS, authErrorKind, mapAuthError } from '../lib/authHelpers.js'
+import { config } from '../lib/config.js'
+import { turnstileRequired } from '../lib/turnstile.js'
 import { useAuth } from '../lib/auth.jsx'
+import TurnstileWidget from '../components/TurnstileWidget.jsx'
 import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 
 /**
@@ -21,7 +24,7 @@ import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 export default function Login() {
   const { t } = useI18n()
   const navigate = useNavigate()
-  const { user, isAdmin, loading, configError, blocked, signInEmail, signUpEmail } = useAuth()
+  const { user, isAdmin, loading, configError, blocked, signInEmail, signUpEmail, resendConfirmation } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   // M19: mode is DERIVED from ?mode= during render, not stored in
   // state — clicking TopBar "Sign up" while already on /login changes
@@ -32,8 +35,18 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  // Item 06: the stable kind of the last failure (authErrorKind).
+  // Only 'email-not-confirmed' shows the resend button — the kind,
+  // not the message text, decides.
+  const [errorKind, setErrorKind] = useState(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resendBusy, setResendBusy] = useState(false)
+  // Item 06: Turnstile token (null until the widget completes).
+  // With no site key configured this stays null and the form works
+  // exactly as before — turnstileRequired() is false without a key.
+  const [captchaToken, setCaptchaToken] = useState(null)
+  const captchaBlocked = turnstileRequired(config.turnstileSiteKey, captchaToken)
 
   // Already signed in → go where you belong.
   useEffect(() => {
@@ -51,7 +64,15 @@ export default function Login() {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
+    setErrorKind(null)
     setNotice('')
+    // Item 06: with Turnstile configured the widget must complete
+    // first. The button is disabled until then, so this is a belt
+    // under the braces (e.g. Enter-key submit before the widget).
+    if (captchaBlocked) {
+      setError(t('auth.captchaRequired'))
+      return
+    }
     setBusy(true)
     if (mode === 'signup') {
       // L4: Supabase rejects passwords under 6 characters server-side —
@@ -61,11 +82,12 @@ export default function Login() {
         setBusy(false)
         return
       }
-      const { user: created, session, error: err } = await signUpEmail(email.trim(), password)
+      const { user: created, session, error: err } = await signUpEmail(email.trim(), password, captchaToken)
       setBusy(false)
       if (err || !created) {
         // M19/C10: a failed sign-up shows its OWN error — "email
         // already registered" must never read as a sign-in error.
+        setErrorKind(authErrorKind(err, 'signup'))
         setError(t(mapAuthError(err, 'signup') || 'auth.signInError'))
         return
       }
@@ -80,17 +102,39 @@ export default function Login() {
       goAfterSignIn(created)
       return
     }
-    const { user: signedIn, error: err } = await signInEmail(email.trim(), password)
+    const { user: signedIn, error: err } = await signInEmail(email.trim(), password, captchaToken)
     setBusy(false)
     if (err || !signedIn) {
+      setErrorKind(authErrorKind(err, 'signin'))
       setError(t(mapAuthError(err, 'signin') || 'auth.signInError'))
       return
     }
     goAfterSignIn(signedIn)
   }
 
+  // Item 06: sign-in failed because the email is unconfirmed — offer
+  // to resend the confirmation email. Supabase rate-limits resends
+  // (60s per address; 2 emails/hour project-wide on the built-in
+  // sender), so a failed resend shows its own mapped error.
+  async function handleResend() {
+    if (!email.trim() || resendBusy) return
+    setResendBusy(true)
+    setError('')
+    setNotice('')
+    const { error: err } = await resendConfirmation(email.trim(), captchaToken)
+    setResendBusy(false)
+    if (err) {
+      setErrorKind(authErrorKind(err, 'signin'))
+      setError(t(mapAuthError(err, 'signin') || 'auth.signInError'))
+      return
+    }
+    setErrorKind(null)
+    setNotice(t('auth.confirmationResent'))
+  }
+
   function switchMode(next) {
     setError('')
+    setErrorKind(null)
     setNotice('')
     // Keep the URL in step with the form, so a reload or a shared
     // link opens the same mode. Mode is derived from the URL during
@@ -151,11 +195,37 @@ export default function Login() {
           disabled={configError}
         />
         {error && <p role="alert" className="form-error">{error}</p>}
+        {errorKind === 'email-not-confirmed' && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={handleResend}
+            disabled={resendBusy || configError}
+          >
+            {resendBusy ? t('common.loading') : t('auth.resendConfirmation')}
+          </button>
+        )}
         {notice && <p role="status" className="topbar__notice">{notice}</p>}
-        <button type="submit" className="btn btn-primary" disabled={busy || configError}>
+        {/* Item 06: Turnstile renders only when a site key is
+            configured; otherwise nothing appears here and the form
+            works exactly as before. */}
+        {config.turnstileSiteKey && (
+          <TurnstileWidget siteKey={config.turnstileSiteKey} onToken={setCaptchaToken} />
+        )}
+        {captchaBlocked && (
+          <p role="status" className="topbar__notice">{t('auth.captchaRequired')}</p>
+        )}
+        <button type="submit" className="btn btn-primary" disabled={busy || configError || captchaBlocked}>
           {busy ? t('common.loading') : mode === 'signup' ? t('auth.signUp') : t('common.signIn')}
         </button>
       </form>
+
+      {/* Item 06: forgot password (sign-in mode only). */}
+      {mode === 'signin' && (
+        <p style={{ marginTop: 12 }}>
+          <Link to="/forgot-password">{t('auth.forgotPassword')}</Link>
+        </p>
+      )}
 
       {/* Consent note (Fix 9): creating an account means agreeing to the
           Privacy Policy and Terms — linked, never buried. */}
