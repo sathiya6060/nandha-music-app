@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 
 const CONSENT_KEY = 'nandha-consent'
 
@@ -24,16 +24,17 @@ const CONSENT_KEY = 'nandha-consent'
 export default function ConsentBanner() {
   const { t } = useI18n()
   const { previewEnded, notice } = usePlayer()
-  const [visible, setVisible] = useState(false)
-
-  useEffect(() => {
+  // Item 10 (29 Nov 2026): lazy init instead of a mount effect that
+  // called setVisible (react/set-state-in-effect). The choice is
+  // fixed for the visit — it only changes via choose() below.
+  const [visible, setVisible] = useState(() => {
     try {
-      if (!localStorage.getItem(CONSENT_KEY)) setVisible(true)
+      return !localStorage.getItem(CONSENT_KEY)
     } catch {
       // Storage unavailable — show the banner; the choice just won't persist.
-      setVisible(true)
+      return true
     }
-  }, [])
+  })
 
   // Never cover (or be covered over) the gate prompt / notice buttons:
   // the prompt lives inside the player bar (z-index 95) above this
