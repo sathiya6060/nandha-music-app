@@ -14,6 +14,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "check:bundle-size": "node scripts/check-bundle-size.js",
+    "lighthouse": "lhci autorun --config=lighthouserc.cjs",
     "predeploy": "bash scripts/pre-deploy-check.sh"
   },
   "dependencies": {
@@ -25,6 +27,7 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@lhci/cli": "^0.16.1",
     "@playwright/test": "^1.65.1",
     "@sentry/vite-plugin": "^11.20.0",
     "@vitejs/plugin-react": "^6.3.0",

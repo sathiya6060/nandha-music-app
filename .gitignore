@@ -43,6 +43,11 @@ credentials*
 # committed. The bare pattern matches at any depth (src + public).
 version.json
 
+# Lighthouse CI output (item #12): local run reports + assertion
+# results — regenerated on every run, never committed.
+.lhci/
+.lighthouseci/
+
 # Storage inventory exports (item #7, 29 Nov 2026): the JSON lists
 # bucket object names + sizes. It is a local record, never committed.
 backups/
