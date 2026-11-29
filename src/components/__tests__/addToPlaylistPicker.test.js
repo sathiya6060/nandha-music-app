@@ -3,6 +3,8 @@
 // stubbed localStorage — add to existing, create-new, already-added
 // state, validation, and Esc-to-close.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { installDom } from '../../lib/__tests__/testHelpers.js'
 
 // The first test pays the dynamic-import cost of React + the whole
@@ -220,6 +222,27 @@ describe('AddToPlaylistPicker', () => {
     } finally {
       await cleanup()
     }
+  })
+
+  // Regression: live 29 Nov 2026 — the S6848 fix made the backdrop a real
+  // <button> with position:absolute, which paints ABOVE the non-positioned
+  // panel, so real clicks on the panel hit the backdrop and closed the
+  // dialog. jsdom has no hit-testing, so the click tests above cannot catch
+  // this — this test guards the stacking rule itself: the panel must be
+  // positioned with a z-index above the backdrop (which has none).
+  it('stacks the panel above the backdrop so panel clicks are not swallowed', () => {
+    const cssPath = fileURLToPath(new URL('../add-to-playlist-picker.css', import.meta.url))
+    const css = readFileSync(cssPath, 'utf8')
+    const panelRule = css.match(/\.atp-panel\s*\{([^}]*)\}/)
+    expect(panelRule).toBeTruthy()
+    expect(panelRule[1]).toMatch(/position:\s*relative/)
+    const zIndex = panelRule[1].match(/z-index:\s*(\d+)/)
+    expect(zIndex).toBeTruthy()
+    expect(Number(zIndex[1])).toBeGreaterThanOrEqual(1)
+    const backdropRule = css.match(/\.atp-backdrop\s*\{([^}]*)\}/)
+    expect(backdropRule).toBeTruthy()
+    const backdropZ = backdropRule[1].match(/z-index:\s*(\d+)/)
+    if (backdropZ) expect(Number(zIndex[1])).toBeGreaterThan(Number(backdropZ[1]))
   })
 
   it('renders nothing when closed', async () => {
