@@ -49,12 +49,17 @@ vi.mock('../../lib/supabase.js', () => ({ supabase: null }))
 
 // Real getHealthSnapshot; the storage probe never resolves, so the
 // strip cannot lean on the probe to fix its label — the source
-// subscription alone must drive it.
+// subscription alone must drive it. The DB + Edge Function probes
+// (item #4) are stubbed the same way: they must never do live
+// network in this test (Vitest loads .env, so the real Edge Function
+// URL would be probed otherwise).
 vi.mock('../lib/adminHealth.js', async (importOriginal) => {
   const actual = await importOriginal()
   return {
     ...actual,
     checkStorageHealth: () => new Promise(() => {}),
+    checkDatabaseHealth: () => new Promise(() => {}),
+    checkEdgeFunctionHealth: () => new Promise(() => {}),
   }
 })
 

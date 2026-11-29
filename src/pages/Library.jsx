@@ -2,35 +2,17 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { useArtists, useTracks } from '../lib/supabaseCatalog.js'
-import { getLikedIds } from '../components/TrackRow.jsx'
+import { getLikedIds } from '../lib/trackUtils.js'
 import { getPinnedTracks, unpinTrack } from '../lib/pwa.js'
 import { getHiddenIds, unhideTrack } from '../lib/hiddenTracks.js'
-import { usePlayer, isPlayable } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
+import { isPlayable } from '../player/playerHelpers.js'
+// Item 10 (29 Nov 2026): the user-playlist / followed-artist helpers
+// live in lib/libraryData.js — this file only exports the Library
+// page component (react/only-export-components).
+import { getFollowedArtistIds, getUserPlaylists } from '../lib/libraryData.js'
 import PageEmptyState from '../components/PageEmptyState.jsx'
 import Icon from '../components/Icons.jsx'
-
-export const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
-export const FOLLOWED_KEY = 'nandha-followed-artists'
-
-export function getUserPlaylists() {
-  try {
-    const raw = localStorage.getItem(USER_PLAYLISTS_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-export function getFollowedArtistIds() {
-  try {
-    const raw = localStorage.getItem(FOLLOWED_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return new Set(Array.isArray(parsed) ? parsed : [])
-  } catch {
-    return new Set()
-  }
-}
 
 /**
  * Route '/library' — localStorage-backed.

@@ -6,11 +6,13 @@
 // load only when visited). Mobile: bottom nav + mini-player above it.
 // Desktop (≥1024px): left sidebar; mini-player at the very bottom.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LanguageProvider, useI18n } from './lib/i18n.js'
-import { AuthProvider, useAuth } from './lib/auth.jsx'
-import { PlayerProvider, usePlayer } from './player/PlayerContext.jsx'
+import { AuthProvider } from './lib/AuthProvider.jsx'
+import { useAuth } from './lib/auth.jsx'
+import { PlayerProvider } from './player/PlayerContext.jsx'
+import { usePlayer } from './player/usePlayer.js'
 import { queryClientOptions, bindQueryClient } from './lib/cache.js'
 import { registerServiceWorker } from './lib/pwa.js'
 import Sidebar, { BottomNav } from './components/Sidebar.jsx'
@@ -22,7 +24,7 @@ import { Skeleton } from './components/EmptyState.jsx'
 import PlayerBar from './player/PlayerBar.jsx'
 import MobilePlayer from './player/MobilePlayer.jsx'
 import AartiAlarmWatcher from './components/AartiAlarmWatcher.jsx'
-import { ToastProvider } from './lib/toast.jsx'
+import { ToastProvider } from './lib/ToastProvider.jsx'
 import { syncAllOnSignIn, clearSyncUser } from './lib/userLibrary.js'
 // Search is imported eagerly (not lazy): it is the most-visited route
 // from the top bar, and a lazy chunk made every search flash a bare
@@ -49,6 +51,9 @@ const Profile = lazy(() => import('./pages/Profile.jsx'))
 const Settings = lazy(() => import('./pages/Settings.jsx'))
 // Login is unlinked in the public UI — the admin opens /login directly.
 const Login = lazy(() => import('./pages/Login.jsx'))
+// Item 06 (29 Nov 2026): forgot/reset password pages.
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword.jsx'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'))
 // Legal pages (lazy — only downloaded when visited).
 const Privacy = lazy(() => import('./pages/legal/Privacy.jsx'))
 const Terms = lazy(() => import('./pages/legal/Terms.jsx'))
@@ -161,6 +166,39 @@ function UpdateBanner() {
   )
 }
 
+// Item 06 (29 Nov 2026): session-expiry banner. Supabase silently
+// refreshes tokens (autoRefreshToken); when the refresh token itself
+// is dead, auth.jsx sets sessionExpired and this banner says so
+// plainly — "Sign in again" — instead of silently dropping the user
+// to guest. It never shows after an explicit sign-out (auth.jsx only
+// sets the flag when a live session dies unexpectedly). Dismissable;
+// it does not block listening (guests hear the 5-second preview).
+function SessionExpiredBanner() {
+  const { t } = useI18n()
+  const { sessionExpired, dismissSessionExpired, user } = useAuth()
+  if (!sessionExpired || user) return null
+  return (
+    <div className="update-banner" role="alert">
+      <span>{t('auth.sessionExpired')}</span>
+      <Link
+        to="/login"
+        className="update-banner__btn"
+        onClick={dismissSessionExpired}
+      >
+        {t('auth.signInAgain')}
+      </Link>
+      <button
+        type="button"
+        className="update-banner__btn"
+        onClick={dismissSessionExpired}
+        aria-label={t('common.close')}
+      >
+        {t('common.close')}
+      </button>
+    </div>
+  )
+}
+
 // ResettableBoundary (27 Nov 2026 — click/loading fix; M14, 28 Nov):
 // the route boundary that clears a latched error fallback when the
 // user navigates (see ErrorBoundary getDerivedStateFromProps). The
@@ -203,6 +241,7 @@ function AppShell() {
     return (
       <>
         <UpdateBanner />
+        <SessionExpiredBanner />
         <ResettableBoundary>
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
@@ -230,6 +269,7 @@ function AppShell() {
   return (
     <>
       <UpdateBanner />
+      <SessionExpiredBanner />
       <div className={track ? 'app-layout' : 'app-layout no-player'}>
         <a href="#main" className="skip-link">
           Skip to content
@@ -256,6 +296,8 @@ function AppShell() {
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/login" element={<Login />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/privacy" element={<Privacy />} />
                 <Route path="/terms" element={<Terms />} />
                 <Route path="/cookies" element={<Cookies />} />

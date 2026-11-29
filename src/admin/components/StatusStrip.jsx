@@ -12,7 +12,7 @@ import { getAdminRoleWarning, onAdminRoleWarning } from '../../lib/supabaseAdmin
 import { getCatalogSource, isCatalogSourceSettled, onCatalogSourceChange } from '../../lib/supabaseCatalog.js'
 import { useAuth } from '../../lib/auth.jsx'
 import { useI18n } from '../../lib/i18n.js'
-import { getHealthSnapshot, checkStorageHealth } from '../lib/adminHealth.js'
+import { getHealthSnapshot, checkStorageHealth, checkDatabaseHealth, checkEdgeFunctionHealth } from '../lib/adminHealth.js'
 import './status-strip.css'
 
 export default function StatusStrip() {
@@ -30,6 +30,10 @@ export default function StatusStrip() {
     isCatalogSourceSettled() ? getCatalogSource() : 'unknown',
   )
   const [storage, setStorage] = useState('unknown')
+  // Item #4 (/healthz-style probes): DB + audio-signing Edge Function,
+  // same honest loading/ok/fail states as the storage probe.
+  const [database, setDatabase] = useState('unknown')
+  const [edgeFunction, setEdgeFunction] = useState('unknown')
   const [fixOpen, setFixOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef(null)
@@ -41,6 +45,8 @@ export default function StatusStrip() {
   // One storage probe on mount; the catalog source is re-read when
   // the probe settles (the page's queries have usually settled by
   // then) so the strip does not stay stuck on the boot-time value.
+  // The DB + Edge Function probes run alongside it (same pattern:
+  // best-effort, a failure leaves the item on 'unknown').
   useEffect(() => {
     let cancelled = false
     checkStorageHealth(supabase).then((status) => {
@@ -51,6 +57,16 @@ export default function StatusStrip() {
       // S9383: the probe is best-effort — a failure leaves the strip
       // on its initial 'unknown' state instead of an unhandled rejection.
       if (!cancelled) setStorage('unknown')
+    })
+    checkDatabaseHealth(supabase).then((status) => {
+      if (!cancelled) setDatabase(status)
+    }).catch(() => {
+      if (!cancelled) setDatabase('unknown')
+    })
+    checkEdgeFunctionHealth().then((status) => {
+      if (!cancelled) setEdgeFunction(status)
+    }).catch(() => {
+      if (!cancelled) setEdgeFunction('unknown')
     })
     return () => {
       cancelled = true
@@ -64,11 +80,13 @@ export default function StatusStrip() {
     [],
   )
 
-  const snapshot = getHealthSnapshot({ catalogSource, roleWarning, storage })
+  const snapshot = getHealthSnapshot({ catalogSource, roleWarning, storage, database, edgeFunction })
   const isBad =
     snapshot.dataSource.status === 'error' ||
     snapshot.role.status === 'missing' ||
-    snapshot.storage.status === 'fail'
+    snapshot.storage.status === 'fail' ||
+    snapshot.database.status === 'fail' ||
+    snapshot.edgeFunction.status === 'fail'
 
   const uid = user?.id || '<your-user-id>'
   const sql =
@@ -114,6 +132,20 @@ export default function StatusStrip() {
         ? 'admin.statusStorageFail'
         : 'admin.statusStorageUnknown'
 
+  const databaseLabelKey =
+    snapshot.database.status === 'ok'
+      ? 'admin.statusDatabaseOk'
+      : snapshot.database.status === 'fail'
+        ? 'admin.statusDatabaseFail'
+        : 'admin.statusDatabaseUnknown'
+
+  const edgeFunctionLabelKey =
+    snapshot.edgeFunction.status === 'ok'
+      ? 'admin.statusEdgeOk'
+      : snapshot.edgeFunction.status === 'fail'
+        ? 'admin.statusEdgeFail'
+        : 'admin.statusEdgeUnknown'
+
   return (
     <section
       className={`admin-status-strip${isBad ? ' admin-status-strip--bad' : ''}`}
@@ -142,6 +174,20 @@ export default function StatusStrip() {
             className={`admin-status-strip__value admin-status-strip__value--${snapshot.storage.status}`}
           >
             {t(storageLabelKey)}
+          </span>
+        </li>
+        <li className="admin-status-strip__item">
+          <span
+            className={`admin-status-strip__value admin-status-strip__value--${snapshot.database.status}`}
+          >
+            {t(databaseLabelKey)}
+          </span>
+        </li>
+        <li className="admin-status-strip__item">
+          <span
+            className={`admin-status-strip__value admin-status-strip__value--${snapshot.edgeFunction.status}`}
+          >
+            {t(edgeFunctionLabelKey)}
           </span>
         </li>
       </ul>

@@ -19,17 +19,7 @@
 // NOTE: these tests FAIL until the new function code is deployed —
 // deploy the function first, then run the suite.
 import { test, expect } from '@playwright/test'
-import { readFileSync, existsSync } from 'node:fs'
-
-function envValue(name) {
-  if (process.env[name]) return process.env[name]
-  const envPath = new URL('../.env', import.meta.url)
-  if (!existsSync(envPath)) return null
-  const line = readFileSync(envPath, 'utf8')
-    .split('\n')
-    .find((l) => l.startsWith(`${name}=`))
-  return line ? line.slice(name.length + 1).trim() : null
-}
+import { envValue } from './env.js'
 
 const SUPABASE_URL = envValue('VITE_SUPABASE_URL')
 const ANON_KEY = envValue('VITE_SUPABASE_ANON_KEY')

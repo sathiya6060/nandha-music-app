@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { usePlayer, formatTime } from './PlayerContext.jsx'
+import { usePlayer } from './usePlayer.js'
+import { formatTime } from './playerHelpers.js'
 import { useI18n } from '../lib/i18n.js'
 import { formatSleepRemaining } from '../lib/sleepTimer.js'
 import Icon from '../components/Icons.jsx'
@@ -112,12 +113,16 @@ export default function PlayerBar() {
   // The queue popover sits inside the bar (z-index 95, hidden behind
   // the overlay) but its state goes stale the same way, so it closes
   // too. The full player has its own sleep/queue controls.
-  useEffect(() => {
-    if (isPlayerOpen) {
-      setSleepOpen(false)
-      setShowQueue(false)
-    }
-  }, [isPlayerOpen])
+  //
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. This covers every openPlayer
+  // caller (PlayerBar's buttons AND Track.jsx), exactly like the
+  // effect did.
+  if (isPlayerOpen && (sleepOpen || showQueue)) {
+    setSleepOpen(false)
+    setShowQueue(false)
+  }
 
   // Escape closes the sleep sheet / queue popover without stopping
   // playback. (Prod sweep, 27 Nov 2026: the sleep sheet had no

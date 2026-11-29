@@ -6,7 +6,7 @@ import { useAlbums, useTracks, findByIdOrSlug, slugify } from '../lib/supabaseCa
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import { useToast } from '../lib/toast.jsx'
 import { shareLink } from '../lib/share.js'
 
