@@ -23,52 +23,16 @@ import {
   assertEquals,
 } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import { handleRequest } from "./index.ts";
+import { createRequestBuilder } from "../_shared/edge-test-helpers.ts";
 
 const FUNCTION_URL = "https://example.supabase.co/functions/v1/publish-scheduled";
 
-// One distinct client IP per test — the function rate-limits at
+// Shared request builders (see ../_shared/edge-test-helpers.ts): one
+// distinct client IP per request — the function rate-limits at
 // 10 req/min per IP and the counter is module-level state.
-let ipCounter = 0;
-function nextIp(): string {
-  ipCounter += 1;
-  return `203.0.113.${ipCounter}`;
-}
-
-function b64url(obj: unknown): string {
-  return btoa(JSON.stringify(obj))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function fakeJwt(role: string): string {
-  return `${b64url({ alg: "none", typ: "JWT" })}.${
-    b64url({ role, sub: "test-user-id", exp: 9999999999 })
-  }.fakesignature`;
-}
-
-function authedHeaders(role = "authenticated"): Record<string, string> {
-  return {
-    Authorization: `Bearer ${fakeJwt(role)}`,
-    "Content-Type": "application/json",
-    "x-forwarded-for": nextIp(),
-  };
-}
-
-function noAuthHeaders(): Record<string, string> {
-  return {
-    "Content-Type": "application/json",
-    "x-forwarded-for": nextIp(),
-  };
-}
-
-function post(body: unknown, headers: Record<string, string>): Request {
-  return new Request(FUNCTION_URL, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-}
+const { authedHeaders, noAuthHeaders, post } = createRequestBuilder(
+  FUNCTION_URL,
+);
 
 // --- Supabase stub --------------------------------------------------------
 // is_admin() RPC -> `isAdminResult`; tracks UPDATE -> `updateResult`
