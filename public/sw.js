@@ -182,13 +182,15 @@ self.addEventListener('activate', (event) => {
 
 // --- fetch routing ------------------------------------------------------
 
-/** True for Google Fonts (stylesheet + font files) — the only
- *  cross-origin hosts the worker serves from cache. */
-function isGoogleFontsRequest(request) {
+/** True for self-hosted font files (item #13) — same-origin
+ *  /fonts/*.woff2 served from the dedicated font cache. Google Fonts
+ *  is no longer used: no cross-origin font host exists any more. */
+function isSelfHostedFontRequest(request) {
   const url = new URL(request.url)
   return (
-    url.origin === 'https://fonts.googleapis.com' ||
-    url.origin === 'https://fonts.gstatic.com'
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/fonts/') &&
+    url.pathname.toLowerCase().endsWith('.woff2')
   )
 }
 
@@ -196,12 +198,12 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  // Only handle same-origin + Supabase + Google Fonts origins; leave
-  // everything else alone.
+  // Only handle same-origin + Supabase origins; leave everything
+  // else alone. (Fonts are same-origin now — item #13 — so there is
+  // no third origin to allowlist any more.)
   if (
     url.origin !== self.location.origin &&
-    !url.origin.includes('supabase.co') &&
-    !isGoogleFontsRequest(request)
+    !url.origin.includes('supabase.co')
   ) {
     return
   }
@@ -212,13 +214,12 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // 0b. Google Fonts — cache-first in their own cache (L26). The CSS
-  // from fonts.googleapis.com and the woff2 files from
-  // fonts.gstatic.com are static, credential-less, and served with
-  // CORS, so the Content-Type check below can read them; anything
-  // mistyped (or opaque) is never stored. Offline loads keep the
-  // brand fonts instead of falling back to system-ui.
-  if (isGoogleFontsRequest(request)) {
+  // 0b. Self-hosted fonts — cache-first in their own cache (L26).
+  // The woff2 files under /fonts/ are static and same-origin, so the
+  // Content-Type check below can read them; anything mistyped is never
+  // stored. Offline loads keep the brand fonts instead of falling back
+  // to system-ui.
+  if (isSelfHostedFontRequest(request)) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(FONT_CACHE)
