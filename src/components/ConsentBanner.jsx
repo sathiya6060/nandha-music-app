@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
+import { recordConsent } from '../lib/analytics.js'
 import { usePlayer } from '../player/PlayerContext.jsx'
 
 const CONSENT_KEY = 'nandha-consent'
@@ -43,11 +44,9 @@ export default function ConsentBanner() {
   if (!visible || previewEnded || notice) return null
 
   const choose = (value) => {
-    try {
-      localStorage.setItem(CONSENT_KEY, value)
-    } catch {
-      /* storage unavailable — the banner simply hides for this visit */
-    }
+    // Item #5: record the choice with a timestamp (analytics.js) —
+    // no analytics event or script loads before this accept.
+    recordConsent(value)
     setVisible(false)
   }
 

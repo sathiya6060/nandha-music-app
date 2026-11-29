@@ -5,6 +5,7 @@ import { usePlaylists } from '../lib/supabaseCatalog.js'
 import { getUserPlaylists, USER_PLAYLISTS_KEY } from './Library.jsx'
 import { useToast } from '../lib/toast.jsx'
 import { syncPlaylists } from '../lib/userLibrary.js'
+import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import EmptyState from '../components/EmptyState.jsx'
 
 function saveUserPlaylists(list) {
@@ -61,6 +62,8 @@ export default function Playlists() {
     // add-to-playlist UI in the app yet, so "playlist add" toasts
     // cover creation here.)
     showToast?.(t('toast.playlistCreated'))
+    // Item #5: playlist created (no props — the name is user content).
+    track(ANALYTICS_EVENTS.PLAYLIST_CREATE, {})
     syncPlaylists().catch(() => {})
   }
 

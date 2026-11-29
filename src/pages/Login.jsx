@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { ADMIN_EMAILS, mapAuthError } from '../lib/authHelpers.js'
 import { useAuth } from '../lib/auth.jsx'
+import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 
 /**
  * Route '/login' — deliberately NOT linked anywhere in the public UI.
@@ -74,6 +75,8 @@ export default function Login() {
         setSearchParams({}, { replace: true })
         return
       }
+      // Item #5: signup completed (no props — never the email or id).
+      track(ANALYTICS_EVENTS.SIGNUP, {})
       goAfterSignIn(created)
       return
     }
