@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useI18n, localizedTitle, localizedDescription } from '../lib/i18n.js'
 import { moveItemInList } from '../lib/playlistOrder.js'
 import { usePlaylists, useTracks } from '../lib/supabaseCatalog.js'
-import { getUserPlaylists, USER_PLAYLISTS_KEY } from './Library.jsx'
+import { getUserPlaylists } from '../lib/userPlaylists.js'
+import { renamePlaylist, deletePlaylist, removeTrackFromPlaylist, reorderPlaylistTracks } from '../lib/userPlaylists.js'
+import { useToast } from '../lib/toast.jsx'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
+import ConfirmDialog from '../admin/components/ConfirmDialog.jsx'
 import Icon from '../components/Icons.jsx'
 import { usePlayer } from '../player/PlayerContext.jsx'
-import { syncPlaylists } from '../lib/userLibrary.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 function findPlaylist(id, curatedList) {
@@ -44,6 +46,8 @@ const EMPTY_LIST = []
 export default function PlaylistDetail() {
   const { t, tp, lang } = useI18n()
   const { id } = useParams()
+  const navigate = useNavigate()
+  const showToast = useToast()
   const player = usePlayer()
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026):
   // while the DB answers, the playlist has not resolved yet and the
@@ -56,6 +60,12 @@ export default function PlaylistDetail() {
   const [playlist, setPlaylist] = useState(() => findPlaylist(id, curatedPlaylists))
   const [order, setOrder] = useState(null) // user reordering (array of ids)
   const [shareMsg, setShareMsg] = useState('')
+  // Item 3: rename / delete for USER playlists (curated lists get
+  // neither — they are owned by the label, not the visitor).
+  const [renaming, setRenaming] = useState(false)
+  const [renameName, setRenameName] = useState('')
+  const [renameError, setRenameError] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
   // Drag-reorder state (PT-009): the up/down buttons below remain the
   // keyboard path — drag alone is not keyboard-accessible.
   const [dragIndex, setDragIndex] = useState(null)
@@ -122,12 +132,58 @@ export default function PlaylistDetail() {
     // disabled outright — see the note under the header — so this
     // only ever runs for user playlists.
     if (!playlist.isUser) return
+    // Item 3: the reorder goes through the shared CRUD helper, which
+    // validates the order is a permutation (a dropped id would
+    // silently lose a track) and syncs it for signed-in users.
+    const result = reorderPlaylistTracks(id, next)
+    if (result !== 'reordered') {
+      showToast?.(t('toast.playlistFailed'))
+      return
+    }
     setOrder(next)
-    const all = getUserPlaylists().map((p) => (String(p.id) === String(id) ? { ...p, trackIds: next } : p))
-    try { localStorage.setItem(USER_PLAYLISTS_KEY, JSON.stringify(all)) } catch { /* ignore */ }
-    window.dispatchEvent(new CustomEvent('nandha-playlists-changed'))
-    // Item 8: a reorder is a playlist mutation — sync it through.
-    syncPlaylists().catch(() => {})
+    showToast?.(t('toast.playlistReordered'))
+  }
+
+  // Item 3: rename (user playlists only) — inline form, same 80-char
+  // rule as creation; every outcome toasts.
+  function submitRename(e) {
+    e.preventDefault()
+    const result = renamePlaylist(id, renameName)
+    if (result === 'nameRequired') { setRenameError(t('playlists.nameRequired')); return }
+    if (result === 'nameTooLong') { setRenameError(t('playlists.nameTooLong')); return }
+    if (result !== 'renamed') { showToast?.(t('toast.playlistFailed')); return }
+    setPlaylist((p) => (p ? { ...p, title: renameName.trim() } : p))
+    setRenaming(false)
+    setRenameError('')
+    showToast?.(t('toast.playlistRenamed'))
+  }
+
+  // Item 3: delete (user playlists only) — confirmed via the shared
+  // ConfirmDialog, then back to /playlists with a toast.
+  function confirmDeletePlaylist() {
+    const result = deletePlaylist(id)
+    setConfirmDelete(false)
+    if (result !== 'deleted') {
+      showToast?.(t('toast.playlistFailed'))
+      return
+    }
+    showToast?.(t('toast.playlistDeleted'))
+    navigate('/playlists')
+  }
+
+  // Item 3: remove one track from a user playlist (curated lists
+  // have no remove button — see the row actions below).
+  function handleRemove(trackId) {
+    const result = removeTrackFromPlaylist(id, trackId)
+    if (result !== 'removed') {
+      showToast?.(t('toast.playlistFailed'))
+      return
+    }
+    setPlaylist((p) =>
+      p ? { ...p, trackIds: (p.trackIds || []).filter((t) => String(t) !== String(trackId)) } : p,
+    )
+    setOrder((o) => (o ? o.filter((t) => String(t) !== String(trackId)) : o))
+    showToast?.(t('toast.playlistTrackRemoved'))
   }
 
   function move(index, dir) {
@@ -190,7 +246,26 @@ export default function PlaylistDetail() {
         )}
         <div style={{ minWidth: 0 }}>
           <p className="badge" style={{ marginBottom: 8 }}>{t('playlists.title')}</p>
-          <h1 className="detail-head__title">{localizedTitle(playlist, lang)}</h1>
+          {playlist.isUser && renaming ? (
+            <form className="inline-form" onSubmit={submitRename} style={{ marginBottom: 8 }}>
+              <label className="sr-only" htmlFor="playlist-rename-name">{t('playlists.namePlaceholder')}</label>
+              <input
+                id="playlist-rename-name"
+                className="input"
+                type="text"
+                value={renameName}
+                onChange={(e) => { setRenameName(e.target.value); setRenameError('') }}
+                placeholder={t('playlists.namePlaceholder')}
+                maxLength={80}
+                autoFocus
+              />
+              <button type="submit" className="btn btn-primary">{t('common.save')}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => { setRenaming(false); setRenameError('') }}>{t('common.cancel')}</button>
+              {renameError && <p role="alert" className="form-error">{renameError}</p>}
+            </form>
+          ) : (
+            <h1 className="detail-head__title">{localizedTitle(playlist, lang)}</h1>
+          )}
           <p className="detail-head__meta">{localizedDescription(playlist, lang)}</p>
           <p className="detail-head__meta">{tp('playlists.tracks', orderedTracks.length)}</p>
           {!playlist.isUser && orderedTracks.length > 0 && (
@@ -203,6 +278,20 @@ export default function PlaylistDetail() {
             <button type="button" className="btn btn-ghost" onClick={share}>
               <Icon name="share" size={18} /> {t('common.share')}
             </button>
+            {playlist.isUser && !renaming && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => { setRenameName(localizedTitle(playlist, lang)); setRenameError(''); setRenaming(true) }}
+              >
+                {t('playlists.rename')}
+              </button>
+            )}
+            {playlist.isUser && (
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(true)}>
+                {t('playlists.deletePlaylist')}
+              </button>
+            )}
           </div>
           {shareMsg && <p role="status" style={{ color: 'var(--muted)', fontSize: '0.875rem', margin: '8px 0 0', wordBreak: 'break-all' }}>{shareMsg}</p>}
         </div>
@@ -260,11 +349,26 @@ export default function PlaylistDetail() {
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, 1)} disabled={!playlist.isUser || i === orderedTracks.length - 1} aria-label={`${t('common.moveDown')}: ${track.titleTa || track.titleEn}`} style={{ minHeight: 44, minWidth: 44, padding: '2px 10px' }}>
                   <Icon name="chevronDown" size={18} />
                 </button>
+                {playlist.isUser && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleRemove(track.id)} aria-label={`${t('playlists.removeFromPlaylist')}: ${track.titleTa || track.titleEn}`} title={t('playlists.removeFromPlaylist')} style={{ minHeight: 44, minWidth: 44, padding: '2px 10px' }}>
+                    <Icon name="close" size={18} />
+                  </button>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('playlists.deletePlaylist')}
+        body={t('playlists.deleteConfirm', { title: localizedTitle(playlist, lang) })}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        danger
+        onConfirm={confirmDeletePlaylist}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   )
 }

@@ -8,19 +8,14 @@ import { getHiddenIds, unhideTrack } from '../lib/hiddenTracks.js'
 import { usePlayer, isPlayable } from '../player/PlayerContext.jsx'
 import PageEmptyState from '../components/PageEmptyState.jsx'
 import Icon from '../components/Icons.jsx'
+import { USER_PLAYLISTS_KEY, getUserPlaylists } from '../lib/userPlaylists.js'
 
-export const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
+// Item 3: the user-playlists list lives in lib/userPlaylists.js now
+// (single owner for all CRUD). Re-exported here so existing
+// importers keep working.
+export { USER_PLAYLISTS_KEY, getUserPlaylists }
+
 export const FOLLOWED_KEY = 'nandha-followed-artists'
-
-export function getUserPlaylists() {
-  try {
-    const raw = localStorage.getItem(USER_PLAYLISTS_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
 
 export function getFollowedArtistIds() {
   try {

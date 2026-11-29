@@ -9,8 +9,8 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="Last updated: 27 November 2026"
-      tamilSummary="இந்தச் செயலி கணக்குக்காக உங்கள் மின்னஞ்சல் மற்றும் கடவுச்சொல்லை மட்டுமே சேமிக்கிறது. உள்நுழைந்திருந்தால், நீங்கள் விரும்பும் பாடல்கள், பின்தொடர்வுகள் மற்றும் பட்டியல்கள் சேவையகத்தில் ஒத்திசைக்கப்படும் — விருந்தினராக இருந்தால் அவை உங்கள் சாதனத்தில் மட்டுமே இருக்கும். விளம்பர குக்கீகள் இல்லை, உங்கள் தகவல் யாருக்கும் விற்கப்படுவதில்லை. உங்கள் தகவலைப் பார்க்க, திருத்த அல்லது நீக்க விரும்பினால் officialnandhamusic@gmail.com என்ற முகவரிக்கு மின்னஞ்சல் அனுப்புங்கள்."
+      updated="Last updated: 29 November 2026"
+      tamilSummary="இந்தச் செயலி கணக்குக்காக உங்கள் மின்னஞ்சல் மற்றும் கடவுச்சொல்லை மட்டுமே சேமிக்கிறது. உள்நுழைந்திருந்தால், நீங்கள் விரும்பும் பாடல்கள், பின்தொடர்வுகள் மற்றும் பட்டியல்கள் சேவையகத்தில் ஒத்திசைக்கப்படும் — விருந்தினராக இருந்தால் அவை உங்கள் சாதனத்தில் மட்டுமே இருக்கும். விளம்பர குக்கீகள் இல்லை, உங்கள் தகவல் யாருக்கும் விற்கப்படுவதில்லை. உங்கள் தகவலை அமைப்புகளில் இருந்து பதிவிறக்கலாம், உங்கள் கணக்கை சுயவிவரப் பக்கத்தில் இருந்து நீக்கலாம் — அல்லது officialnandhamusic@gmail.com என்ற முகவரிக்கு மின்னஞ்சல் அனுப்பலாம்."
     >
       <h2>What we collect</h2>
       <ul>
@@ -36,6 +36,8 @@ export default function Privacy() {
           <strong>On your device only:</strong> your language choice,
           queue, volume and cookie-consent choice are kept in your
           browser&apos;s local storage. They never leave your device.
+          The consent choice is stored together with the date you made
+          it, so we can show it back to you in Settings.
         </li>
       </ul>
       <p>
@@ -60,6 +62,23 @@ export default function Privacy() {
           address and standard request logs when it serves the site, as any
           web host does.
         </li>
+        <li>
+          <strong>Upstash Redis</strong> (home-page cache): the app
+          caches the home track list so it loads fast. Your browser
+          fetches that cache directly, so Upstash sees your IP address
+          like any server you connect to — but the cached list holds no
+          account, email or personal data, only public track
+          information. Cache writes go through our own server, never
+          from your browser.
+        </li>
+        <li>
+          <strong>Analytics — only if you agree, and only after you
+          agree:</strong> no analytics provider is live yet. If one is
+          added, it will only ever run after you accept the cookie
+          banner, it will receive only anonymous usage counts (never
+          your email or account), and it will be named here first.
+          Declining the banner means no analytics runs at all.
+        </li>
       </ul>
       <p>
         No other third-party service receives your data. We do not embed
@@ -70,18 +89,40 @@ export default function Privacy() {
       <p>
         Under India&apos;s Digital Personal Data Protection Act, 2023 you may
         ask us to show you the personal data we hold about you, correct it,
-        or delete it. To make a request, email{' '}
+        or delete it. You can do it yourself, right in the app:
+      </p>
+      <ul>
+        <li>
+          <strong>Export your data:</strong> Settings → Privacy →
+          “Export my data” downloads a JSON file with your account,
+          liked songs, followed artists, playlists and device settings.
+          Play history is not in the file — plays are counted only as
+          anonymous totals per song, so there is no per-user play
+          history to export.
+        </li>
+        <li>
+          <strong>Delete your account:</strong> Profile → “Delete
+          account” removes your account and your synced likes, follows
+          and playlists from our servers, and clears the data on this
+          device too.
+        </li>
+        <li>
+          <strong>Change your cookie choice:</strong> Settings →
+          Privacy → “Change cookie choices” — the banner asks again,
+          and your new choice (with the date) is saved on this device.
+        </li>
+      </ul>
+      <p>
+        Or email{' '}
         <a href="mailto:officialnandhamusic@gmail.com">
           officialnandhamusic@gmail.com
         </a>{' '}
-        from the email address on your account. We will act on verified
-        requests within a reasonable time. Deleting your account removes
-        your email and your synced likes, follows and playlists from our
-        servers. Anything kept only on your device (language, queue,
-        volume, and — for guests — likes, follows and playlists) is
-        removed by clearing the app&apos;s data in Settings or by
-        clearing your browser storage; anonymous play totals cannot be
-        traced back to you.
+        from the email address on your account, and we will act on the
+        verified request within a reasonable time. Anything kept only
+        on your device (language, queue, volume, and — for guests —
+        likes, follows and playlists) is removed by clearing the
+        app&apos;s data in Settings or by clearing your browser
+        storage; anonymous play totals cannot be traced back to you.
       </p>
 
       <h2>Children</h2>
