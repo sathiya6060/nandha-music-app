@@ -12,9 +12,18 @@
 //   Reads only files under dist/; never touches the network or secrets.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 
-const distDir = process.argv[2] ?? 'dist';
+// The dist dir comes from a CLI arg, so resolve it against the current
+// working directory (the repo root when run via npm / pre-deploy-check)
+// and refuse anything outside it — a `..` or absolute path must never
+// let this script read outside the repo (Sonar jssecurity:S8707).
+const projectRoot = resolve(process.cwd());
+const distDir = resolve(projectRoot, process.argv[2] ?? 'dist');
+if (distDir !== projectRoot && !distDir.startsWith(projectRoot + sep)) {
+  console.error(`Refusing dist dir outside the project: ${process.argv[2]}`);
+  process.exit(1);
+}
 const assetsDir = join(distDir, 'assets');
 
 // Budgets in bytes (raw / gzip where noted). See docs/perf-budget.md
