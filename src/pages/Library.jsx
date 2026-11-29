@@ -5,10 +5,9 @@ import { useArtists, useTracks } from '../lib/supabaseCatalog.js'
 import { formatBytes } from '../lib/offline.js'
 import { getExpiredPins, getPinnedSizes, getPinnedTracks, removeExpiredPin, unpinTrack } from '../lib/pwa.js'
 import { getHiddenIds, unhideTrack } from '../lib/hiddenTracks.js'
-import { canPlayOfflinePinned } from '../player/PlayerContext.jsx'
 import { getLikedIds } from '../lib/trackUtils.js'
 import { usePlayer } from '../player/usePlayer.js'
-import { isPlayable } from '../player/playerHelpers.js'
+import { isPlayable, canPlayOfflinePinned } from '../player/playerHelpers.js'
 // Item 10 (29 Nov 2026): the user-playlist / followed-artist helpers
 // live in lib/libraryData.js — this file only exports the Library
 // page component (react/only-export-components).
