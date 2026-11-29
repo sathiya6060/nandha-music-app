@@ -9,12 +9,13 @@ import {
   searchTracksServer,
 } from '../lib/serverSearch.js'
 import { recordNoResultSearch } from '../lib/adminStore.js'
+import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import {
   clearRecentSearches,
   getRecentSearches,
   removeRecentSearch,
 } from '../lib/recentSearches.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
@@ -58,7 +59,13 @@ export default function Search() {
   const initialQuery = searchParams.get('q') || searchParams.get('genre') || ''
   const [query, setQuery] = useState(initialQuery)
   const [debounced, setDebounced] = useState(initialQuery)
-  const [searching, setSearching] = useState(false)
+  // Item 10 (29 Nov 2026): `searching` is derived, not state — it is
+  // true exactly while the input and the settled query differ, which
+  // is what the old debounce effect's setSearching(true/false) did.
+  // Deriving it removes the set-state-in-effect warning without
+  // changing any render: the skeleton, the no-result guard and the
+  // recent-search effect all read the same value at the same time.
+  const searching = query !== debounced
   // Recent searches (Spotify batch, 27 Nov 2026 — F-028): persisted
   // locally, clearable, kept in sync via the change event. Item 18:
   // signed-in users also sync them to Supabase (recent_searches);
@@ -68,7 +75,16 @@ export default function Search() {
   // failed and the client-side fallback below is showing instead).
   const [serverTracks, setServerTracks] = useState(null)
   const [serverUnavailable, setServerUnavailable] = useState(false)
-  const [serverSearching, setServerSearching] = useState(false)
+  // Item 18: which settled query the server answer in serverTracks
+  // belongs to ('' = no answer held yet). `serverSearching` is derived
+  // from it, not state — same pattern as `searching` above (item 10):
+  // a server search is in flight exactly while the settled query
+  // differs from the last answered query. The search effect only
+  // writes answers (in async callbacks), so no setState runs
+  // synchronously inside an effect (oxlint react/set-state-in-effect).
+  const [serverResultsQuery, setServerResultsQuery] = useState('')
+  const serverSearching =
+    debounced.trim() !== '' && serverResultsQuery !== debounced.trim()
   const [suggestions, setSuggestions] = useState([])
 
   useEffect(() => {
@@ -82,18 +98,22 @@ export default function Search() {
   }, [])
 
   // Keep the input in sync when arriving via a deep link (?q= / ?genre=).
-  useEffect(() => {
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. The guard compares the URL
+  // query string, so typing (which changes only `query`) never
+  // re-syncs; a navigation that changes the URL query resets both.
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery)
+  if (prevInitialQuery !== initialQuery) {
+    setPrevInitialQuery(initialQuery)
     setQuery(initialQuery)
     setDebounced(initialQuery)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams])
+  }
 
   // 300ms debounce.
   useEffect(() => {
-    setSearching(true)
     const timer = setTimeout(() => {
       setDebounced(query)
-      setSearching(false)
     }, DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [query])
@@ -132,10 +152,10 @@ export default function Search() {
   // query is cleared, drop the previous query's server rows/flags
   // so a stale "on-device results" note or spinner can never linger
   // under the empty-query genre chips.
-  if (debounced.trim() === '' && (serverTracks !== null || serverUnavailable || serverSearching)) {
+  if (debounced.trim() === '' && (serverTracks !== null || serverUnavailable || serverResultsQuery !== '')) {
     setServerTracks(null)
     setServerUnavailable(false)
-    setServerSearching(false)
+    setServerResultsQuery('')
   }
 
   // Server search for the settled query. A stale response (the user
@@ -146,20 +166,18 @@ export default function Search() {
     const q = debounced.trim()
     if (!q) return undefined
     let stale = false
-    setServerSearching(true)
     searchTracksServer(q, { limit: RESULT_CAP })
       .then(({ tracks }) => {
         if (stale) return
         setServerTracks(tracks)
         setServerUnavailable(false)
+        setServerResultsQuery(q)
       })
       .catch(() => {
         if (stale) return
         setServerTracks(null)
         setServerUnavailable(true)
-      })
-      .finally(() => {
-        if (!stale) setServerSearching(false)
+        setServerResultsQuery(q)
       })
     return () => {
       stale = true
@@ -191,7 +209,11 @@ export default function Search() {
   const noResults =
     !tracksLoading && !tracksError && debounced.trim() !== '' && !searching && !serverSearching && results.length === 0
   useEffect(() => {
-    if (noResults) recordNoResultSearch(debounced.trim())
+    if (noResults) {
+      recordNoResultSearch(debounced.trim())
+      // Item #5: no-results event — query LENGTH only, never the text.
+      track(ANALYTICS_EVENTS.SEARCH_NO_RESULTS, { queryLength: debounced.trim().length })
+    }
   }, [noResults, debounced])
 
   // Empty-state suggestions (item 18): did-you-mean from trigram
