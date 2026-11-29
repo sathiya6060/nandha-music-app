@@ -4,8 +4,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // vi.mock factories are hoisted, so the fake client must be built with
 // vi.hoisted (top-level variables are not visible inside factories).
-const { tableResults, fakeSupabase, queryLog, storageState } = vi.hoisted(() => {
+const { tableResults, fakeSupabase, queryLog, storageState, logCalls } = vi.hoisted(() => {
   const tableResults = new Map()
+  // Item #14: every admin write must log an audit entry — captured here.
+  const logCalls = []
   // Every chained call is logged ({ table, method, args }) so tests
   // can assert call ORDER (e.g. playlist upsert-before-delete, C5).
   const queryLog = []
@@ -62,7 +64,7 @@ const { tableResults, fakeSupabase, queryLog, storageState } = vi.hoisted(() => 
     auth: { getUser: async () => ({ data: { user: null } }) },
   }
 
-  return { tableResults, fakeSupabase, queryLog, storageState }
+  return { tableResults, fakeSupabase, queryLog, storageState, logCalls }
 })
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -78,6 +80,14 @@ vi.mock('../supabase.js', () => ({
 
 vi.mock('../cache.js', () => ({
   invalidateCatalog: async () => {},
+}))
+
+// Item #14: audit logging is captured, never sent anywhere.
+vi.mock('../auditLog.js', () => ({
+  logAdminAction: async (...args) => {
+    logCalls.push(args)
+    return true
+  },
 }))
 
 vi.mock('../supabaseCatalog.js', () => ({
@@ -292,6 +302,7 @@ const SAVED_ROW = {
 function resetAdminMocks() {
   tableResults.clear()
   queryLog.length = 0
+  logCalls.length = 0
   storageState.uploadImpl = async () => ({ error: null })
 }
 
@@ -561,5 +572,123 @@ describe('C7 — draft save keeps existing audio when the payload has a local pa
     })
     expect(saved.audio128).toBe('audio/keep.mp3')
     expect(saved.audio320).toBe('audio/keep.mp3')
+  })
+})
+
+describe('Item #14 — admin writes are audit-logged (best-effort, after the write)', () => {
+  beforeEach(resetAdminMocks)
+
+  const publishedRow = {
+    id: TRACK_UUID,
+    slug: 'audit-track',
+    title_en: 'Audit Track',
+    title_ta: null,
+    artist_id: ARTIST_UUID,
+    album_id: null,
+    composer: null,
+    lyricist: null,
+    genre: 'Melody',
+    language: 'Tamil',
+    duration_sec: 200,
+    audio_128_url: 'audio/audit-track.mp3',
+    audio_320_url: 'audio/audit-track.mp3',
+    cover_url: null,
+    status: 'published',
+    plays: 0,
+    release_date: null,
+    hook_start_sec: 0,
+    hook_duration_sec: 30,
+    description: null,
+    story: null,
+    scheduled_at: null,
+  }
+
+  it('a published track save logs track.publish (not track.create/update)', async () => {
+    tableResults.set('tracks', { data: publishedRow, error: null })
+    tableResults.set('lyrics', { data: null, error: null })
+    await saveTrackToSupabase({
+      titleEn: 'Audit Track',
+      artistId: ARTIST_UUID,
+      status: 'published',
+      durationSec: 200,
+      audio128: 'audio/audit-track.mp3',
+      audio320: 'audio/audit-track.mp3',
+      lyricsTa: [],
+      lyricsEn: [],
+    })
+    expect(logCalls).toContainEqual([
+      'track.publish',
+      'track',
+      TRACK_UUID,
+      { slug: 'audit-track', title: 'Audit Track', status: 'published' },
+    ])
+  })
+
+  it('a draft track save logs track.create + lyrics.update', async () => {
+    tableResults.set('tracks', { data: { ...publishedRow, status: 'draft' }, error: null })
+    tableResults.set('lyrics', { data: null, error: null })
+    await saveTrackToSupabase({
+      titleEn: 'Audit Track',
+      artistId: ARTIST_UUID,
+      status: 'draft',
+      durationSec: 200,
+      audio128: 'audio/audit-track.mp3',
+      audio320: 'audio/audit-track.mp3',
+      lyricsTa: [],
+      lyricsEn: [],
+    })
+    expect(logCalls).toContainEqual([
+      'track.create',
+      'track',
+      TRACK_UUID,
+      { slug: 'audit-track', title: 'Audit Track', status: 'draft' },
+    ])
+    expect(logCalls).toContainEqual([
+      'lyrics.update',
+      'lyrics',
+      TRACK_UUID,
+      { synced: false },
+    ])
+  })
+
+  it('a track delete logs track.delete', async () => {
+    tableResults.set('tracks', { data: [{ id: TRACK_UUID }], error: null })
+    await deleteTrackFromSupabase({ slug: 'audit-track', id: 'audit-track' })
+    expect(logCalls).toContainEqual([
+      'track.delete',
+      'track',
+      'audit-track',
+      { slug: 'audit-track' },
+    ])
+  })
+
+  it('an album save logs album.create', async () => {
+    tableResults.set('albums', { data: { id: ALBUM_UUID }, error: null })
+    tableResults.set('tracks', [
+      { data: [], error: null },
+      { data: [{ id: TRACK_UUID }], error: null },
+    ])
+    await saveAlbumToSupabase(
+      { titleEn: 'New Album', artistId: ARTIST_UUID, status: 'published' },
+      { trackIds: [TRACK_UUID], trackIdsLoaded: true },
+    )
+    expect(logCalls).toContainEqual([
+      'album.create',
+      'album',
+      ALBUM_UUID,
+      { title: 'New Album', status: 'published' },
+    ])
+  })
+
+  it('a failed save logs nothing', async () => {
+    await expect(
+      saveTrackToSupabase({
+        titleEn: 'No Audio Song',
+        artistId: ARTIST_UUID,
+        status: 'published',
+        durationSec: 200,
+      }),
+    ).rejects.toThrow('Add an audio file before publishing')
+    expect(logCalls).toHaveLength(0)
   })
 })
