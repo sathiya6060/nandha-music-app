@@ -103,6 +103,17 @@ describe('analytics consent gate', () => {
     await loadAnalytics()
     expect(() => analytics.track('play_start', { trackId: 't1' })).not.toThrow()
   })
+
+  it('never throws when fetch returns no Promise (S6544 guard)', async () => {
+    // A non-Promise fetch stub must not break track(): the rejection
+    // handler is attached with optional chaining, never by testing
+    // the Promise in a boolean conditional.
+    configure()
+    consent()
+    fetchMock.mockReturnValueOnce(undefined)
+    await loadAnalytics()
+    expect(() => analytics.track('play_start', { trackId: 't1' })).not.toThrow()
+  })
 })
 
 describe('analytics provider payloads', () => {

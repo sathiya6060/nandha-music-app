@@ -202,7 +202,10 @@ export function track(event, props) {
       keepalive: true,
     })
     // Swallow network failures — analytics must never surface an error.
-    if (send && typeof send.catch === 'function') send.catch(() => {})
+    // fetch() always returns a Promise, so never test it in a boolean
+    // conditional (Sonar S6544); optional chaining guards a non-Promise
+    // fetch stub without treating the Promise as a truthy value.
+    send?.catch?.(() => {})
   } catch {
     /* fetch unavailable — analytics is best-effort only */
   }
