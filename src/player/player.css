@@ -820,14 +820,15 @@
 
 /* "More actions" button (mobile audit, item 3): one compact full-width
    button replacing the two wrapping secondary-action rows. Opens the
-   More sheet; the 9 actions live there as full-width rows. */
+   More sheet; the 9 actions live there as full-width rows. 44px tall
+   (D5, 30 Nov 2026) — the old 40px was below the tap-target minimum. */
 .mobile-player-more-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   margin-top: 18px;
   padding: 8px 14px;
   border: 1px solid rgba(254, 243, 199, 0.25);
@@ -1308,8 +1309,8 @@
   }
 
   .player-bar-cover {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
   }
 
   .player-play-btn {
@@ -1327,6 +1328,9 @@
 
   .player-bar-main {
     gap: 8px;
+    /* D5 (30 Nov 2026): the bar itself is the open-player target —
+       guard its height at 44px even if the cover shrinks again. */
+    min-height: 44px;
   }
 
   .mobile-player {

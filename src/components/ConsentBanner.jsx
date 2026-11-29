@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { usePlayer } from '../player/usePlayer.js'
@@ -24,11 +24,19 @@ import {
  * 27 Nov 2026 (mobile audit, item 1): the old banner was ~220px tall on
  * phones — the text links carried min-height:44px inline-flex, which
  * inflated the text line to 44px, and the text itself was 3 lines. It is
- * now a compact two-row card (≤96px): a short text line, then one row
- * holding the legal links (padded, no min-height) and the Accept/Decline
- * actions. It also hides while the guest gate prompt or a player notice
- * is showing — both sit above the mini-player at a higher z-index and
- * used to cover this banner's Accept button.
+ * now a compact two-row card: a short text line, then one row holding
+ * the legal links and the Accept/Decline actions. It also hides while
+ * the guest gate prompt or a player notice is showing — both sit above
+ * the mini-player at a higher z-index and used to cover this banner's
+ * Accept button.
+ *
+ * 30 Nov 2026 (mobile UI fix, D1): the fixed banner used to cover page
+ * content (91px overlap on the Song-of-the-Day Play button at 390px)
+ * because .main reserved no room for it. The banner now measures its
+ * own height and publishes it as --consent-banner-h (height + the 12px
+ * gap), and .main adds that variable to its bottom padding — the
+ * reservation collapses when the banner hides, and it absorbs the
+ * taller 44px buttons (D5) without a hardcoded height.
  */
 export default function ConsentBanner() {
   const { t } = useI18n()
@@ -40,12 +48,44 @@ export default function ConsentBanner() {
   // the record). getConsent() is storage-safe (returns null when
   // localStorage is unavailable), so no try/catch is needed here.
   const [visible, setVisible] = useState(() => getConsent() === null)
+  const bannerRef = useRef(null)
 
   useEffect(() => {
     const check = () => setVisible(getConsent() === null)
     window.addEventListener(CONSENT_CHANGED_EVENT, check)
     return () => window.removeEventListener(CONSENT_CHANGED_EVENT, check)
   }, [])
+
+  // D1 (30 Nov 2026): publish the banner's height so .main can reserve
+  // room for it (see theme.css .main). Placed with the other effects,
+  // before the early return below — hooks must run unconditionally.
+  // jsdom has no ResizeObserver, so the guard + resize-listener
+  // fallback are required (not just nice to have).
+  useEffect(() => {
+    const el = bannerRef.current
+    const root = document.documentElement
+    if (!visible || previewEnded || notice || !el) {
+      root.style.removeProperty('--consent-banner-h')
+      return undefined
+    }
+    const set = () => {
+      root.style.setProperty('--consent-banner-h', `${el.offsetHeight + 12}px`)
+    }
+    set()
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(set)
+      ro.observe(el)
+      return () => {
+        ro.disconnect()
+        root.style.removeProperty('--consent-banner-h')
+      }
+    }
+    window.addEventListener('resize', set)
+    return () => {
+      window.removeEventListener('resize', set)
+      root.style.removeProperty('--consent-banner-h')
+    }
+  }, [visible, previewEnded, notice])
 
   // Never cover (or be covered over) the gate prompt / notice buttons:
   // the prompt lives inside the player bar (z-index 95) above this
@@ -65,7 +105,7 @@ export default function ConsentBanner() {
   }
 
   return (
-    <div className="consent-banner" role="region" aria-label={t('consent.title')}>
+    <div className="consent-banner" ref={bannerRef} role="region" aria-label={t('consent.title')}>
       <p className="consent-banner__text">{t('consent.text')}</p>
       <div className="consent-banner__row">
         <div className="consent-banner__links">

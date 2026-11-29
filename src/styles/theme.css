@@ -183,8 +183,10 @@ input[type="search"]::-webkit-search-decoration {
   /* Reserve room for the fixed player bar + bottom nav so content is
      never hidden behind them. The stack is player + nav + ONE safe-area
      inset (the nav carries it; the mini-player no longer adds its own
-     below 1024px — see player.css). */
-  padding: 0 16px calc(var(--chrome-bottom) + 24px + env(safe-area-inset-bottom, 0px));
+     below 1024px — see player.css). Plus --consent-banner-h (D1,
+     30 Nov 2026): the consent banner publishes its own height there
+     while visible, so the page bottom clears it; 0px when hidden. */
+  padding: 0 16px calc(var(--chrome-bottom) + 24px + var(--consent-banner-h, 0px) + env(safe-area-inset-bottom, 0px));
 }
 
 /* No player active (mobile audit, item 1): don't reserve the
@@ -673,7 +675,13 @@ input[type="search"]::-webkit-search-decoration {
   border: 1px solid var(--border);
   background: var(--surface);
 }
-.search-box:focus-within { border-color: var(--gold); }
+.search-box:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18); }
+/* N1 (30 Nov 2026): the global :focus-visible gold outline drew a
+   second gold ring on the focused input inside .search-box, which
+   already shows gold via :focus-within. The input's outline is
+   removed and the wrapper carries the ring instead — the focus
+   replacement, so this stays guideline-compliant. */
+.search-box input:focus-visible { outline: none; }
 .search-box__icon { color: var(--muted); flex-shrink: 0; }
 .search-box input {
   flex: 1;
@@ -1025,11 +1033,11 @@ input[type="search"]::-webkit-search-decoration {
 /* Item 6 (27 Nov 2026): header auth. Guests get Sign in / Sign up;
    signed-in users get an avatar button + dropdown menu (Profile,
    Settings, Admin for the allowlisted admin, Sign out). The buttons
-   are compact (40px) so the common 390px case still fits one row
-   with the logo + language switcher; the ≤1024px media query below
+   are 44px (D5, 30 Nov 2026) so the common 390px case still fits one
+   row with the logo + language switcher; the ≤1024px media query below
    already wraps the topbar when it cannot fit. */
 .topbar__auth { display: flex; align-items: center; gap: 8px; }
-.topbar__auth-btn { min-height: 40px; padding: 8px 14px; font-size: 14px; white-space: nowrap; }
+.topbar__auth-btn { min-height: 44px; padding: 8px 14px; font-size: 14px; white-space: nowrap; }
 .topbar__account { position: relative; display: flex; }
 .topbar__avatar {
   width: 40px;
@@ -1115,8 +1123,16 @@ input[type="search"]::-webkit-search-decoration {
   border: 1px solid var(--border);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
-.hero-card__title { margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--text-strong); }
+.hero-card__title { margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--text-strong); overflow-wrap: anywhere; text-wrap: balance; }
 .hero-card__text { margin: 6px 0 0; color: var(--muted); }
+
+/* Mobile UI fix (30 Nov 2026, D6): the H3 "Vaazhvinil Orumurayenum"
+   clipped at 390/320 (the 140px cover + text share one flex row).
+   At ≤390px the text wraps full-width below the cover (318px @390,
+   248px @320), so the title fits. */
+@media (max-width: 390px) {
+  .hero-card { flex-wrap: wrap; }
+}
 
 .detail-head {
   display: flex;
@@ -1142,7 +1158,7 @@ input[type="search"]::-webkit-search-decoration {
 .link-list a { display: flex; justify-content: space-between; gap: 8px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-strong); font-weight: 600; }
 .link-list a:hover { text-decoration: none; border-color: var(--gold); }
 
-.epk-photo { height: auto; border-radius: var(--radius-lg); border: 1px solid var(--border); }
+.epk-photo { height: auto; object-fit: contain; border-radius: var(--radius-lg); border: 1px solid var(--border); }
 .video-card {
   padding: 16px;
   border-radius: var(--radius-lg);
@@ -1150,7 +1166,7 @@ input[type="search"]::-webkit-search-decoration {
   border: 1px solid var(--border);
 }
 .video-card__title { margin: 0 0 4px; font-weight: 700; color: var(--text-strong); }
-.video-card__text { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.video-card__text { margin: 0; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 
 /* ---------- Tablet ---------- */
 @media (min-width: 640px) {
@@ -1287,11 +1303,19 @@ input[type="search"]::-webkit-search-decoration {
 
 /* ---------- Small phones: let single-row bars wrap/stack ---------- */
 @media (max-width: 639px) {
-  /* Track rows: like + add-to-queue + play are three 44px circles plus
-     the duration — too wide for 390px with the title. The duration
-     hides on mobile (it is still on the track page and in the player);
-     the title keeps its ellipsis room. */
+  /* Track rows (mobile UI fix, 30 Nov 2026, D3): the meta column held
+     five 44px buttons + gaps (~252px) and crushed the title to ~16px
+     at 390px. At ≤639px the inline like / queue-add / pin / play
+     buttons hide — they live in the ⋯ menu instead (TrackRow.jsx) —
+     and only the ⋯ trigger stays. The ⋯ trigger shares the
+     .track-row__queue class but lives inside .atp-menu-wrap, so the
+     child combinator keeps it visible. The duration hides too (it is
+     still on the track page and in the player). */
   .track-row__duration { display: none; }
+  .track-row__meta > .track-row__like,
+  .track-row__meta > .track-row__queue,
+  .track-row__meta > .player-icon-btn,
+  .track-row__meta > .track-row__play { display: none; }
   .topbar {
     flex-wrap: wrap;
     height: auto;
@@ -1311,6 +1335,17 @@ input[type="search"]::-webkit-search-decoration {
   .streak-hero__alarm-row { flex-direction: column; align-items: stretch; }
   .streak-hero__field { flex: 1 1 auto; min-width: 0; }
   .streak-hero__alarm-row .btn { justify-content: center; }
+}
+
+/* Mobile UI fix (30 Nov 2026, D2): at 320px the wrapped topbar was
+   two rows (113px). At ≤360px keep one row: no wrap, and hide Sign up
+   only — Sign in stays, and signup is reachable from the /login mode
+   switch (Login.jsx). At 44px buttons (D5) the 390 row still fits
+   (44 + 16 padding = 60px = --topbar-h). */
+@media (max-width: 360px) {
+  .topbar { flex-wrap: nowrap; }
+  .topbar__actions { flex-wrap: nowrap; }
+  .topbar__auth .btn-primary { display: none; }
 }
 
 /* ---------- Discover swipe feed ---------- */
@@ -1338,19 +1373,15 @@ input[type="search"]::-webkit-search-decoration {
 /* B3: at small widths the wrapped topbar + two-line route subtitle
    make the real overhead larger than --topbar-h (60px) + 48px, so the
    feed ran 78px behind the mini player at 320px (measured 28 Nov
-   2026: topbar 113px at <=339px, subtitle block 72px at <=380px;
-   feed bottom 521 vs player top 443). The corrections below use those
-   measured heights, with a few px of margin. */
+   2026: subtitle block 72px at <=380px; feed bottom 521 vs player
+   top 443). The corrections below use those measured heights, with a
+   few px of margin. The old ≤339px rule hardcoded a 116px topbar —
+   deleted 30 Nov 2026 (D2): the topbar is one row (~60px) at ≤360px
+   now, so 116px oversubtracted ~56px. */
 @media (max-width: 380px) {
   .discover-feed {
     height: calc(100dvh - var(--topbar-h) - var(--chrome-bottom) - 74px - env(safe-area-inset-bottom, 0px));
     height: calc(100svh - var(--topbar-h) - var(--chrome-bottom) - 74px - env(safe-area-inset-bottom, 0px));
-  }
-}
-@media (max-width: 339px) {
-  .discover-feed {
-    height: calc(100dvh - 116px - var(--chrome-bottom) - 74px - env(safe-area-inset-bottom, 0px));
-    height: calc(100svh - 116px - var(--chrome-bottom) - 74px - env(safe-area-inset-bottom, 0px));
   }
 }
 .discover-card {
@@ -1647,14 +1678,20 @@ input[type="search"]::-webkit-search-decoration {
   line-height: 1.4;
 }
 /* One row: legal links on the left, Accept/Decline on the right. The
-   links are padded inline-blocks in their own block row — the old
-   min-height:44px inline-flex links inflated the text line to 44px and
-   pushed the banner past 200px tall on phones. No "·" separator: the
-   gap between the links does that job. */
+   links are 44px inline-flex (D5, 30 Nov 2026) — the row is already
+   44px tall from the buttons, so the links add no height, and the
+   banner height is measured live (D1) rather than capped. No "·"
+   separator: the gap between the links does that job. The row wraps
+   (30 Nov 2026): Tamil/Hindi labels are too wide for links + both
+   buttons on one line at 390px, so the actions drop to a second line
+   instead of painting over the Privacy link — the live-measured
+   banner height absorbs the extra line. */
 .consent-banner__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  row-gap: 8px;
 }
 .consent-banner__links {
   display: flex;
@@ -1662,6 +1699,9 @@ input[type="search"]::-webkit-search-decoration {
   min-width: 0;
 }
 .consent-banner__links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   padding: 6px 8px;
   font-size: 0.8125rem;
   /* Underline: axe link-in-text-block — gold #F59E0B vs the sand body
@@ -1676,11 +1716,11 @@ input[type="search"]::-webkit-search-decoration {
   margin-left: auto;
   flex-shrink: 0;
 }
-/* Compact buttons: the banner must stay ≤96px tall on phones, so the
-   actions are 34px here, not the standard 44px .btn. They are still
-   wide tap targets (~80px) and this size is used nowhere else. */
+/* Standard 44px actions (D5, 30 Nov 2026): the old 34px buttons were
+   below the 44px tap-target minimum. The banner height is measured
+   live (D1), so no hardcoded ≤96px cap is needed. */
 .consent-banner .btn {
-  min-height: 34px;
+  min-height: 44px;
   padding: 6px 14px;
   font-size: 0.875rem;
   white-space: nowrap;
@@ -1691,11 +1731,15 @@ input[type="search"]::-webkit-search-decoration {
    overlap (with the short link/button labels). Tamil glyphs are still
    too wide for both links + both buttons at 320px, so the Privacy link
    hides here — the Cookies link stays, and both links remain in the
-   footer and on the /cookies page. */
+   footer and on the /cookies page. The hide selector MUST stay
+   `.consent-banner__links a.consent-banner__links-privacy` — the
+   bare `.consent-banner__links-privacy` loses to the D5
+   `.consent-banner__links a` rule (0,1,1 vs 0,1,0) and the link
+   un-hides (found by visual verify, 30 Nov 2026). */
 @media (max-width: 360px) {
   .consent-banner__links a { padding: 6px 6px; }
   .consent-banner .btn { padding: 6px 10px; }
-  .consent-banner__links-privacy { display: none; }
+  .consent-banner__links a.consent-banner__links-privacy { display: none; }
 }
 @media (min-width: 640px) {
   .consent-banner {
@@ -2026,8 +2070,9 @@ span.pinned-row__main { cursor: default; }
    column — the title was squeezed to ~20px (measured 390px, before
    this rule), so you could not read which track you were moving.
    On ≤480px detail rows only, hide the like + queue buttons and
-   the duration: play + the ⋯ menu (Add to playlist) stay, and
-   like/queue are still on Search / Home / Track rows. */
+   the duration: only the ⋯ menu stays (play moved into the menu,
+   30 Nov 2026), and like/queue are still on Search / Home / Track
+   rows. */
 @media (max-width: 480px) {
   /* Direct children only: the ⋯ menu button shares the
      .track-row__queue class but lives inside .atp-menu-wrap, so

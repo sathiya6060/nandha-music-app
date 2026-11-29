@@ -297,6 +297,7 @@ export default {
   'home.shareStatus': 'स्टेटस के रूप में साझा करें',
   'discover.title': 'खोजें',
   'discover.subtitle': 'हुक स्वाइप करें — एक बार में 30 सेकंड।',
+  'discover.subtitleGuest': 'हुक स्वाइप करें — एक बार में 5 सेकंड।',
   'discover.swipeHint': 'अगले गाने के लिए ऊपर स्वाइप करें',
   'discover.shareWhatsApp': 'WhatsApp पर साझा करें',
   'discover.nowShowing': 'अभी दिख रहा है: {{title}}',

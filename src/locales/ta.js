@@ -297,6 +297,7 @@ export default {
   'home.shareStatus': 'ஸ்டேட்டஸாகப் பகிர்',
   'discover.title': 'கண்டுபிடி',
   'discover.subtitle': 'ஹுக் பாடல்களை ஸ்வைப் செய்க — ஒரு முறை 30 வினாடிகள்.',
+  'discover.subtitleGuest': 'ஹுக் பாடல்களை ஸ்வைப் செய்க — ஒரு முறை 5 வினாடிகள்.',
   'discover.swipeHint': 'அடுத்த பாடலுக்கு மேலே ஸ்வைப் செய்க',
   'discover.shareWhatsApp': 'வாட்ஸ்அப்பில் பகிர்',
   'discover.nowShowing': 'தற்போது: {{title}}',
