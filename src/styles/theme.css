@@ -1734,6 +1734,30 @@ input[type="search"]::-webkit-search-decoration {
 }
 .legal-body p, .legal-body li { line-height: 1.65; }
 .legal-body ul { padding-left: 20px; }
+/* Cookie inventory table (item 15): the full audited storage list.
+ * Keys wrap mid-token (sb-… keys are long); the table scrolls
+ * horizontally on the narrowest phones instead of overflowing. */
+.cookie-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 4px;
+  font-size: 0.875rem;
+  display: block;
+  overflow-x: auto;
+}
+.cookie-table th, .cookie-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.5;
+}
+.cookie-table th { color: var(--muted); font-weight: 600; }
+.cookie-table td code {
+  word-break: break-all;
+  font-size: 0.8125rem;
+}
+.cookie-table tbody tr:last-child td { border-bottom: 0; }
 .legal-contact { margin: 24px 0 16px; }
 .legal-nav {
   display: flex;
@@ -1977,6 +2001,14 @@ input[type="search"]::-webkit-search-decoration {
 span.pinned-row__main { cursor: default; }
 .pinned-row__title { font-size: 0.95rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pinned-row__artist { font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pinned-row__size { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+
+/* Offline storage meter (item 19) — brand tokens only, no new hues. */
+.storage-meter { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin: 12px 0 6px; }
+.storage-meter__fill { height: 100%; border-radius: 999px; background: var(--gold); transition: width 0.3s ease; }
+.storage-meter__label { font-size: 0.85rem; color: var(--muted); margin: 0 0 4px; }
+.offline-storage__actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.offline-storage .storage-meter__label:last-child { margin-bottom: 0; }
 
 /* Playlist drag-reorder (PT-009): the up/down buttons stay the
    keyboard path; drag is the pointer path. */
@@ -1984,3 +2016,20 @@ span.pinned-row__main { cursor: default; }
 .playlist-row:active { cursor: grabbing; }
 .playlist-row.is-dragging { opacity: 0.5; }
 .playlist-row.is-drop-target { outline: 2px dashed var(--gold); outline-offset: -2px; }
+/* Item 3 (29 Nov 2026): at phone widths a detail row carries the
+   TrackRow's like + queue + duration AND the up/down/remove
+   column — the title was squeezed to ~20px (measured 390px, before
+   this rule), so you could not read which track you were moving.
+   On ≤480px detail rows only, hide the like + queue buttons and
+   the duration: play + the ⋯ menu (Add to playlist) stay, and
+   like/queue are still on Search / Home / Track rows. */
+@media (max-width: 480px) {
+  /* Direct children only: the ⋯ menu button shares the
+     .track-row__queue class but lives inside .atp-menu-wrap, so
+     the child combinator keeps it (and Add to playlist) visible. */
+  .playlist-row .track-row__meta > .track-row__like,
+  .playlist-row .track-row__meta > .track-row__queue,
+  .playlist-row .track-row__meta > .track-row__duration {
+    display: none;
+  }
+}
