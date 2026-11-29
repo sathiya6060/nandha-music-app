@@ -25,11 +25,11 @@ import {
 import { PlayerContext } from './playerContext.js'
 import {
   DOUBLE_TAP_GRACE_MS,
-  PREVIEW_SECONDS,
+
   formatTime,
   guestPreviewEnded,
   isPlayable,
-  resolvePlayTarget,
+
   stoppedPlayerState,
 } from './playerHelpers.js'
 import { useMediaSession } from './useMediaSession.js'
@@ -37,7 +37,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { recordPlay, flushPlays } from '../lib/cache.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
-import { clampGuestSeek, clampGuestHookStart, clampGuestResume } from '../lib/guestGate.js'
+import { clampGuestSeek, clampGuestResume } from '../lib/guestGate.js'
 import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import {
   resolvePlayableUrl,
@@ -137,19 +137,6 @@ function readStoredFlag(key, defaultValue) {
   }
 }
 
-/**
- * Hook start for Discover-feed playback: when a track is played from the
- * Discover feed (opts.fromDiscover), playback starts at track.hookStartSec
- * instead of 0. Returns 0 for a normal start, a missing/invalid hook, or a
- * hook at/after the end of the track.
- */
-function hookStartFor(track, opts = {}) {
-  if (!opts || !opts.fromDiscover) return 0
-  const start = Number(track?.hookStartSec)
-  if (!Number.isFinite(start) || start <= 0) return 0
-  if (Number.isFinite(track?.durationSec) && start >= track.durationSec) return 0
-  return start
-}
 
 export function PlayerProvider({ children }) {
   // Guest preview gate (Fix 3): signed-in state comes from AuthProvider,
@@ -365,10 +352,10 @@ export function PlayerProvider({ children }) {
   // stale closures, so the gate works without re-subscribing handlers).
   useEffect(() => {
     guestRef.current = isGuest
-  }, [isGuest])
+  }, [isGuest, guestRef])
   useEffect(() => {
     previewEndedRef.current = previewEnded
-  }, [previewEnded])
+  }, [previewEnded, previewEndedRef])
 
   // Signing in lifts the preview gate: clear the ended prompt so the
   // listener can resume from where the preview stopped.
