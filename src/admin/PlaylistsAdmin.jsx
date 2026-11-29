@@ -34,6 +34,7 @@ import './lists.css'
 import {
   getMergedTracks,
   getMergedPlaylists,
+  loadAdminPlaylists,
   logActivity,
 } from '../lib/adminStore.js'
 import { useAuth } from '../lib/auth.jsx'
@@ -53,13 +54,16 @@ export default function PlaylistsAdmin() {
     () => getMergedTracks(sbTracks ?? []).filter((tr) => tr.status !== 'deleted'),
     [sbTracks],
   )
-  const [version, setVersion] = useState(0)
+  // Item 10 (29 Nov 2026): the local overrides live in state, so
+  // the merged-list memo below depends on data it actually reads
+  // (react-hooks/exhaustive-deps) instead of on a version counter.
+  const [localPlaylists, setLocalPlaylists] = useState(() => loadAdminPlaylists())
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_PLAYLIST)
   const cover = useCoverFile()
   const showToast = useToast()
 
-  const mergedPlaylists = useMemo(() => getMergedPlaylists(sbPlaylists ?? []), [version, sbPlaylists])
+  const mergedPlaylists = useMemo(() => getMergedPlaylists(sbPlaylists ?? [], localPlaylists), [localPlaylists, sbPlaylists])
   const playlistName = (pl) => pl.name || pl.titleTa || pl.titleEn || ''
   const playlistTrackCount = (pl) => (Array.isArray(pl.trackIds) ? pl.trackIds.length : 0)
   const list = useAdminList({
@@ -80,7 +84,7 @@ export default function PlaylistsAdmin() {
     },
     sortKind: (key) => (key === 'count' ? 'number' : 'text'),
     initialSort: { key: 'name', dir: 'asc' },
-    bumpVersion: () => setVersion((v) => v + 1),
+    bumpVersion: () => setLocalPlaylists(loadAdminPlaylists()),
   })
 
   const startNew = () => {

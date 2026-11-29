@@ -62,7 +62,7 @@ async function renderTopBar() {
   const { createElement: h, act } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { MemoryRouter } = await import('react-router-dom')
-  const { AuthProvider } = await import('../../lib/auth.jsx')
+  const { AuthProvider } = await import('../../lib/AuthProvider.jsx')
   const { default: TopBar } = await import('../../components/TopBar.jsx')
 
   const container = document.createElement('div')

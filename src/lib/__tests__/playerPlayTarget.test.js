@@ -8,7 +8,7 @@
 // no-queueList branch already used. These tests fail on the old
 // `idx : 0` default and pass on the append.
 import { describe, it, expect } from 'vitest'
-import { resolvePlayTarget } from '../../player/PlayerContext.jsx'
+import { resolvePlayTarget } from '../../player/playerHelpers.js'
 import { mockVaazhvinil, mockMalaiyoram, mockMarakka } from './testHelpers.js'
 
 const vaazhvinil = mockVaazhvinil()

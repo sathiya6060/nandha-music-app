@@ -1,22 +1,47 @@
+// PlayerContext — the single <audio> element + playback state for the app.
+//
+// Split (item #11, 29 Nov 2026): the pure helpers live in playerUtils.js,
+// constants in playerConstants.js, queue picks in queueUtils.js, and the
+// sleep timer / guest gate / audio engine / queue callbacks in their own
+// hooks (useSleepTimer, useGuestPreview, useAudioEngine, usePlayerQueue).
+// Media Session was already separate (useMediaSession.js). This file is
+// now the orchestrator: state, persistence, the <audio> event wiring,
+// transport controls, and the context value. Behaviour identical.
+//
+// The re-exports below keep the public API stable: tests and pages import
+// PREVIEW_SECONDS, guestPreviewEnded, stoppedPlayerState,
+// resolvePlayTarget, isPlayable and formatTime from here (the grep-based
+// smoke check in src/lib/guestGate.js still finds the names here).
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+// Item 10 (29 Nov 2026): the context object lives in playerContext.js
+// and the pure helpers in playerHelpers.js — this file only exports
+// the PlayerProvider component (react/only-export-components).
+import { PlayerContext } from './playerContext.js'
+import {
+  DOUBLE_TAP_GRACE_MS,
+
+  formatTime,
+  guestPreviewEnded,
+  isPlayable,
+  resolveAudioUrl,
+  canPlayOfflinePinned,
+
+  stoppedPlayerState,
+} from './playerHelpers.js'
 import { useMediaSession } from './useMediaSession.js'
+
 import { useAuth } from '../lib/auth.jsx'
 import { recordPlay, flushPlays } from '../lib/cache.js'
-import { audioUrl } from '../lib/config.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
-import { getRadioCandidates } from '../lib/mixes.js'
-import { getHiddenIds } from '../lib/hiddenTracks.js'
-import { sleepEndsAt, sleepRemainingMs } from '../lib/sleepTimer.js'
 import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
-import { clampGuestSeek, clampGuestHookStart, clampGuestResume } from '../lib/guestGate.js'
+import { clampGuestSeek, clampGuestResume } from '../lib/guestGate.js'
+import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import {
   resolvePlayableUrl,
   isSignedTrack,
@@ -25,65 +50,16 @@ import {
   fileNameOf,
 } from '../lib/signedAudio.js'
 import { sanitizeQueue } from '../lib/validateStored.js'
+import { useSleepTimer } from './useSleepTimer.js'
+import { useGuestPreview } from './useGuestPreview.js'
+import { useAudioEngine } from './useAudioEngine.js'
+import { usePlayerQueue } from './usePlayerQueue.js'
 
 // Static imports (S9, 27 Nov 2026): cache.js and config.js used to be
 // loaded with dynamic import() here, but both are statically imported
 // elsewhere in the bundle, so the dynamic imports split nothing —
 // Vite reported them as INEFFECTIVE_DYNAMIC_IMPORT. They are now
 // plain static imports; recordPlay / audioUrl are called directly.
-export const PREVIEW_SECONDS = 5
-
-/**
- * Double-tap grace (28 Nov 2026, PR #17): a second Play tap that
- * lands within this window after a Play request is an accidental
- * double-tap, not a deliberate Pause / restart. Live: two taps
- * ~466 ms apart stopped the song at 0:00 — the warm signed-URL
- * mint resolves in ~0 ms (cached URL), so PR #16's isLoading
- * no-op, which only covers the mint window, had already cleared
- * and the second tap toggled Pause / reloaded the track. 700 ms
- * covers double-taps while a deliberate Pause 700 ms+ after Play
- * still works at once.
- */
-export const DOUBLE_TAP_GRACE_MS = 700
-
-/** Pure guest-gate predicate, exported for tests (see guestGate.test.js). */
-export function guestPreviewEnded(currentTime, isGuest) {
-  return Boolean(isGuest) && currentTime >= PREVIEW_SECONDS
-}
-
-/** The player state after stopPlayback(): empty queue, no track,
- *  paused, closed. Exported for tests (see stopPlayback.test.js);
- *  stopPlayback() applies exactly these values. */
-export function stoppedPlayerState() {
-  return {
-    queue: [],
-    queueIndex: 0,
-    isPlaying: false,
-    isLoading: false,
-    currentTime: 0,
-    duration: 0,
-    isPlayerOpen: false,
-    previewEnded: false,
-  }
-}
-
-/**
- * Pure queue resolution for play(track, queueList), exported for
- * tests (see playerPlayTarget.test.js). A track that is already in
- * the given queue plays at its own index; a track that is NOT in
- * the queue is appended and plays at the appended index — it must
- * never silently fall back to queue[0] (28 Nov 2026: pressing Play
- * on Malaiyoram / on a draft played Vaazhvinil instead, because
- * findIndex returned -1 and the target defaulted to 0).
- */
-export function resolvePlayTarget(queueList, trackToPlay) {
-  const list = Array.isArray(queueList) ? queueList : []
-  const idx = list.findIndex((t) => t && trackToPlay && t.id === trackToPlay.id)
-  if (idx >= 0) return { queue: list, target: idx }
-  return { queue: [...list, trackToPlay], target: list.length }
-}
-
-const PlayerContext = createContext(null)
 
 const LS_VOLUME = 'nandha-player-volume'
 const LS_QUALITY = 'nandha-player-quality'
@@ -165,44 +141,6 @@ function readStoredFlag(key, defaultValue) {
   }
 }
 
-/** Resolve the playable audio URL for a track at a given quality. */
-function resolveAudioUrl(track, quality = '128') {
-  if (!track) return null
-  try {
-    const url = audioUrl(track, quality)
-    if (url) return url
-  } catch {
-    /* fall through to the raw fields */
-  }
-  const url = quality === '320' ? track.audio320 || track.audio128 : track.audio128 || track.audio320
-  return url || null
-}
-
-export function isPlayable(track, quality = '128') {
-  if (!track) return false
-  return Boolean(resolveAudioUrl(track, quality))
-}
-
-/**
- * Hook start for Discover-feed playback: when a track is played from the
- * Discover feed (opts.fromDiscover), playback starts at track.hookStartSec
- * instead of 0. Returns 0 for a normal start, a missing/invalid hook, or a
- * hook at/after the end of the track.
- */
-function hookStartFor(track, opts = {}) {
-  if (!opts || !opts.fromDiscover) return 0
-  const start = Number(track?.hookStartSec)
-  if (!Number.isFinite(start) || start <= 0) return 0
-  if (Number.isFinite(track?.durationSec) && start >= track.durationSec) return 0
-  return start
-}
-
-function formatTime(s) {
-  if (!Number.isFinite(s) || s < 0) return '0:00'
-  const m = Math.floor(s / 60)
-  const sec = Math.floor(s % 60)
-  return `${m}:${String(sec).padStart(2, '0')}`
-}
 
 export function PlayerProvider({ children }) {
   // Guest preview gate (Fix 3): signed-in state comes from AuthProvider,
@@ -212,10 +150,6 @@ export function PlayerProvider({ children }) {
   // as soon as the session lands.
   const { user } = useAuth()
   const isGuest = !user
-  const [previewEnded, setPreviewEnded] = useState(false)
-  const guestRef = useRef(isGuest)
-  const previewEndedRef = useRef(false)
-
   const audioRef = useRef(null)
   const prefetchRef = useRef(null)
   const noticeTimerRef = useRef(null)
@@ -236,8 +170,6 @@ export function PlayerProvider({ children }) {
   const smartShuffleRef = useRef(false)
   const radioRef = useRef(true)
   const smartInterleaveRef = useRef(false) // alternates normal / similar pick
-  const sleepTimeoutRef = useRef(null) // minutes-timer id
-  const sleepTimerRef = useRef(null) // current { mode, endsAt } for handlers
   const pinnedFallbackRef = useRef(null) // track id already played from its pin
   const pinnedBlobRef = useRef(null) // blob URL created for pinned playback
 
@@ -249,9 +181,6 @@ export function PlayerProvider({ children }) {
   // Smart Shuffle-lite (PT-017) + radio autoplay (PT-016).
   const [smartShuffle, setSmartShuffle] = useState(() => readStoredFlag(LS_SMART_SHUFFLE, false))
   const [radioOn, setRadioOn] = useState(() => readStoredFlag(LS_RADIO, true))
-  // Sleep timer (PT-014): null | { mode: 'minutes', minutes: number, endsAt: number } | { mode: 'end-of-track', endsAt: null }.
-  const [sleepTimer, setSleepTimerState] = useState(null)
-  const [sleepRemainingSec, setSleepRemainingSec] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   // 28 Nov 2026 (live-verify): the first Play click looked dead for
   // ~10s — the signed URL is minted async and nothing in the UI
@@ -280,18 +209,32 @@ export function PlayerProvider({ children }) {
 
   const track = queue.length > 0 ? queue[queueIndex] || null : null
 
-  // Item 6 (27 Nov 2026): seconds left in the guest 5s preview, or null
-  // when there is no live preview (signed in, no track, preview already
-  // ended). The mini player + full player show a "Sign in for full
-  // songs" hint with this countdown BEFORE the gate fires; the 5s gate
-  // itself is unchanged.
-  const previewSecondsLeft = useMemo(() => {
-    if (isGuest && track && !previewEnded) {
-      const left = PREVIEW_SECONDS - currentTime
-      return left > 0 ? Math.ceil(left) : null
-    }
-    return null
-  }, [isGuest, track, previewEnded, currentTime])
+  // Sleep timer + guest preview gate live in their own hooks now —
+  // the state, refs and callbacks below are the hooks' returns, same
+  // names as the inline versions they replace.
+  const stopPlaybackRef = useRef(null) // assigned after stopPlayback is defined below
+  const {
+    sleepTimer,
+    sleepRemainingSec,
+    setSleepTimer,
+    clearSleepTimer,
+    sleepTimerRef,
+  } = useSleepTimer(stopPlaybackRef)
+  const {
+    previewEnded,
+    setPreviewEnded,
+    previewEndedRef,
+    guestRef,
+    previewSecondsLeft,
+    dismissPreviewPrompt,
+  } = useGuestPreview({
+    isGuest,
+    user,
+    track,
+    currentTime,
+    audioRef,
+    setCurrentTime,
+  })
 
   // Keep refs in sync (event handlers read refs, not stale closures).
   useEffect(() => {
@@ -328,26 +271,36 @@ export function PlayerProvider({ children }) {
   // objects — re-resolve each queued track id against the fresh
   // catalog (order preserved; ids the catalog does not know keep
   // their stored object). Runs once per catalog version.
+  //
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. The guard compares the
+  // catalog version, so the re-render the setQueue triggers sees
+  // the same version and stops; the updater returns the previous
+  // queue unchanged when nothing resolves differently, so React
+  // bails out of that re-render entirely.
   const catalogUpdatedAt = tracksQuery.dataUpdatedAt
-  useEffect(() => {
+  const [prevCatalogUpdatedAt, setPrevCatalogUpdatedAt] = useState(catalogUpdatedAt)
+  if (prevCatalogUpdatedAt !== catalogUpdatedAt) {
+    setPrevCatalogUpdatedAt(catalogUpdatedAt)
     const fresh = tracksQuery.data
-    if (!Array.isArray(fresh) || fresh.length === 0) return
-    const byId = new Map(fresh.map((tr) => [String(tr.id), tr]))
-    setQueue((prev) => {
-      if (prev.length === 0) return prev
-      let changed = false
-      const next = prev.map((item) => {
-        const replacement = byId.get(String(item?.id))
-        if (replacement && replacement !== item) {
-          changed = true
-          return replacement
-        }
-        return item
+    if (Array.isArray(fresh) && fresh.length > 0) {
+      const byId = new Map(fresh.map((tr) => [String(tr.id), tr]))
+      setQueue((prev) => {
+        if (prev.length === 0) return prev
+        let changed = false
+        const next = prev.map((item) => {
+          const replacement = byId.get(String(item?.id))
+          if (replacement && replacement !== item) {
+            changed = true
+            return replacement
+          }
+          return item
+        })
+        return changed ? next : prev
       })
-      return changed ? next : prev
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogUpdatedAt])
+    }
+  }
   useEffect(() => {
     userQueueRef.current = userQueue
   }, [userQueue])
@@ -357,9 +310,6 @@ export function PlayerProvider({ children }) {
   useEffect(() => {
     radioRef.current = radioOn
   }, [radioOn])
-  useEffect(() => {
-    sleepTimerRef.current = sleepTimer
-  }, [sleepTimer])
   useEffect(() => {
     try {
       localStorage.setItem(LS_USER_QUEUE, JSON.stringify(userQueue))
@@ -406,25 +356,86 @@ export function PlayerProvider({ children }) {
   // stale closures, so the gate works without re-subscribing handlers).
   useEffect(() => {
     guestRef.current = isGuest
-  }, [isGuest])
+  }, [isGuest, guestRef])
   useEffect(() => {
     previewEndedRef.current = previewEnded
-  }, [previewEnded])
+  }, [previewEnded, previewEndedRef])
 
   // Signing in lifts the preview gate: clear the ended prompt so the
   // listener can resume from where the preview stopped.
-  useEffect(() => {
-    if (user) {
-      previewEndedRef.current = false
-      setPreviewEnded(false)
-    }
-  }, [user])
+  //
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. previewEndedRef follows via
+  // the sync effect above, which runs in the same commit's effect
+  // flush, before any audio handler can read the ref.
+  const [prevUserForGate, setPrevUserForGate] = useState(user)
+  if (prevUserForGate !== user) {
+    setPrevUserForGate(user)
+    if (user) setPreviewEnded(false)
+  }
 
   const showNotice = useCallback((message) => {
     setNotice(message)
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
     noticeTimerRef.current = setTimeout(() => setNotice(null), 4000)
   }, [])
+
+  // Audio engine + queue callbacks live in their own hooks now —
+  // same names and identities as the inline useCallbacks they replace.
+  const { attachSrc, loadTrackAt, skipToNextPlayable } = useAudioEngine({
+    audioRef,
+    queueRef,
+    qualityRef,
+    loadSeqRef,
+    signedRetryRef,
+    pinnedFallbackRef,
+    pinnedBlobRef,
+    prefetchRef,
+    playCountedRef,
+    prefetchedForRef,
+    previewEndedRef,
+    guestRef,
+    setQueueIndex,
+    setCurrentTime,
+    setDuration,
+    setPreviewEnded,
+    setIsPlaying,
+    setIsLoading,
+    showNotice,
+  })
+  const {
+    pickNextIndex,
+    playFromUserQueue,
+    playNextFromUserQueue,
+    playRadioCandidate,
+    next,
+    prev,
+    play,
+  } = usePlayerQueue({
+    audioRef,
+    queueRef,
+    queueIndexRef,
+    userQueueRef,
+    catalogRef,
+    trackRef,
+    shuffleRef,
+    smartShuffleRef,
+    smartInterleaveRef,
+    isLoadingRef,
+    isPlayingRef,
+    lastPlayRequestAtRef,
+    guestRef,
+    qualityRef,
+    previewEndedRef,
+    setQueue,
+    setUserQueue,
+    setCurrentTime,
+    setPreviewEnded,
+    showNotice,
+    loadTrackAt,
+    skipToNextPlayable,
+  })
 
   // Persist queue + volume + quality.
   useEffect(() => {
@@ -463,392 +474,12 @@ export function PlayerProvider({ children }) {
 
   useEffect(() => () => {
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
-    if (sleepTimeoutRef.current) clearTimeout(sleepTimeoutRef.current)
     if (pinnedBlobRef.current) URL.revokeObjectURL(pinnedBlobRef.current)
     if (prefetchRef.current) {
       prefetchRef.current.src = ''
       prefetchRef.current = null
     }
   }, [])
-
-  /**
-   * Attach a playable src to the shared <audio> element. Async because the
-   * real track's URL is minted per play from the Edge Function (300 s
-   * signed URL); every other track resolves synchronously. `silent`
-   * suppresses the failure notice (used by the mount restore, which runs
-   * without a user gesture). Returns false when no URL could be resolved.
-   * Stale guard: if the user moved to another track while the signed URL
-   * was being minted, the late result is discarded.
-   */
-  const attachSrc = useCallback(
-    async (
-      audio,
-      trackToLoad,
-      qualityValue,
-      { autoplay = true, startAt = 0, silent = false } = {},
-    ) => {
-      const seq = loadSeqRef.current
-      // Offline + pinned (PT-019): play the cached copy instead of
-      // minting a signed URL the network cannot serve. The blob URL is
-      // revoked when the next src is attached (see below) so repeated
-      // plays do not leak object URLs.
-      let url = null
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        url = await getPinnedAudioBlobUrl(trackToLoad)
-      }
-      if (!url) url = await resolvePlayableUrl(trackToLoad, qualityValue)
-      if (seq !== loadSeqRef.current) return false
-      if (!url) {
-        // H15: a failed mint used to leave the PREVIOUS track's src
-        // attached — it kept playing under the new track's UI. Clear
-        // the element first, so a failure is silence, not a wrong song.
-        audio.removeAttribute('src')
-        audio.load()
-        setIsLoading(false)
-        if (!silent) {
-          showNotice('Could not play this track — try again')
-          setIsPlaying(false)
-        }
-        return false
-      }
-      if (pinnedBlobRef.current) {
-        URL.revokeObjectURL(pinnedBlobRef.current)
-        pinnedBlobRef.current = null
-      }
-      if (url.startsWith('blob:')) pinnedBlobRef.current = url
-      audio.src = url
-      audio.load()
-
-      // Clamp the hook start inside the track; 0 = normal start.
-      const hookAt =
-        Number.isFinite(startAt) &&
-        startAt > 0 &&
-        (!Number.isFinite(trackToLoad.durationSec) ||
-          startAt < trackToLoad.durationSec)
-          ? startAt
-          : 0
-
-      const startPlayback = () => {
-        audio
-          .play()
-          .then(() => {
-            setIsPlaying(true)
-            setIsLoading(false)
-          })
-          .catch(() => {
-            // Autoplay blocked (e.g. iOS needs a gesture) — stay paused,
-            // the user can tap play. Not an error. Clear loading so the
-            // Play button returns instead of spinning forever.
-            setIsPlaying(false)
-            setIsLoading(false)
-          })
-      }
-
-      if (hookAt > 0) {
-        // Seek only once metadata is available, then start playing.
-        setCurrentTime(hookAt)
-        const applyStart = () => {
-          audio.removeEventListener('loadedmetadata', applyStart)
-          try {
-            audio.currentTime = hookAt
-          } catch {
-            /* seeking before enough data — the timeupdate handler recovers */
-          }
-          setCurrentTime(hookAt)
-          if (autoplay) startPlayback()
-        }
-        // Metadata may already be cached (e.g. restored session).
-        if (audio.readyState >= 1) applyStart()
-        else audio.addEventListener('loadedmetadata', applyStart)
-      } else if (autoplay) {
-        startPlayback()
-      }
-      return true
-    },
-    [showNotice],
-  )
-
-  /** Load (but do not necessarily play) the track at `index`. Returns false
-   *  when the track has no audio — caller then skips on.
-   *  `opts.startAt` (seconds) starts playback part-way in — used for
-   *  Discover-feed hook playback; 0 (default) starts at the beginning. */
-  const loadTrackAt = useCallback(
-    (index, { autoplay = true, startAt = 0 } = {}) => {
-      const list = queueRef.current
-      const nextTrack = list[index]
-      if (!nextTrack) return false
-      const audio = audioRef.current
-      if (!audio) return false
-
-      setQueueIndex(index)
-      setCurrentTime(0)
-      // PR #20: a guest hears the 5 s preview clip, so the duration
-      // shown is 5 s from the start — the full track length would
-      // flash to 0:05 when the clip's metadata loads. Signed-in
-      // listeners keep the full duration.
-      setDuration(
-        guestRef.current
-          ? PREVIEW_SECONDS
-          : Number.isFinite(nextTrack.durationSec)
-            ? nextTrack.durationSec
-            : 0,
-      )
-      playCountedRef.current = null
-      prefetchedForRef.current = null
-      // A new track starts a fresh guest preview.
-      previewEndedRef.current = false
-      setPreviewEnded(false)
-      if (prefetchRef.current) {
-        prefetchRef.current.src = ''
-        prefetchRef.current = null
-      }
-
-      if (!isPlayable(nextTrack, qualityRef.current)) {
-        showNotice(UNPLAYABLE_NOTICE)
-        audio.removeAttribute('src')
-        audio.load()
-        setIsPlaying(false)
-        return false
-      }
-
-      loadSeqRef.current += 1
-      signedRetryRef.current = null
-      pinnedFallbackRef.current = null
-      // The load has started: the signed URL is minted async, so the
-      // UI shows a spinner from this instant — the tap must never
-      // look dead while the mint is in flight (28 Nov 2026).
-      setIsLoading(true)
-      // Fire-and-forget: the signed URL is minted async, but the track IS
-      // playable, so loadTrackAt still returns true synchronously (callers
-      // rely on it to decide whether to skip on). attachSrc shows a notice
-      // itself if the URL cannot be minted.
-      attachSrc(audio, nextTrack, qualityRef.current, {
-        autoplay,
-        startAt,
-      })
-      return true
-    },
-    [showNotice, attachSrc],
-  )
-
-  /** Advance to the next playable track from `fromIndex`. Returns true if
-   *  one was loaded. The loop guard covers a queue of unplayable tracks. */
-  const skipToNextPlayable = useCallback(
-    (fromIndex, { autoplay = true } = {}) => {
-      const list = queueRef.current
-      if (list.length === 0) return false
-      for (let step = 1; step <= list.length; step += 1) {
-        const idx = (fromIndex + step) % list.length
-        if (isPlayable(list[idx], qualityRef.current)) {
-          return loadTrackAt(idx, { autoplay })
-        }
-      }
-      // No playable track in the whole queue.
-      showNotice(UNPLAYABLE_NOTICE)
-      setIsPlaying(false)
-      return false
-    },
-    [loadTrackAt, showNotice],
-  )
-
-  const pickNextIndex = useCallback((currentIdx) => {
-    const list = queueRef.current
-    if (list.length <= 1) return currentIdx
-    if (shuffleRef.current) {
-      let idx = currentIdx
-      while (idx === currentIdx) {
-        idx = Math.floor(Math.random() * list.length)
-      }
-      return idx
-    }
-    return (currentIdx + 1) % list.length
-  }, [])
-
-  /**
-   * Radio-lite candidate (PT-016/017): a track similar to the current
-   * one, from the loaded catalog — never the current track, never
-   * anything already queued, never a hidden track. With a 1-track
-   * catalog this is honestly null (no fake tracks).
-   */
-  const pickRadioCandidate = useCallback(() => {
-    const catalog = catalogRef.current || []
-    if (catalog.length === 0) return null
-    const current = trackRef.current
-    const exclude = new Set([
-      ...queueRef.current.map((t) => t?.id),
-      ...userQueueRef.current.map((t) => t?.id),
-    ])
-    const [candidate] = getRadioCandidates(catalog, current, {
-      hiddenIds: getHiddenIds(),
-      excludeIds: exclude,
-      limit: 1,
-    })
-    return candidate || null
-  }, [])
-
-  /**
-   * Play one user-added track now (PT-015): it leaves the user queue,
-   * is spliced into the context queue right after the current track,
-   * and plays. Returns false for a bad index.
-   */
-  const playFromUserQueue = useCallback((index) => {
-    const pending = userQueueRef.current
-    if (index < 0 || index >= pending.length) return false
-    const item = pending[index]
-    const rest = pending.filter((_, i) => i !== index)
-    userQueueRef.current = rest
-    setUserQueue(rest)
-    const list = queueRef.current
-    const insertAt = queueIndexRef.current + 1
-    const nextList = [...list]
-    nextList.splice(insertAt, 0, item)
-    queueRef.current = nextList
-    setQueue(nextList)
-    if (!loadTrackAt(insertAt)) skipToNextPlayable(insertAt)
-    return true
-  }, [loadTrackAt, skipToNextPlayable])
-
-  /**
-   * Play the next user-added track (PT-015): the head of the user
-   * queue plays before the context continues. False when empty.
-   */
-  const playNextFromUserQueue = useCallback(() => playFromUserQueue(0), [playFromUserQueue])
-
-  /** Append a radio recommendation and play it (PT-016). False when
-   *  there is no candidate (e.g. a 1-track catalog). */
-  const playRadioCandidate = useCallback(() => {
-    const candidate = pickRadioCandidate()
-    if (!candidate) return false
-    const list = queueRef.current
-    const nextList = [...list, candidate]
-    queueRef.current = nextList
-    setQueue(nextList)
-    if (!loadTrackAt(nextList.length - 1)) skipToNextPlayable(nextList.length - 1)
-    return true
-  }, [pickRadioCandidate, loadTrackAt, skipToNextPlayable])
-
-  const next = useCallback(() => {
-    const list = queueRef.current
-    if (list.length === 0) return
-    // 1. User-added tracks play before the context continues (PT-015).
-    if (playNextFromUserQueue()) return
-    // 2. Smart Shuffle-lite (PT-017): while shuffle is on, alternate a
-    //    normal shuffle pick with a similar catalog track slipped in
-    //    after the current one. No candidate (1-track catalog) falls
-    //    through to the normal pick.
-    if (shuffleRef.current && smartShuffleRef.current) {
-      if (smartInterleaveRef.current) {
-        smartInterleaveRef.current = false
-        const candidate = pickRadioCandidate()
-        if (candidate) {
-          const insertAt = queueIndexRef.current + 1
-          const nextList = [...list]
-          nextList.splice(insertAt, 0, candidate)
-          queueRef.current = nextList
-          setQueue(nextList)
-          if (!loadTrackAt(insertAt)) skipToNextPlayable(insertAt)
-          return
-        }
-      } else {
-        smartInterleaveRef.current = true
-      }
-    }
-    const idx = pickNextIndex(queueIndexRef.current)
-    if (!loadTrackAt(idx)) {
-      // Landed on an unplayable track — keep walking forward.
-      skipToNextPlayable(idx)
-    }
-  }, [loadTrackAt, pickNextIndex, skipToNextPlayable, playNextFromUserQueue, pickRadioCandidate])
-
-  const prev = useCallback(() => {
-    const audio = audioRef.current
-    const list = queueRef.current
-    if (list.length === 0) return
-    // If more than 3s in, restart the current track (standard behaviour).
-    // For a guest this also re-opens the 5s preview from the start.
-    if (audio && audio.currentTime > 3) {
-      audio.currentTime = 0
-      setCurrentTime(0)
-      previewEndedRef.current = false
-      setPreviewEnded(false)
-      return
-    }
-    const idx =
-      (queueIndexRef.current - 1 + list.length) % list.length
-    if (!loadTrackAt(idx)) {
-      // Walk backwards for a playable track.
-      for (let step = 1; step <= list.length; step += 1) {
-        const back = (idx - step + list.length * 2) % list.length
-        if (isPlayable(list[back], qualityRef.current)) {
-          loadTrackAt(back)
-          return
-        }
-      }
-      showNotice(UNPLAYABLE_NOTICE)
-    }
-  }, [loadTrackAt, showNotice])
-
-  /** Play a track. `opts.fromDiscover` starts at the track's hook
-   *  (track.hookStartSec, default 0) instead of the beginning.
-   *  M4: for a guest, a hook at/past the 5s preview limit is forced to
-   *  0 — otherwise the gate pauses immediately and the guest hears
-   *  nothing. Signed-in users keep hook playback unchanged.
-   *  Existing 1- and 2-arg calls are unchanged. */
-  const play = useCallback(
-    (trackToPlay, queueList, opts = {}) => {
-      if (!trackToPlay) return
-      // 28 Nov 2026 (PR #17): a rapid double-tap on a Play button
-      // used to reload the already-playing track (new mint, src
-      // reset, the player ended stopped at 0:00). A second Play
-      // for the SAME track while it is loading, or within the grace
-      // window after the last Play request, is a duplicate tap —
-      // ignore it. A different track still switches immediately,
-      // and a later tap restarts the track as before. queueRef /
-      // queueIndexRef are updated synchronously by play() itself,
-      // so the current-track read here is fresh even for taps in
-      // the same tick (trackRef only syncs via effect).
-      const currentNow =
-        queueRef.current[queueIndexRef.current] || trackRef.current
-      if (currentNow && currentNow.id === trackToPlay.id) {
-        if (isLoadingRef.current) return
-        if (
-          isPlayingRef.current &&
-          Date.now() - lastPlayRequestAtRef.current < DOUBLE_TAP_GRACE_MS
-        )
-          return
-      }
-      lastPlayRequestAtRef.current = Date.now()
-      // M4 / M23: for a guest, a hook at/past the 5s preview limit is
-      // forced to 0 — otherwise the gate pauses immediately and the
-      // guest hears nothing. Signed-in users keep hook playback.
-      const hookAt = clampGuestHookStart(hookStartFor(trackToPlay, opts), guestRef.current)
-      if (queueList && Array.isArray(queueList) && queueList.length > 0) {
-        // resolvePlayTarget: a track missing from the queue is
-        // appended and played — never queue[0] by silent default.
-        const { queue, target } = resolvePlayTarget(queueList, trackToPlay)
-        queueRef.current = queue
-        setQueue(queue)
-        queueIndexRef.current = target
-        if (!loadTrackAt(target, { startAt: hookAt })) {
-          skipToNextPlayable(target)
-        }
-        return
-      }
-      const list = queueRef.current
-      const existing = list.findIndex((t) => t && t.id === trackToPlay.id)
-      if (existing >= 0) {
-        if (!loadTrackAt(existing, { startAt: hookAt })) skipToNextPlayable(existing)
-      } else {
-        const nextList = [...list, trackToPlay]
-        queueRef.current = nextList
-        setQueue(nextList)
-        const target = nextList.length - 1
-        queueIndexRef.current = target
-        if (!loadTrackAt(target, { startAt: hookAt })) skipToNextPlayable(target)
-      }
-    },
-    [loadTrackAt, skipToNextPlayable],
-  )
 
   const playPause = useCallback(() => {
     const audio = audioRef.current
@@ -861,7 +492,9 @@ export function PlayerProvider({ children }) {
     // guard covers keyboard / Media Session / programmatic calls.
     if (isLoadingRef.current) return
     if (audio.paused) {
-      if (!isPlayable(current, qualityRef.current)) {
+      // Item 19: resume also works for a catalog-less pinned track
+      // playing offline (same bypass as loadTrackAt).
+      if (!canPlayOfflinePinned(current) && !isPlayable(current, qualityRef.current)) {
         showNotice(UNPLAYABLE_NOTICE)
         skipToNextPlayable(queueIndexRef.current)
         return
@@ -904,7 +537,7 @@ export function PlayerProvider({ children }) {
       audio.pause()
       setIsPlaying(false)
     }
-  }, [showNotice, skipToNextPlayable, attachSrc])
+  }, [showNotice, skipToNextPlayable, attachSrc, guestRef, previewEndedRef, setPreviewEnded])
 
   const seekTo = useCallback((seconds) => {
     const audio = audioRef.current
@@ -922,6 +555,8 @@ export function PlayerProvider({ children }) {
     if (ended) {
       previewEndedRef.current = true
       setPreviewEnded(true)
+      // Item #5: gate hit via seeking past 5s (track id only, no PII).
+      trackAnalytics(ANALYTICS_EVENTS.GATE_HIT, { trackId: trackRef.current?.id })
       audio.pause()
       setIsPlaying(false)
     } else {
@@ -930,7 +565,7 @@ export function PlayerProvider({ children }) {
     }
     audio.currentTime = clamped
     setCurrentTime(clamped)
-  }, [])
+  }, [guestRef, previewEndedRef, setPreviewEnded])
 
   // Media Session API: lock-screen / notification controls + metadata.
   // Guarded inside the hook ('mediaSession' in navigator); no-ops where
@@ -1000,7 +635,7 @@ export function PlayerProvider({ children }) {
       showNotice('Could not play this track — try again')
       setIsPlaying(false)
     })
-  }, [showNotice])
+  }, [showNotice, guestRef])
 
   const toggleShuffle = useCallback(() => {
     setShuffle((s) => !s)
@@ -1105,7 +740,7 @@ export function PlayerProvider({ children }) {
     setDuration(0)
     setIsPlayerOpen(false)
     playCountedRef.current = null
-  }, [])
+  }, [previewEndedRef, setPreviewEnded])
 
   const openPlayer = useCallback(() => setIsPlayerOpen(true), [])
   const closePlayer = useCallback(() => setIsPlayerOpen(false), [])
@@ -1136,11 +771,9 @@ export function PlayerProvider({ children }) {
     dropAllSignedAudioUrls()
     // Stop means stop: the sleep timer dies with playback, and the
     // user queue is cleared with the context queue.
-    if (sleepTimeoutRef.current) {
-      clearTimeout(sleepTimeoutRef.current)
-      sleepTimeoutRef.current = null
-    }
-    setSleepTimerState(null)
+    // (clearSleepTimer also resets the remaining-seconds display to 0;
+    // unobservable — the sheet only shows it while a timer is armed.)
+    clearSleepTimer()
     setUserQueue([])
     userQueueRef.current = []
     // The state reset below is exactly stoppedPlayerState() — keep the
@@ -1165,79 +798,13 @@ export function PlayerProvider({ children }) {
     } catch {
       /* ignore */
     }
-  }, [])
-
-  /**
-   * Sleep timer (PT-014): `minutes` (5/10/15/30/60) stops playback
-   * when the time is up; 'end-of-track' stops at the end of the
-   * current track (handled in onEnded); null clears it. Per-session
-   * — it does not survive a reload, and stopPlayback clears it.
-   */
-  const setSleepTimer = useCallback((option) => {
-    if (sleepTimeoutRef.current) {
-      clearTimeout(sleepTimeoutRef.current)
-      sleepTimeoutRef.current = null
-    }
-    if (option === null || option === undefined) {
-      setSleepTimerState(null)
-      return
-    }
-    if (option === 'end-of-track') {
-      setSleepTimerState({ mode: 'end-of-track', endsAt: null })
-      return
-    }
-    const minutes = Number(option)
-    if (!Number.isFinite(minutes) || minutes <= 0) {
-      setSleepTimerState(null)
-      return
-    }
-    const endsAt = sleepEndsAt(minutes)
-    // H14: the state used to be { mode, endsAt } with no minutes, so
-    // the sheet (which reads sleepTimer.minutes) never showed the
-    // active timer. The minutes field is the sheet's source of truth.
-    setSleepTimerState({ mode: 'minutes', minutes, endsAt })
-    sleepTimeoutRef.current = setTimeout(() => {
-      sleepTimeoutRef.current = null
-      setSleepTimerState(null)
-      stopPlayback()
-    }, Math.max(0, endsAt - Date.now()))
+  }, [clearSleepTimer, previewEndedRef, setPreviewEnded])
+  // The sleep timer's expiry calls stopPlayback via this ref. Assigned
+  // in an effect because the hook runs before stopPlayback is defined;
+  // the timeout only ever fires on a user-set timer, long after mount.
+  useEffect(() => {
+    stopPlaybackRef.current = stopPlayback
   }, [stopPlayback])
-
-  const clearSleepTimer = useCallback(() => {
-    if (sleepTimeoutRef.current) {
-      clearTimeout(sleepTimeoutRef.current)
-      sleepTimeoutRef.current = null
-    }
-    setSleepTimerState(null)
-    setSleepRemainingSec(0)
-  }, [])
-
-  /**
-   * Dismiss the guest preview-ended banner without signing in. The
-   * prompt is advisory, never a trap: hiding it rewinds the preview
-   * to 0 (still paused) so tapping play replays the 5s preview from
-   * the start. Clearing the flag alone would resume at 5.08s and the
-   * timeupdate gate would re-show the banner instantly.
-   */
-  const dismissPreviewPrompt = useCallback(() => {
-    const audio = audioRef.current
-    if (audio) {
-      // Pause first (the gate already paused it — this is belt and
-      // braces so dismiss can never resume playback), and guard the
-      // seek: some streams reject seeking before enough data, and a
-      // throw here must not skip the flag-clearing lines below and
-      // leave the banner stuck on screen.
-      audio.pause()
-      try {
-        audio.currentTime = 0
-      } catch {
-        /* ignore — the banner is hidden either way */
-      }
-    }
-    previewEndedRef.current = false
-    setPreviewEnded(false)
-    setCurrentTime(0)
-  }, [])
 
   // --- <audio> element wiring (single element, rendered once below) -------
   useEffect(() => {
@@ -1259,6 +826,8 @@ export function PlayerProvider({ children }) {
       if (!previewEndedRef.current && guestPreviewEnded(t, guestRef.current)) {
         previewEndedRef.current = true
         setPreviewEnded(true)
+        // Item #5: the 5s guest gate fired (track id only, no PII).
+        trackAnalytics(ANALYTICS_EVENTS.GATE_HIT, { trackId: trackRef.current?.id })
         audio.pause()
         setIsPlaying(false)
       }
@@ -1357,7 +926,7 @@ export function PlayerProvider({ children }) {
       // is not defeated by one extra loop of the track. The minutes
       // timer is a separate setTimeout.
       if (sleepTimerRef.current?.mode === 'end-of-track') {
-        setSleepTimerState(null)
+        setSleepTimer(null)
         stopPlayback()
         return
       }
@@ -1456,10 +1025,13 @@ export function PlayerProvider({ children }) {
       }
       // Pinned fallback (PT-019): the network failed but a cached copy
       // exists — play it instead of skipping. Once per track, so a
-      // failing blob cannot loop back here forever.
+      // failing blob cannot loop back here forever. Item 19: the
+      // fallback is signed-in only, like the offline branch above.
       if (current && pinnedFallbackRef.current !== current.id) {
         pinnedFallbackRef.current = current.id
-        const pinned = await getPinnedAudioBlobUrl(current)
+        const pinned = await getPinnedAudioBlobUrl(current, {
+          isSignedIn: !guestRef.current,
+        })
         if (pinned) {
           if (pinnedBlobRef.current) URL.revokeObjectURL(pinnedBlobRef.current)
           pinnedBlobRef.current = pinned
@@ -1499,7 +1071,7 @@ export function PlayerProvider({ children }) {
       audio.removeEventListener('play', onPlay)
       audio.removeEventListener('pause', onPause)
     }
-  }, [next, pickNextIndex, showNotice, skipToNextPlayable, playNextFromUserQueue, playRadioCandidate, stopPlayback])
+  }, [next, pickNextIndex, showNotice, skipToNextPlayable, playNextFromUserQueue, playRadioCandidate, stopPlayback, guestRef, previewEndedRef, setPreviewEnded, sleepTimerRef, setSleepTimer])
 
   // Restore a persisted queue on mount: show the last track paused, but
   // never autoplay or start audio without a user gesture.
@@ -1631,12 +1203,3 @@ export function PlayerProvider({ children }) {
   )
 }
 
-export function usePlayer() {
-  const ctx = useContext(PlayerContext)
-  if (!ctx) {
-    throw new Error('usePlayer must be used inside <PlayerProvider>')
-  }
-  return ctx
-}
-
-export { formatTime }

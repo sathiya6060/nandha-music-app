@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { usePlayer, formatTime } from './PlayerContext.jsx'
+import { usePlayer } from './usePlayer.js'
+import { formatTime } from './playerHelpers.js'
 import { useI18n } from '../lib/i18n.js'
 import { shareOrDownloadStoryCard } from '../lib/shareCard.js'
 import { formatSleepRemaining } from '../lib/sleepTimer.js'
@@ -199,12 +200,22 @@ export default function MobilePlayer() {
   // Also clears any pending close teardown (M1): a track change inside
   // the 240ms slide-down means the user kept listening — the stale
   // closePlayer must not fire.
-  useEffect(() => {
-    clearTimeout(closeTimerRef.current)
-    closeTimerRef.current = null
+  //
+  // Item 10 (29 Nov 2026): the panel/view/closing resets are adjusted
+  // during render instead of in the effect (react/set-state-in-effect)
+  // — the documented "adjusting state when a prop changes" pattern.
+  // The timer clear stays in an effect: clearing a timeout reads a
+  // ref, which must not happen during render (react/refs).
+  const [prevTrackId, setPrevTrackId] = useState(track?.id)
+  if (prevTrackId !== track?.id) {
+    setPrevTrackId(track?.id)
     setPanel(null)
     setView('cover')
     setClosing(false)
+  }
+  useEffect(() => {
+    clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = null
   }, [track?.id])
 
   // Never let a pending close teardown outlive the sheet.

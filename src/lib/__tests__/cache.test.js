@@ -249,3 +249,121 @@ describe('invalidateCatalog ordering (28 Nov 2026)', () => {
     expect(order).toEqual(['queries'])
   })
 })
+
+// Item 19 — durable play queue: a play recorded while offline must
+// survive a tab close and flush when connectivity returns. flushPlays
+// persists the in-memory buffer to the localStorage queue before
+// attempting the insert, merges any previously queued plays, and
+// drops (never re-queues) rows the insert rejects for auth — a
+// guest's plays have no INSERT grant, so retrying them would loop
+// forever. Transient failures stay queued (durably in browsers,
+// in-memory in node, where localStorage does not exist).
+describe('flushPlays durable queue (item 19)', () => {
+  let lsStore
+
+  function stubLocalStorage() {
+    lsStore = new Map()
+    vi.stubGlobal('localStorage', {
+      getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+      setItem: (k, v) => lsStore.set(k, String(v)),
+      removeItem: (k) => lsStore.delete(k),
+    })
+  }
+
+  beforeEach(() => {
+    stubLocalStorage()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('a recorded play survives a module reload via the durable queue', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1 }
+    cache.recordPlay('slug1')
+    cache.recordPlay('slug1')
+    // Simulate a tab close + reopen: fresh module, empty memory buffer.
+    await loadCache()
+    const res = await cache.flushPlays()
+    expect(res).toEqual({ flushed: 1 })
+    expect(insertCalls).toHaveLength(1)
+    expect(insertCalls[0].rows).toEqual([
+      { track_id: UUID1, count: 2, played_at: expect.any(String) },
+    ])
+    // Flushed — the durable queue is empty now.
+    expect(await cache.flushPlays()).toEqual({ flushed: 0 })
+  })
+
+  it('flushPlays merges durable and in-memory counts for the same track', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1 }
+    lsStore.set('nandha-play-queue-v1', JSON.stringify([
+      { trackId: 'slug1', count: 3, queuedAt: 1 },
+    ]))
+    cache.recordPlay('slug1')
+    const res = await cache.flushPlays()
+    expect(res).toEqual({ flushed: 1 })
+    expect(insertCalls[0].rows).toEqual([
+      { track_id: UUID1, count: 4, played_at: expect.any(String) },
+    ])
+  })
+
+  it('an auth rejection (42501) drops the plays instead of re-queueing', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1 }
+    insertState.error = { message: 'permission denied', code: '42501' }
+    cache.recordPlay('slug1')
+    const failed = await cache.flushPlays()
+    expect(failed.flushed).toBe(0)
+    expect(failed.dropped).toBe('auth')
+    expect(insertCalls).toHaveLength(1)
+    // No retry: the next flush is a no-op and the queue is empty.
+    insertState.error = null
+    expect(await cache.flushPlays()).toEqual({ flushed: 0 })
+    expect(insertCalls).toHaveLength(1)
+    expect(lsStore.get('nandha-play-queue-v1')).toBe('[]')
+  })
+
+  it('an auth rejection by HTTP status (403) also drops', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1 }
+    insertState.error = { message: 'Forbidden', status: 403 }
+    cache.recordPlay('slug1')
+    const failed = await cache.flushPlays()
+    expect(failed.dropped).toBe('auth')
+    expect(await cache.flushPlays()).toEqual({ flushed: 0 })
+    expect(insertCalls).toHaveLength(1)
+  })
+
+  it('a transient failure stays queued durably and retries after reload', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1 }
+    insertState.error = { message: 'network down' }
+    cache.recordPlay('slug1')
+    const failed = await cache.flushPlays()
+    expect(failed.flushed).toBe(0)
+    expect(failed.error).toMatch(/network down/)
+    expect(insertCalls).toHaveLength(1)
+    // Fresh module (tab reopened): the queued play is still there.
+    insertState.error = null
+    await loadCache()
+    const retried = await cache.flushPlays()
+    expect(retried).toEqual({ flushed: 1 })
+    expect(insertCalls).toHaveLength(2)
+    expect(insertCalls[1].rows).toEqual([
+      { track_id: UUID1, count: 1, played_at: expect.any(String) },
+    ])
+  })
+
+  it('no-supabase flush drops the durable queue', async () => {
+    await loadCache()
+    lsStore.set('nandha-play-queue-v1', JSON.stringify([
+      { trackId: 'slug1', count: 1, queuedAt: 1 },
+    ]))
+    supabaseState.value = null
+    const res = await cache.flushPlays()
+    expect(res).toEqual({ flushed: 0, skipped: 'no-supabase' })
+    expect(lsStore.get('nandha-play-queue-v1')).toBeUndefined()
+  })
+})
