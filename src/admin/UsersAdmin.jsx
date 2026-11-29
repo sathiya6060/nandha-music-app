@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { logActivity } from '../lib/adminStore.js'
+import { logAdminAction } from '../lib/auditLog.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import { useToast } from '../lib/toast.jsx'
@@ -152,6 +153,14 @@ export default function UsersAdmin() {
     const updated = data[0]
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...updated } : u)))
     logActivity({ actor: user?.email || 'Admin', action: actionLabel, detail: target?.email || id })
+    // Item #14: audit the role/block change server-side (best-effort,
+    // after the RPC succeeded — a failed log never fails the change).
+    if (patch.role != null) {
+      void logAdminAction('user.role_change', 'user', id, { email: target?.email || null, role: patch.role })
+    }
+    if (patch.blocked != null) {
+      void logAdminAction('user.block_change', 'user', id, { email: target?.email || null, blocked: patch.blocked })
+    }
     showToast(t('admin.userUpdated', { email: target?.email || id }))
   }
 
