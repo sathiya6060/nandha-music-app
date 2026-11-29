@@ -148,7 +148,7 @@ export function useAudioEngine({
       }
       return true
     },
-    [showNotice, loadSeqRef, pinnedBlobRef, setCurrentTime, setIsLoading, setIsPlaying],
+    [showNotice, loadSeqRef, pinnedBlobRef, guestRef, setCurrentTime, setIsLoading, setIsPlaying],
   )
 
   /** Load (but do not necessarily play) the track at `index`. Returns false
