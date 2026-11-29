@@ -57,3 +57,10 @@ backups/
 # unauthenticated local forward proxy (proxy.js) — it must never be
 # committed into the published tree, even by accident.
 mobile-verify/
+
+# Playwright run output (backlog #9, 29 Nov 2026): failure traces,
+# screenshots and the visual-capture/ error-state shots are CI
+# artifacts, not repo content. Baselines in e2e/visual-baselines/
+# ARE committed — do not ignore them.
+test-results/
+playwright-report/

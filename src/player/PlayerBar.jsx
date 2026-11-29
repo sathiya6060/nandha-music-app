@@ -141,11 +141,27 @@ export default function PlayerBar() {
 
   if (!track) return null
 
-  // WCAG 2.5.3 (Label in Name): the button's accessible name must
-  // contain its visible text. The visible title is titleTa-first, so
-  // the aria-label builds from the same strings in the same order.
+  // WCAG 2.5.3 (Label in Name, axe label-content-name-mismatch):
+  // axe tokenises the button's visible text and requires those words
+  // to appear as a CONTIGUOUS subsequence of the accessible name
+  // (punctuation ignored). So the label must mirror exactly what is
+  // visible, in the same order — no extra words in between.
+  //   - Normal state: visible = title + artist line, so the label is
+  //     "Open player — {title} {artist line}".
+  //   - Guest preview: the artist line is REPLACED on screen by the
+  //     sign-in hint + a countdown ticking every second, so the label
+  //     mirrors that instead — hint + countdown, artist line dropped
+  //     (it is not visible). A static label can never contain a
+  //     ticking countdown unless it ticks too; both derive from the
+  //     same render, so they always agree. (An earlier attempt hid
+  //     the titles with aria-hidden — axe computes visible text from
+  //     on-screen visibility, not aria-hidden, so it did not help.)
   const barTitle = track.titleTa || track.titleEn
   const barArtistLine = `${track.artist || ''}${track.titleEn && track.titleTa ? ` · ${track.titleEn}` : ''}`.trim()
+  const barLabel =
+    previewSecondsLeft != null
+      ? `${t('common.openPlayer')} — ${barTitle} ${t('player.signInHint')} · ${formatTime(previewSecondsLeft)}`
+      : `${t('common.openPlayer')} — ${barTitle}${barArtistLine ? ` ${barArtistLine}` : ''}`
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0
 
@@ -186,7 +202,7 @@ export default function PlayerBar() {
         type="button"
         className="player-bar-main"
         onClick={openPlayer}
-        aria-label={`${t('common.openPlayer')} — ${barTitle}${barArtistLine ? ` ${barArtistLine}` : ''}`}
+        aria-label={barLabel}
       >
         <span className="player-bar-cover">
           {track.cover ? (
@@ -197,6 +213,9 @@ export default function PlayerBar() {
             </span>
           )}
         </span>
+        {/* The title/artist text is duplicated in the button's
+            aria-label (see above) — aria-label replaces the content
+            as the accessible name, so this is not announced twice. */}
         <span className="player-bar-titles">
           <span className="player-bar-title">
             {track.titleTa || track.titleEn}
@@ -327,7 +346,11 @@ export default function PlayerBar() {
           type="button"
           className="player-quality-btn"
           onClick={() => setQuality(quality === '128' ? '320' : '128')}
-          aria-label={`${t('common.quality')} ${quality} kbps`}
+          // WCAG 2.5.3 (Label in Name): the visible text is "128k" /
+          // "320k", so the accessible name must contain it verbatim —
+          // "Quality 128 kbps" did not ("128k" is not a substring of
+          // "128 kbps"), which axe flagged as serious.
+          aria-label={`${t('common.quality')}: ${quality}k`}
           title={t('common.quality')}
         >
           {quality}k

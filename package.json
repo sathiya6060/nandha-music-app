@@ -27,6 +27,7 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@lhci/cli": "^0.16.1",
     "@playwright/test": "^1.65.1",
     "@sentry/vite-plugin": "^11.20.0",

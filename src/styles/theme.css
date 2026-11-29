@@ -541,6 +541,11 @@ input[type="search"]::-webkit-search-decoration {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* WCAG 2.5.8 (target size, axe target-size, 29 Nov 2026): the
+     title link was a 19px-tall touch target — the 24px line-height
+     makes the link (still inline, so the ellipsis above keeps
+     working) a 24px-minimum target. */
+  line-height: 24px;
 }
 /* M20: the title is a /track/ link — it keeps the card-title colour,
    not the global gold link colour. */

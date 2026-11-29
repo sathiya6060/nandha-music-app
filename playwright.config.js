@@ -1,8 +1,8 @@
-// Playwright E2E config — Nandha Music (29 Nov 2026, backlog item #8).
+// Playwright E2E config — Nandha Music (29 Nov 2026, backlog items #8 + #9).
 // Three projects, one per audience:
 //  - guest: no sign-in (home, search, track page, navigation, admin
-//    redirect, mini player, no-demo-data, redis-cache auth). Runs in CI
-//    with no backend and no secrets.
+//    redirect, mini player, no-demo-data, redis-cache auth, visual
+//    regression + axe a11y). Runs in CI with no backend and no secrets.
 //  - listener: signed-in listener (sign up, sign in, like, playlists).
 //    Needs E2E_LISTENER_EMAIL / E2E_LISTENER_PASSWORD (CI secrets);
 //    every test skips cleanly without them — see e2e/auth.js and
@@ -36,6 +36,10 @@ const e2eProxy = process.env.E2E_PROXY || null
 // of the local preview build (docs/staging.md §8).
 const externalBaseURL = process.env.PLAYWRIGHT_BASE_URL || null
 
+// E2E_PORT (default 4173): override when another preview server already
+// holds 4173 (e.g. parallel local runs) — E2E_PORT=4174 npm run test:e2e.
+const e2ePort = Number(process.env.E2E_PORT || 4173)
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -51,8 +55,11 @@ export default defineConfig({
   // can exceed every wait. CI already ran with 1.
   workers: 1,
   reporter: process.env.CI ? 'github' : 'list',
+  // Visual baselines live in e2e/visual-baselines/ (not the Playwright
+  // default per-spec snapshot dir) so they are easy to review in a PR.
+  snapshotPathTemplate: '{testDir}/visual-baselines/{arg}{ext}',
   use: {
-    baseURL: externalBaseURL || 'http://localhost:4173',
+    baseURL: externalBaseURL || `http://localhost:${e2ePort}`,
     trace: 'on-first-retry',
     ...(e2eProxy
       ? {
@@ -65,15 +72,26 @@ export default defineConfig({
   webServer: externalBaseURL
     ? undefined
     : {
-        command: 'npm run preview -- --port 4173 --strictPort',
-        url: 'http://localhost:4173',
+        command: `npm run preview -- --port ${e2ePort} --strictPort`,
+        url: `http://localhost:${e2ePort}`,
         reuseExistingServer: !process.env.CI,
         timeout: 120 * 1000,
       },
   projects: [
     {
       name: 'guest',
-      testMatch: ['**/guest.spec.js', '**/no-demo-data.spec.js', '**/redis-cache-auth.spec.js'],
+      testMatch: [
+        '**/guest.spec.js',
+        '**/no-demo-data.spec.js',
+        '**/redis-cache-auth.spec.js',
+        // Visual regression + axe a11y (backlog #9): guest flows, no
+        // auth — they run in CI too (visual.spec.js skips the baseline
+        // comparison for backend routes there and captures the error
+        // state instead; a11y audits whatever state the route settled
+        // in — see e2e/visual.spec.js and e2e/a11y.spec.js).
+        '**/visual.spec.js',
+        '**/a11y.spec.js',
+      ],
       use: { browserName: 'chromium' },
     },
     {
