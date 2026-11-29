@@ -81,7 +81,6 @@ export default function ForgotPassword() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            disabled={configError}
           />
           {error && <p role="alert" className="form-error">{error}</p>}
           {config.turnstileSiteKey && (
@@ -90,7 +89,12 @@ export default function ForgotPassword() {
           {captchaBlocked && (
             <p role="status" className="topbar__notice">{t('auth.captchaRequired')}</p>
           )}
-          <button type="submit" className="btn btn-primary" disabled={busy || configError || captchaBlocked}>
+          {/* Deliberately NOT disabled on configError: with no backend
+              the submit still runs and requestPasswordReset answers
+              with the config error, so the user gets the honest
+              failure instead of a dead form. A disabled input also
+              made the E2E submit path untestable in CI. */}
+          <button type="submit" className="btn btn-primary" disabled={busy || captchaBlocked}>
             {busy ? t('common.loading') : t('auth.sendResetLink')}
           </button>
         </form>

@@ -70,6 +70,14 @@ export default function ResetPassword() {
     }
   }, [loading, configError, hashError])
 
+  // Unconfigured (CI / no backend): no recovery session can exist,
+  // so 'checking' is really a dead link — derive the invalid display
+  // state instead of setting state in the effect (oxlint flags
+  // setState-in-effect). The config-error alert above already
+  // explains the backend gap; the invalid copy below says the link
+  // itself is dead. Derived, not stored, so no extra render pass.
+  const shownState = state === 'checking' && (configError || !supabase) ? 'invalid' : state
+
   async function handleSubmit(e) {
     e.preventDefault()
     const problem = validateNewPassword(password, confirm)
@@ -102,11 +110,16 @@ export default function ResetPassword() {
         <p role="alert" className="form-error">{t('auth.configError')}</p>
       )}
 
-      {state === 'checking' && (
+      {shownState === 'checking' && (
         <p role="status">{t('auth.checkingLink')}</p>
       )}
 
-      {state === 'invalid' && !configError && (
+      {/* No !configError gate: the invalid-link state is true even
+          when unconfigured (no recovery session can exist without a
+          backend) — the config-error alert above already explains
+          the backend gap, and gating this hid the dead-link state
+          in CI entirely. */}
+      {shownState === 'invalid' && (
         <>
           <p role="alert" className="form-error">{t('auth.resetLinkInvalid')}</p>
           <p>{t('auth.resetLinkInvalidHint')}</p>
@@ -116,7 +129,7 @@ export default function ResetPassword() {
         </>
       )}
 
-      {state === 'ready' && (
+      {shownState === 'ready' && (
         <form onSubmit={handleSubmit} className="inline-form" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
           <label htmlFor="reset-password">{t('auth.newPassword')}</label>
           <input
@@ -147,7 +160,7 @@ export default function ResetPassword() {
         </form>
       )}
 
-      {state === 'done' && (
+      {shownState === 'done' && (
         <>
           <p role="status" className="topbar__notice">{t('auth.resetPasswordSuccess')}</p>
           <p style={{ marginTop: 16 }}>
