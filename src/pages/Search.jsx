@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
+import { useAuth } from '../lib/auth.jsx'
 import { useTracks, searchTracksIn } from '../lib/supabaseCatalog.js'
+import {
+  addRecentSearchSynced,
+  fetchSearchSuggestions,
+  searchTracksServer,
+} from '../lib/serverSearch.js'
 import { recordNoResultSearch } from '../lib/adminStore.js'
 import {
-  addRecentSearch,
   clearRecentSearches,
   getRecentSearches,
   removeRecentSearch,
@@ -25,15 +30,22 @@ const EMPTY_LIST = []
 
 /**
  * Route '/search'.
- * 300ms debounced input, searchTracksIn() over the Supabase catalog
- * read layer (no static fallback), 20-result cap. Zero-result
- * queries are logged via adminStore.recordNoResultSearch (L7: the old
- * inline logger wrote a different shape, so admin Analytics counts
- * stayed 0). Genre chips show when the query is empty. Accepts ?q= and
- * ?genre= deep links. Results count is announced via aria-live.
+ * Server-side search first (item 18): the debounced query calls
+ * search_tracks() (Postgres FTS + trigram, migration 014) and the
+ * ranked rows render. When the RPC is missing (014 not applied
+ * yet) or the call fails, the page falls back to searchTracksIn()
+ * over the loaded catalog — same real data — and says so
+ * ("on-device results") instead of pretending the server answered.
+ * Zero-result queries fetch suggestions (did-you-mean / popular)
+ * from search_suggestions(), falling back to the most-played
+ * published tracks. 20-result cap. Zero-result queries are logged
+ * via adminStore.recordNoResultSearch (L7). Genre chips show when
+ * the query is empty. Accepts ?q= and ?genre= deep links. Results
+ * count is announced via aria-live.
  */
 export default function Search() {
   const { t, tp } = useI18n()
+  const { user } = useAuth()
   const player = usePlayer()
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   // M17: isLoading gates the empty state + no-result analytics below —
@@ -48,8 +60,16 @@ export default function Search() {
   const [debounced, setDebounced] = useState(initialQuery)
   const [searching, setSearching] = useState(false)
   // Recent searches (Spotify batch, 27 Nov 2026 — F-028): persisted
-  // locally, clearable, kept in sync via the change event.
+  // locally, clearable, kept in sync via the change event. Item 18:
+  // signed-in users also sync them to Supabase (recent_searches);
+  // guests stay local-only (see serverSearch.js).
   const [recent, setRecent] = useState(() => getRecentSearches())
+  // Server search state: null tracks = server not used (yet, or it
+  // failed and the client-side fallback below is showing instead).
+  const [serverTracks, setServerTracks] = useState(null)
+  const [serverUnavailable, setServerUnavailable] = useState(false)
+  const [serverSearching, setServerSearching] = useState(false)
+  const [suggestions, setSuggestions] = useState([])
 
   useEffect(() => {
     const sync = () => setRecent(getRecentSearches())
@@ -95,13 +115,56 @@ export default function Search() {
   const results = useMemo(() => {
     const q = debounced.trim()
     if (!q) return []
+    // Server rows win when the RPC answered (even an empty list is
+    // a real answer: no match). Null = the server never answered,
+    // so the client-side matcher over the loaded catalog is the
+    // fallback — same real data, never demo data.
+    if (serverTracks !== null) return serverTracks.slice(0, RESULT_CAP)
     try {
       const found = searchTracksIn(allTracks, q) || []
       return found.slice(0, RESULT_CAP)
     } catch {
       return []
     }
-  }, [debounced, allTracks])
+  }, [debounced, allTracks, serverTracks])
+
+  // Render-phase adjustment (not an effect setState): when the
+  // query is cleared, drop the previous query's server rows/flags
+  // so a stale "on-device results" note or spinner can never linger
+  // under the empty-query genre chips.
+  if (debounced.trim() === '' && (serverTracks !== null || serverUnavailable || serverSearching)) {
+    setServerTracks(null)
+    setServerUnavailable(false)
+    setServerSearching(false)
+  }
+
+  // Server search for the settled query. A stale response (the user
+  // typed on while the RPC was in flight) is dropped, never shown.
+  // Empty query: nothing to search — the reset below (render-phase
+  // adjustment) clears the server state instead of this effect.
+  useEffect(() => {
+    const q = debounced.trim()
+    if (!q) return undefined
+    let stale = false
+    setServerSearching(true)
+    searchTracksServer(q, { limit: RESULT_CAP })
+      .then(({ tracks }) => {
+        if (stale) return
+        setServerTracks(tracks)
+        setServerUnavailable(false)
+      })
+      .catch(() => {
+        if (stale) return
+        setServerTracks(null)
+        setServerUnavailable(true)
+      })
+      .finally(() => {
+        if (!stale) setServerSearching(false)
+      })
+    return () => {
+      stale = true
+    }
+  }, [debounced])
 
   const genreCounts = useMemo(() => {
     const map = new Map()
@@ -113,20 +176,40 @@ export default function Search() {
   }, [allTracks])
 
   // Record each settled query in recent searches (once per settle —
-  // addRecentSearch dedupes + moves to front, so re-runs are harmless).
+  // addRecentSearchSynced dedupes + moves to front, so re-runs are
+  // harmless). Signed-in users sync to Supabase; guests stay local.
   useEffect(() => {
-    if (!searching && debounced.trim() !== '') addRecentSearch(debounced.trim())
-  }, [debounced, searching])
+    if (!searching && debounced.trim() !== '') {
+      void addRecentSearchSynced(debounced.trim(), user)
+    }
+  }, [debounced, searching, user])
 
   // Log zero-result queries (once per settled query) for admin analytics.
   // M17: never while the catalog is still loading or failed — the
   // results are empty until the DB answers, so a Supabase-only match
   // would log a false no-result.
   const noResults =
-    !tracksLoading && !tracksError && debounced.trim() !== '' && !searching && results.length === 0
+    !tracksLoading && !tracksError && debounced.trim() !== '' && !searching && !serverSearching && results.length === 0
   useEffect(() => {
     if (noResults) recordNoResultSearch(debounced.trim())
   }, [noResults, debounced])
+
+  // Empty-state suggestions (item 18): did-you-mean from trigram
+  // similarity when the server can answer, else the most-played
+  // published tracks. Cleared as soon as a query has results — a
+  // render-phase adjustment (not an effect setState), so the
+  // suggestions never linger under a fresh result list.
+  if (!noResults && suggestions.length > 0) setSuggestions([])
+  useEffect(() => {
+    if (!noResults) return undefined
+    let stale = false
+    fetchSearchSuggestions(debounced.trim(), allTracks).then((rows) => {
+      if (!stale) setSuggestions(rows)
+    })
+    return () => {
+      stale = true
+    }
+  }, [noResults, debounced, allTracks])
 
   return (
     <div>
@@ -155,7 +238,7 @@ export default function Search() {
         )}
       </div>
 
-      {(searching || tracksLoading) && results.length === 0 && query.trim() !== '' ? (
+      {(searching || serverSearching || tracksLoading) && results.length === 0 && query.trim() !== '' ? (
         // First search only: a skeleton while the debounce settles or
         // the catalog loads. Once results exist they stay visible while
         // the next keystroke debounces — no more results/skeleton
@@ -241,6 +324,14 @@ export default function Search() {
                 picks the singular form for n === 1. */}
             {tp('search.results', results.length)}
           </p>
+          {/* Item 18: honest fallback note — the server did not
+              answer, so these rows came from the on-device catalog
+              matcher, not the ranked RPC. */}
+          {serverUnavailable && (
+            <p style={{ color: 'var(--muted)', fontSize: '0.875rem', margin: '0 0 8px' }}>
+              {t('search.serverUnavailable')}
+            </p>
+          )}
           {/* Top-result hero (F-028): the best match, large, with a Play
               button. The full list below INCLUDES the top result again
               (like Spotify): the hero is a summary, the list is where
@@ -293,6 +384,25 @@ export default function Search() {
             message={t('common.tryDifferent')}
             action={<button type="button" className="btn btn-ghost" onClick={() => setQuery('')}>{t('common.clear')}</button>}
           />
+          {/* Item 18: empty-state suggestions — did-you-mean when the
+              server matched by similarity (similarity > 0), else the
+              most-played published tracks. Tapping one searches it. */}
+          {suggestions.length > 0 && (
+            <section className="section" aria-label={t('search.didYouMean')}>
+              <div className="section-head">
+                <div>
+                  <h2 className="section-title">
+                    {suggestions[0]?.similarity > 0 ? t('search.didYouMean') : t('search.popularNow')}
+                  </h2>
+                </div>
+              </div>
+              <div className="list-stack">
+                {suggestions.map((track, i) => (
+                  <TrackRow key={track.id} track={track} index={i} queue={suggestions} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>
