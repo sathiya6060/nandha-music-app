@@ -15,6 +15,11 @@ import { defineConfig } from '@playwright/test'
 // ignoreHTTPSErrors is on with it (test-only). CI has direct internet
 // and no E2E_PROXY, so it runs proxy-free. Never set E2E_PROXY in CI.
 const e2eProxy = process.env.E2E_PROXY || null
+// E2E_PORT (default 4173): override when another preview server already
+// holds 4173 (e.g. parallel local runs) — E2E_PORT=4174 npm run test:e2e.
+// Visual baselines live in e2e/visual-baselines/ (not the Playwright
+// default per-spec snapshot dir) so they are easy to review in a PR.
+const e2ePort = Number(process.env.E2E_PORT || 4173)
 
 export default defineConfig({
   testDir: './e2e',
@@ -31,8 +36,9 @@ export default defineConfig({
   // can exceed every wait. CI already ran with 1.
   workers: 1,
   reporter: process.env.CI ? 'github' : 'list',
+  snapshotPathTemplate: '{testDir}/visual-baselines/{arg}{ext}',
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${e2ePort}`,
     trace: 'on-first-retry',
     ...(e2eProxy
       ? {
@@ -42,8 +48,8 @@ export default defineConfig({
       : {}),
   },
   webServer: {
-    command: 'npm run preview -- --port 4173 --strictPort',
-    url: 'http://localhost:4173',
+    command: `npm run preview -- --port ${e2ePort} --strictPort`,
+    url: `http://localhost:${e2ePort}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
   },
