@@ -25,10 +25,13 @@ describe('NAV_GROUPS', () => {
     ])
   })
 
-  it('groups Users under People, Analytics under Insights, Settings under System', () => {
+  it('groups Users under People, Analytics under Insights, Settings + Audit Log under System', () => {
     expect(NAV_GROUPS[2].items).toEqual([{ to: '/admin/users', key: 'admin.users' }])
     expect(NAV_GROUPS[3].items).toEqual([{ to: '/admin/analytics', key: 'admin.analytics' }])
-    expect(NAV_GROUPS[4].items).toEqual([{ to: '/admin/settings', key: 'admin.siteSettings' }])
+    expect(NAV_GROUPS[4].items).toEqual([
+      { to: '/admin/settings', key: 'admin.siteSettings' },
+      { to: '/admin/audit-log', key: 'admin.auditLog' },
+    ])
   })
 })
 
@@ -68,6 +71,10 @@ describe('getBreadcrumb', () => {
     expect(getBreadcrumb('/admin/settings')).toEqual([
       { labelKey: 'admin.dashboard', to: '/admin' },
       { labelKey: 'admin.siteSettings', to: null },
+    ])
+    expect(getBreadcrumb('/admin/audit-log')).toEqual([
+      { labelKey: 'admin.dashboard', to: '/admin' },
+      { labelKey: 'admin.auditLog', to: null },
     ])
     expect(getBreadcrumb('/admin/artists')).toEqual([
       { labelKey: 'admin.dashboard', to: '/admin' },
