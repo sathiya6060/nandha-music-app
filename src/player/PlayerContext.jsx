@@ -184,6 +184,22 @@ export function isPlayable(track, quality = '128') {
 }
 
 /**
+ * Item 19 — a pinned track whose catalog row never loaded (offline)
+ * carries pinnedOffline: true (Library's synthetic fallback) and no
+ * audio URL, so isPlayable would reject it before the pinned blob
+ * is ever tried. When offline, let it through: the blob lookup in
+ * attachSrc is the real check, and the signed-in gate inside
+ * getPinnedAudioBlobUrl still applies — a guest never gets the bytes.
+ */
+export function canPlayOfflinePinned(track) {
+  return (
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false &&
+    track?.pinnedOffline === true
+  )
+}
+
+/**
  * Hook start for Discover-feed playback: when a track is played from the
  * Discover feed (opts.fromDiscover), playback starts at track.hookStartSec
  * instead of 0. Returns 0 for a normal start, a missing/invalid hook, or a
@@ -210,10 +226,11 @@ export function PlayerProvider({ children }) {
   // session is still restoring, so a signed-in listener is briefly
   // treated as a guest — the sign-in effect below clears the prompt
   // as soon as the session lands.
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const isGuest = !user
   const [previewEnded, setPreviewEnded] = useState(false)
   const guestRef = useRef(isGuest)
+  const authLoadingRef = useRef(authLoading)
   const previewEndedRef = useRef(false)
 
   const audioRef = useRef(null)
@@ -408,6 +425,9 @@ export function PlayerProvider({ children }) {
     guestRef.current = isGuest
   }, [isGuest])
   useEffect(() => {
+    authLoadingRef.current = authLoading
+  }, [authLoading])
+  useEffect(() => {
     previewEndedRef.current = previewEnded
   }, [previewEnded])
 
@@ -491,10 +511,27 @@ export function PlayerProvider({ children }) {
       // Offline + pinned (PT-019): play the cached copy instead of
       // minting a signed URL the network cannot serve. The blob URL is
       // revoked when the next src is attached (see below) so repeated
-      // plays do not leak object URLs.
+      // plays do not leak object URLs. Item 19 — the pinned copy is
+      // SIGNED-IN only: a guest never gets the full song from the
+      // cache (the guest gate keeps the 5s preview); the gate is
+      // fail-closed inside getPinnedAudioBlobUrl.
       let url = null
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        url = await getPinnedAudioBlobUrl(trackToLoad)
+        // Item 19: on a cold load the session is still restoring and
+        // the user briefly looks like a guest — wait for auth to
+        // settle (max 5 s) before deciding the pinned-blob gate, or
+        // a signed-in tap in the first second would be refused as a
+        // guest tap. Fail-closed: on timeout we proceed with the
+        // current guest state (the user taps again and it plays).
+        if (authLoadingRef.current) {
+          const started = Date.now()
+          while (authLoadingRef.current && Date.now() - started < 5000) {
+            await new Promise((r) => setTimeout(r, 100))
+          }
+        }
+        url = await getPinnedAudioBlobUrl(trackToLoad, {
+          isSignedIn: !guestRef.current,
+        })
       }
       if (!url) url = await resolvePlayableUrl(trackToLoad, qualityValue)
       if (seq !== loadSeqRef.current) return false
@@ -603,7 +640,7 @@ export function PlayerProvider({ children }) {
         prefetchRef.current = null
       }
 
-      if (!isPlayable(nextTrack, qualityRef.current)) {
+      if (!canPlayOfflinePinned(nextTrack) && !isPlayable(nextTrack, qualityRef.current)) {
         showNotice(UNPLAYABLE_NOTICE)
         audio.removeAttribute('src')
         audio.load()
@@ -861,7 +898,9 @@ export function PlayerProvider({ children }) {
     // guard covers keyboard / Media Session / programmatic calls.
     if (isLoadingRef.current) return
     if (audio.paused) {
-      if (!isPlayable(current, qualityRef.current)) {
+      // Item 19: resume also works for a catalog-less pinned track
+      // playing offline (same bypass as loadTrackAt).
+      if (!canPlayOfflinePinned(current) && !isPlayable(current, qualityRef.current)) {
         showNotice(UNPLAYABLE_NOTICE)
         skipToNextPlayable(queueIndexRef.current)
         return
@@ -1456,10 +1495,13 @@ export function PlayerProvider({ children }) {
       }
       // Pinned fallback (PT-019): the network failed but a cached copy
       // exists — play it instead of skipping. Once per track, so a
-      // failing blob cannot loop back here forever.
+      // failing blob cannot loop back here forever. Item 19: the
+      // fallback is signed-in only, like the offline branch above.
       if (current && pinnedFallbackRef.current !== current.id) {
         pinnedFallbackRef.current = current.id
-        const pinned = await getPinnedAudioBlobUrl(current)
+        const pinned = await getPinnedAudioBlobUrl(current, {
+          isSignedIn: !guestRef.current,
+        })
         if (pinned) {
           if (pinnedBlobRef.current) URL.revokeObjectURL(pinnedBlobRef.current)
           pinnedBlobRef.current = pinned
