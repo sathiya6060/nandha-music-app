@@ -161,6 +161,9 @@ describe('recordPlay / flushPlays', () => {
     await loadCache()
     resolveState.map = { known: UUID1 }
     insertState.error = { message: 'insert failed' }
+    // Task 1: a failed entry backs off 60s before it may retry —
+    // the immediate retry below would return skipped: 'backoff'.
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => 1_700_000_000_000)
     cache.recordPlay('known')
     cache.recordPlay('known')
     cache.recordPlay('unknown-local')
@@ -172,6 +175,7 @@ describe('recordPlay / flushPlays', () => {
     // The insert works now: only the resolvable row retries, with
     // its count preserved; the dropped row never comes back.
     insertState.error = null
+    nowSpy.mockImplementation(() => 1_700_000_000_000 + 61_000)
     const retried = await cache.flushPlays()
     expect(retried).toEqual({ flushed: 1 })
     expect(insertCalls).toHaveLength(2)
@@ -340,6 +344,8 @@ describe('flushPlays durable queue (item 19)', () => {
     await loadCache()
     resolveState.map = { slug1: UUID1 }
     insertState.error = { message: 'network down' }
+    // Task 1: the failed entry backs off 60s before it may retry.
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => 1_700_000_000_000)
     cache.recordPlay('slug1')
     const failed = await cache.flushPlays()
     expect(failed.flushed).toBe(0)
@@ -348,6 +354,7 @@ describe('flushPlays durable queue (item 19)', () => {
     // Fresh module (tab reopened): the queued play is still there.
     insertState.error = null
     await loadCache()
+    nowSpy.mockImplementation(() => 1_700_000_000_000 + 61_000)
     const retried = await cache.flushPlays()
     expect(retried).toEqual({ flushed: 1 })
     expect(insertCalls).toHaveLength(2)
@@ -365,5 +372,139 @@ describe('flushPlays durable queue (item 19)', () => {
     const res = await cache.flushPlays()
     expect(res).toEqual({ flushed: 0, skipped: 'no-supabase' })
     expect(lsStore.get('nandha-play-queue-v1')).toBeUndefined()
+  })
+})
+
+// Task 1 (30 Nov 2026) — bounded retry with backoff. A transient
+// failure no longer retries forever: the entry backs off
+// exponentially (1m, 2m, 4m, 8m, capped at 15m) and after
+// MAX_FLUSH_ATTEMPTS (5) failed attempts it is dropped — loudly
+// (console.warn naming the tracks), never silently. The pre-015
+// trigger error (P0001 on every listener insert) was exactly the
+// failure this bounds: without the cap it retried on every flush,
+// forever.
+describe('flushPlays backoff + max attempts (Task 1)', () => {
+  let lsStore
+  let nowMs
+
+  function stubLocalStorage() {
+    lsStore = new Map()
+    vi.stubGlobal('localStorage', {
+      getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+      setItem: (k, v) => lsStore.set(k, String(v)),
+      removeItem: (k) => lsStore.delete(k),
+    })
+  }
+
+  beforeEach(() => {
+    stubLocalStorage()
+    nowMs = 1_700_000_000_000
+    // Frozen clock: advance() moves it. Restored by the top-level
+    // afterEach (vi.restoreAllMocks).
+    vi.spyOn(Date, 'now').mockImplementation(() => nowMs)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function advance(ms) {
+    nowMs += ms
+  }
+
+  it('a failed flush is not retried until its backoff expires', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1 }
+    insertState.error = { message: 'network down' }
+    cache.recordPlay('slug1')
+    const failed = await cache.flushPlays()
+    expect(failed.flushed).toBe(0)
+    expect(failed.error).toMatch(/network down/)
+    expect(insertCalls).toHaveLength(1)
+    // Immediate retry: skipped, no second insert attempt.
+    expect(await cache.flushPlays()).toEqual({ flushed: 0, skipped: 'backoff' })
+    expect(insertCalls).toHaveLength(1)
+    // Past the first backoff (60s): the retry goes out.
+    advance(61_000)
+    insertState.error = null
+    expect(await cache.flushPlays()).toEqual({ flushed: 1 })
+    expect(insertCalls).toHaveLength(2)
+  })
+
+  it('backoff state survives a module reload via the durable queue', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1 }
+    insertState.error = { message: 'network down' }
+    cache.recordPlay('slug1')
+    await cache.flushPlays()
+    expect(insertCalls).toHaveLength(1)
+    // Tab reopened: fresh module — the entry is still in backoff.
+    await loadCache()
+    expect(await cache.flushPlays()).toEqual({ flushed: 0, skipped: 'backoff' })
+    expect(insertCalls).toHaveLength(1)
+    // Past the backoff: the retry goes out with the same count.
+    advance(61_000)
+    insertState.error = null
+    expect(await cache.flushPlays()).toEqual({ flushed: 1 })
+    expect(insertCalls).toHaveLength(2)
+  })
+
+  it('drops a play after 5 failed attempts — loudly, never silently', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1 }
+    insertState.error = { message: 'network down' }
+    cache.recordPlay('slug1')
+    let res
+    for (let i = 0; i < 5; i += 1) {
+      res = await cache.flushPlays()
+      expect(res.flushed).toBe(0)
+      expect(insertCalls).toHaveLength(i + 1)
+      if (i < 4) {
+        expect(res).not.toHaveProperty('dropped')
+        advance(16 * 60_000) // past the longest backoff (15m cap)
+      }
+    }
+    expect(res.dropped).toBe('max-attempts')
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('5 times'),
+      ['slug1'],
+    )
+    // Queue is empty — no further attempts, ever.
+    expect(lsStore.get('nandha-play-queue-v1')).toBe('[]')
+    advance(60 * 60_000)
+    expect(await cache.flushPlays()).toEqual({ flushed: 0 })
+    expect(insertCalls).toHaveLength(5)
+  })
+
+  it('a successful flush never drops an entry still in backoff', async () => {
+    await loadCache()
+    resolveState.map = { slug1: UUID1, slug2: UUID2 }
+    // slug2 failed once before and is still inside its backoff.
+    lsStore.set('nandha-play-queue-v1', JSON.stringify([
+      { trackId: 'slug2', count: 1, queuedAt: nowMs - 1000, attempts: 1, nextRetryAt: nowMs + 60_000 },
+    ]))
+    cache.recordPlay('slug1')
+    const res = await cache.flushPlays()
+    expect(res).toEqual({ flushed: 1 })
+    expect(insertCalls).toHaveLength(1)
+    expect(insertCalls[0].rows).toEqual([
+      { track_id: UUID1, count: 1, played_at: expect.any(String) },
+    ])
+    // slug2 is still queued, untouched, for its own retry.
+    const remaining = JSON.parse(lsStore.get('nandha-play-queue-v1'))
+    expect(remaining).toHaveLength(1)
+    expect(remaining[0].trackId).toBe('slug2')
+    expect(remaining[0].attempts).toBe(1)
+  })
+
+  it('backoff schedule is 1m, 2m, 4m, 8m, capped at 15m', async () => {
+    const { playFlushBackoffMs, MAX_FLUSH_ATTEMPTS } = await import('../playSync.js')
+    expect(MAX_FLUSH_ATTEMPTS).toBe(5)
+    expect(playFlushBackoffMs(1)).toBe(60_000)
+    expect(playFlushBackoffMs(2)).toBe(120_000)
+    expect(playFlushBackoffMs(3)).toBe(240_000)
+    expect(playFlushBackoffMs(4)).toBe(480_000)
+    expect(playFlushBackoffMs(5)).toBe(900_000)
+    expect(playFlushBackoffMs(99)).toBe(900_000)
   })
 })

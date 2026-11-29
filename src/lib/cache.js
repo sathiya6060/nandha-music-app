@@ -24,6 +24,8 @@ import {
   readPlayQueue,
   clearPlayQueue,
   dropPlayQueueEntries,
+  markPlayFlushFailed,
+  MAX_FLUSH_ATTEMPTS,
   registerPlaySync,
 } from './playSync.js';
 
@@ -308,21 +310,37 @@ function isAuthError(err) {
  * the queue once; on success the attempted entries are dropped
  * (cut off at their queuedAt, so a play recorded mid-flush for the
  * same track is NOT dropped with them); on a transient failure the
- * entries simply stay queued for the next attempt; on an auth
+ * entries stay queued for the next attempt; on an auth
  * rejection (401/403/42501 — e.g. a guest's plays, which have no
  * INSERT grant) they are dropped, because retrying can never
- * succeed. */
+ * succeed.
+ *
+ * Task 1 (30 Nov 2026) — bounded retry: a transient failure no
+ * longer retries forever. Only entries past their `nextRetryAt`
+ * are attempted (an entry in backoff makes the flush return
+ * `{ flushed: 0, skipped: 'backoff' }`); each failed attempt
+ * backs the entry off exponentially (1m → 15m cap, see
+ * playSync.js); after MAX_FLUSH_ATTEMPTS (5) the entry is
+ * DROPPED — loudly, with a console.warn naming the tracks and
+ * the attempt count, and `dropped: 'max-attempts'` in the
+ * result — never silently. */
 export async function flushPlays() {
   const queued = readPlayQueue();
   if (queued.length === 0) return { flushed: 0 };
-  const entries = queued.map((e) => [e.trackId, e.count]);
-  const cutoff = Math.max(0, ...queued.map((e) => e.queuedAt || 0));
-  const queuedIds = new Set(entries.map(([trackId]) => trackId));
   if (!supabase) {
     // No backend: the counts can never flush — drop the queue.
     clearPlayQueue();
     return { flushed: 0, skipped: 'no-supabase' };
   }
+  // Task 1: only entries past their backoff are attempted. A
+  // not-yet-due entry is never in the attempted set, so a
+  // successful flush can never drop it by accident.
+  const now = Date.now();
+  const due = queued.filter((e) => (e.nextRetryAt ?? 0) <= now);
+  if (due.length === 0) return { flushed: 0, skipped: 'backoff' };
+  const entries = due.map((e) => [e.trackId, e.count]);
+  const cutoff = Math.max(0, ...due.map((e) => e.queuedAt || 0));
+  const queuedIds = new Set(entries.map(([trackId]) => trackId));
   // M12: only RESOLVABLE rows are ever re-queued. The old catch block
   // re-queued all `entries`, including rows already filtered out as
   // unresolvable — so a dropped row cycled through resolveTrackDbIds
@@ -388,11 +406,31 @@ export async function flushPlays() {
       console.warn('[cache] play flush rejected (auth), dropping:', err?.message ?? err);
       return { flushed: 0, error: err?.message ?? String(err), dropped: 'auth' };
     }
-    // Transient failure: the entries stay queued as-is, so the next
-    // flush retries them; dropped (unresolvable) rows stay dropped.
+    // Transient failure: the attempted entries back off (their
+    // nextRetryAt moves out and attempts rises by one), so the
+    // next flush skips them until then; dropped (unresolvable)
+    // rows stay dropped. After MAX_FLUSH_ATTEMPTS an entry is
+    // dropped — loudly: the warn below names the tracks, and the
+    // result carries dropped: 'max-attempts'. A failed play must
+    // never disappear silently.
     // (The old code re-queued resolvable rows into an in-memory
     // buffer — the durable queue now IS the retry store.)
+    const { dropped } = markPlayFlushFailed(
+      new Set(resolvableEntries.map(([trackId]) => trackId)),
+      cutoff,
+      Date.now(),
+    );
+    if (dropped.length > 0) {
+      console.warn(
+        `[cache] play flush failed ${MAX_FLUSH_ATTEMPTS} times, dropping plays (max attempts reached):`,
+        dropped,
+      );
+    }
     console.warn('[cache] play flush failed, will retry:', err?.message ?? err);
-    return { flushed: 0, error: err?.message ?? String(err) };
+    return {
+      flushed: 0,
+      error: err?.message ?? String(err),
+      ...(dropped.length > 0 ? { dropped: 'max-attempts' } : {}),
+    };
   }
 }
