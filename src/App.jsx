@@ -72,6 +72,7 @@ const ArtistsAdmin = lazy(() => import('./admin/ArtistsAdmin.jsx'))
 const LyricsAdmin = lazy(() => import('./admin/LyricsAdmin.jsx'))
 const PlaylistsAdmin = lazy(() => import('./admin/PlaylistsAdmin.jsx'))
 const UsersAdmin = lazy(() => import('./admin/UsersAdmin.jsx'))
+const AuditLog = lazy(() => import('./admin/AuditLog.jsx'))
 const Analytics = lazy(() => import('./admin/Analytics.jsx'))
 const SiteSettings = lazy(() => import('./admin/SiteSettings.jsx'))
 
@@ -216,6 +217,7 @@ function AppShell() {
               <Route path="lyrics" element={<LyricsAdmin />} />
               <Route path="playlists" element={<PlaylistsAdmin />} />
               <Route path="users" element={<UsersAdmin />} />
+              <Route path="audit-log" element={<AuditLog />} />
               <Route path="analytics" element={<Analytics />} />
               <Route path="settings" element={<SiteSettings />} />
             </Route>
