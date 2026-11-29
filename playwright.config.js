@@ -1,24 +1,43 @@
-// Playwright E2E config — Nandha Music (28 Nov 2026).
-// Guest flows only (no auth): home, search, track page, navigation,
-// admin redirect, mini player. Runs against `vite preview` (the
-// production build) so CI tests what actually ships.
-// No secrets: when Supabase env vars are absent the client is null
-// and pages show their honest error state, never demo data
-// (PR #18 removed the local-catalog fallback) — see e2e/mode.js,
+// Playwright E2E config — Nandha Music (29 Nov 2026, backlog items #8 + #9).
+// Three projects, one per audience:
+//  - guest: no sign-in (home, search, track page, navigation, admin
+//    redirect, mini player, no-demo-data, redis-cache auth, visual
+//    regression + axe a11y). Runs in CI with no backend and no secrets.
+//  - listener: signed-in listener (sign up, sign in, like, playlists).
+//    Needs E2E_LISTENER_EMAIL / E2E_LISTENER_PASSWORD (CI secrets);
+//    every test skips cleanly without them — see e2e/auth.js and
+//    docs/staging.md §5.
+//  - admin: signed-in admin (track/album/artist/playlist CRUD, user
+//    role change). Needs E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD (+ the
+//    listener pair for the role-change test); skips cleanly without.
+// All three run on every PR (npm run test:e2e) and block merge on fail
+// (see .github/workflows/ci.yml and docs/staging.md §9).
+// Runs against `vite preview` (the production build) so CI tests what
+// actually ships. Set PLAYWRIGHT_BASE_URL to run against a deployed
+// preview instead (e.g. a staging preview) — the local server is then
+// not started. No secrets: when Supabase env vars are absent the
+// client is null and pages show their honest error state, never demo
+// data (PR #18 removed the local-catalog fallback) — see e2e/mode.js,
 // which detects the environment so backend-only tests skip in CI.
 import { defineConfig } from '@playwright/test'
 
 // Local VM egress: Chromium cannot use the shell's hatch egress proxy
 // (CONNECT tunnels fail), so local runs route through the
 // mobile-verify proxy on 127.0.0.1:18080 — start it first, then run
-// with E2E_PROXY=http://127.0.0.1:18080. The proxy re-signs certs, so
+// with E2E_PROXY=http://127.0.0.1:18080. The proxy lives OUTSIDE the
+// repo tree at ~/workspace/mobile-verify/proxy.js (backlog #16, 29 Nov
+// 2026 — it is an unauthenticated local forward proxy and must never be
+// committed; .gitignore guards it). The proxy re-signs certs, so
 // ignoreHTTPSErrors is on with it (test-only). CI has direct internet
 // and no E2E_PROXY, so it runs proxy-free. Never set E2E_PROXY in CI.
 const e2eProxy = process.env.E2E_PROXY || null
+
+// Staging / preview runs: point the suite at a deployed URL instead
+// of the local preview build (docs/staging.md §8).
+const externalBaseURL = process.env.PLAYWRIGHT_BASE_URL || null
+
 // E2E_PORT (default 4173): override when another preview server already
 // holds 4173 (e.g. parallel local runs) — E2E_PORT=4174 npm run test:e2e.
-// Visual baselines live in e2e/visual-baselines/ (not the Playwright
-// default per-spec snapshot dir) so they are easy to review in a PR.
 const e2ePort = Number(process.env.E2E_PORT || 4173)
 
 export default defineConfig({
@@ -36,9 +55,11 @@ export default defineConfig({
   // can exceed every wait. CI already ran with 1.
   workers: 1,
   reporter: process.env.CI ? 'github' : 'list',
+  // Visual baselines live in e2e/visual-baselines/ (not the Playwright
+  // default per-spec snapshot dir) so they are easy to review in a PR.
   snapshotPathTemplate: '{testDir}/visual-baselines/{arg}{ext}',
   use: {
-    baseURL: `http://localhost:${e2ePort}`,
+    baseURL: externalBaseURL || `http://localhost:${e2ePort}`,
     trace: 'on-first-retry',
     ...(e2eProxy
       ? {
@@ -47,11 +68,41 @@ export default defineConfig({
         }
       : {}),
   },
-  webServer: {
-    command: `npm run preview -- --port ${e2ePort} --strictPort`,
-    url: `http://localhost:${e2ePort}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  // No local server when the suite points at a deployed URL.
+  webServer: externalBaseURL
+    ? undefined
+    : {
+        command: `npm run preview -- --port ${e2ePort} --strictPort`,
+        url: `http://localhost:${e2ePort}`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 120 * 1000,
+      },
+  projects: [
+    {
+      name: 'guest',
+      testMatch: [
+        '**/guest.spec.js',
+        '**/no-demo-data.spec.js',
+        '**/redis-cache-auth.spec.js',
+        // Visual regression + axe a11y (backlog #9): guest flows, no
+        // auth — they run in CI too (visual.spec.js skips the baseline
+        // comparison for backend routes there and captures the error
+        // state instead; a11y audits whatever state the route settled
+        // in — see e2e/visual.spec.js and e2e/a11y.spec.js).
+        '**/visual.spec.js',
+        '**/a11y.spec.js',
+      ],
+      use: { browserName: 'chromium' },
+    },
+    {
+      name: 'listener',
+      testMatch: '**/listener.spec.js',
+      use: { browserName: 'chromium' },
+    },
+    {
+      name: 'admin',
+      testMatch: '**/admin.spec.js',
+      use: { browserName: 'chromium' },
+    },
+  ],
 })
