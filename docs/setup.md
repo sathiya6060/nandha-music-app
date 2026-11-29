@@ -150,8 +150,13 @@ parent applies them via browser:
    (remove contradicting ones only after 006 is in place); the
    `user_roles` row for the admin exists; Edge Function deploy state
    matches the repo files.
-5. `mobile-verify/` stays in the repo tree for now (Agent A depends
-   on `mobile-verify/proxy.js` for harness runs this pass). Moving it
-   out of the published tree — and removing the unauthenticated local
-   forward proxy in `proxy.js` — needs a user decision; it is NOT
-   shipped in `dist/`.
+5. `mobile-verify/` lives OUTSIDE the repo tree (29 Nov 2026, backlog
+   #16 — verified: no `mobile-verify/` directory in the published tree).
+   The headless harness + the unauthenticated local forward proxy live at
+   `~/workspace/mobile-verify/` (`proxy.js` on 127.0.0.1:18080, used only
+   for local E2E runs — see `playwright.config.js`). It is NOT shipped in
+   `dist/` and must never be committed: `.gitignore` has a `mobile-verify/`
+   guard for that. Historical docs (`docs/test-cases.md`,
+   `docs/audit-2026-11-27-mobile-account.md`, `docs/lint-baseline.md`)
+   still cite `mobile-verify/...` paths from when it sat in the tree —
+   read them as the workspace path above.

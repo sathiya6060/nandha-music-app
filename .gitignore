@@ -42,3 +42,9 @@ credentials*
 # buildId + builtAt, but it changes on every build and must never be
 # committed. The bare pattern matches at any depth (src + public).
 version.json
+
+# Test harness (backlog #16, 29 Nov 2026): mobile-verify/ lives OUTSIDE
+# the repo tree at ~/workspace/mobile-verify/ and contains an
+# unauthenticated local forward proxy (proxy.js) — it must never be
+# committed into the published tree, even by accident.
+mobile-verify/

@@ -11,7 +11,10 @@ import { defineConfig } from '@playwright/test'
 // Local VM egress: Chromium cannot use the shell's hatch egress proxy
 // (CONNECT tunnels fail), so local runs route through the
 // mobile-verify proxy on 127.0.0.1:18080 — start it first, then run
-// with E2E_PROXY=http://127.0.0.1:18080. The proxy re-signs certs, so
+// with E2E_PROXY=http://127.0.0.1:18080. The proxy lives OUTSIDE the
+// repo tree at ~/workspace/mobile-verify/proxy.js (backlog #16, 29 Nov
+// 2026 — it is an unauthenticated local forward proxy and must never be
+// committed; .gitignore guards it). The proxy re-signs certs, so
 // ignoreHTTPSErrors is on with it (test-only). CI has direct internet
 // and no E2E_PROXY, so it runs proxy-free. Never set E2E_PROXY in CI.
 const e2eProxy = process.env.E2E_PROXY || null
