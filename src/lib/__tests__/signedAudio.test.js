@@ -12,6 +12,28 @@ vi.mock('../config.js', async (importOriginal) => {
   }
 })
 
+// Controllable session for the mint: the module under test reads the
+// session from the Supabase client (PR #20). Default is signed-in;
+// guest tests set it to null. The `mock` prefix is required: vi.mock
+// factories are hoisted and may only reference `mock*` variables.
+const mockSession = { value: { access_token: 'test-user-jwt', user: { id: 'user-1' } } }
+
+vi.mock('../supabase.js', () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: mockSession.value } }),
+    },
+  },
+}))
+
+function setGuest() {
+  mockSession.value = null
+}
+
+function setSignedIn() {
+  mockSession.value = { access_token: 'test-user-jwt', user: { id: 'user-1' } }
+}
+
 const SIGNED = { id: 't1', audio128: 'vaazhvinil-orumurayenum.mp3', audio320: 'vaazhvinil-orumurayenum.mp3' }
 // Seeded path form (audio_128_url / audio_320_url in the DB rows):
 // the client must extract the bare file name and treat these as signed.
@@ -22,6 +44,7 @@ let signedAudio
 
 beforeEach(async () => {
   vi.resetModules()
+  setSignedIn()
   signedAudio = await import('../signedAudio.js')
 })
 
@@ -155,6 +178,56 @@ describe('resolvePlayableUrl', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('resolvePlayableUrl — guest preview (PR #20)', () => {
+  it('a guest playing a signed track gets the public preview clip and never calls the mint', async () => {
+    setGuest()
+    const fetchMock = mockFetch()
+    await expect(signedAudio.resolvePlayableUrl(SIGNED, '128')).resolves.toBe(
+      'https://example.supabase.co/storage/v1/object/public/previews/vaazhvinil-orumurayenum-preview.mp3',
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('a guest playing Malaiyoram gets its preview clip, never a mint', async () => {
+    setGuest()
+    const fetchMock = mockFetch()
+    await expect(signedAudio.resolvePlayableUrl(MALAIYORAM, '128')).resolves.toBe(
+      'https://example.supabase.co/storage/v1/object/public/previews/malaiyoram-veesiya-kaatre-preview.mp3',
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('a guest playing a local-asset track still plays it directly, with no fetch', async () => {
+    setGuest()
+    const fetchMock = mockFetch()
+    const LOCAL = { id: 't2', audio128: '/assets/other-song.mp3', audio320: '/assets/other-song.mp3' }
+    await expect(signedAudio.resolvePlayableUrl(LOCAL, '128')).resolves.toBe('/assets/other-song.mp3')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('a signed-in mint sends the user JWT, not the anon key', async () => {
+    const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/vaazhvinil-orumurayenum.mp3?token=abc'
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED, '128')).resolves.toBe(signedUrl)
+    const [, opts] = fetchMock.mock.calls[0]
+    expect(opts.headers.Authorization).toBe('Bearer test-user-jwt')
+    expect(opts.headers.Authorization).not.toContain('test-anon-key')
+  })
+
+  it('previewFileNameOf appends -preview before .mp3, per quality', () => {
+    expect(signedAudio.previewFileNameOf(SIGNED, '128')).toBe('vaazhvinil-orumurayenum-preview.mp3')
+    expect(signedAudio.previewFileNameOf(MALAIYORAM, '320')).toBe('malaiyoram-veesiya-kaatre-preview.mp3')
+    expect(signedAudio.previewFileNameOf({}, '128')).toBe('')
+  })
+
+  it('previewUrl builds the public previews-bucket URL, or null without a file', () => {
+    expect(signedAudio.previewUrl(MARAKKA, '128')).toBe(
+      'https://example.supabase.co/storage/v1/object/public/previews/marakka-mudiyuma-preview.mp3',
+    )
+    expect(signedAudio.previewUrl({}, '128')).toBeNull()
   })
 })
 

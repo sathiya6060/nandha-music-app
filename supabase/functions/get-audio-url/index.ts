@@ -15,25 +15,31 @@
 //   client, so RLS cannot be used to fake a row). Unpublishing a track
 //   therefore revokes its audio, and a new track plays with no code
 //   change — the old hardcoded 3-file allowlist is gone (C1/H26/M7).
-// - TIERED EXPIRY (C2 residual, honest): the 5-second guest gate is
-//   still enforced client-side only, so anonymous callers can still
-//   mint a URL — but only a 60 s one, while a verified user JWT gets
-//   300 s. A 60 s URL is enough for the 5 s guest preview and dies
-//   before a full song can be harvested through it; a full user-JWT
-//   -only gate would break the guest preview, so it is deliberately
-//   NOT implemented here. The anon key the player sends as `apikey` /
+// - FULL MINTS REQUIRE A VERIFIED USER JWT (PR #20, 29 Nov 2026):
+//   an anonymous caller gets 401 — the old tiered expiry (anon 60 s /
+//   authed 300 s) is gone, because an anonymous caller could re-mint a
+//   fresh 60 s URL every 60 s and harvest the full song (C2). Guests
+//   never call this function at all: they play a pre-cut 5 s preview
+//   clip from the public `previews` storage bucket (migration 011),
+//   served with no mint. The anon key the player sends as `apikey` /
 //   Authorization is the public publishable key (safe in the client
 //   by design); it only passes the Edge Function's JWT check, it
-//   grants no storage access.
+//   grants no storage access — and it is NOT a user JWT, so it now
+//   fails the mint gate with 401.
+// - isAuthenticatedCaller() decodes the JWT payload and reads `role`
+//   WITHOUT verifying the signature — safe only because the Supabase
+//   gateway's "Verify JWT" is ON (N3). If that toggle were ever
+//   switched off, any caller could forge `role: 'authenticated'`.
+//   Verify the toggle stays ON whenever this function is redeployed.
 // - A strictly one-time token would break playback: the browser makes
 //   many Range requests per play (buffering, seeks). A short-lived
 //   signed URL is the correct shape — one URL per play session, dead
 //   soon after.
 //
 // Deploy (no CLI needed): Supabase dashboard → Edge Functions →
-// "Create a new function", name `get-audio-url`, paste this file,
-// Deploy. Leave "Verify JWT" ON (default) — the player sends the anon
-// key, which passes the JWT check.
+// `get-audio-url` → paste this file, Deploy. Leave "Verify JWT" ON
+// (default) — the player sends the signed-in user's session token,
+// which passes the JWT check; the anon key does not.
 // CODE FIXED, NEEDS DEPLOY — run after this file lands:
 //   supabase functions deploy get-audio-url
 
@@ -54,11 +60,10 @@ const ALLOWED_ORIGINS = new Set(
 // upload stored the file under an "audio/" folder ("audio/<file>"); if a
 // future upload stores it flat, the bare filename is tried second.
 const BUCKET = "audio";
-// Authenticated listeners get a full-play URL; anonymous callers (guest
-// preview) get a 60 s URL — long enough for the 5 s preview, too short
-// to harvest a full song through (see header notes).
+// Full-play URL for a verified user JWT (PR #20: anonymous callers no
+// longer mint at all — guests play the public pre-cut 5 s preview clip
+// from the `previews` bucket and never call this function).
 const SIGNED_URL_EXPIRY_AUTH_SECONDS = 300;
-const SIGNED_URL_EXPIRY_ANON_SECONDS = 60;
 
 // A requested file name must be a plain .mp3 basename: no slashes, no
 // "..", no query string. The DB check below is the real gate; this just
@@ -73,8 +78,7 @@ const MAX_TRACK_LEN = 128;
 // caller can spoof. Supabase Edge Functions expose no gateway-provided
 // client-IP header, and Deno's remoteAddr here would be the Supabase
 // gateway's own internal IP (identical for every request), so there is
-// no better key available server-side. The tiered 60 s anonymous
-// expiry bounds what a rotated-IP harvest can take.
+// no better key available server-side.
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 30;
 const hits = new Map<string, { count: number; resetAt: number }>();
@@ -122,7 +126,7 @@ function json(
 // rather than the public anon key (role 'anon')? The gateway has
 // already verified the JWT signature ("Verify JWT" ON); decoding the
 // payload here only reads its role claim — it grants nothing by itself.
-// Anything unparseable is treated as anonymous (short expiry).
+// Anything unparseable is treated as anonymous (fails the mint gate).
 function isAuthenticatedCaller(req: Request): boolean {
   const auth = req.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -138,7 +142,10 @@ function isAuthenticatedCaller(req: Request): boolean {
   }
 }
 
-serve(async (req) => {
+// Exported for tests (supabase/functions/get-audio-url/index.test.ts):
+// importing this module must NOT start a server — serve() only runs
+// when the file is the Deno entrypoint.
+export async function handleRequest(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
   const headers = corsHeaders(origin);
 
@@ -167,6 +174,14 @@ serve(async (req) => {
     !TRACK_FILE_RE.test(track)
   ) {
     return json({ error: "track_not_allowed" }, 403, headers);
+  }
+
+  // PR #20 (C2): full mints require a verified user JWT. Anonymous
+  // callers — including the public anon key, which is role 'anon' —
+  // get 401 here, before any DB or storage work. Guests never reach
+  // this function: they play the public pre-cut 5 s preview clip.
+  if (!isAuthenticatedCaller(req)) {
+    return json({ error: "unauthorized" }, 401, headers);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -199,9 +214,7 @@ serve(async (req) => {
     return json({ error: "track_not_allowed" }, 403, headers);
   }
 
-  const expirySeconds = isAuthenticatedCaller(req)
-    ? SIGNED_URL_EXPIRY_AUTH_SECONDS
-    : SIGNED_URL_EXPIRY_ANON_SECONDS;
+  const expirySeconds = SIGNED_URL_EXPIRY_AUTH_SECONDS;
 
   let signedUrl: string | null = null;
   let lastError: string | null = null;
@@ -225,4 +238,8 @@ serve(async (req) => {
     200,
     headers,
   );
-});
+}
+
+if (import.meta.main) {
+  serve(handleRequest);
+}

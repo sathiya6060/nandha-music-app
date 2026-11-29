@@ -582,8 +582,16 @@ export function PlayerProvider({ children }) {
 
       setQueueIndex(index)
       setCurrentTime(0)
+      // PR #20: a guest hears the 5 s preview clip, so the duration
+      // shown is 5 s from the start — the full track length would
+      // flash to 0:05 when the clip's metadata loads. Signed-in
+      // listeners keep the full duration.
       setDuration(
-        Number.isFinite(nextTrack.durationSec) ? nextTrack.durationSec : 0,
+        guestRef.current
+          ? PREVIEW_SECONDS
+          : Number.isFinite(nextTrack.durationSec)
+            ? nextTrack.durationSec
+            : 0,
       )
       playCountedRef.current = null
       prefetchedForRef.current = null
@@ -1316,14 +1324,18 @@ export function PlayerProvider({ children }) {
     }
 
     const onEnded = () => {
-      // 28 Nov 2026 (PR #17): a guest preview ending is not a
-      // natural track end. If the 5s gate already stopped this
-      // track, 'ended' firing must STOP here — never advance to a
-      // song the user did not ask for. (Live: a guest preview end
-      // auto-advanced to Vaazhvinil once and stayed put another
-      // time — inconsistent; the consistent behaviour is stop +
-      // banner on the same track.)
-      if (guestRef.current && previewEndedRef.current) {
+      // 28 Nov 2026 (PR #17) + 29 Nov 2026 (PR #20): a guest can
+      // never hear a natural track end. The 5 s gate stops playback
+      // at 5 s, and the guest preview clip itself IS 5 s long — so
+      // 'ended' for a guest is always the preview ending (the
+      // timeupdate gate may not have fired at exactly 5.0 s before
+      // the clip ends). STOP here with the sign-in banner — never
+      // advance to a song the user did not ask for, and never count
+      // it as a completed play (the recordPlay block below is for
+      // signed-in full plays only).
+      if (guestRef.current) {
+        previewEndedRef.current = true
+        setPreviewEnded(true)
         audio.pause()
         setIsPlaying(false)
         return

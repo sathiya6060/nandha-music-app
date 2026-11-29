@@ -5,6 +5,15 @@
 // Edge Function for a signed URL (300 s expiry) when playback starts, and
 // refetches once if the URL expires mid-play.
 //
+// GUESTS NEVER MINT (PR #20, 29 Nov 2026): a guest plays the pre-cut
+// 5 s preview clip from the PUBLIC `previews` storage bucket
+// (`<audio-basename>-preview.mp3`, migration 011) — no Edge Function
+// call at all. The full-song mint now requires a verified user JWT:
+// get-audio-url returns 401 for the anon key, so the mint below sends
+// the signed-in user's session token (never the anon key). The old
+// tiered expiry (anon 60 s / authed 300 s) is gone — anonymous
+// re-minting harvested full songs (C2).
+//
 // L3 (26 Nov 2026): the 1-second SILENT mp3 at /assets/vaazhvinil-
 // orumurayenum.mp3 IS still in the Pages bundle — deliberately. The old
 // public URL for that path used to serve the full song (cached at the
@@ -12,11 +21,13 @@
 // Do NOT delete it in future builds — removing it would let the stale
 // edge cache serve the song again.
 //
-// The anon key sent here is the public publishable key (safe in the
-// client by design) — it only passes the Edge Function's JWT check.
-// No secret ever leaves the server.
+// The anon key sent as `apikey` is the public publishable key (safe in
+// the client by design) — it only identifies the project to the Edge
+// Function; it grants no storage access and no mint. No secret ever
+// leaves the server.
 
 import { config, audioUrl, stripTrailingSlashes } from './config.js'
+import { supabase } from './supabase.js'
 
 // The real tracks' audio lives in the PRIVATE Supabase Storage bucket
 // and is served signed, never public. Which tracks are signed is NOT
@@ -69,8 +80,51 @@ export function isSignedTrack(track, quality = '128') {
   return true
 }
 
-/** Mint (or reuse a still-fresh) signed URL for a file name. */
-async function getSignedAudioUrl(fileName) {
+/**
+ * The pre-cut 5 s preview file for a track, in the public `previews`
+ * bucket (migration 011): the audio file name with `-preview` before
+ * `.mp3` (e.g. `malaiyoram-veesiya-kaatre.mp3` ->
+ * `malaiyoram-veesiya-kaatre-preview.mp3`). '' when the track has no
+ * audio file name.
+ */
+export function previewFileNameOf(track, quality = '128') {
+  const file = fileNameOf(track, quality)
+  if (!file) return ''
+  return file.replace(/\.mp3$/i, '-preview.mp3')
+}
+
+/**
+ * Public URL of the pre-cut 5 s preview clip for a track, or null
+ * when there is no preview file (or no Supabase configured). The
+ * `previews` bucket is public-read, so guests fetch this with no
+ * mint and no auth — exactly the window the guest gate allows.
+ */
+export function previewUrl(track, quality = '128') {
+  const file = previewFileNameOf(track, quality)
+  if (!file || !config.supabaseUrl) return null
+  return `${stripTrailingSlashes(config.supabaseUrl)}/storage/v1/object/public/previews/${file}`
+}
+
+/**
+ * The signed-in user's session access token, or null for a guest
+ * (no session, or Supabase not configured). The token is read from
+ * the Supabase client's stored session — a local read, no network
+ * unless the token needs refreshing.
+ */
+async function getAccessToken() {
+  if (!supabase) return null
+  try {
+    const { data } = await supabase.auth.getSession()
+    return data?.session?.access_token || null
+  } catch {
+    return null
+  }
+}
+
+/** Mint (or reuse a still-fresh) signed URL for a file name. The
+ *  caller's verified user JWT goes in Authorization — the anon key
+ *  no longer mints (PR #20: get-audio-url returns 401 for it). */
+async function getSignedAudioUrl(fileName, accessToken) {
   const url = functionUrl()
   if (!url) throw new Error('supabase_not_configured')
   const cached = cache.get(fileName)
@@ -98,7 +152,7 @@ async function getSignedAudioUrl(fileName) {
       headers: {
         'Content-Type': 'application/json',
         apikey: config.supabaseAnonKey,
-        Authorization: `Bearer ${config.supabaseAnonKey}`,
+        Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify({ track: fileName }),
       signal: controller.signal,
@@ -134,18 +188,39 @@ export function dropAllSignedAudioUrls() {
 /**
  * Resolve the playable URL for a track. Async: the signed track is
  * fetched from the Edge Function; every other track falls back to the
- * synchronous audioUrl() (local file / R2). Returns null when the signed
- * URL cannot be minted — callers show "could not play" instead of
+ * synchronous audioUrl() (local file / R2). Returns null when no URL
+ * can be resolved — callers show "could not play" instead of
  * pointing the player at a dead link.
+ *
+ * PR #20: guests NEVER mint. A guest playing a signed track gets the
+ * public pre-cut 5 s preview clip (previewUrl); a signed-in listener
+ * mints the full song with their session JWT. A guest playing a
+ * non-signed track (local /assets file, remote URL) plays it directly
+ * as before — those are not protected content.
  *
  * NOTE: audioUrl() itself stays synchronous (it cannot await a network
  * fetch) — the player resolves through this function instead.
  */
 export async function resolvePlayableUrl(track, quality = '128') {
   if (!track) return null
+  const accessToken = await getAccessToken()
+  if (!accessToken) {
+    // Guest: no mint, ever. Signed tracks play their public preview
+    // clip; anything else plays directly as before.
+    if (isSignedTrack(track, quality)) {
+      const preview = previewUrl(track, quality)
+      if (preview) return preview
+      // No Supabase configured: the signed file name is also the
+      // local 1s silent mp3 at /assets/… — play that file instead
+      // of failing with an empty src (see the note at the top).
+      if (!config.supabaseUrl) return audioUrl(track, quality)
+      return null
+    }
+    return audioUrl(track, quality)
+  }
   if (isSignedTrack(track, quality)) {
     try {
-      return await getSignedAudioUrl(fileNameOf(track, quality))
+      return await getSignedAudioUrl(fileNameOf(track, quality), accessToken)
     } catch {
       // No Supabase configured: the signed file name is
       // also the local 1s silent mp3 at /assets/… — play that file
