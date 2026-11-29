@@ -63,9 +63,14 @@ export default function RoyaltiesAdmin() {
   )
 
   const artists = useMemo(() => {
-    const names = [...new Set(rows.map((r) => r.artist).filter(Boolean))].sort()
+    // S2871: sort with an explicit comparator — the default sort is
+    // lexicographic on stringified values, and locale-aware order is
+    // what an artist dropdown wants (Tamil + Latin names).
+    const names = [...new Set(rows.map((r) => r.artist).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, lang),
+    )
     return names
-  }, [rows])
+  }, [rows, lang])
 
   const filtered = useMemo(
     () => (artistFilter === 'all' ? rows : rows.filter((r) => r.artist === artistFilter)),
