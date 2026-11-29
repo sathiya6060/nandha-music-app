@@ -189,6 +189,39 @@ describe('AddToPlaylistPicker', () => {
     }
   })
 
+  it('closes when the backdrop is clicked but not when the panel is clicked', async () => {
+    const onClose = vi.fn()
+    const { act, cleanup } = await renderPicker({ onClose })
+    try {
+      // The backdrop is a real button (S6848 fix) behind the panel.
+      const backdrop = document.querySelector('.atp-backdrop')
+      expect(backdrop).toBeTruthy()
+      await act(async () => {
+        backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        await new Promise((r) => setTimeout(r, 50))
+      })
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  it('does not close when the panel itself is clicked', async () => {
+    const onClose = vi.fn()
+    const { act, cleanup } = await renderPicker({ onClose })
+    try {
+      await act(async () => {
+        document
+          .querySelector('.atp-panel')
+          .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        await new Promise((r) => setTimeout(r, 50))
+      })
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      await cleanup()
+    }
+  })
+
   it('renders nothing when closed', async () => {
     const { container, cleanup } = await renderPicker({ open: false })
     try {

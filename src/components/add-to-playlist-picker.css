@@ -12,6 +12,19 @@
   background: rgba(0, 0, 0, 0.6);
   padding: 0;
 }
+/* Dismiss backdrop: a real button (S6848) behind the panel, covering
+   the whole overlay. The panel paints above it (later sibling), so
+   panel clicks never reach it. */
+.atp-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
 .atp-panel {
   width: 100%;
   max-width: 480px;

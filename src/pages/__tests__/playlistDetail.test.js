@@ -162,6 +162,9 @@ async function submitRename(container, act, value) {
     )
     await new Promise((r) => setTimeout(r, 50))
   })
+  // Focus moves into the rename input when the form opens (ref +
+  // effect, not autoFocus — S9379).
+  expect(document.activeElement).toBe(container.querySelector('#playlist-rename-name'))
   await setInputValue(container, act, '#playlist-rename-name', value)
   await act(async () => {
     container

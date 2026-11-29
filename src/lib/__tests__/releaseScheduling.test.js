@@ -94,6 +94,10 @@ describe('preview links', () => {
     expect(buildPreviewUrl('https://nandhamusic.pages.dev/', 'x', 't')).toBe(
       'https://nandhamusic.pages.dev/track/x?preview=t',
     )
+    // Multiple trailing slashes strip too (S8786 fix — loop, not regex).
+    expect(buildPreviewUrl('https://nandhamusic.pages.dev///', 'x', 't')).toBe(
+      'https://nandhamusic.pages.dev/track/x?preview=t',
+    )
   })
 
   it('defaults preview tokens to 7 days', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useI18n, localizedTitle, localizedDescription } from '../lib/i18n.js'
 import { moveItemInList } from '../lib/playlistOrder.js'
@@ -83,6 +83,13 @@ export default function PlaylistDetail() {
   const [renaming, setRenaming] = useState(false)
   const [renameName, setRenameName] = useState('')
   const [renameError, setRenameError] = useState('')
+  const renameInputRef = useRef(null)
+  // Focus the rename input when the inline form opens — the same UX
+  // autoFocus gave, without the attribute (S9379: autofocus steals
+  // focus and hurts accessibility).
+  useEffect(() => {
+    if (renaming) renameInputRef.current?.focus()
+  }, [renaming])
   const [confirmDelete, setConfirmDelete] = useState(false)
   // Drag-reorder state (PT-009): the up/down buttons below remain the
   // keyboard path — drag alone is not keyboard-accessible.
@@ -262,13 +269,13 @@ export default function PlaylistDetail() {
               <label className="sr-only" htmlFor="playlist-rename-name">{t('playlists.namePlaceholder')}</label>
               <input
                 id="playlist-rename-name"
+                ref={renameInputRef}
                 className="input"
                 type="text"
                 value={renameName}
                 onChange={(e) => { setRenameName(e.target.value); setRenameError('') }}
                 placeholder={t('playlists.namePlaceholder')}
                 maxLength={80}
-                autoFocus
               />
               <button type="submit" className="btn btn-primary">{t('common.save')}</button>
               <button type="button" className="btn btn-ghost" onClick={() => { setRenaming(false); setRenameError('') }}>{t('common.cancel')}</button>
