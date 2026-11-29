@@ -108,6 +108,25 @@ describe('scrubSentryEvent (beforeSend PII scrubbing)', () => {
     expect(value).not.toContain('sbp_abcdefghijklmnopqrstuvwxyz1234')
   })
 
+  it('scrubs a JWT but keeps a trailing dot-separated part after it', () => {
+    const out = scrubSentryEvent({
+      message:
+        'token eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.signature-part-here-ok.extra',
+    })
+    expect(out.message).toBe('token [token].extra')
+  })
+
+  it('scrubs a long base64url run fast and leaves non-JWT runs untouched (S8786)', () => {
+    // A long run with no dots: the old three-segment regex backtracked
+    // super-linearly here. The linear scan must finish instantly and
+    // change nothing (no dots, so no JWT shape).
+    const run = `eyJ${'A'.repeat(50000)}`
+    const started = Date.now()
+    const out = scrubSentryEvent({ message: `saw ${run} end` })
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(out.message).toBe(`saw ${run} end`)
+  })
+
   it('strips URL query strings and redacts auth/cookie headers, keeping safe headers', () => {
     const out = scrubSentryEvent(dirtyEvent())
     expect(out.request.url).toBe('https://nandhamusic.pages.dev/login')

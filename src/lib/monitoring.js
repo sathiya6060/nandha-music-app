@@ -49,15 +49,100 @@ export function isMonitoringEnabled(dsn) {
 }
 
 // PII / secret patterns scrubbed from every string in an event.
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
-const JWT_RE = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g
+// NOTE: no unbounded regex with a literal after it here —
+// /[local]+@.../ backtracks quadratically on long runs without an
+// '@' (3 s for a 50k-char run). Emails are scrubbed by a linear scan
+// (scrubEmails below) and JWTs by a linear scan + validation
+// (scrubJwtRun below), so beforeSend can never hang on a long string.
+// JWTs are matched by one linear scan, then validated in code. A direct
+// /eyJ<seg>{10,}\.<seg>{10,}\.<seg>{10,}/ regex backtracks
+// super-linearly on long base64url runs without dots (Sonar S8786), so
+// match the whole dot-separated run and check its shape instead.
+const JWT_RUN_RE = /\beyJ[A-Za-z0-9_.-]{30,}/g
+const JWT_SEGMENT_RE = /^[A-Za-z0-9_-]{10,}$/
+
+/** True when three dot-separated parts form a JWT: `eyJ` + >=10 chars,
+ *  then two segments of >=10 base64url chars each. */
+function isJwtParts(head, payload, signature) {
+  return (
+    /^eyJ[A-Za-z0-9_-]{10,}$/.test(head) &&
+    JWT_SEGMENT_RE.test(payload) &&
+    JWT_SEGMENT_RE.test(signature)
+  )
+}
+
+// Replace a matched run with '[token]' for each dot-separated group of
+// three parts that forms a JWT, keeping any other parts untouched —
+// mirroring the old regex, which stopped after the third segment and
+// could match a JWT starting later in the same run.
+function scrubJwtRun(match) {
+  const parts = match.split('.')
+  let start = -1
+  for (let i = 0; i + 2 < parts.length; i++) {
+    if (isJwtParts(parts[i], parts[i + 1], parts[i + 2])) {
+      start = i
+      break
+    }
+  }
+  if (start === -1) return match
+  let out = parts.slice(0, start).join('.')
+  if (start > 0) out += '.'
+  let i = start
+  while (i + 2 < parts.length && isJwtParts(parts[i], parts[i + 1], parts[i + 2])) {
+    out += '[token]'
+    i += 3
+    if (i < parts.length) out += '.'
+  }
+  return out + parts.slice(i).join('.')
+}
 const SUPABASE_KEY_RE = /\bsbp_[A-Za-z0-9]{20,}\b/g
 const BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/-]{8,}/gi
 
+const EMAIL_LOCAL_CHAR = /[A-Za-z0-9._%+-]/
+const EMAIL_DOMAIN_CHAR = /[A-Za-z0-9.-]/
+const EMAIL_LETTER = /[A-Za-z]/
+
+// Linear email scrub: only positions with '@' can start an email, so
+// scan for '@' and expand left over local chars / right over domain
+// chars. Matches the old /[local]+@[domain]+\.[A-Za-z]{2,}/ exactly:
+// the domain uses its rightmost '.' followed by >=2 letters (the
+// regex's greedy backtrack finds the same dot), and the match ends
+// after that letter run.
+function scrubEmails(value) {
+  let out = ''
+  let cursor = 0
+  let at = value.indexOf('@', cursor)
+  while (at !== -1) {
+    let start = at
+    while (start > cursor && EMAIL_LOCAL_CHAR.test(value[start - 1])) start--
+    let end = at + 1
+    while (end < value.length && EMAIL_DOMAIN_CHAR.test(value[end])) end++
+    let matchEnd = -1
+    if (start < at && end > at + 1) {
+      for (let i = end - 1; i > at + 1; i--) {
+        if (value[i] !== '.') continue
+        let j = i + 1
+        while (j < end && EMAIL_LETTER.test(value[j])) j++
+        if (j - (i + 1) >= 2) {
+          matchEnd = j
+          break
+        }
+      }
+    }
+    if (matchEnd === -1) {
+      at = value.indexOf('@', at + 1)
+      continue
+    }
+    out += value.slice(cursor, start) + '[email]'
+    cursor = matchEnd
+    at = value.indexOf('@', cursor)
+  }
+  return out + value.slice(cursor)
+}
+
 function scrubString(value) {
-  return value
-    .replace(EMAIL_RE, '[email]')
-    .replace(JWT_RE, '[token]')
+  return scrubEmails(value)
+    .replace(JWT_RUN_RE, scrubJwtRun)
     .replace(SUPABASE_KEY_RE, '[token]')
     .replace(BEARER_RE, 'Bearer [token]')
 }
