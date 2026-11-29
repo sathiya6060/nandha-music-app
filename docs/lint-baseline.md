@@ -1,9 +1,98 @@
-# Lint baseline (S10, 27 Nov 2026 — updated for the demo-removal batch)
+# Lint baseline (S10, 27 Nov 2026 — zeroed by item 10, 29 Nov 2026)
 
-`npx oxlint` — **36 warnings, 0 errors** (was 233 warnings on 27 Nov
-2026 before this pass; 36 after the items 5–12 batch; 39 before the
-demo-removal batch). `scripts/pre-deploy-check.sh` gates on
-`--max-warnings 40`, so the count cannot silently grow again.
+`npx oxlint` — **0 warnings, 0 errors** (was 35 warnings on 29 Nov
+2026 before item 10; 36 on 27 Nov 2026; 233 on 27 Nov 2026 before
+the S10 pass). `scripts/pre-deploy-check.sh` gates on
+`--max-warnings 0`, so no warning can ever land again — a new
+warning fails the deploy check, it is not documented away.
+
+## Item 10 (29 Nov 2026) — count 35 → 0
+
+All 35 warnings were fixed genuinely in code — no `eslint-disable`
+suppressions added, no code deleted to cut the count. The fixes, by
+rule (each preserves behaviour; vitest 407/407 + e2e green after):
+
+### `react(only-export-components)` — 14
+
+A component file must only export components. Two shapes of fix,
+both the split the rule itself suggests:
+
+- **Helpers moved to a lib file** (the component stays, its
+  importers change one line each): `TrackRow.jsx` helpers
+  (`getLikedIds`, `isLiked`, `toggleLiked`, `formatDuration`) →
+  `src/lib/trackUtils.js`; `Library.jsx` helpers
+  (`getUserPlaylists`, `getFollowedArtistIds`, `USER_PLAYLISTS_KEY`,
+  `FOLLOWED_KEY`) → `src/lib/libraryData.js`.
+- **Provider moved to its own file** (the hook stays, one importer
+  changes): `AuthProvider` → `src/lib/AuthProvider.jsx`,
+  `ToastProvider` → `src/lib/ToastProvider.jsx`.
+- **PlayerContext split three ways** (the provider is 1400 lines, so
+  the helpers + hook moved instead): pure helpers + consts
+  (`PREVIEW_SECONDS`, `DOUBLE_TAP_GRACE_MS`, `guestPreviewEnded`,
+  `stoppedPlayerState`, `resolvePlayTarget`, `isPlayable`,
+  `formatTime`) → `src/player/playerHelpers.js`; the context object
+  → `src/player/playerContext.js` (the rule flags a context
+  exported from a component file — verified by probe); the hook →
+  `src/player/usePlayer.js`. `PlayerContext.jsx` now exports only
+  `PlayerProvider`.
+
+### `react(set-state-in-effect)` — 11
+
+All fixed with the documented React patterns — no effect that
+syncs with an external system was touched (those are not flagged):
+
+- **Adjust during render** (the "adjusting state when a prop
+  changes" pattern): `TopBar.jsx` (URL query + focus), `Search.jsx`
+  (deep-link query), `PlaylistDetail.jsx` (playlist derived via
+  `useMemo`, reorder reset on id/curated change), `Artist.jsx`
+  (follow state on artist change), `PlayerBar.jsx` (popovers on
+  full-player open), `MobilePlayer.jsx` (panels/view on track
+  change — the close-timer clear stays in an effect, it reads a
+  ref), `PlayerContext.jsx` (queue re-resolve on catalog version;
+  preview-gate clear on sign-in — the ref follows via the existing
+  sync effect in the same commit).
+- **Lazy init**: `AuthProvider.jsx` (`configError`,
+  `loading` — both fixed for the session, env vars are build-time),
+  `ConsentBanner.jsx` (`visible` from localStorage).
+- **Derive during render**: `Search.jsx` (`searching` is exactly
+  `query !== debounced` — what the old effect's set/unset did).
+
+### `react-hooks(exhaustive-deps)` — 6
+
+- **Fake `version` deps made real** (5): the admin `version`
+  counter only existed to force a memo to re-read localStorage.
+  The overrides now live in state: `adminStore.js` exports the
+  raw loaders (`loadAdminTracks/Albums/Artists/Playlists`) and the
+  four `getMerged*` take an optional `overrides` param (null =
+  old behaviour, read localStorage); each admin page holds its
+  overrides in state and `bumpVersion` re-reads them into it.
+  Same for `SiteSettings.jsx`: the Song of the Day override lives
+  in state (`loadSongOfDay()`), passed to `getSongOfTheDayFrom`
+  via a new optional 3rd param.
+- **Missing dep added** (1): `MixPage.jsx` subtitle memo now lists
+  `lang` — behaviourally identical (`t`/`tp` identities already
+  change with `lang`), it just states the dep honestly.
+
+### `react(refs)` — 2
+
+- `useUnsavedGuard.jsx`: `dirtyRef` sync moved into an effect
+  (declared first, so the unmount-save cleanup below reads the
+  fresh value).
+- `Discover.jsx`: `isPlayingRef` sync moved into an effect declared
+  BEFORE the autoplay effect, so the autoplay tick always reads
+  the value from the latest committed render.
+
+### `react(purity)` — 2
+
+- `SiteSettings.jsx`, `Dashboard.jsx`: the `today` label now comes
+  from a shared `useToday()` hook (`src/admin/lib/useToday.js`) —
+  the date lives in state (initialized once per mount, refreshed
+  at midnight), so the render stays pure and the label stays
+  current. (Probe: `useState(() => new Date())` and
+  `date.toLocaleDateString()` are NOT flagged; `useMemo(() =>
+  new Date()…)` IS.)
+
+## History (kept: how the count got to 35)
 
 ## Demo-removal batch (27 Nov 2026) — count 39 → 36
 
@@ -78,76 +167,3 @@ was fixed in the batch, not documented away:
 | Unused vars in `mobile-verify/` scripts | 13 | Renamed to `_`-prefixed names (`_t`, `_reg`, `_started`, …) or removed the binding (`catch {` for unused catch params — oxlint does not exempt `_`-prefixed catch params). Scripts are ad-hoc headless checks; behaviour unchanged. |
 | `react(use-memo)` in `PlayerContext.jsx` | 1 | `useMemo(readQueue, [])` → `useMemo(() => readQueue(), [])`. |
 | New test exports in `PlayerContext.jsx` | +2 | `guestPreviewEnded` and `stoppedPlayerState` are exported for the Vitest suite; each adds one `only-export-components` warning (accepted, see below). (`PREVIEW_SECONDS` is a const export, allowed by `.oxlintrc.json`.) Net: 233 − 187 − 13 − 1 + 2 = **34**. |
-
-## Remaining 36 warnings (accepted — documented, not ignored)
-
-All 36 are in `src/`; there are 0 in `mobile-verify/` now.
-
-### `react(set-state-in-effect)` — 10 (accepted)
-
-Effects that sync React state with an external system — exactly what
-effects are for. Refactoring them into render would break the sync.
-
-- `src/lib/auth.jsx:77` — session restore (Supabase `getSession` /
-  `onAuthStateChange`).
-- `src/components/TopBar.jsx:29` — search input mirrors the `?q=` /
-  `?genre=` URL params.
-- `src/components/ConsentBanner.jsx:20`, `src/pages/Search.jsx:47,54`,
-  `src/pages/Artist.jsx:41`, `src/pages/PlaylistDetail.jsx:51`,
-  `src/player/MobilePlayer.jsx:190`, `src/admin/TrackEditor.jsx:132`,
-  `src/player/PlayerContext.jsx:218` — storage-event / prop /
-  player-state mirrors (same pattern: an outside change lands in
-  state via an effect).
-
-### `react(only-export-components)` — 15 (accepted)
-
-Fast Refresh only. The modules deliberately export constants and
-helpers alongside components — splitting them into separate files
-would churn every importer for a dev-only warning.
-
-- `src/lib/toast.jsx:42` — `useToast` alongside `ToastProvider` (items
-  5–12 batch; same accepted pattern as the other 14).
-- `src/lib/auth.jsx` (2): `ADMIN_EMAILS`, `useAuth`.
-- `src/components/TrackRow.jsx` (4): `getLikedIds` + helpers.
-- `src/pages/Library.jsx` (2): `getFollowedArtistIds`, `FOLLOWED_KEY`.
-- `src/player/PlayerContext.jsx` (5): `PREVIEW_SECONDS`,
-  `guestPreviewEnded`, `stoppedPlayerState`, `formatTime`,
-  `usePlayer`. (The first three are test exports added by S10.)
-
-### `react-hooks(exhaustive-deps)` — 7 (accepted, DO NOT "fix")
-
-All seven are the same deliberate pattern: an admin `useMemo` lists a
-`version` / `sotdVersion` state value it does not read, because
-bumping that value is how the admin forces the memo to recompute
-after a localStorage-backed edit. Removing the dep would break the
-admin refresh (stale lists after save). The seventh is a false
-positive: `src/pages/MixPage.jsx:77` — the subtitle memo reads `lang`
-but lists `[mix, id, t, tp]`; `t`/`tp` identities change with `lang`
-via the i18n `useMemo(..., [lang])`, so the memo recomputes on
-language switch.
-
-- `src/admin/TracksAdmin.jsx:59`, `AlbumsAdmin.jsx:41`,
-  `ArtistsAdmin.jsx:59`, `PlaylistsAdmin.jsx:44`,
-  `UsersAdmin.jsx:22`, `src/admin/SiteSettings.jsx:51`.
-
-### `react(purity)` — 1 (accepted)
-
-- `src/admin/SiteSettings.jsx:53` — `new Date().toLocaleDateString()`
-  for today's label. Time-dependent by nature; the admin page
-  re-renders on every edit, so the label is always current. (Wrapping
-  it in `useMemo` was tried and reverted: the rule still flags the
-  factory, and it would have gone stale across midnight.)
-
-### `react(preserve-manual-memoization)` — 2 (accepted)
-
-- `src/pages/Discover.jsx:139,160` — the `goTo` scroll callback is
-  memoised on `[feed.length]`; the compiler cannot preserve it. The
-  callback is correct; the warning is about compiler optimisation
-  only.
-
-### `react(refs)` — 1 (accepted)
-
-- `src/pages/Discover.jsx:131` — `isPlayingRef.current = …` during
-  render, mirroring the live play state for the autoplay effect.
-  Deliberate (commented in the file); moving it into an effect would
-  read a stale value on the first autoplay tick.
