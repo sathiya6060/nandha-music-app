@@ -15,9 +15,10 @@ describe('NAV_GROUPS', () => {
     expect(NAV_GROUPS[0].items).toEqual([{ to: '/admin', key: 'admin.dashboard', end: true }])
   })
 
-  it('groups Tracks, Albums, Artists, Lyrics, Playlists under Content', () => {
+  it('groups Tracks, Review queue, Albums, Artists, Lyrics, Playlists under Content', () => {
     expect(NAV_GROUPS[1].items.map((i) => i.to)).toEqual([
       '/admin/tracks',
+      '/admin/review',
       '/admin/albums',
       '/admin/artists',
       '/admin/lyrics',
@@ -25,9 +26,12 @@ describe('NAV_GROUPS', () => {
     ])
   })
 
-  it('groups Users under People, Analytics under Insights, Settings under System', () => {
+  it('groups Users under People, Analytics + Royalties under Insights, Settings under System', () => {
     expect(NAV_GROUPS[2].items).toEqual([{ to: '/admin/users', key: 'admin.users' }])
-    expect(NAV_GROUPS[3].items).toEqual([{ to: '/admin/analytics', key: 'admin.analytics' }])
+    expect(NAV_GROUPS[3].items).toEqual([
+      { to: '/admin/analytics', key: 'admin.analytics' },
+      { to: '/admin/royalties', key: 'admin.royalties' },
+    ])
     expect(NAV_GROUPS[4].items).toEqual([{ to: '/admin/settings', key: 'admin.siteSettings' }])
   })
 })
