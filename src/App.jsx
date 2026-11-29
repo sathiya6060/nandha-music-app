@@ -49,6 +49,8 @@ const Profile = lazy(() => import('./pages/Profile.jsx'))
 const Settings = lazy(() => import('./pages/Settings.jsx'))
 // Login is unlinked in the public UI — the admin opens /login directly.
 const Login = lazy(() => import('./pages/Login.jsx'))
+// Item 17: artist self-service submission page.
+const SubmitTrack = lazy(() => import('./pages/SubmitTrack.jsx'))
 // Legal pages (lazy — only downloaded when visited).
 const Privacy = lazy(() => import('./pages/legal/Privacy.jsx'))
 const Terms = lazy(() => import('./pages/legal/Terms.jsx'))
@@ -72,6 +74,8 @@ const ArtistsAdmin = lazy(() => import('./admin/ArtistsAdmin.jsx'))
 const LyricsAdmin = lazy(() => import('./admin/LyricsAdmin.jsx'))
 const PlaylistsAdmin = lazy(() => import('./admin/PlaylistsAdmin.jsx'))
 const UsersAdmin = lazy(() => import('./admin/UsersAdmin.jsx'))
+const ReviewQueue = lazy(() => import('./admin/ReviewQueue.jsx'))
+const RoyaltiesAdmin = lazy(() => import('./admin/RoyaltiesAdmin.jsx'))
 const Analytics = lazy(() => import('./admin/Analytics.jsx'))
 const SiteSettings = lazy(() => import('./admin/SiteSettings.jsx'))
 
@@ -216,6 +220,8 @@ function AppShell() {
               <Route path="lyrics" element={<LyricsAdmin />} />
               <Route path="playlists" element={<PlaylistsAdmin />} />
               <Route path="users" element={<UsersAdmin />} />
+              <Route path="review" element={<ReviewQueue />} />
+              <Route path="royalties" element={<RoyaltiesAdmin />} />
               <Route path="analytics" element={<Analytics />} />
               <Route path="settings" element={<SiteSettings />} />
             </Route>
@@ -254,6 +260,7 @@ function AppShell() {
                 <Route path="/mix/:id" element={<MixPage />} />
                 <Route path="/epk" element={<EPK />} />
                 <Route path="/profile" element={<Profile />} />
+                <Route path="/submit" element={<SubmitTrack />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/privacy" element={<Privacy />} />
