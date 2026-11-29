@@ -3,6 +3,7 @@
 // verbatim move, behaviour identical.
 
 import { supabase, isSupabaseConfigured } from '../supabase.js'
+import { reportError } from '../monitoring.js'
 import { setCatalogSource, fetchArtistsRows, fetchAlbumsRows } from './catalogState.js'
 import { isUuid, registerTrackDbIds } from './catalogIds.js'
 import { mapArtist, mapAlbum, mapTrack, mapPlaylist } from './catalogMappers.js'
@@ -51,7 +52,10 @@ export async function fetchTracksRows({ publishedOnly = true } = {}) {
     return query
   })
   if (error || !Array.isArray(data)) {
-    if (error) console.warn('[supabaseCatalog] tracks read failed:', error.message)
+    if (error) {
+      console.warn('[supabaseCatalog] tracks read failed:', error.message)
+      reportError(error, { source: 'supabaseCatalog', table: 'tracks', op: 'read' })
+    }
     setCatalogSource('error')
     throw error || new Error('tracks read returned no data')
   }
@@ -131,7 +135,10 @@ export async function fetchPlaylists({ admin = false } = {}) {
   if (!admin) query = query.eq('is_curated', true)
   const { data, error } = await query
   if (error || !Array.isArray(data)) {
-    if (error) console.warn('[supabaseCatalog] playlists read failed:', error.message)
+    if (error) {
+      console.warn('[supabaseCatalog] playlists read failed:', error.message)
+      reportError(error, { source: 'supabaseCatalog', table: 'playlists', op: 'read' })
+    }
     setCatalogSource('error')
     throw error || new Error('playlists read returned no data')
   }
@@ -178,10 +185,12 @@ export async function fetchTrack(idOrSlug) {
     else secondError = second.error
   }
   if (!row && (firstError || secondError)) {
+    const readError = firstError || secondError
     console.warn(
       '[supabaseCatalog] track read failed:',
-      (firstError || secondError).message,
+      readError.message,
     )
+    reportError(readError, { source: 'supabaseCatalog', table: 'tracks', op: 'read' })
     // M17: a query error is not a 404 — throw so React Query marks
     // the track query failed (one retry, then the error state) instead
     // of caching `undefined` as a successful result, which latched

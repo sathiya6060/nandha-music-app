@@ -5,6 +5,7 @@
 
 import { isSupabaseConfigured } from '../supabase.js'
 import { invalidateCatalog } from '../cache.js'
+import { reportError } from '../monitoring.js'
 import { clearCatalogRowCache } from '../catalog/catalogState.js'
 
 // ---------------------------------------------------------------------------
@@ -95,6 +96,10 @@ function classifySupabaseError(error) {
 export function adminErrorMessage(error, t) {
   const { kind, message } = classifySupabaseError(error)
   noteAdminErrorKind(kind)
+  // Item #4: every admin write failure surfaced to the UI is also
+  // reported (tagged op 'write' + the classified kind) — with no DSN
+  // this is ring-buffer-only, nothing leaves the device.
+  reportError(error, { source: 'supabaseAdmin', op: 'write', kind })
   if (kind === 'rls') return t('admin.roleNotSetup')
   if (kind === 'covers-bucket') return t('admin.coversBucketMissing')
   if (kind === 'audio-bucket') return t('admin.audioBucketMissing')
@@ -107,6 +112,7 @@ export function adminErrorMessage(error, t) {
 export function adminDeleteErrorMessage(error, t) {
   const { kind, message } = classifySupabaseError(error)
   noteAdminErrorKind(kind)
+  reportError(error, { source: 'supabaseAdmin', op: 'delete', kind })
   if (kind === 'rls') return t('admin.roleNotSetup')
   if (kind === 'permissions') return t('admin.dbPermissionsMissing')
   return message ? `${t('admin.deleteFailed')} — ${message}` : t('admin.deleteFailed')

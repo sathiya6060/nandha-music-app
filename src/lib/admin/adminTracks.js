@@ -3,6 +3,7 @@
 // verbatim move, behaviour identical.
 
 import { supabase } from '../supabase.js'
+import { reportError } from '../monitoring.js'
 import { isUuid } from '../catalog/catalogIds.js'
 import { slugify, dbStatus, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
 import { uploadAudio, uploadCover, getAudioDurationSec } from './adminUploads.js'
@@ -167,6 +168,7 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     lyricsOk = false
     lyricsError = err?.message || String(err)
     console.warn('[supabaseAdmin] lyrics save failed after track save:', lyricsError)
+    reportError(err, { source: 'supabaseAdmin', table: 'lyrics', op: 'write' })
   }
 
   await invalidateAfterWrite(slug)

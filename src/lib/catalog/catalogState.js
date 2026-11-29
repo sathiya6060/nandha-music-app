@@ -7,6 +7,7 @@
 // consumer — so this module imports nothing from cache.js.)
 
 import { supabase, isSupabaseConfigured } from '../supabase.js'
+import { reportError } from '../monitoring.js'
 
 // In-memory cache for the small artists/albums tables: every catalog
 // fetch joins against them, and without this each hook (tracks,
@@ -82,7 +83,10 @@ export async function fetchArtistsRows() {
     .select('id, name, name_ta, bio_en, bio_ta, socials')
     .order('name', { ascending: true })
   if (error || !Array.isArray(data)) {
-    if (error) console.warn('[supabaseCatalog] artists read failed:', error.message)
+    if (error) {
+      console.warn('[supabaseCatalog] artists read failed:', error.message)
+      reportError(error, { source: 'supabaseCatalog', table: 'artists', op: 'read' })
+    }
     setCatalogSource('error')
     throw error || new Error('artists read returned no data')
   }
@@ -103,7 +107,10 @@ export async function fetchAlbumsRows() {
     .select('id, title_en, title_ta, artist_id, genre, cover_url, release_date, status')
     .order('release_date', { ascending: false, nullsFirst: false })
   if (error || !Array.isArray(data)) {
-    if (error) console.warn('[supabaseCatalog] albums read failed:', error.message)
+    if (error) {
+      console.warn('[supabaseCatalog] albums read failed:', error.message)
+      reportError(error, { source: 'supabaseCatalog', table: 'albums', op: 'read' })
+    }
     setCatalogSource('error')
     throw error || new Error('albums read returned no data')
   }
