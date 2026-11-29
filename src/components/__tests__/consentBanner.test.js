@@ -144,3 +144,67 @@ describe('ConsentBanner (item 15)', () => {
     }
   })
 })
+
+// D1 (30 Nov 2026, mobile UI fix): the banner publishes its own height
+// as --consent-banner-h so .main can reserve room for it — the 91px
+// overlap on the Song-of-the-Day Play button at 390px came from having
+// no reservation at all. jsdom reports offsetHeight 0, so the tests
+// define it on the banner element, then fire the observer / resize.
+describe('ConsentBanner height reservation (D1)', () => {
+  const bannerHeightVar = () =>
+    document.documentElement.style.getPropertyValue('--consent-banner-h')
+
+  function setBannerHeight(rendered, px) {
+    const banner = rendered.container.querySelector('.consent-banner')
+    expect(banner).not.toBeNull()
+    Object.defineProperty(banner, 'offsetHeight', { value: px, configurable: true })
+    return banner
+  }
+
+  it('publishes height + 12px via ResizeObserver and clears it on Accept', async () => {
+    const roInstances = []
+    class FakeResizeObserver {
+      constructor(cb) {
+        this.cb = cb
+        roInstances.push(this)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = FakeResizeObserver
+    const rendered = await renderBanner()
+    try {
+      setBannerHeight(rendered, 92)
+      await rendered.act(async () => {
+        roInstances.forEach((ro) => ro.cb())
+        await new Promise((r) => setTimeout(r, 10))
+      })
+      expect(bannerHeightVar()).toBe('104px')
+      await rendered.act(async () => {
+        rendered.accept().click()
+        await new Promise((r) => setTimeout(r, 50))
+      })
+      expect(bannerHeightVar()).toBe('')
+    } finally {
+      await rendered.cleanup()
+      delete globalThis.ResizeObserver
+    }
+  })
+
+  it('falls back to a window resize listener when ResizeObserver is absent', async () => {
+    // jsdom has no ResizeObserver — this is the default path.
+    expect(typeof ResizeObserver).toBe('undefined')
+    const rendered = await renderBanner()
+    try {
+      setBannerHeight(rendered, 92)
+      await rendered.act(async () => {
+        window.dispatchEvent(new Event('resize'))
+        await new Promise((r) => setTimeout(r, 10))
+      })
+      expect(bannerHeightVar()).toBe('104px')
+    } finally {
+      await rendered.cleanup()
+    }
+  })
+})

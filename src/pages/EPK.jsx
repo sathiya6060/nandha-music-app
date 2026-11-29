@@ -201,11 +201,11 @@ export default function EPK() {
             <figcaption style={{ color: 'var(--muted)', fontSize: '0.85rem', marginTop: 6 }}>Vaazhvinil Orumurayenum — cover art</figcaption>
           </figure>
           <figure style={{ margin: 0 }}>
-            <img className="epk-photo" src={LOGO} alt="Nandha Music logo" loading="lazy" style={{ background: 'var(--surface)', padding: 24 }} />
+            <img className="epk-photo" src={LOGO} alt="Nandha Music logo" loading="lazy" width={1080} height={1080} style={{ background: 'var(--surface)', padding: 24 }} />
             <figcaption style={{ color: 'var(--muted)', fontSize: '0.85rem', marginTop: 6 }}>Nandha Music — logo</figcaption>
           </figure>
           <figure style={{ margin: 0 }}>
-            <img className="epk-photo" src={LOCKUP} alt="Nandha Music lockup — N logo followed by NANDHA MUSIC" loading="lazy" style={{ background: 'var(--white)', padding: 16 }} />
+            <img className="epk-photo" src={LOCKUP} alt="Nandha Music lockup — N logo followed by NANDHA MUSIC" loading="lazy" width={2048} height={1024} style={{ background: 'var(--white)', padding: 16 }} />
             <figcaption style={{ color: 'var(--muted)', fontSize: '0.85rem', marginTop: 6 }}>Nandha Music — official lockup</figcaption>
           </figure>
         </div>

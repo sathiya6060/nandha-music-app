@@ -177,6 +177,36 @@ export default function TrackRow({ track, index, queue, onPlay }) {
           </button>
           {menuOpen && (
             <div className="atp-menu" role="menu">
+              {/* Mobile UI fix (30 Nov 2026, D3): the inline like /
+                  queue-add / pin / play buttons hide at ≤639px (the meta
+                  column crushed the title to ~16px), so the same
+                  actions live here — each closes the menu on click.
+                  Add to playlist stays last. */}
+              <button
+                type="button"
+                className="atp-menu-item"
+                role="menuitem"
+                onClick={() => { setMenuOpen(false); handlePlay() }}
+              >
+                {isThisPlaying ? t('common.pause') : t('common.play')}
+              </button>
+              <button
+                type="button"
+                className="atp-menu-item"
+                role="menuitem"
+                onClick={() => { setMenuOpen(false); handleLike() }}
+              >
+                {liked ? t('common.liked') : t('common.like')}
+              </button>
+              <button
+                type="button"
+                className="atp-menu-item"
+                role="menuitem"
+                onClick={() => { setMenuOpen(false); handleAddToQueue() }}
+              >
+                {t('common.addToQueue')}
+              </button>
+              <PinButton track={track} variant="row" />
               <button
                 type="button"
                 className="atp-menu-item"

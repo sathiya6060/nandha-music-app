@@ -300,6 +300,7 @@ export default {
   'home.shareStatus': 'Share as Status',
   'discover.title': 'Discover',
   'discover.subtitle': 'Swipe through hooks — 30 seconds at a time.',
+  'discover.subtitleGuest': 'Swipe through hooks — 5 seconds at a time.',
   'discover.swipeHint': 'Swipe up for the next song',
   'discover.shareWhatsApp': 'Share on WhatsApp',
   'discover.nowShowing': 'Now showing: {{title}}',
