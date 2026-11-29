@@ -58,22 +58,25 @@ export function resolvePlayTarget(queueList, trackToPlay) {
   return { queue: [...list, trackToPlay], target: list.length }
 }
 
-/** Resolve the playable audio URL for a track at a given quality. */
-export function resolveAudioUrl(track, quality = '128') {
+/** Resolve the playable audio URL for a track.
+ *  Task 3 (30 Nov 2026): the 320 kbps option is removed — one
+ *  quality only (the 128 path; audio320 survives as a legacy
+ *  fallback when a track has no audio128). */
+export function resolveAudioUrl(track) {
   if (!track) return null
   try {
-    const url = audioUrl(track, quality)
+    const url = audioUrl(track)
     if (url) return url
   } catch {
     /* fall through to the raw fields */
   }
-  const url = quality === '320' ? track.audio320 || track.audio128 : track.audio128 || track.audio320
+  const url = track.audio128 || track.audio320
   return url || null
 }
 
-export function isPlayable(track, quality = '128') {
+export function isPlayable(track) {
   if (!track) return false
-  return Boolean(resolveAudioUrl(track, quality))
+  return Boolean(resolveAudioUrl(track))
 }
 
 /**

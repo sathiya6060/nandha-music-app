@@ -49,7 +49,6 @@ export default {
   'common.tryDifferent': 'வேறு வார்த்தையில் தேடிப் பாருங்கள்.',
   'track.notFound': 'பாடல் கிடைக்கவில்லை',
   'track.notFoundMessage': 'இந்தப் பாடல் நீக்கப்பட்டிருக்கலாம், அல்லது இணைப்பு தவறாக இருக்கலாம்.',
-  'common.quality': 'தரம்',
   'common.clear': 'அழி',
   'common.close': 'மூடு',
   'common.menu': 'பட்டியல்',
@@ -562,9 +561,6 @@ export default {
   // Item 7 (27 Nov 2026): /settings + expanded /profile.
   'settings.title': 'அமைப்புகள்',
   'settings.playback': 'இசை ஒலிப்பு',
-  'settings.quality': 'ஒலித் தரம்',
-  'settings.quality128': '128 kbps — தரவு சேமிப்பு',
-  'settings.quality320': '320 kbps — சிறந்த தரம்',
   'settings.autoplay': 'பாடல் முடிந்ததும் இதைப் போன்ற பாடல்களைத் தானாக இயக்கு',
   'settings.sleepDefault': 'ஸ்லீப் டைமர் இயல்புநிலை',
   'settings.sleepDefaultTag': 'இயல்புநிலை',

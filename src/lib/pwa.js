@@ -95,10 +95,11 @@ function removeExpiredEntry(trackId) {
   writeExpired(readExpired().filter((m) => String(m.trackId) !== String(trackId)))
 }
 
-/** Resolve the best audio URL for a track (320 preferred for pinning). */
+/** Resolve the best audio URL for a track (128 path — Task 3: the
+ *  320 option is removed, one quality only). */
 function audioUrlFor(track) {
   if (!track) return null
-  return track.audio320 || track.audio128 || null
+  return track.audio128 || track.audio320 || null
 }
 
 export async function registerServiceWorker() {

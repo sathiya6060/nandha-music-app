@@ -50,7 +50,6 @@ export default {
   'common.tryDifferent': 'Try a different search.',
   'track.notFound': 'Track not found',
   'track.notFoundMessage': 'This track may have been removed, or the link is wrong.',
-  'common.quality': 'Quality',
   'common.clear': 'Clear',
   'common.close': 'Close',
   'common.menu': 'Menu',
@@ -568,9 +567,6 @@ export default {
   // Item 7 (27 Nov 2026): /settings + expanded /profile.
   'settings.title': 'Settings',
   'settings.playback': 'Playback',
-  'settings.quality': 'Audio quality',
-  'settings.quality128': '128 kbps — Data saver',
-  'settings.quality320': '320 kbps — Best quality',
   'settings.autoplay': 'Autoplay similar songs when a track ends',
   'settings.sleepDefault': 'Sleep timer default',
   'settings.sleepDefaultTag': 'Default',

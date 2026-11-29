@@ -1,19 +1,25 @@
-// Nandha Music — get-audio-url auth tests (PR #20, C2).
+// Nandha Music — get-audio-url auth tests (PR #20, C2; Task 3, 30 Nov 2026).
 //
-// Run:  deno test --allow-env --allow-net supabase/functions/get-audio-url/index.test.ts
-// (Deno via npx: `npx -y deno test ...`. --allow-net is needed because
+// Run:  deno test --no-check --allow-env --allow-net supabase/functions/get-audio-url/index.test.ts
+// (--no-check: the VM's Deno toolchain fails type-checking on a
+// missing npm:@types/node package — pre-existing, unrelated to this
+// file. npx -y deno test ... --allow-net is needed because
 // index.ts imports the std server module from deno.land and
 // supabase-js from esm.sh.)
 //
 // These tests import the REAL handler (handleRequest) — importing the
 // module does not start a server (serve() only runs under
-// import.meta.main). PostgREST + Storage are stubbed at the fetch
-// boundary, so no network or real Supabase is touched. The JWTs here
-// are fake (unsigned): the handler only reads the role claim from the
-// payload — signature verification is the Supabase gateway's job
-// ("Verify JWT" ON, N3). That is exactly what these tests pin down:
-// a verified user JWT mints, and anything else fails closed with 401
-// before any DB or storage work happens.
+// import.meta.main). PostgREST + Storage + Auth Admin are stubbed at
+// the fetch boundary, so no network or real Supabase is touched. The
+// JWTs here are fake (unsigned): the handler only reads the role
+// claim from the payload — signature verification is the Supabase
+// gateway's job ("Verify JWT" ON, N3). That is exactly what these
+// tests pin down: a verified user JWT mints, and anything else fails
+// closed with 401 before any DB or storage work happens.
+//
+// Task 3 additions: the 90 s expiry, the per-user Postgres rate
+// limit (check_audio_mint_rate RPC stub), and the email-confirmation
+// gate for new accounts (Auth Admin getUserById stub).
 
 import {
   assert,
@@ -26,8 +32,9 @@ const TRACK = "malaiyoram-veesiya-kaatre.mp3";
 const SIGNED_URL =
   "https://example.supabase.co/storage/v1/object/sign/audio/audio/malaiyoram-veesiya-kaatre.mp3?token=test";
 
-// One distinct client IP per test — the function rate-limits at
-// 30 req/min per IP and the counter is module-level state.
+// One distinct client IP per test (the header is still sent; the old
+// per-IP in-memory limit is gone — Task 3 moved the limit to Postgres
+// per user, so the IP no longer matters to the handler).
 let ipCounter = 0;
 function nextIp(): string {
   ipCounter += 1;
@@ -42,8 +49,10 @@ function b64url(obj: unknown): string {
 }
 
 function fakeJwt(role: string): string {
+  // sub must be a valid UUID: supabase-js getUserById validates it
+  // before any fetch happens.
   return `${b64url({ alg: "none", typ: "JWT" })}.${
-    b64url({ role, sub: "test-user-id", exp: 9999999999 })
+    b64url({ role, sub: "11111111-1111-4111-8111-111111111111", exp: 9999999999 })
   }.fakesignature`;
 }
 
@@ -81,13 +90,26 @@ function post(body: unknown, headers: Record<string, string>): Request {
 // --- Supabase stub --------------------------------------------------------
 // PostgREST tracks query -> one published row (or none, when
 // stubFetch is told the track is missing). Storage sign -> a signed
-// URL. The stub records every call so tests can assert the DB/storage
-// were never reached for anonymous callers.
+// URL. Auth Admin getUserById -> the stub user (confirmed by
+// default). RPC check_audio_mint_rate -> allowed by default. The stub
+// records every call so tests can assert the DB/storage were never
+// reached for anonymous callers.
 // NOTE: postgrest-js reads the body via res.text() and calls
 // res.headers.get(), so the stub must return a real Response shape
 // (status + headers + text), not just { ok, json }.
 let fetchCalls: string[] = [];
 let trackExists = true;
+// Auth Admin stub user: confirmed + created before the 2026-11-30
+// email-confirmation cutoff, so the default mint passes the gate.
+let stubEmailConfirmedAt: string | null = "2026-11-01T00:00:00Z";
+let stubUserCreatedAt = "2026-11-01T00:00:00Z";
+let stubUserCheckFails = false;
+// Rate-limit stub: allowed, 1 mint this hour, not flagged — unless a
+// test overrides it.
+let stubRateAllowed = true;
+let stubRateCount = 1;
+let stubRateFlagged = false;
+let stubRateError = false;
 
 function stubResponse(body: unknown, status = 200): Response {
   const text = JSON.stringify(body);
@@ -104,11 +126,35 @@ function stubResponse(body: unknown, status = 200): Response {
 function stubFetch() {
   fetchCalls = [];
   trackExists = true;
+  stubEmailConfirmedAt = "2026-11-01T00:00:00Z";
+  stubUserCreatedAt = "2026-11-01T00:00:00Z";
+  stubUserCheckFails = false;
+  stubRateAllowed = true;
+  stubRateCount = 1;
+  stubRateFlagged = false;
+  stubRateError = false;
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
     );
     fetchCalls.push(url);
+    if (url.includes("/auth/v1/admin/users/")) {
+      if (stubUserCheckFails) return stubResponse({ msg: "not found" }, 404);
+      return stubResponse({
+        id: "11111111-1111-4111-8111-111111111111",
+        email: "test@example.com",
+        email_confirmed_at: stubEmailConfirmedAt,
+        created_at: stubUserCreatedAt,
+      });
+    }
+    if (url.includes("/rest/v1/rpc/check_audio_mint_rate")) {
+      if (stubRateError) return stubResponse({ message: "db down" }, 500);
+      return stubResponse([{
+        allowed: stubRateAllowed,
+        hour_count: stubRateCount,
+        flagged: stubRateFlagged,
+      }]);
+    }
     if (url.includes("/rest/v1/tracks")) {
       return stubResponse(trackExists ? [{ id: "track-id" }] : []);
     }
@@ -156,16 +202,19 @@ Deno.test("malformed Authorization token mint is rejected with 401", async () =>
   assertEquals(fetchCalls.length, 0);
 });
 
-Deno.test("authenticated mint for a published track succeeds with a 300s URL", async () => {
+Deno.test("authenticated mint for a published track succeeds with a 90s URL", async () => {
   setupEnv();
   stubFetch();
   const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
   assertEquals(res.status, 200);
   const body = await res.json() as { url: string; expiresIn: number };
   assertEquals(body.url, SIGNED_URL);
-  assertEquals(body.expiresIn, 300);
+  assertEquals(body.expiresIn, 90);
   assert(fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
   assert(fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+  // Task 3: the mint checks the per-user rate limit and logs the mint.
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/rpc/check_audio_mint_rate")));
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/audio_mint_log")));
 });
 
 Deno.test("authenticated mint for a missing/draft track is still rejected with 403", async () => {
@@ -182,4 +231,72 @@ Deno.test("OPTIONS preflight stays unauthenticated by design (A4-3)", async () =
     new Request(FUNCTION_URL, { method: "OPTIONS", headers: noAuthHeaders() }),
   );
   assertEquals(res.status, 200);
+});
+
+// --- Task 3: email-confirmation gate --------------------------------------
+Deno.test("unconfirmed NEW account (created after the cutoff) is rejected with 403 email_not_confirmed", async () => {
+  setupEnv();
+  stubFetch();
+  stubEmailConfirmedAt = null;
+  stubUserCreatedAt = "2026-12-01T00:00:00Z";
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as { error: string }).error, "email_not_confirmed");
+  // Never reaches the rate check, the track gate or storage.
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/rpc/")));
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
+  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+});
+
+Deno.test("unconfirmed OLD account (created before the cutoff) is grandfathered and mints", async () => {
+  setupEnv();
+  stubFetch();
+  stubEmailConfirmedAt = null;
+  stubUserCreatedAt = "2026-11-01T00:00:00Z";
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 200);
+  assertEquals((await res.json() as { expiresIn: number }).expiresIn, 90);
+});
+
+Deno.test("user lookup failure fails closed with 500", async () => {
+  setupEnv();
+  stubFetch();
+  stubUserCheckFails = true;
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 500);
+  assertEquals((await res.json() as { error: string }).error, "user_check_failed");
+});
+
+// --- Task 3: per-user rate limit ------------------------------------------
+Deno.test("61st mint in the hour is rejected with 429 rate_limited", async () => {
+  setupEnv();
+  stubFetch();
+  stubRateAllowed = false;
+  stubRateCount = 61;
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 429);
+  assertEquals((await res.json() as { error: string }).error, "rate_limited");
+  // Never reaches the track gate or storage.
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
+  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+});
+
+Deno.test("flagged user (over 200/hr) is also rejected with 429", async () => {
+  setupEnv();
+  stubFetch();
+  stubRateAllowed = false;
+  stubRateCount = 201;
+  stubRateFlagged = true;
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 429);
+  assertEquals((await res.json() as { error: string }).error, "rate_limited");
+});
+
+Deno.test("rate-check failure fails closed with 500", async () => {
+  setupEnv();
+  stubFetch();
+  stubRateError = true;
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 500);
+  assertEquals((await res.json() as { error: string }).error, "rate_check_failed");
 });

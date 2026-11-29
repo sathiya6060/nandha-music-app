@@ -8,7 +8,6 @@ import { sanitizeQueue } from '../lib/validateStored.js'
 import {
   PREVIEW_SECONDS,
   LS_VOLUME,
-  LS_QUALITY,
   LS_QUEUE,
   LS_USER_QUEUE,
 } from './playerConstants.js'
@@ -96,14 +95,6 @@ export function readVolume() {
   }
 }
 
-export function readQuality() {
-  try {
-    return localStorage.getItem(LS_QUALITY) === '320' ? '320' : '128'
-  } catch {
-    return '128'
-  }
-}
-
 export function readQueue() {
   const saved = readJSON(LS_QUEUE, null)
   if (saved && Array.isArray(saved.queue)) {
@@ -142,31 +133,32 @@ export function readStoredFlag(key, defaultValue) {
 }
 
 /**
- * Resolve the playable audio URL for a track at a given quality.
+ * Resolve the playable audio URL for a track.
+ * Task 3 (30 Nov 2026): the 320 kbps option is removed — one quality
+ * only (the 128 path; audio320 survives as a legacy fallback when a
+ * track has no audio128).
  * @param {PlayerTrack} track
- * @param {string} [quality]
  * @returns {string|null}
  */
-export function resolveAudioUrl(track, quality = '128') {
+export function resolveAudioUrl(track) {
   if (!track) return null
   try {
-    const url = audioUrl(track, quality)
+    const url = audioUrl(track)
     if (url) return url
   } catch {
     /* fall through to the raw fields */
   }
-  const url = quality === '320' ? track.audio320 || track.audio128 : track.audio128 || track.audio320
+  const url = track.audio128 || track.audio320
   return url || null
 }
 
 /**
  * @param {PlayerTrack} track
- * @param {string} [quality]
  * @returns {boolean}
  */
-export function isPlayable(track, quality = '128') {
+export function isPlayable(track) {
   if (!track) return false
-  return Boolean(resolveAudioUrl(track, quality))
+  return Boolean(resolveAudioUrl(track))
 }
 
 /**

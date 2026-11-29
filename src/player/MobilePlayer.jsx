@@ -122,7 +122,6 @@ export default function MobilePlayer() {
     currentTime,
     duration,
     volume,
-    quality,
     shuffle,
     repeat,
     isPlayerOpen,
@@ -134,7 +133,6 @@ export default function MobilePlayer() {
     prev,
     seekTo,
     setVolume,
-    setQuality,
     toggleShuffle,
     cycleRepeat,
     closePlayer,
@@ -725,17 +723,6 @@ export default function MobilePlayer() {
                   >
                     {t('common.upNext')}
                     <span className="sleep-option__state" aria-hidden="true">{panel === 'queue' ? '✓' : ''}</span>
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    className="sleep-option"
-                    onClick={() => { setQuality(quality === '128' ? '320' : '128'); setShowMore(false) }}
-                    aria-label={`${t('common.quality')} ${quality} kbps`}
-                  >
-                    {t('common.quality')}
-                    <span className="sleep-option__state" aria-hidden="true">{quality} kbps</span>
                   </button>
                 </li>
                 <li>

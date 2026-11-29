@@ -14,7 +14,6 @@ import { canPlayOfflinePinned } from './playerHelpers.js'
  * @param {Object} deps provider refs + stable setters/callbacks
  * @param {import('react').RefObject<HTMLAudioElement|null>} deps.audioRef
  * @param {import('react').MutableRefObject<Array>} deps.queueRef
- * @param {import('react').MutableRefObject<string>} deps.qualityRef
  * @param {import('react').MutableRefObject<number>} deps.loadSeqRef
  * @param {import('react').MutableRefObject<string|null>} deps.signedRetryRef
  * @param {import('react').MutableRefObject<string|null>} deps.pinnedFallbackRef
@@ -36,7 +35,6 @@ import { canPlayOfflinePinned } from './playerHelpers.js'
 export function useAudioEngine({
   audioRef,
   queueRef,
-  qualityRef,
   loadSeqRef,
   signedRetryRef,
   pinnedFallbackRef,
@@ -56,8 +54,8 @@ export function useAudioEngine({
 }) {
   /**
    * Attach a playable src to the shared <audio> element. Async because the
-   * real track's URL is minted per play from the Edge Function (300 s
-   * signed URL); every other track resolves synchronously. `silent`
+   * real track's URL is minted per play from the Edge Function (90 s
+   * signed URL, Task 3); every other track resolves synchronously. `silent`
    * suppresses the failure notice (used by the mount restore, which runs
    * without a user gesture). Returns false when no URL could be resolved.
    * Stale guard: if the user moved to another track while the signed URL
@@ -67,7 +65,6 @@ export function useAudioEngine({
     async (
       audio,
       trackToLoad,
-      qualityValue,
       { autoplay = true, startAt = 0, silent = false } = {},
     ) => {
       const seq = loadSeqRef.current
@@ -79,7 +76,7 @@ export function useAudioEngine({
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         url = await getPinnedAudioBlobUrl(trackToLoad, { isSignedIn: !guestRef.current })
       }
-      if (!url) url = await resolvePlayableUrl(trackToLoad, qualityValue)
+      if (!url) url = await resolvePlayableUrl(trackToLoad)
       if (seq !== loadSeqRef.current) return false
       if (!url) {
         // H15: a failed mint used to leave the PREVIOUS track's src
@@ -186,7 +183,7 @@ export function useAudioEngine({
         prefetchRef.current = null
       }
 
-      if (!isPlayable(nextTrack, qualityRef.current) && !canPlayOfflinePinned(nextTrack)) {
+      if (!isPlayable(nextTrack) && !canPlayOfflinePinned(nextTrack)) {
         showNotice(UNPLAYABLE_NOTICE)
         audio.removeAttribute('src')
         audio.load()
@@ -205,7 +202,7 @@ export function useAudioEngine({
       // playable, so loadTrackAt still returns true synchronously (callers
       // rely on it to decide whether to skip on). attachSrc shows a notice
       // itself if the URL cannot be minted.
-      attachSrc(audio, nextTrack, qualityRef.current, {
+      attachSrc(audio, nextTrack, {
         autoplay,
         startAt,
       })
@@ -225,7 +222,6 @@ export function useAudioEngine({
       guestRef,
       setPreviewEnded,
       prefetchRef,
-      qualityRef,
       loadSeqRef,
       signedRetryRef,
       pinnedFallbackRef,
@@ -242,7 +238,7 @@ export function useAudioEngine({
       if (list.length === 0) return false
       for (let step = 1; step <= list.length; step += 1) {
         const idx = (fromIndex + step) % list.length
-        if (isPlayable(list[idx], qualityRef.current)) {
+        if (isPlayable(list[idx])) {
           return loadTrackAt(idx, { autoplay })
         }
       }
@@ -251,7 +247,7 @@ export function useAudioEngine({
       setIsPlaying(false)
       return false
     },
-    [loadTrackAt, showNotice, queueRef, qualityRef, setIsPlaying],
+    [loadTrackAt, showNotice, queueRef, setIsPlaying],
   )
 
   return { attachSrc, loadTrackAt, skipToNextPlayable }

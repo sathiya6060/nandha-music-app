@@ -40,7 +40,7 @@ describe('guest preview gate', () => {
 
 // M23: enforcement clamps, not just the predicate — seek, hook start
 // and resume all go through these pure helpers (lib/guestGate.js;
-// PlayerContext seekTo, play, setQuality and the signed-URL retry
+// PlayerContext seekTo, play and the signed-URL retry
 // handler use them).
 describe('guest-gate enforcement clamps', () => {
   it('seek past 5s clamps to 5s and ends the preview for a guest', () => {

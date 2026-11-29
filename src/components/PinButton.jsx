@@ -69,7 +69,7 @@ export default function PinButton({ track, variant = 'button', label: labelProp 
         setPinned(false)
       } else {
         // Resolve the playable URL first (signed for the real track).
-        const playableUrl = await resolvePlayableUrl(track, player?.quality || '128')
+        const playableUrl = await resolvePlayableUrl(track)
         const result = await cachePinnedTrack(track, {
           playableUrl,
           currentTrackId: player?.track?.id,

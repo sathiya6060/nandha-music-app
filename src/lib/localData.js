@@ -12,7 +12,6 @@ const EXPORT_KEYS = [
   ['streak', 'nandha-streak'],
   ['alarm', 'nandha-aarti-alarm'],
   ['language', 'nandha-lang-v2'],
-  ['quality', 'nandha-player-quality'],
   ['autoplay', 'nandha-player-radio'],
   ['sleepDefault', 'nandha-sleep-default'],
   ['recentSearches', 'nandha-recent-searches'],
