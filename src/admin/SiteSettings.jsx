@@ -30,6 +30,7 @@ import { useToast } from '../lib/toast.jsx'
 import { SITE_URL } from '../lib/pageMeta.js'
 import { uploadCover } from '../lib/supabaseAdmin.js'
 import { changedFieldKeys } from './lib/analytics.js'
+import { useToday } from './lib/useToday.js'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
 import FallbackBanner from './FallbackBanner.jsx'
 import './dashboard.css'
@@ -76,7 +77,11 @@ export default function SiteSettings() {
   const [pressPhotoUploading, setPressPhotoUploading] = useState(false)
   const [pressPhotoError, setPressPhotoError] = useState('')
   const [pendingPhotoIndex, setPendingPhotoIndex] = useState(null)
-  const [sotdVersion, setSotdVersion] = useState(0)
+  // Item 10 (29 Nov 2026): the Song of the Day override lives in
+  // state, so the effective-pick memo below depends on data it
+  // actually reads (react-hooks/exhaustive-deps) instead of on a
+  // version counter.
+  const [sotdOverride, setSotdOverride] = useState(() => loadSongOfDay())
 
   // Song of the Day pick: devotional tracks first; default Vaazhvinil Orumurayenum.
   const sotdOptions = useMemo(
@@ -95,11 +100,11 @@ export default function SiteSettings() {
   })
 
   // Currently effective pick (override for today wins, else the automatic pick).
-  const effectiveSotd = useMemo(() => getSongOfTheDayFrom(adminTracks), [sotdVersion, adminTracks])
-  // Date label, computed during render (accepted lint baseline item:
-  // react(purity) — it is a pure function of `lang` + today, and the
-  // admin page re-renders on every edit anyway; see docs/lint-baseline.md).
-  const todayLabel = new Date().toLocaleDateString(lang, {
+  const effectiveSotd = useMemo(() => getSongOfTheDayFrom(adminTracks, undefined, sotdOverride), [sotdOverride, adminTracks])
+  // Date label, computed from the state-held date (item 10, 29 Nov
+  // 2026 — useToday keeps the render pure; see useToday.js).
+  const today = useToday()
+  const todayLabel = today.toLocaleDateString(lang, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -183,7 +188,7 @@ export default function SiteSettings() {
     })
     await invalidateCaches()
     showToast(t('admin.saved'))
-    setSotdVersion((v) => v + 1)
+    setSotdOverride(loadSongOfDay())
   }
 
   const artistPick = adminTracks.find((tr) => tr.id === form.artistPickTrackId)
