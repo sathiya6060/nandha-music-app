@@ -46,3 +46,9 @@ version.json
 # Storage inventory exports (item #7, 29 Nov 2026): the JSON lists
 # bucket object names + sizes. It is a local record, never committed.
 backups/
+
+# Test harness (backlog #16, 29 Nov 2026): mobile-verify/ lives OUTSIDE
+# the repo tree at ~/workspace/mobile-verify/ and contains an
+# unauthenticated local forward proxy (proxy.js) — it must never be
+# committed into the published tree, even by accident.
+mobile-verify/
