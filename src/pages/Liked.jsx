@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
-import { getLikedIds } from '../components/TrackRow.jsx'
+import { getLikedIds } from '../lib/trackUtils.js'
 import { pruneLikedIds } from '../lib/userLibrary.js'
 import TrackRow from '../components/TrackRow.jsx'
 import { Skeleton } from '../components/EmptyState.jsx'
 import PageEmptyState from '../components/PageEmptyState.jsx'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 
 /**
  * Route '/liked' — tracks in the localStorage liked set ('nandha-liked').
