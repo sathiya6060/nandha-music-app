@@ -6,12 +6,13 @@
 //
 // These tests import the REAL handler (handleRequest) — importing the
 // module does not start a server (serve() only runs under
-// import.meta.main). Upstash is stubbed at the fetch boundary, so no
-// network or real Redis is touched. The JWTs here are fake (unsigned):
-// the handler only reads the role claim from the payload — signature
-// verification is the Supabase gateway's job ("Verify JWT" ON, N3).
-// That is exactly what these tests pin down: the role claim decides,
-// and anything that is not role 'authenticated' fails closed with 401.
+// import.meta.main). Upstash AND the user_roles PostgREST lookup are
+// stubbed at the fetch boundary, so no network or real Redis is
+// touched. The JWTs here are fake (unsigned): the handler only reads
+// claims from the payload — signature verification is the Supabase
+// gateway's job ("Verify JWT" ON, N3). That is exactly what these
+// tests pin down: the role claim decides SET, the user_roles row
+// decides DEL (item #14), and anything else fails closed.
 
 import {
   assert,
@@ -40,18 +41,31 @@ function b64url(obj: unknown): string {
     .replace(/=+$/, "");
 }
 
-function fakeJwt(role: string): string {
+function fakeJwt(role: string, sub = "test-user-id"): string {
   return `${b64url({ alg: "none", typ: "JWT" })}.${
-    b64url({ role, sub: "test-user-id", exp: 9999999999 })
+    b64url({ role, sub, exp: 9999999999 })
   }.fakesignature`;
 }
 
-function authedHeaders(role = "authenticated"): Record<string, string> {
+function authedHeaders(
+  role = "authenticated",
+  sub = "test-user-id",
+): Record<string, string> {
   return {
-    Authorization: `Bearer ${fakeJwt(role)}`,
+    Authorization: `Bearer ${fakeJwt(role, sub)}`,
     "Content-Type": "application/json",
     "x-forwarded-for": nextIp(),
   };
+}
+
+// The stubbed user_roles lookup treats this sub as an admin; any
+// other sub is a plain listener. (Item #14: DEL is admin-only.)
+function adminHeaders(): Record<string, string> {
+  return authedHeaders("authenticated", "test-user-id");
+}
+
+function nonAdminHeaders(): Record<string, string> {
+  return authedHeaders("authenticated", "listener-user-id");
 }
 
 function anonHeaders(): Record<string, string> {
@@ -77,14 +91,27 @@ function post(body: unknown, headers: Record<string, string>): Request {
   });
 }
 
-// --- Upstash stub ---------------------------------------------------------
-// INFO reports 1 MB used of 64 MB max (below the 80% storage cap), so
-// SETs are allowed. SET -> "OK", DEL -> 1.
+// --- Upstash + Supabase stubs ------------------------------------------------
+// Upstash: INFO reports 1 MB used of 64 MB max (below the 80% storage
+// cap), so SETs are allowed. SET -> "OK", DEL -> 1.
+// Supabase (item #14): the DEL admin check queries user_roles via
+// PostgREST with the service_role key. The stub answers from the
+// requested user_id: only sub "test-user-id" holds the admin role.
 let fetchCalls: unknown[][] = [];
 
 function stubFetch() {
   fetchCalls = [];
-  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === "string"
+      ? input
+      : input instanceof URL
+      ? input.href
+      : input.url;
+    if (url.includes("/rest/v1/user_roles")) {
+      const sub = new URL(url).searchParams.get("user_id")?.replace(/^eq\./, "") ?? "";
+      const rows = sub === "test-user-id" ? [{ user_id: sub }] : [];
+      return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
+    }
     const command = JSON.parse(String(init?.body ?? "[]")) as unknown[];
     fetchCalls.push(command);
     const [verb] = command as string[];
@@ -104,6 +131,8 @@ function stubFetch() {
 function setupEnv() {
   Deno.env.set("UPSTASH_REDIS_REST_URL", "https://example.upstash.io");
   Deno.env.set("UPSTASH_REDIS_REST_TOKEN", "test-token");
+  Deno.env.set("SUPABASE_URL", "https://example.supabase.co");
+  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role");
 }
 
 Deno.test("anon SET (no Authorization) is rejected with 401 and never touches Upstash", async () => {
@@ -162,15 +191,53 @@ Deno.test("authenticated SET succeeds and writes to Upstash", async () => {
   assert(fetchCalls.some((c) => c[0] === "SET" && c[1] === HOME_KEY));
 });
 
-Deno.test("authenticated DEL succeeds and deletes the home key", async () => {
+Deno.test("admin DEL succeeds and deletes the home key", async () => {
   setupEnv();
   stubFetch();
   const res = await handleRequest(
-    post({ op: "del", keys: [HOME_KEY] }, authedHeaders()),
+    post({ op: "del", keys: [HOME_KEY] }, adminHeaders()),
   );
   assertEquals(res.status, 200);
   assertEquals((await res.json() as { deleted: number }).deleted, 1);
   assert(fetchCalls.some((c) => c[0] === "DEL" && c.includes(HOME_KEY)));
+});
+
+Deno.test("non-admin DEL (signed-in listener) is rejected with 403 admin_only and never touches Upstash", async () => {
+  setupEnv();
+  stubFetch();
+  const res = await handleRequest(
+    post({ op: "del", keys: [HOME_KEY] }, nonAdminHeaders()),
+  );
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as { error: string }).error, "admin_only");
+  assertEquals(fetchCalls.length, 0);
+});
+
+Deno.test("non-admin SET still succeeds (cache population stays at the verified-user bar, item #14)", async () => {
+  setupEnv();
+  stubFetch();
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE }, nonAdminHeaders()),
+  );
+  assertEquals(res.status, 200);
+  assertEquals((await res.json() as { ok: boolean }).ok, true);
+});
+
+Deno.test("DEL with missing Supabase env fails closed with 500, never touches Upstash", async () => {
+  setupEnv();
+  stubFetch();
+  Deno.env.delete("SUPABASE_URL");
+  Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
+  try {
+    const res = await handleRequest(
+      post({ op: "del", keys: [HOME_KEY] }, adminHeaders()),
+    );
+    assertEquals(res.status, 500);
+    assertEquals((await res.json() as { error: string }).error, "server_misconfigured");
+    assertEquals(fetchCalls.length, 0);
+  } finally {
+    setupEnv();
+  }
 });
 
 Deno.test("authenticated SET with a schema-invalid value is still rejected with 400", async () => {
