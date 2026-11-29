@@ -50,9 +50,11 @@ export default function ConsentBanner() {
   if (!visible || previewEnded || notice) return null
 
   const choose = (value) => {
-    // recordConsent stores { choice, timestamp, version } — the
-    // banner hides for this visit either way, even if storage is
-    // unavailable (then it simply asks again next visit).
+    // recordConsent (consent.js) stores { choice, timestamp, version }
+    // and dispatches the change event — the banner hides for this visit
+    // either way, even if storage is unavailable (then it simply asks
+    // again next visit). No analytics event or script loads before this
+    // accept (item #5 reads the same record — see analytics.js).
     recordConsent(value)
     setVisible(false)
   }

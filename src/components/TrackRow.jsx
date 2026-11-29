@@ -4,6 +4,7 @@ import { useI18n } from '../lib/i18n.js'
 import { usePlayer } from '../player/PlayerContext.jsx'
 import { useToast } from '../lib/toast.jsx'
 import { syncLike } from '../lib/userLibrary.js'
+import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import Icon, { HeartIcon } from './Icons.jsx'
 import Spinner from './Spinner.jsx'
 import AddToPlaylistPicker from './AddToPlaylistPicker.jsx'
@@ -118,6 +119,8 @@ export default function TrackRow({ track, index, queue, onPlay }) {
   function handleLike() {
     const nowLiked = toggleLiked(track.id)
     setLiked(nowLiked)
+    // Item #5: like event on like only (track id, no user data).
+    if (nowLiked) trackAnalytics(ANALYTICS_EVENTS.LIKE, { trackId: track.id })
     showToast?.(nowLiked ? t('toast.likedAdded') : t('toast.likedRemoved'))
     syncLike(track.id, nowLiked).catch(() => {})
   }

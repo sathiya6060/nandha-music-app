@@ -4,6 +4,7 @@ import { useI18n, localizedTitle } from '../lib/i18n.js'
 import { usePlaylists } from '../lib/supabaseCatalog.js'
 import { getUserPlaylists, createPlaylist } from '../lib/userPlaylists.js'
 import { useToast } from '../lib/toast.jsx'
+import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import EmptyState from '../components/EmptyState.jsx'
 
 /**
@@ -46,6 +47,8 @@ export default function Playlists() {
     setError('')
     setShowForm(false)
     showToast?.(t('toast.playlistCreated'))
+    // Item #5: playlist created (no props — the name is user content).
+    track(ANALYTICS_EVENTS.PLAYLIST_CREATE, {})
   }
 
   function playlistCard(p) {
