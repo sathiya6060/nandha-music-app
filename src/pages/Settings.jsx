@@ -132,29 +132,6 @@ export default function Settings() {
       <section className="settings-section" aria-label={t('settings.playback')}>
         <h2>{t('settings.playback')}</h2>
         <div className="settings-row">
-          <div className="settings-row__label">
-            <span>{t('settings.quality')}</span>
-          </div>
-          <div className="settings-seg" role="group" aria-label={t('settings.quality')}>
-            <button
-              type="button"
-              className={player?.quality === '128' ? 'is-active' : ''}
-              onClick={() => player?.setQuality?.('128')}
-              aria-pressed={player?.quality === '128'}
-            >
-              {t('settings.quality128')}
-            </button>
-            <button
-              type="button"
-              className={player?.quality === '320' ? 'is-active' : ''}
-              onClick={() => player?.setQuality?.('320')}
-              aria-pressed={player?.quality === '320'}
-            >
-              {t('settings.quality320')}
-            </button>
-          </div>
-        </div>
-        <div className="settings-row">
           <label className="settings-check">
             <input
               type="checkbox"

@@ -29,9 +29,11 @@ describe('audioUrl (no R2 configured in tests)', () => {
     expect(audioUrl({ audio128: null, audio320: null })).toBeNull()
   })
 
-  it('returns the stored local path as-is and picks the right quality', () => {
+  it('returns the stored local path as-is — always the 128 path (Task 3: the 320 option is removed)', () => {
     const track = { audio128: 'audio/song.mp3', audio320: 'audio/song-hq.mp3' }
-    expect(audioUrl(track, '128')).toBe('audio/song.mp3')
-    expect(audioUrl(track, '320')).toBe('audio/song-hq.mp3')
+    expect(audioUrl(track)).toBe('audio/song.mp3')
+    // Legacy fallback only: a track with no 128 path still plays its
+    // 320 file instead of failing with an empty src.
+    expect(audioUrl({ audio128: null, audio320: 'audio/song-hq.mp3' })).toBe('audio/song-hq.mp3')
   })
 })

@@ -26,7 +26,6 @@ import { pickNextIndexFrom, pickRadioCandidateFrom } from './queueUtils.js'
  * @param {import('react').MutableRefObject<boolean>} deps.isPlayingRef
  * @param {import('react').MutableRefObject<number>} deps.lastPlayRequestAtRef
  * @param {import('react').MutableRefObject<boolean>} deps.guestRef
- * @param {import('react').MutableRefObject<string>} deps.qualityRef
  * @param {import('react').MutableRefObject<boolean>} deps.previewEndedRef
  * @param {(queue: Array) => void} deps.setQueue
  * @param {(queue: Array) => void} deps.setUserQueue
@@ -53,7 +52,6 @@ export function usePlayerQueue({
   isPlayingRef,
   lastPlayRequestAtRef,
   guestRef,
-  qualityRef,
   previewEndedRef,
   setQueue,
   setUserQueue,
@@ -178,14 +176,14 @@ export function usePlayerQueue({
       // Walk backwards for a playable track.
       for (let step = 1; step <= list.length; step += 1) {
         const back = (idx - step + list.length * 2) % list.length
-        if (isPlayable(list[back], qualityRef.current)) {
+        if (isPlayable(list[back])) {
           loadTrackAt(back)
           return
         }
       }
       showNotice(UNPLAYABLE_NOTICE)
     }
-  }, [loadTrackAt, showNotice, audioRef, queueRef, queueIndexRef, qualityRef, setCurrentTime, previewEndedRef, setPreviewEnded])
+  }, [loadTrackAt, showNotice, audioRef, queueRef, queueIndexRef, setCurrentTime, previewEndedRef, setPreviewEnded])
 
   /** Play a track. `opts.fromDiscover` starts at the track's hook
    *  (track.hookStartSec, default 0) instead of the beginning.

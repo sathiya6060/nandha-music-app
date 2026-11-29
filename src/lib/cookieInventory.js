@@ -44,7 +44,6 @@ export const STORAGE_INVENTORY = [
   ls('nandha-playlist-remote-ids', 'Map from your on-device playlist ids to their synced Supabase ids, so edits update the same playlist on every device.', 'src/lib/userLibrary.js'),
   ls('nandha-recent-searches', 'Your last 8 searches, most recent first, shown as suggestions on the Search page.', 'src/lib/recentSearches.js'),
   ls('nandha-lang-v2', 'Your language choice (English / Tamil / Hindi).', 'src/lib/i18n.js'),
-  ls('nandha-player-quality', 'Audio quality preference (128 / 320 kbps).', 'src/player/PlayerContext.jsx'),
   ls('nandha-player-radio', 'Autoplay (radio) on/off — whether similar songs keep playing after a track ends.', 'src/player/PlayerContext.jsx'),
   ls('nandha-player-volume', 'Your volume level.', 'src/player/PlayerContext.jsx'),
   ls('nandha-player-queue', 'The current play queue, so it survives a reload.', 'src/player/PlayerContext.jsx'),

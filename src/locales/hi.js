@@ -49,7 +49,6 @@ export default {
   'common.tryDifferent': 'कुछ और खोजकर देखें।',
   'track.notFound': 'गाना नहीं मिला',
   'track.notFoundMessage': 'यह गाना हटाया गया हो सकता है, या लिंक गलत हो सकता है।',
-  'common.quality': 'गुणवत्ता',
   'common.clear': 'साफ़ करें',
   'common.close': 'बंद करें',
   'common.menu': 'मेनू',
@@ -562,9 +561,6 @@ export default {
   // Item 7 (27 Nov 2026): /settings + expanded /profile.
   'settings.title': 'सेटिंग्स',
   'settings.playback': 'प्लेबैक',
-  'settings.quality': 'ऑडियो गुणवत्ता',
-  'settings.quality128': '128 kbps — डेटा सेवर',
-  'settings.quality320': '320 kbps — सर्वोत्तम गुणवत्ता',
   'settings.autoplay': 'गाना खत्म होने पर मिलते-जुलते गाने अपने आप बजाएँ',
   'settings.sleepDefault': 'स्लीप टाइमर डिफ़ॉल्ट',
   'settings.sleepDefaultTag': 'डिफ़ॉल्ट',

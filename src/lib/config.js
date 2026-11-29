@@ -80,9 +80,14 @@ const isR2Configured = config.audioBaseUrl !== '';
 /**
  * Resolve the playable audio URL for a track.
  *
+ * Task 3 (30 Nov 2026): the 320 kbps quality option is REMOVED — it
+ * was a placebo (audit C-L1): audio128 and audio320 hold the same
+ * file on every live track, so the toggle changed nothing. The app
+ * serves one quality only (the 128 path). audio320 is still read as
+ * a legacy fallback when a track has no audio128 (an old row) — it
+ * is never a user choice any more.
+ *
  * @param {object} track   Catalog track ({ audio128, audio320 }).
- * @param {'128'|'320'} [quality='128']  '128' = default / mobile data,
- *   '320' = Wi-Fi / high quality.
  * @returns {string|null} URL to play, or null when the track has no audio
  *   (sample / coming-soon tracks have audio128/audio320 === null).
  *
@@ -93,9 +98,9 @@ const isR2Configured = config.audioBaseUrl !== '';
  * to its file name for the R2 URL. Without R2, the track's local path is
  * returned as-is (served from /public/assets).
  */
-export function audioUrl(track, quality = '128') {
+export function audioUrl(track) {
   if (!track) return null;
-  const localPath = quality === '320' ? track.audio320 : track.audio128;
+  const localPath = track.audio128 || track.audio320;
   if (!localPath) return null;
   if (!isR2Configured) return localPath;
   const fileName = String(localPath).split('/').filter(Boolean).pop();

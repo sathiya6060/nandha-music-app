@@ -79,7 +79,6 @@ export default function PlayerBar() {
     currentTime,
     duration,
     volume,
-    quality,
     shuffle,
     repeat,
     notice,
@@ -90,7 +89,6 @@ export default function PlayerBar() {
     prev,
     seekTo,
     setVolume,
-    setQuality,
     toggleShuffle,
     cycleRepeat,
     openPlayer,
@@ -342,20 +340,6 @@ export default function PlayerBar() {
       </div>
 
       <div className="player-bar-side">
-        <button
-          type="button"
-          className="player-quality-btn"
-          onClick={() => setQuality(quality === '128' ? '320' : '128')}
-          // WCAG 2.5.3 (Label in Name): the visible text is "128k" /
-          // "320k", so the accessible name must contain it verbatim —
-          // "Quality 128 kbps" did not ("128k" is not a substring of
-          // "128 kbps"), which axe flagged as serious.
-          aria-label={`${t('common.quality')}: ${quality}k`}
-          title={t('common.quality')}
-        >
-          {quality}k
-        </button>
-
         <label className="player-volume">
           <span className="sr-only">{t('common.volume')}</span>
           <input

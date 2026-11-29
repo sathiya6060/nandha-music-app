@@ -9,7 +9,7 @@ import { installDom, mockVaazhvinil } from '../../lib/__tests__/testHelpers.js'
 
 const { authState, playerState, pinCalls } = vi.hoisted(() => ({
   authState: { user: null },
-  playerState: { quality: '128', track: null, setNotice: vi.fn() },
+  playerState: { track: null, setNotice: vi.fn() },
   pinCalls: [],
 }))
 

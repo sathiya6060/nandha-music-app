@@ -24,7 +24,11 @@ export const DOUBLE_TAP_GRACE_MS = 700
 
 // localStorage keys (per-device player state + prefs).
 export const LS_VOLUME = 'nandha-player-volume'
-export const LS_QUALITY = 'nandha-player-quality'
+// Task 3 (30 Nov 2026): LS_QUALITY ('nandha-player-quality') is
+// GONE — the 320 kbps option was removed, so no quality preference
+// is stored any more. (A stale key left in a user's browser is
+// harmless: nothing reads it. localData's export list no longer
+// includes it either.)
 export const LS_QUEUE = 'nandha-player-queue'
 export const LS_NOW_PLAYING = 'nandha-now-playing-id'
 // Spotify batch (27 Nov 2026): user-added queue (PT-015), Smart

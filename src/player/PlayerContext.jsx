@@ -62,7 +62,6 @@ import { usePlayerQueue } from './usePlayerQueue.js'
 // plain static imports; recordPlay / audioUrl are called directly.
 
 const LS_VOLUME = 'nandha-player-volume'
-const LS_QUALITY = 'nandha-player-quality'
 const LS_QUEUE = 'nandha-player-queue'
 const LS_NOW_PLAYING = 'nandha-now-playing-id'
 // Spotify batch (27 Nov 2026): user-added queue (PT-015), Smart
@@ -93,14 +92,6 @@ function readVolume() {
     return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8
   } catch {
     return 0.8
-  }
-}
-
-function readQuality() {
-  try {
-    return localStorage.getItem(LS_QUALITY) === '320' ? '320' : '128'
-  } catch {
-    return '128'
   }
 }
 
@@ -154,10 +145,9 @@ export function PlayerProvider({ children }) {
   const prefetchRef = useRef(null)
   const noticeTimerRef = useRef(null)
   const playCountedRef = useRef(null) // track id already counted this play
-  const prefetchedForRef = useRef(null) // `${trackId}@${quality}` already prefetched
+  const prefetchedForRef = useRef(null) // track id already prefetched
   const queueRef = useRef([])
   const queueIndexRef = useRef(0)
-  const qualityRef = useRef(readQuality())
   const repeatRef = useRef('off')
   const shuffleRef = useRef(false)
   const trackRef = useRef(null)
@@ -201,7 +191,6 @@ export function PlayerProvider({ children }) {
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolumeState] = useState(readVolume)
-  const [quality, setQualityState] = useState(readQuality)
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState('off')
   const [isPlayerOpen, setIsPlayerOpen] = useState(false)
@@ -249,9 +238,6 @@ export function PlayerProvider({ children }) {
   useEffect(() => {
     queueIndexRef.current = queueIndex
   }, [queueIndex])
-  useEffect(() => {
-    qualityRef.current = quality
-  }, [quality])
   useEffect(() => {
     repeatRef.current = repeat
   }, [repeat])
@@ -386,7 +372,6 @@ export function PlayerProvider({ children }) {
   const { attachSrc, loadTrackAt, skipToNextPlayable } = useAudioEngine({
     audioRef,
     queueRef,
-    qualityRef,
     loadSeqRef,
     signedRetryRef,
     pinnedFallbackRef,
@@ -426,7 +411,6 @@ export function PlayerProvider({ children }) {
     isPlayingRef,
     lastPlayRequestAtRef,
     guestRef,
-    qualityRef,
     previewEndedRef,
     setQueue,
     setUserQueue,
@@ -437,7 +421,7 @@ export function PlayerProvider({ children }) {
     skipToNextPlayable,
   })
 
-  // Persist queue + volume + quality.
+  // Persist queue + volume.
   useEffect(() => {
     try {
       localStorage.setItem(LS_QUEUE, JSON.stringify({ queue, queueIndex }))
@@ -453,14 +437,6 @@ export function PlayerProvider({ children }) {
       /* ignore */
     }
   }, [volume])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(LS_QUALITY, quality)
-    } catch {
-      /* ignore */
-    }
-  }, [quality])
 
   // Tell pwa.js which track is playing so the cache never evicts it.
   useEffect(() => {
@@ -494,7 +470,7 @@ export function PlayerProvider({ children }) {
     if (audio.paused) {
       // Item 19: resume also works for a catalog-less pinned track
       // playing offline (same bypass as loadTrackAt).
-      if (!canPlayOfflinePinned(current) && !isPlayable(current, qualityRef.current)) {
+      if (!canPlayOfflinePinned(current) && !isPlayable(current)) {
         showNotice(UNPLAYABLE_NOTICE)
         skipToNextPlayable(queueIndexRef.current)
         return
@@ -517,7 +493,7 @@ export function PlayerProvider({ children }) {
       if (!audio.src) {
         loadSeqRef.current += 1
         setIsLoading(true)
-        attachSrc(audio, current, qualityRef.current, { autoplay: true })
+        attachSrc(audio, current, { autoplay: true })
         return
       }
       audio
@@ -584,58 +560,6 @@ export function PlayerProvider({ children }) {
     setVolumeState(clamped)
     if (audioRef.current) audioRef.current.volume = clamped
   }, [])
-
-  const setQuality = useCallback((q) => {
-    const nextQ = q === '320' ? '320' : '128'
-    if (nextQ === qualityRef.current) return
-    qualityRef.current = nextQ
-    setQualityState(nextQ)
-    const audio = audioRef.current
-    const current = trackRef.current
-    if (!audio || !current || !isPlayable(current, nextQ)) return
-    const wasPlaying = !audio.paused
-    // Guests never resume past the 5s preview limit (M23: pure
-    // clampGuestResume, tested in guestGate.test.js).
-    const resumeAt = clampGuestResume(audio.currentTime || 0, guestRef.current)
-    const seq = loadSeqRef.current + 1
-    loadSeqRef.current = seq
-    resolvePlayableUrl(current, nextQ).then((url) => {
-      if (seq !== loadSeqRef.current) return
-      if (!url) {
-        // H15: same as attachSrc — clear the old src so the previous
-        // track does not keep playing under the new quality's UI.
-        audio.removeAttribute('src')
-        audio.load()
-        showNotice('Could not play this track — try again')
-        setIsPlaying(false)
-        return
-      }
-      audio.src = url
-      audio.load()
-      const onMeta = () => {
-        audio.removeEventListener('loadedmetadata', onMeta)
-        if (Number.isFinite(resumeAt) && resumeAt > 0) {
-          try {
-            audio.currentTime = resumeAt
-          } catch {
-            /* some streams reject seeking before enough data — ignore */
-          }
-        }
-        if (wasPlaying) {
-          audio.play().catch(() => setIsPlaying(false))
-        }
-      }
-      audio.addEventListener('loadedmetadata', onMeta)
-    }).catch(() => {
-      // S9383: a rejected mint used to float silently — surface it
-      // like a failed mint and stop, instead of hanging paused.
-      if (seq !== loadSeqRef.current) return
-      audio.removeAttribute('src')
-      audio.load()
-      showNotice('Could not play this track — try again')
-      setIsPlaying(false)
-    })
-  }, [showNotice, guestRef])
 
   const toggleShuffle = useCallback(() => {
     setShuffle((s) => !s)
@@ -852,12 +776,21 @@ export function PlayerProvider({ children }) {
 
       // Preload NEXT track only: past 80% or 30s remain. H18: the old
       // code created a second <audio> with preload='auto' and set its
-      // src — that downloaded the WHOLE next track. Only the 64KB
-      // Range fetch below remains: it warms the HTTP cache without
-      // downloading the file.
+      // src — that downloaded the WHOLE next track.
+      //
+      // Task 3 (30 Nov 2026): the next track's signed URL is minted
+      // here too — resolvePlayableUrl mints + caches it, so the
+      // attach at track end reuses it while still fresh. With the
+      // 90 s expiry the URL is valid at track end whenever the
+      // remaining time is under ~60 s; for a longer remainder the
+      // cached URL is stale by then and the attach path re-mints —
+      // the prefetch mint is wasted, never a broken play. A guest
+      // prefetches only the public preview clip (no mint at all).
+      // Non-signed tracks keep the 64KB Range fetch below: it warms
+      // the HTTP cache without downloading the file.
       if (current && total > 0) {
         const remaining = total - t
-        const key = `${current.id}@${qualityRef.current}`
+        const key = `${current.id}`
         if (
           (t / total >= 0.8 || remaining <= 30) &&
           prefetchedForRef.current !== key
@@ -865,23 +798,24 @@ export function PlayerProvider({ children }) {
           prefetchedForRef.current = key
           const nextIdx = pickNextIndex(queueIndexRef.current)
           const nextTrack = queueRef.current[nextIdx]
-          if (
-            nextTrack &&
-            nextTrack.id !== current.id &&
-            isPlayable(nextTrack, qualityRef.current) &&
-            // Signed tracks mint their URL on demand — prefetching would
-            // burn a short-lived URL, and the old Pages path is dead.
-            !isSignedTrack(nextTrack, qualityRef.current)
-          ) {
-            const url = resolveAudioUrl(nextTrack, qualityRef.current)
-            if (url) {
-              // Fetch just the first chunk (Range) — warms the HTTP
-              // cache without downloading the whole file. Best-effort:
-              // rejections are swallowed by the .catch (S4822: no try
-              // wrapper — the promise rejection is already captured).
-              fetch(url, { headers: { Range: 'bytes=0-65535' } }).catch(
-                () => {},
-              )
+          if (nextTrack && nextTrack.id !== current.id && isPlayable(nextTrack)) {
+            if (isSignedTrack(nextTrack)) {
+              // Mint + cache the next track's signed URL now; the
+              // attach at track end reuses it if still fresh.
+              // Best-effort: a failed mint is swallowed — the attach
+              // path mints again and shows the notice if it fails.
+              resolvePlayableUrl(nextTrack).catch(() => {})
+            } else {
+              const url = resolveAudioUrl(nextTrack)
+              if (url) {
+                // Fetch just the first chunk (Range) — warms the HTTP
+                // cache without downloading the whole file. Best-effort:
+                // rejections are swallowed by the .catch (S4822: no try
+                // wrapper — the promise rejection is already captured).
+                fetch(url, { headers: { Range: 'bytes=0-65535' } }).catch(
+                  () => {},
+                )
+              }
             }
           }
         }
@@ -978,19 +912,22 @@ export function PlayerProvider({ children }) {
       }
       // Signed URL expired mid-play (403 on a Range request): mint a fresh
       // one and resume from where playback stopped. Once per track load.
+      // (Task 3: the 90 s expiry makes this path fire more often than
+      // the old 300 s one — that is the design, not a bug: mint on
+      // demand + resume from position keeps long tracks playing.)
       if (
         current &&
-        isSignedTrack(current, qualityRef.current) &&
+        isSignedTrack(current) &&
         signedRetryRef.current !== current.id
       ) {
         signedRetryRef.current = current.id
         // Guests never resume past the 5s preview limit (M23: pure
         // clampGuestResume, tested in guestGate.test.js).
         const resumeAt = clampGuestResume(audio.currentTime || 0, guestRef.current)
-        dropSignedAudioUrl(fileNameOf(current, qualityRef.current))
+        dropSignedAudioUrl(fileNameOf(current))
         loadSeqRef.current += 1
         const seq = loadSeqRef.current
-        resolvePlayableUrl(current, qualityRef.current).then((url) => {
+        resolvePlayableUrl(current).then((url) => {
           if (seq !== loadSeqRef.current) return
           if (!url) {
             stopOnUnplayable()
@@ -1083,11 +1020,11 @@ export function PlayerProvider({ children }) {
     const saved = list[idx]
     if (!saved) return
     setDuration(Number.isFinite(saved.durationSec) ? saved.durationSec : 0)
-    if (isPlayable(saved, qualityRef.current)) {
+    if (isPlayable(saved)) {
       // Silent: no notice on failure (no user gesture yet — the function
       // may not be deployed, or the listener is offline).
       loadSeqRef.current += 1
-      attachSrc(audio, saved, qualityRef.current, {
+      attachSrc(audio, saved, {
         autoplay: false,
         silent: true,
       })
@@ -1105,7 +1042,6 @@ export function PlayerProvider({ children }) {
       currentTime,
       duration,
       volume,
-      quality,
       shuffle,
       repeat,
       isPlayerOpen,
@@ -1119,7 +1055,6 @@ export function PlayerProvider({ children }) {
       prev,
       seekTo,
       setVolume,
-      setQuality,
       toggleShuffle,
       cycleRepeat,
       addToQueue,
@@ -1155,7 +1090,6 @@ export function PlayerProvider({ children }) {
       currentTime,
       duration,
       volume,
-      quality,
       shuffle,
       repeat,
       isPlayerOpen,
@@ -1169,7 +1103,6 @@ export function PlayerProvider({ children }) {
       prev,
       seekTo,
       setVolume,
-      setQuality,
       toggleShuffle,
       cycleRepeat,
       addToQueue,
