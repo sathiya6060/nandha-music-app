@@ -2,19 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n, localizedTitle } from '../lib/i18n.js'
 import { usePlaylists } from '../lib/supabaseCatalog.js'
-import { getUserPlaylists, USER_PLAYLISTS_KEY } from '../lib/libraryData.js'
+import { getUserPlaylists } from '../lib/libraryData.js'
+import { createPlaylist } from '../lib/userPlaylists.js'
 import { useToast } from '../lib/toast.jsx'
-import { syncPlaylists } from '../lib/userLibrary.js'
+import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import EmptyState from '../components/EmptyState.jsx'
-
-function saveUserPlaylists(list) {
-  try {
-    localStorage.setItem(USER_PLAYLISTS_KEY, JSON.stringify(list))
-  } catch {
-    // storage unavailable
-  }
-  window.dispatchEvent(new CustomEvent('nandha-playlists-changed'))
-}
 
 /**
  * Route '/playlists' — curated playlists from the catalog plus
@@ -42,26 +34,22 @@ export default function Playlists() {
     }
   }, [])
 
-  function createPlaylist(e) {
+  // Item 3: creation goes through the shared CRUD helper (same
+  // 80-char rule, same validation copy as the picker) — the helper
+  // persists, notifies listeners and syncs for signed-in users.
+  function createPlaylistHandler(e) {
     e.preventDefault()
-    const title = name.trim()
-    if (!title) { setError(t('playlists.nameRequired')); return }
-    if (title.length > 80) { setError(t('playlists.nameTooLong')); return }
-    const next = [
-      ...userPlaylists,
-      { id: `user-${Date.now()}`, title, description: '', cover: null, trackIds: [], isUser: true, createdAt: new Date().toISOString() },
-    ]
-    saveUserPlaylists(next)
-    setUserPlaylists(next)
+    const result = createPlaylist(name)
+    if (result.error === 'nameRequired') { setError(t('playlists.nameRequired')); return }
+    if (result.error === 'nameTooLong') { setError(t('playlists.nameTooLong')); return }
+    if (result.error) { setError(t('toast.playlistFailed')); return }
+    setUserPlaylists(getUserPlaylists())
     setName('')
     setError('')
     setShowForm(false)
-    // Item 9: toast on create; the write-through syncs the new
-    // playlist to Supabase for signed-in users. (There is no
-    // add-to-playlist UI in the app yet, so "playlist add" toasts
-    // cover creation here.)
     showToast?.(t('toast.playlistCreated'))
-    syncPlaylists().catch(() => {})
+    // Item #5: playlist created (no props — the name is user content).
+    track(ANALYTICS_EVENTS.PLAYLIST_CREATE, {})
   }
 
   function playlistCard(p) {
@@ -93,7 +81,7 @@ export default function Playlists() {
             {t('playlists.create')}
           </button>
         ) : (
-          <form className="inline-form" onSubmit={createPlaylist}>
+          <form className="inline-form" onSubmit={createPlaylistHandler}>
             <label className="sr-only" htmlFor="new-playlist-name">{t('playlists.namePlaceholder')}</label>
             <input
               id="new-playlist-name"
