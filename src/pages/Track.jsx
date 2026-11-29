@@ -13,7 +13,9 @@ import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
 import Icon from '../components/Icons.jsx'
 import Spinner from '../components/Spinner.jsx'
-import { usePlayer, formatTime } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
+import { formatTime } from '../player/playerHelpers.js'
+import AddToPlaylistPicker from '../components/AddToPlaylistPicker.jsx'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 /**
@@ -33,6 +35,8 @@ export default function Track() {
   const [linkCopied, setLinkCopied] = useState(false)
   const [cardState, setCardState] = useState('')
   const [cardBusy, setCardBusy] = useState(false)
+  // Item 3: "Add to playlist" picker for this track.
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   // Item 17: draft preview (?preview=<token>) — a signed, expiring
   // link that renders the track page without publishing it. The token
@@ -306,6 +310,13 @@ export default function Track() {
             >
               <Icon name="queueAdd" size={16} /> {t('common.addToQueue')}
             </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setPickerOpen(true)}
+            >
+              <Icon name="more" size={16} /> {t('playlists.addToPlaylist')}
+            </button>
           </div>
           {cardState && <p role="status" style={{ margin: '8px 0 0', color: 'var(--muted)', fontSize: '0.875rem' }}>{cardState}</p>}
         </div>
@@ -317,6 +328,9 @@ export default function Track() {
             <TrackRow key={tr.id} track={tr} index={i} queue={albumTracks} />
           ))}
         </div>
+      )}
+      {pickerOpen && (
+        <AddToPlaylistPicker track={track} open={pickerOpen} onClose={() => setPickerOpen(false)} />
       )}
     </div>
   )

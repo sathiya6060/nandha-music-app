@@ -28,6 +28,7 @@
 
 import { config, audioUrl, stripTrailingSlashes } from './config.js'
 import { supabase } from './supabase.js'
+import { reportError } from './monitoring.js'
 
 // The real tracks' audio lives in the PRIVATE Supabase Storage bucket
 // and is served signed, never public. Which tracks are signed is NOT
@@ -221,7 +222,7 @@ export async function resolvePlayableUrl(track, quality = '128') {
   if (isSignedTrack(track, quality)) {
     try {
       return await getSignedAudioUrl(fileNameOf(track, quality), accessToken)
-    } catch {
+    } catch (err) {
       // No Supabase configured: the signed file name is
       // also the local 1s silent mp3 at /assets/… — play that file
       // instead of failing with an empty src. The file is silence, so
@@ -229,6 +230,9 @@ export async function resolvePlayableUrl(track, quality = '128') {
       // configured, so this branch never runs there and the signed
       // path stays mandatory.
       if (!config.supabaseUrl) return audioUrl(track, quality)
+      // Item #4: a mint failure with Supabase configured is a real
+      // outage signal (edge function / storage) — report it tagged.
+      reportError(err, { source: 'signedAudio', table: 'storage', op: 'signed_url_mint' })
       return null
     }
   }

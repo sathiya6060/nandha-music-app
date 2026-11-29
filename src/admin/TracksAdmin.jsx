@@ -33,6 +33,7 @@ import {
 import './lists.css'
 import {
   getMergedTracks,
+  loadAdminTracks,
   restoreAdminTrack,
   logActivity,
   invalidateCaches,
@@ -97,7 +98,10 @@ export default function TracksAdmin() {
   const [genreFilter, setGenreFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [showDeleted, setShowDeleted] = useState(false)
-  const [version, setVersion] = useState(0)
+  // Item 10 (29 Nov 2026): the local overrides live in state, so
+  // the merged-list memo below depends on data it actually reads
+  // (react-hooks/exhaustive-deps) instead of on a version counter.
+  const [localTracks, setLocalTracks] = useState(() => loadAdminTracks())
   const showToast = useToast()
   // Item 17: scheduler manual trigger + preview-link copy state.
   const [publishDueState, setPublishDueState] = useState('')
@@ -111,7 +115,7 @@ export default function TracksAdmin() {
   // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const { data: sbAlbums, isLoading: albumsLoading, refetch: refetchAlbums } = useAlbums()
-  const adminTracks = useMemo(() => getMergedTracks(sbTracks ?? []), [version, sbTracks])
+  const adminTracks = useMemo(() => getMergedTracks(sbTracks ?? [], localTracks), [localTracks, sbTracks])
   const albumOptions = sbAlbums ?? []
   // Page-specific filters (search/sort/page/selection live in the hook).
   const preFiltered = useMemo(
@@ -146,7 +150,7 @@ export default function TracksAdmin() {
     },
     sortKind: (key) => (key === 'plays' ? 'number' : 'text'),
     initialSort: { key: 'title', dir: 'asc' },
-    bumpVersion: () => setVersion((v) => v + 1),
+    bumpVersion: () => setLocalTracks(loadAdminTracks()),
   })
 
   const bulkSetStatus = async (status) => {

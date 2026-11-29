@@ -5,8 +5,8 @@ import { useAlbums, useArtists, useTracks, findByIdOrSlug } from '../lib/supabas
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
-import { getFollowedArtistIds, FOLLOWED_KEY } from './Library.jsx'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { getFollowedArtistIds, FOLLOWED_KEY } from '../lib/libraryData.js'
+import { usePlayer } from '../player/usePlayer.js'
 import { useToast } from '../lib/toast.jsx'
 import { shareLink } from '../lib/share.js'
 import { syncFollow } from '../lib/userLibrary.js'
@@ -41,10 +41,16 @@ export default function Artist() {
   // B1/H8: the route id may be a slug ('nandha-music') or a DB uuid.
   const artist = findByIdOrSlug(artists, id)
   const [following, setFollowing] = useState(() => (artist ? getFollowedArtistIds().has(artist.id) : false))
-
-  useEffect(() => {
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. The follow button still
+  // sets it from its event handler; navigation to another artist
+  // re-reads the store here.
+  const [prevArtist, setPrevArtist] = useState(artist)
+  if (prevArtist !== artist) {
+    setPrevArtist(artist)
     setFollowing(artist ? getFollowedArtistIds().has(artist.id) : false)
-  }, [artist])
+  }
 
   // Per-route title + OG tags (S7). Cleanup restores site defaults.
   useEffect(() => {

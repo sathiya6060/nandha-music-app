@@ -15,10 +15,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { logActivity } from '../lib/adminStore.js'
+import { logAdminAction } from '../lib/auditLog.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import { useToast } from '../lib/toast.jsx'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
+import { AdminErrorNotice, AdminTableShell, AdminTableSkeleton } from './components/AdminList.jsx'
 import './dashboard.css'
 
 const ROLES = ['admin', 'artist', 'listener']
@@ -152,6 +154,14 @@ export default function UsersAdmin() {
     const updated = data[0]
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...updated } : u)))
     logActivity({ actor: user?.email || 'Admin', action: actionLabel, detail: target?.email || id })
+    // Item #14: audit the role/block change server-side (best-effort,
+    // after the RPC succeeded — a failed log never fails the change).
+    if (patch.role != null) {
+      void logAdminAction('user.role_change', 'user', id, { email: target?.email || null, role: patch.role })
+    }
+    if (patch.blocked != null) {
+      void logAdminAction('user.block_change', 'user', id, { email: target?.email || null, blocked: patch.blocked })
+    }
     showToast(t('admin.userUpdated', { email: target?.email || id }))
   }
 
@@ -162,6 +172,16 @@ export default function UsersAdmin() {
       return iso || '—'
     }
   }
+
+  const columns = [
+    t('admin.userName'),
+    t('auth.email'),
+    t('auth.role'),
+    t('admin.joined'),
+    t('admin.plays'),
+    t('admin.status'),
+    t('common.actions'),
+  ]
 
   return (
     <div className="admin-page">
@@ -174,19 +194,11 @@ export default function UsersAdmin() {
         </div>
       </div>
 
-      {shownError && (
-        <div className="admin-notice admin-notice-warn" role="alert" aria-live="polite">
-          {shownError}
-          <button
-            type="button"
-            className="admin-btn admin-btn-small"
-            onClick={() => void load()}
-            style={{ marginLeft: 12 }}
-          >
-            {t('admin.fallbackRetry')}
-          </button>
-        </div>
-      )}
+      <AdminErrorNotice
+        error={shownError}
+        retryLabel={t('admin.fallbackRetry')}
+        onRetry={() => void load()}
+      />
 
       <div className="dash-users-toolbar">
         <label className="admin-search" htmlFor="admin-users-search">
@@ -212,94 +224,52 @@ export default function UsersAdmin() {
       </div>
 
       {loading ? (
-        <div className="admin-table-wrap" aria-busy="true" aria-label={t('common.loading')}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('admin.userName')}</th>
-                <th scope="col">{t('auth.email')}</th>
-                <th scope="col">{t('auth.role')}</th>
-                <th scope="col">{t('admin.joined')}</th>
-                <th scope="col">{t('admin.plays')}</th>
-                <th scope="col">{t('admin.status')}</th>
-                <th scope="col">{t('common.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[0, 1, 2].map((i) => (
-                <tr key={i} className="dash-skeleton-row">
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminTableSkeleton columns={columns} label={t('common.loading')} />
       ) : users.length === 0 && !shownError ? (
         <p className="admin-muted">{t('admin.noUsersFound')}</p>
       ) : shownUsers.length === 0 ? (
         <p className="admin-muted">{t('admin.noUsersMatch')}</p>
       ) : (
-        <div className="admin-table-wrap dash-users-table">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('admin.userName')}</th>
-                <th scope="col">{t('auth.email')}</th>
-                <th scope="col">{t('auth.role')}</th>
-                <th scope="col">{t('admin.joined')}</th>
-                <th scope="col">{t('admin.plays')}</th>
-                <th scope="col">{t('admin.status')}</th>
-                <th scope="col">{t('common.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shownUsers.map((u) => (
-                <tr key={u.id}>
-                  <td data-label={t('admin.userName')}><span className="admin-cell-main">{u.display_name || '—'}</span></td>
-                  <td data-label={t('auth.email')}>{u.email}</td>
-                  <td data-label={t('auth.role')}>
-                    <select
-                      className="admin-input admin-input-inline"
-                      value={u.role}
-                      disabled={!isAdmin}
-                      onChange={(e) => void updateUser(u.id, { role: e.target.value }, `Changed role to ${e.target.value}`)}
-                      aria-label={`${t('auth.role')} — ${u.email}`}
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>{t(roleLabelKey(r))}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td data-label={t('admin.joined')}>{formatDate(u.created_at)}</td>
-                  {/* Per-user plays are not tracked (play_events rows
-                      carry no user id) — never fabricate a number. */}
-                  <td data-label={t('admin.plays')}>—</td>
-                  <td data-label={t('admin.status')}>
-                    <span className={`admin-badge ${u.blocked ? 'admin-badge-blocked' : 'admin-badge-published'}`}>
-                      {u.blocked ? t('admin.userBlocked') : t('admin.userActive')}
-                    </span>
-                  </td>
-                  <td data-label={t('common.actions')}>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn-small"
-                      disabled={!isAdmin}
-                      onClick={() => setPendingBlock({ user: u, blocked: !u.blocked })}
-                    >
-                      {u.blocked ? t('admin.unblock') : t('admin.block')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminTableShell columns={columns} wrapClassName="dash-users-table">
+          {shownUsers.map((u) => (
+            <tr key={u.id}>
+              <td data-label={t('admin.userName')}><span className="admin-cell-main">{u.display_name || '—'}</span></td>
+              <td data-label={t('auth.email')}>{u.email}</td>
+              <td data-label={t('auth.role')}>
+                <select
+                  className="admin-input admin-input-inline"
+                  value={u.role}
+                  disabled={!isAdmin}
+                  onChange={(e) => void updateUser(u.id, { role: e.target.value }, `Changed role to ${e.target.value}`)}
+                  aria-label={`${t('auth.role')} — ${u.email}`}
+                >
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>{t(roleLabelKey(r))}</option>
+                  ))}
+                </select>
+              </td>
+              <td data-label={t('admin.joined')}>{formatDate(u.created_at)}</td>
+              {/* Per-user plays are not tracked (play_events rows
+                  carry no user id) — never fabricate a number. */}
+              <td data-label={t('admin.plays')}>—</td>
+              <td data-label={t('admin.status')}>
+                <span className={`admin-badge ${u.blocked ? 'admin-badge-blocked' : 'admin-badge-published'}`}>
+                  {u.blocked ? t('admin.userBlocked') : t('admin.userActive')}
+                </span>
+              </td>
+              <td data-label={t('common.actions')}>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-small"
+                  disabled={!isAdmin}
+                  onClick={() => setPendingBlock({ user: u, blocked: !u.blocked })}
+                >
+                  {u.blocked ? t('admin.unblock') : t('admin.block')}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </AdminTableShell>
       )}
 
       <ConfirmDialog

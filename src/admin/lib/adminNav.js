@@ -36,7 +36,10 @@ export const NAV_GROUPS = [
   },
   {
     groupKey: 'admin.navSystem',
-    items: [{ to: '/admin/settings', key: 'admin.siteSettings' }],
+    items: [
+      { to: '/admin/settings', key: 'admin.siteSettings' },
+      { to: '/admin/audit-log', key: 'admin.auditLog' },
+    ],
   },
 ]
 
@@ -60,6 +63,7 @@ const SECTION_LABEL_KEYS = {
   '/admin/analytics': 'admin.analytics',
   '/admin/royalties': 'admin.royalties',
   '/admin/settings': 'admin.siteSettings',
+  '/admin/audit-log': 'admin.auditLog',
 }
 
 // Breadcrumb for an admin pathname. Returns crumbs in order; each is

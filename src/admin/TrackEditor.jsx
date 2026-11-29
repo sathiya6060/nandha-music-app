@@ -30,9 +30,6 @@ import {
 import {
   getMergedTracks,
   logActivity,
-  STATUS_LABEL_KEYS,
-  GENRE_LABEL_KEYS,
-  normalizeStatus,
 } from '../lib/adminStore.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
@@ -40,11 +37,16 @@ import { useToast } from '../lib/toast.jsx'
 import FallbackBanner from './FallbackBanner.jsx'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
 import { useUnsavedGuard } from './hooks/useUnsavedGuard.jsx'
+import { useCoverFile } from './lib/useEditorForm.js'
+import EditorBasicsStep from './editor-sections/EditorBasicsStep.jsx'
+import EditorMediaStep from './editor-sections/EditorMediaStep.jsx'
+import EditorLyricsStep from './editor-sections/EditorLyricsStep.jsx'
+import EditorStoryStep from './editor-sections/EditorStoryStep.jsx'
+import EditorHookStep from './editor-sections/EditorHookStep.jsx'
+import EditorPublishStep from './editor-sections/EditorPublishStep.jsx'
 import {
   TRACK_EDITOR_STEPS,
   STEP_COUNT,
-  TITLE_MAX_LENGTH,
-  TEXT_MAX_LENGTH,
   validateStep,
   validateAllSteps,
   draftKey,
@@ -54,71 +56,15 @@ import {
   formatDurationSec,
   computePeaks,
 } from './lib/trackEditorSteps.js'
+import {
+  EMPTY_FORM,
+  stepErrorMessage,
+  readFileAsDataUrl,
+  formFromTrack,
+  buildTrackPayload,
+} from './lib/trackEditorForm.js'
 import './editor.css'
 
-const GENRES = ['Devotional', 'Love', 'Melody', 'Siddhar', 'Sivan']
-const STATUS_VALUES = ['draft', 'scheduled', 'published', 'unlisted']
-
-const EMPTY_FORM = {
-  titleTa: '',
-  titleEn: '',
-  artistId: '',
-  artist: '',
-  featuredArtists: '',
-  composer: '',
-  lyricist: '',
-  albumId: '',
-  album: '',
-  genre: 'Melody',
-  language: 'Tamil',
-  releaseDate: '',
-  status: 'draft',
-  scheduledAt: '',
-  hookStartSec: 0,
-  hookDurationSec: 30,
-  lyricsTa: '',
-  lyricsEn: '',
-  description: '',
-  story: '',
-}
-
-// Map a step-validation error code (trackEditorSteps.js) to a message.
-function stepErrorMessage(code, t) {
-  switch (code) {
-    case 'titleRequired':
-      return t('admin.titleRequired')
-    case 'artistRequired':
-      return t('admin.artistRequired')
-    case 'titleTooLong':
-      return t('admin.editorTitleTooLong')
-    case 'textTooLong':
-      return t('admin.editorTextTooLong')
-    case 'hookInvalid':
-      return t('admin.editorHookInvalid')
-    case 'hookBeyondDuration':
-      return t('admin.editorHookBeyond')
-    case 'audioRequired':
-      return t('admin.audioRequired')
-    default:
-      return ''
-  }
-}
-
-function formatBytes(bytes) {
-  if (!bytes) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
 
 export default function TrackEditor() {
   const { id } = useParams()
@@ -159,8 +105,9 @@ export default function TrackEditor() {
   // Signed preview URL for the stored audio (minted on demand — the
   // raw private-bucket path can never play or decode in a browser).
   const [previewUrl, setPreviewUrl] = useState('')
-  const [coverFile, setCoverFile] = useState(null)
-  const [coverPreview, setCoverPreview] = useState('')
+  // Cover file + preview via the shared editor-form hook (useEditorForm)
+  // — the same state Albums/Playlists/Artists use; validation stays here.
+  const cover = useCoverFile()
   const [errors, setErrors] = useState({})
   const [warning, setWarning] = useState('')
   const [saveError, setSaveError] = useState('')
@@ -200,7 +147,7 @@ export default function TrackEditor() {
   const dirty =
     JSON.stringify(form) !== JSON.stringify(initialForm) ||
     audioFile !== null ||
-    coverFile !== null
+    cover.file !== null
   const draftId = isNew ? 'new' : id
   const { UnsavedGuard } = useUnsavedGuard(dirty, draftId, formRefLatest)
 
@@ -276,32 +223,7 @@ export default function TrackEditor() {
       if (JSON.stringify(formRefLatest.current) !== JSON.stringify(initialFormRef.current)) return
     }
     initializedRef.current = { id: existing.id, fromDb }
-    const next = {
-      titleTa: existing.titleTa || '',
-      titleEn: existing.titleEn || '',
-      artistId: existing.artistId || '',
-      artist: existing.artist || '',
-      featuredArtists: Array.isArray(existing.featuredArtists)
-        ? existing.featuredArtists.join(', ')
-        : existing.featuredArtists || '',
-      composer: existing.composer || '',
-      lyricist: existing.lyricist || '',
-      albumId: existing.albumId || '',
-      album: existing.album || '',
-      genre: existing.genre || 'Melody',
-      language: existing.language || 'Tamil',
-      releaseDate: existing.releaseDate || '',
-      status: normalizeStatus(existing.status),
-      scheduledAt: existing.scheduledAt || '',
-      hookStartSec: existing.hookStartSec ?? 0,
-      hookDurationSec: existing.hookDurationSec ?? 30,
-      lyricsTa: Array.isArray(existing.lyricsTa) ? existing.lyricsTa.join('\n') : existing.lyricsTa || '',
-      lyricsEn: Array.isArray(existing.lyricsEn) ? existing.lyricsEn.join('\n') : existing.lyricsEn || '',
-      description: existing.description || '',
-      // L31: the story field — it used to survive only via spread on
-      // edit and could never be set on a new track.
-      story: existing.storyTa || existing.story || '',
-    }
+    const next = formFromTrack(existing)
     setForm(next)
     setInitialForm(next)
     initialFormRef.current = next
@@ -319,7 +241,7 @@ export default function TrackEditor() {
     if (!audioFileRef.current && existing.durationSec) {
       setAudioDurationSec(existing.durationSec)
     }
-    if (existing.cover) setCoverPreview(existing.cover)
+    if (existing.cover) cover.setPreview(existing.cover)
     maybeOfferDraft(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing, trackLoading])
@@ -348,9 +270,9 @@ export default function TrackEditor() {
   // Revoke object-URL previews on unmount / change.
   useEffect(() => {
     return () => {
-      if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
+      if (cover.preview && cover.preview.startsWith('blob:')) URL.revokeObjectURL(cover.preview)
     }
-  }, [coverPreview])
+  }, [cover.preview])
   useEffect(() => {
     return () => {
       if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl)
@@ -496,9 +418,7 @@ export default function TrackEditor() {
       return
     }
     setErrors((e) => ({ ...e, cover: undefined }))
-    setCoverFile(file)
-    if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
-    setCoverPreview(URL.createObjectURL(file))
+    cover.setFile(file)
   }
 
   const onAudioChange = (e) => {
@@ -526,9 +446,9 @@ export default function TrackEditor() {
   }
 
   const removeCoverFile = () => {
-    if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
-    setCoverFile(null)
-    setCoverPreview(existing?.cover || '')
+    if (cover.preview && cover.preview.startsWith('blob:')) URL.revokeObjectURL(cover.preview)
+    cover.reset()
+    cover.setPreview(existing?.cover || '')
     setErrors((e) => ({ ...e, cover: undefined }))
   }
 
@@ -656,9 +576,9 @@ export default function TrackEditor() {
     setSaving(true)
     try {
       let coverDataUrl = existing?.cover || null
-      if (coverFile) {
+      if (cover.file) {
         try {
-          coverDataUrl = await readFileAsDataUrl(coverFile)
+          coverDataUrl = await readFileAsDataUrl(cover.file)
         } catch {
           // M32: a cover that cannot be read must stop the save —
           // silently keeping the old cover lied about the new one.
@@ -667,37 +587,12 @@ export default function TrackEditor() {
         }
       }
 
-      const track = {
-        ...(existing || {}),
-        id: isNew ? undefined : existing?.id,
-        titleTa: form.titleTa.trim(),
-        titleEn: form.titleEn.trim(),
-        artistId: form.artistId || null,
-        artist: form.artist.trim(),
-        featuredArtists: form.featuredArtists.split(',').map((s) => s.trim()).filter(Boolean),
-        composer: form.composer.trim(),
-        lyricist: form.lyricist.trim(),
-        albumId: form.albumId || null,
-        album: form.album.trim(),
-        genre: form.genre,
-        language: form.language,
-        releaseDate: form.releaseDate || null,
-        status: normalizeStatus(effectiveStatus),
-        scheduledAt: form.scheduledAt || null,
-        hookStartSec: Math.max(0, Number(form.hookStartSec) || 0),
-        hookDurationSec: Math.max(1, Number(form.hookDurationSec) || 30),
-        lyricsTa: form.lyricsTa.split('\n').map((s) => s.trim()).filter(Boolean),
-        lyricsEn: form.lyricsEn.split('\n').map((s) => s.trim()).filter(Boolean),
-        description: form.description.trim(),
-        story: form.story.trim(),
-        storyTa: form.story.trim(),
-        cover: coverDataUrl,
-        plays: existing?.plays || 0,
-        // Audio metadata only — the file itself goes to Supabase
-        // Storage on save; the record shows what was uploaded.
-        audioName: audioFile ? audioFile.name : existing?.audioName || null,
-        audioSize: audioFile ? audioFile.size : existing?.audioSize || null,
-      }
+      const track = buildTrackPayload(form, existing, {
+        isNew,
+        effectiveStatus,
+        coverDataUrl,
+        audioFile,
+      })
 
       // Supabase write path (B1): audio -> private "audio" bucket,
       // cover -> "covers" bucket, row + lyrics -> tables. A failed
@@ -709,7 +604,7 @@ export default function TrackEditor() {
           // overall timeout — a stalled upload used to hang the form
           // on "Saving…" forever with no error.
           const saved = await withTimeout(
-            saveTrackToSupabase(track, { audioFile, coverFile }),
+            saveTrackToSupabase(track, { audioFile, coverFile: cover.file }),
             SAVE_TIMEOUT_MS,
             'Track save',
           )
@@ -734,7 +629,7 @@ export default function TrackEditor() {
           setInitialForm(savedForm)
           initialFormRef.current = savedForm
           setAudioFile(null)
-          setCoverFile(null)
+          cover.clearFile()
           if (isNew) {
             navigate(`/admin/tracks/${saved.id}/edit`, { replace: true })
           }
@@ -794,481 +689,80 @@ export default function TrackEditor() {
     switch (step) {
       case 0:
         return (
-          <>
-            <div className="admin-form-grid">
-              <label className="admin-field">
-                <span>{t('admin.titleTa')} *</span>
-                <input
-                  className="admin-input"
-                  value={form.titleTa}
-                  onChange={(e) => set('titleTa', e.target.value)}
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.titleTa)}
-                  maxLength={TITLE_MAX_LENGTH + 20}
-                />
-                {fieldError('titleTa')}
-                <span className={`track-editor__counter${form.titleTa.length > TITLE_MAX_LENGTH ? ' track-editor__counter--over' : ''}`}>
-                  {form.titleTa.length}/{TITLE_MAX_LENGTH}
-                </span>
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.titleEn')}</span>
-                <input
-                  className="admin-input"
-                  value={form.titleEn}
-                  onChange={(e) => set('titleEn', e.target.value)}
-                  aria-invalid={Boolean(errors.titleEn)}
-                  maxLength={TITLE_MAX_LENGTH + 20}
-                />
-                {fieldError('titleEn')}
-                <span className={`track-editor__counter${form.titleEn.length > TITLE_MAX_LENGTH ? ' track-editor__counter--over' : ''}`}>
-                  {form.titleEn.length}/{TITLE_MAX_LENGTH}
-                </span>
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.artist')} *</span>
-                <select
-                  className="admin-input"
-                  value={form.artistId}
-                  onChange={(e) => onArtistChange(e.target.value)}
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.artist)}
-                >
-                  <option value="">{t('admin.selectArtist')}</option>
-                  {artists.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name || a.nameEn || a.id}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  className="admin-input admin-input-inline"
-                  value={form.artist}
-                  onChange={(e) => set('artist', e.target.value)}
-                  placeholder={t('admin.artistDisplayName')}
-                  aria-label={t('admin.artistDisplayName')}
-                />
-                {fieldError('artist')}
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.album')}</span>
-                <select className="admin-input" value={form.albumId} onChange={(e) => onAlbumChange(e.target.value)}>
-                  <option value="">{t('admin.noAlbum')}</option>
-                  {albums.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.titleTa || a.titleEn || a.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.genre')}</span>
-                <select className="admin-input" value={form.genre} onChange={(e) => set('genre', e.target.value)}>
-                  {GENRES.map((g) => (
-                    <option key={g} value={g}>{GENRE_LABEL_KEYS[g] ? t(GENRE_LABEL_KEYS[g]) : g}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.language')}</span>
-                <select className="admin-input" value={form.language} onChange={(e) => set('language', e.target.value)}>
-                  <option value="Tamil">Tamil</option>
-                  <option value="English">English</option>
-                  <option value="Instrumental">Instrumental</option>
-                </select>
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.releaseDate')}</span>
-                <input
-                  type="date"
-                  className="admin-input"
-                  value={form.releaseDate || ''}
-                  onChange={(e) => set('releaseDate', e.target.value)}
-                />
-              </label>
-            </div>
-          </>
+          <EditorBasicsStep
+            form={form}
+            set={set}
+            errors={errors}
+            fieldError={fieldError}
+            artists={artists}
+            albums={albums}
+            onArtistChange={onArtistChange}
+            onAlbumChange={onAlbumChange}
+            t={t}
+          />
         )
       case 1:
         return (
-          <>
-            <div className="admin-field">
-              <span id="audio-label">{t('admin.audioFile')}</span>
-              <div
-                className={`track-editor__dropzone${audioDragOver ? ' track-editor__dropzone--over' : ''}`}
-                role="button"
-                tabIndex={0}
-                aria-labelledby="audio-label"
-                onClick={() => audioInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    audioInputRef.current?.click()
-                  }
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setAudioDragOver(true)
-                }}
-                onDragLeave={() => setAudioDragOver(false)}
-                onDrop={(e) => {
-                  setAudioDragOver(false)
-                  dropFile(e, acceptAudioFile)
-                }}
-              >
-                <span className="track-editor__dropzone-text">{t('admin.editorDropAudio')}</span>
-                <span className="track-editor__dropzone-hint">{t('admin.editorAudioHint')}</span>
-                <span className="track-editor__dropzone-hint">{t('admin.editorBrowse')}</span>
-              </div>
-              <input
-                ref={audioInputRef}
-                type="file"
-                accept=".mp3,.m4a,.wav,.ogg,.flac,audio/*"
-                style={{ display: 'none' }}
-                onChange={onAudioChange}
-                aria-label={t('admin.audioFile')}
-              />
-              {fieldError('audio')}
-              {displayAudioName ? (
-                <div className="track-editor__file-row">
-                  <span className="track-editor__file-name">{displayAudioName}</span>
-                  {audioMeta?.size ? <span className="track-editor__file-meta">{formatBytes(audioMeta.size)}</span> : null}
-                  {displayDurationSec != null && (
-                    <span className="track-editor__file-meta">
-                      {t('admin.editorDuration', { duration: formatDurationSec(displayDurationSec) })}
-                    </span>
-                  )}
-                  {audioFile && (
-                    <button type="button" className="track-editor__remove" onClick={removeAudioFile}>
-                      {t('admin.editorRemoveFile')}
-                    </button>
-                  )}
-                </div>
-              ) : null}
-            </div>
-
-            <div className="admin-field">
-              <span id="cover-label">{t('admin.coverFile')}</span>
-              <div className="track-editor__cover-wrap">
-                {coverPreview ? (
-                  <img src={coverPreview} alt="" className="track-editor__cover-preview" />
-                ) : (
-                  <div className="track-editor__cover-empty">{t('admin.editorNoCover')}</div>
-                )}
-                <div
-                  className={`track-editor__dropzone${coverDragOver ? ' track-editor__dropzone--over' : ''}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-labelledby="cover-label"
-                  onClick={() => coverInputRef.current?.click()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      coverInputRef.current?.click()
-                    }
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    setCoverDragOver(true)
-                  }}
-                  onDragLeave={() => setCoverDragOver(false)}
-                  onDrop={(e) => {
-                    setCoverDragOver(false)
-                    dropFile(e, acceptCoverFile)
-                  }}
-                >
-                  <span className="track-editor__dropzone-text">{t('admin.editorDropCover')}</span>
-                  <span className="track-editor__dropzone-hint">{t('admin.editorCoverHint')}</span>
-                  <span className="track-editor__dropzone-hint">{t('admin.editorBrowse')}</span>
-                </div>
-              </div>
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/*"
-                style={{ display: 'none' }}
-                onChange={onCoverChange}
-                aria-label={t('admin.coverFile')}
-              />
-              {fieldError('cover')}
-              {coverFile && (
-                <div className="track-editor__file-row">
-                  <span className="track-editor__file-name">{coverFile.name}</span>
-                  <span className="track-editor__file-meta">{formatBytes(coverFile.size)}</span>
-                  <button type="button" className="track-editor__remove" onClick={removeCoverFile}>
-                    {t('admin.editorRemoveFile')}
-                  </button>
-                </div>
-              )}
-            </div>
-          </>
+          <EditorMediaStep
+            t={t}
+            fieldError={fieldError}
+            audioDragOver={audioDragOver}
+            setAudioDragOver={setAudioDragOver}
+            coverDragOver={coverDragOver}
+            setCoverDragOver={setCoverDragOver}
+            audioInputRef={audioInputRef}
+            coverInputRef={coverInputRef}
+            onAudioChange={onAudioChange}
+            onCoverChange={onCoverChange}
+            dropFile={dropFile}
+            acceptAudioFile={acceptAudioFile}
+            acceptCoverFile={acceptCoverFile}
+            displayAudioName={displayAudioName}
+            audioMeta={audioMeta}
+            displayDurationSec={displayDurationSec}
+            audioFile={audioFile}
+            removeAudioFile={removeAudioFile}
+            cover={cover}
+            removeCoverFile={removeCoverFile}
+          />
         )
       case 2:
-        return (
-          <div className="track-editor__lyrics-grid">
-            <div className="track-editor__step-panel">
-              <label className="admin-field">
-                <span>{t('admin.lyricsTa')}</span>
-                <textarea
-                  className="admin-input admin-textarea"
-                  rows={10}
-                  value={form.lyricsTa}
-                  onChange={(e) => set('lyricsTa', e.target.value)}
-                />
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.lyricsEn')}</span>
-                <textarea
-                  className="admin-input admin-textarea"
-                  rows={10}
-                  value={form.lyricsEn}
-                  onChange={(e) => set('lyricsEn', e.target.value)}
-                />
-              </label>
-            </div>
-            <div className="track-editor__lyrics-preview" aria-live="polite">
-              <h3>{t('admin.editorLyricsPreview')}</h3>
-              {taLines.length === 0 && enLines.length === 0 && (
-                <p className="track-editor__lyrics-empty">{t('admin.editorNoLyrics')}</p>
-              )}
-              {taLines.length > 0 && (
-                <>
-                  <h3>{t('admin.lyricsTa')}</h3>
-                  <ol className="track-editor__lyrics-lines">
-                    {taLines.map((line, i) => (
-                      <li key={`ta-${i}`}>{line}</li>
-                    ))}
-                  </ol>
-                </>
-              )}
-              {enLines.length > 0 && (
-                <>
-                  <h3>{t('admin.lyricsEn')}</h3>
-                  <ol className="track-editor__lyrics-lines">
-                    {enLines.map((line, i) => (
-                      <li key={`en-${i}`}>{line}</li>
-                    ))}
-                  </ol>
-                </>
-              )}
-            </div>
-          </div>
-        )
+        return <EditorLyricsStep form={form} set={set} t={t} taLines={taLines} enLines={enLines} />
       case 3:
         return (
-          <>
-            <div className="admin-form-grid">
-              <label className="admin-field">
-                <span>{t('admin.lyricist')}</span>
-                <input className="admin-input" value={form.lyricist} onChange={(e) => set('lyricist', e.target.value)} />
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.composer')}</span>
-                <input className="admin-input" value={form.composer} onChange={(e) => set('composer', e.target.value)} />
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.featuredArtists')}</span>
-                <input className="admin-input" value={form.featuredArtists} onChange={(e) => set('featuredArtists', e.target.value)} />
-                {supabaseWritesEnabled() && (
-                  <span className="admin-field-hint">{t('admin.featuredArtistsNotStored')}</span>
-                )}
-              </label>
-            </div>
-            <label className="admin-field">
-              <span>{t('admin.description')}</span>
-              <textarea
-                className="admin-input admin-textarea"
-                rows={3}
-                value={form.description}
-                onChange={(e) => set('description', e.target.value)}
-                aria-invalid={Boolean(errors.description)}
-                maxLength={TEXT_MAX_LENGTH + 100}
-              />
-              {fieldError('description')}
-              <span className={`track-editor__counter${form.description.length > TEXT_MAX_LENGTH ? ' track-editor__counter--over' : ''}`}>
-                {form.description.length}/{TEXT_MAX_LENGTH}
-              </span>
-            </label>
-            <label className="admin-field">
-              <span>{t('admin.story')}</span>
-              <textarea
-                className="admin-input admin-textarea"
-                rows={3}
-                value={form.story}
-                onChange={(e) => set('story', e.target.value)}
-                aria-invalid={Boolean(errors.story)}
-                maxLength={TEXT_MAX_LENGTH + 100}
-              />
-              {fieldError('story')}
-              <span className={`track-editor__counter${form.story.length > TEXT_MAX_LENGTH ? ' track-editor__counter--over' : ''}`}>
-                {form.story.length}/{TEXT_MAX_LENGTH}
-              </span>
-            </label>
-          </>
+          <EditorStoryStep form={form} set={set} errors={errors} fieldError={fieldError} t={t} />
         )
       case 4:
         return (
-          <>
-            <div className="admin-form-grid">
-              <label className="admin-field">
-                <span>{t('admin.hookStart')}</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="admin-input"
-                  value={form.hookStartSec}
-                  onChange={(e) => set('hookStartSec', e.target.value)}
-                  aria-invalid={Boolean(errors.hookStartSec)}
-                />
-                <span className="admin-field-hint">{t('admin.hookStartHint')}</span>
-                {fieldError('hookStartSec')}
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.hookDuration')}</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="admin-input"
-                  value={form.hookDurationSec}
-                  onChange={(e) => set('hookDurationSec', e.target.value)}
-                  aria-invalid={Boolean(errors.hookDurationSec)}
-                />
-                {fieldError('hookDurationSec')}
-              </label>
-            </div>
-            <div className="track-editor__waveform">
-              {audioSrc ? (
-                peaks ? (
-                  <svg
-                    viewBox="0 0 640 96"
-                    preserveAspectRatio="none"
-                    role="img"
-                    aria-label={t('admin.editorHookRange', { start: hookStart, end: hookStart + hookDuration })}
-                  >
-                    {peaks.map((peak, i) => {
-                      const barWidth = 640 / peaks.length
-                      const height = Math.max(2, peak * 88)
-                      return (
-                        <rect
-                          key={i}
-                          x={i * barWidth + 1}
-                          y={(96 - height) / 2}
-                          width={Math.max(1, barWidth - 2)}
-                          height={height}
-                          rx="1"
-                          fill="#64748B"
-                        />
-                      )
-                    })}
-                    {displayDurationSec ? (
-                      <line
-                        x1={(hookStart / displayDurationSec) * 640}
-                        y1="0"
-                        x2={(hookStart / displayDurationSec) * 640}
-                        y2="96"
-                        stroke="#F59E0B"
-                        strokeWidth="3"
-                      />
-                    ) : null}
-                  </svg>
-                ) : (
-                  <div className="track-editor__waveform-bar" aria-hidden="true">
-                    {displayDurationSec ? (
-                      <div
-                        className="track-editor__waveform-fill"
-                        style={{
-                          left: `${Math.min(100, (hookStart / displayDurationSec) * 100)}%`,
-                          width: `${Math.min(100 - (hookStart / displayDurationSec) * 100, (hookDuration / displayDurationSec) * 100)}%`,
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                )
-              ) : (
-                <p className="track-editor__lyrics-empty">{t('admin.editorHookNoAudio')}</p>
-              )}
-              {audioSrc && (
-                <div className="track-editor__waveform-marks" aria-hidden="true">
-                  <span>0:00</span>
-                  {displayDurationSec ? <span>{formatDurationSec(displayDurationSec / 2)}</span> : null}
-                  <span>{displayDurationSec ? formatDurationSec(displayDurationSec) : t('admin.editorUnknownDuration')}</span>
-                </div>
-              )}
-              <div className="track-editor__hook-actions">
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-primary track-editor__bar-btn"
-                  onClick={hookPlaying ? stopHook : playHook}
-                  disabled={!audioSrc}
-                >
-                  {hookPlaying ? t('admin.editorStopPreview') : t('admin.editorPlayPreview')}
-                </button>
-                {audioSrc && (
-                  <span className="track-editor__hook-range">
-                    {t('admin.editorHookRange', { start: hookStart, end: hookStart + hookDuration })}
-                  </span>
-                )}
-              </div>
-              <audio ref={hookAudioRef} src={playableAudioSrc || undefined} preload="metadata" />
-            </div>
-          </>
+          <EditorHookStep
+            form={form}
+            set={set}
+            errors={errors}
+            fieldError={fieldError}
+            t={t}
+            audioSrc={audioSrc}
+            peaks={peaks}
+            displayDurationSec={displayDurationSec}
+            hookStart={hookStart}
+            hookDuration={hookDuration}
+            hookPlaying={hookPlaying}
+            playHook={playHook}
+            stopHook={stopHook}
+            hookAudioRef={hookAudioRef}
+            playableAudioSrc={playableAudioSrc}
+          />
         )
       case 5:
         return (
-          <>
-            <div className="admin-form-grid">
-              <label className="admin-field">
-                <span>{t('admin.status')}</span>
-                <select className="admin-input" value={form.status} onChange={(e) => set('status', e.target.value)}>
-                  {STATUS_VALUES.map((s) => (
-                    <option key={s} value={s}>{t(STATUS_LABEL_KEYS[s])}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="admin-field">
-                <span>{t('admin.scheduledPublish')}</span>
-                <input
-                  type="datetime-local"
-                  className="admin-input"
-                  value={form.scheduledAt || ''}
-                  onChange={(e) => set('scheduledAt', e.target.value)}
-                  disabled={form.status !== 'scheduled'}
-                />
-                {form.status === 'scheduled' && (
-                  <span className="admin-field-hint">{t('admin.scheduledNoAutoPublish')}</span>
-                )}
-              </label>
-            </div>
-            {fieldError('audio')}
-            <div>
-              <h3 className="admin-field-label">{t('admin.editorPreviewTitle')}</h3>
-              <div className="track-editor__preview-card">
-                {coverPreview ? (
-                  <img src={coverPreview} alt="" className="track-editor__preview-cover" />
-                ) : (
-                  <div className="track-editor__preview-cover track-editor__preview-cover--empty" aria-hidden="true">
-                    N
-                  </div>
-                )}
-                <div className="track-editor__preview-text">
-                  <div className="track-editor__preview-title">
-                    {previewTitle || '—'}
-                  </div>
-                  {form.titleTa.trim() && form.titleEn.trim() && (
-                    <div className="track-editor__preview-sub">{form.titleEn.trim()}</div>
-                  )}
-                  <div className="track-editor__preview-sub">
-                    {form.artist.trim()}
-                    {form.album.trim() ? ` · ${form.album.trim()}` : ''}
-                    {` · ${previewDuration}`}
-                  </div>
-                  <span className="track-editor__chip">{t(STATUS_LABEL_KEYS[form.status])}</span>
-                </div>
-              </div>
-            </div>
-          </>
+          <EditorPublishStep
+            form={form}
+            set={set}
+            fieldError={fieldError}
+            t={t}
+            cover={cover}
+            previewTitle={previewTitle}
+            previewDuration={previewDuration}
+          />
         )
       default:
         return null

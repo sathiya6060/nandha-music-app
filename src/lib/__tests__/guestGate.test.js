@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest'
 import {
   PREVIEW_SECONDS,
   guestPreviewEnded,
-} from '../../player/PlayerContext.jsx'
+} from '../../player/playerHelpers.js'
 import {
   clampGuestSeek,
   clampGuestHookStart,
