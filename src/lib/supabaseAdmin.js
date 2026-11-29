@@ -414,23 +414,18 @@ async function uploadAudio(file, slug) {
   return path
 }
 
-/**
- * Upload an image to the "covers" bucket. Returns the public URL.
- * Throws a 'covers-bucket' error when the bucket does not exist.
- * The file is downscaled to max 800px WebP first (M1); when that
- * fails the original is uploaded instead — never a failed save.
- */
-export async function uploadCover(file, slug) {
-  validateCoverFile(file)
-  const uploadFile = (await downscaleCoverToWebP(file)) || file
-  const path = `covers/${slug}-${Date.now()}.${extOf(uploadFile)}`
+// Shared storage-upload plumbing (item 17 Sonar dedup, 29 Nov 2026):
+// uploadCover / uploadSubmissionAudio / uploadSubmissionCover all
+// went through the same withTimeout upload + RLS-error mapping.
+// One helper, not one copy per upload function. Behaviour is
+// unchanged: same bucket/path/file/options per call, same
+// 'storage-rls' code on an RLS failure (H5), same throw-through
+// for every other storage error.
+async function uploadToStorage({ bucket, path, file, upsert, contentType, label }) {
   const { error } = await withTimeout(
-    supabase.storage.from('covers').upload(path, uploadFile, {
-      upsert: false,
-      contentType: uploadFile.type || 'image/jpeg',
-    }),
+    supabase.storage.from(bucket).upload(path, file, { upsert, contentType }),
     UPLOAD_TIMEOUT_MS,
-    'Cover upload',
+    label,
   )
   if (error) {
     if (/row-level security/i.test(error.message || '')) {
@@ -441,8 +436,33 @@ export async function uploadCover(file, slug) {
     }
     throw error
   }
-  const { data } = supabase.storage.from('covers').getPublicUrl(path)
+}
+
+// Cover uploads share one more step: the stored object's public URL.
+async function uploadCoverFile({ bucket, path, uploadFile, label }) {
+  await uploadToStorage({
+    bucket,
+    path,
+    file: uploadFile,
+    upsert: false,
+    contentType: uploadFile.type || 'image/jpeg',
+    label,
+  })
+  const { data } = supabase.storage.from(bucket).getPublicUrl(path)
   return data?.publicUrl || path
+}
+
+/**
+ * Upload an image to the "covers" bucket. Returns the public URL.
+ * Throws a 'covers-bucket' error when the bucket does not exist.
+ * The file is downscaled to max 800px WebP first (M1); when that
+ * fails the original is uploaded instead — never a failed save.
+ */
+export async function uploadCover(file, slug) {
+  validateCoverFile(file)
+  const uploadFile = (await downscaleCoverToWebP(file)) || file
+  const path = `covers/${slug}-${Date.now()}.${extOf(uploadFile)}`
+  return uploadCoverFile({ bucket: 'covers', path, uploadFile, label: 'Cover upload' })
 }
 
 /**
@@ -456,21 +476,14 @@ export async function uploadSubmissionAudio(file, slug, userId) {
   validateAudioFile(file)
   if (!userId) throw new Error('Sign in to submit a track')
   const path = `audio/submissions/${userId}/${slug}.mp3`
-  const { error } = await withTimeout(
-    supabase.storage
-      .from('audio')
-      .upload(path, file, { upsert: true, contentType: file.type || 'audio/mpeg' }),
-    UPLOAD_TIMEOUT_MS,
-    'Audio upload',
-  )
-  if (error) {
-    if (/row-level security/i.test(error.message || '')) {
-      const err = new Error(error.message)
-      err.code = 'storage-rls'
-      throw err
-    }
-    throw error
-  }
+  await uploadToStorage({
+    bucket: 'audio',
+    path,
+    file,
+    upsert: true,
+    contentType: file.type || 'audio/mpeg',
+    label: 'Audio upload',
+  })
   return path
 }
 
@@ -484,24 +497,7 @@ export async function uploadSubmissionCover(file, slug, userId) {
   if (!userId) throw new Error('Sign in to submit a track')
   const uploadFile = (await downscaleCoverToWebP(file)) || file
   const path = `covers/submissions/${userId}/${slug}-${Date.now()}.${extOf(uploadFile)}`
-  const { error } = await withTimeout(
-    supabase.storage.from('covers').upload(path, uploadFile, {
-      upsert: false,
-      contentType: uploadFile.type || 'image/jpeg',
-    }),
-    UPLOAD_TIMEOUT_MS,
-    'Cover upload',
-  )
-  if (error) {
-    if (/row-level security/i.test(error.message || '')) {
-      const err = new Error(error.message)
-      err.code = 'storage-rls'
-      throw err
-    }
-    throw error
-  }
-  const { data } = supabase.storage.from('covers').getPublicUrl(path)
-  return data?.publicUrl || path
+  return uploadCoverFile({ bucket: 'covers', path, uploadFile, label: 'Cover upload' })
 }
 
 // ---------------------------------------------------------------------------
