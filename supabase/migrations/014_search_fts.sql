@@ -332,15 +332,15 @@ as $$
     where t.status = 'published'
       and (select q from params) <> ''
   ),
-  similar as (
+  similar_rows as (
     select b.*, 0 as ord from base b where b.sim > 0.15
   ),
   popular as (
     select b.*, 1 as ord from base b
-    where b.track_id not in (select track_id from similar)
+    where b.track_id not in (select track_id from similar_rows)
   ),
   combined as (
-    select * from similar
+    select * from similar_rows
     union all
     select * from popular
   )
