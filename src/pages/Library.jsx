@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { useArtists, useTracks } from '../lib/supabaseCatalog.js'
 import { getLikedIds } from '../components/TrackRow.jsx'
-import { getPinnedTracks, unpinTrack } from '../lib/pwa.js'
+import { formatBytes } from '../lib/offline.js'
+import { getExpiredPins, getPinnedSizes, getPinnedTracks, removeExpiredPin, unpinTrack } from '../lib/pwa.js'
 import { getHiddenIds, unhideTrack } from '../lib/hiddenTracks.js'
-import { usePlayer, isPlayable } from '../player/PlayerContext.jsx'
+import { usePlayer, isPlayable, canPlayOfflinePinned } from '../player/PlayerContext.jsx'
 import PageEmptyState from '../components/PageEmptyState.jsx'
+import OfflineStorage from '../components/OfflineStorage.jsx'
+import PinButton from '../components/PinButton.jsx'
 import Icon from '../components/Icons.jsx'
 
 export const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
@@ -61,14 +64,24 @@ export default function Library() {
   const [followedIds, setFollowedIds] = useState(() => getFollowedArtistIds())
   // Spotify batch (27 Nov 2026): pinned (offline) + hidden tracks.
   const [pinned, setPinned] = useState([])
+  // Item 19: expired pins (bytes deleted after 7 days) + per-track sizes.
+  const [expired, setExpired] = useState([])
+  const [sizes, setSizes] = useState(new Map())
   const [hiddenIds, setHiddenIds] = useState(() => getHiddenIds())
 
   useEffect(() => {
     let alive = true
     async function loadPinned() {
       try {
-        const list = await getPinnedTracks()
-        if (alive) setPinned(list)
+        const [list, expiredList, sizeList] = await Promise.all([
+          getPinnedTracks(),
+          getExpiredPins(),
+          getPinnedSizes(),
+        ])
+        if (!alive) return
+        setPinned(list)
+        setExpired(expiredList)
+        setSizes(new Map(sizeList.map((s) => [String(s.trackId), s.bytes])))
       } catch {
         /* pinned list is best-effort — Library works without it */
       }
@@ -105,10 +118,19 @@ export default function Library() {
   const followedArtists = allArtists.filter((a) => followedIds.has(a.id))
   // Pinned meta carries only {trackId, title, pinnedAt} — join the
   // catalog for cover/artist; fall back to the stored title.
+  // Item 19: a pin whose catalog row never loaded (offline) is a
+  // synthetic object with pinnedOffline: true and no audio URL —
+  // PlayerContext lets it through the play gate when offline, so
+  // the pinned bytes still play (the signed-in gate inside the
+  // blob lookup still applies — a guest never gets the bytes).
   const pinnedTracks = pinned
+    .map((m) => allTracks.find((tr) => String(tr.id) === String(m.trackId)) || { id: m.trackId, titleEn: m.title, titleTa: m.title, artist: '', pinnedOffline: true })
+  // Item 19: expired pins join the catalog the same way, so the
+  // re-download button has a real track to pin.
+  const expiredTracks = expired
     .map((m) => allTracks.find((tr) => String(tr.id) === String(m.trackId)) || { id: m.trackId, titleEn: m.title, titleTa: m.title, artist: '' })
   const hiddenTracks = allTracks.filter((tr) => hiddenIds.has(tr.id))
-  const hasAnything = userPlaylists.length > 0 || likedCount > 0 || followedArtists.length > 0 || pinnedTracks.length > 0 || hiddenTracks.length > 0
+  const hasAnything = userPlaylists.length > 0 || likedCount > 0 || followedArtists.length > 0 || pinnedTracks.length > 0 || expiredTracks.length > 0 || hiddenTracks.length > 0
 
   if (!hasAnything) {
     if (catalogError) {
@@ -176,6 +198,9 @@ export default function Library() {
             <p className="section-subtitle">{tp('playlists.tracks', pinnedTracks.length)}</p>
           </div>
         </div>
+        {/* Item 19: storage meter — used vs quota, downloads total,
+            queued plays, remove-all. */}
+        <OfflineStorage />
         {pinnedTracks.length === 0 ? (
           <p style={{ color: 'var(--muted)' }}>{t('library.pinnedEmpty')}</p>
         ) : (
@@ -189,12 +214,19 @@ export default function Library() {
                     // L18: a pinned track missing from the catalog is a
                     // synthetic object with no audio — its play button
                     // used to do nothing at all. Say so instead.
-                    if (isPlayable(tr)) player?.play?.(tr, [tr])
+                    // Item 19: except when offline — a pinnedOffline
+                    // track plays from its cached bytes (the player
+                    // gate lets it through; the signed-in gate inside
+                    // the blob lookup still applies).
+                    if (isPlayable(tr) || canPlayOfflinePinned(tr)) player?.play?.(tr, [tr])
                     else player?.setNotice?.(t('player.unplayable'))
                   }}
                 >
                   <span className="pinned-row__title">{tr.titleTa || tr.titleEn}</span>
                   {tr.artist && <span className="pinned-row__artist">{tr.artist}</span>}
+                  {sizes.get(String(tr.id)) != null && (
+                    <span className="pinned-row__size">{formatBytes(sizes.get(String(tr.id)))}</span>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -208,6 +240,40 @@ export default function Library() {
           </ul>
         )}
       </section>
+
+      {/* Item 19: expired downloads — bytes deleted after 7 days.
+          Re-download is the same signed-in-gated PinButton; Remove
+          drops the expired entry. */}
+      {expiredTracks.length > 0 && (
+        <section className="section" aria-label={t('offline.expired')}>
+          <div className="section-head">
+            <div>
+              <h2 className="section-title">{t('offline.expired')}</h2>
+              <p className="section-subtitle">{t('offline.expiredHint')}</p>
+            </div>
+          </div>
+          <ul className="list-stack" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {expiredTracks.map((tr) => (
+              <li key={tr.id} className="pinned-row">
+                <span className="pinned-row__main">
+                  <span className="pinned-row__title">{tr.titleTa || tr.titleEn}</span>
+                  {tr.artist && <span className="pinned-row__artist">{tr.artist}</span>}
+                </span>
+                {isPlayable(tr) && (
+                  <PinButton track={tr} label={t('offline.downloadAgain')} />
+                )}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => removeExpiredPin(tr.id)}
+                >
+                  {t('common.remove')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {hiddenTracks.length > 0 && (
         <section className="section" aria-label={t('library.hidden')}>
