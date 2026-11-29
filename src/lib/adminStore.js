@@ -106,7 +106,7 @@ export async function invalidateCaches(trackId) {
 }
 
 // ---------------------------------------------------------------- tracks
-function loadAdminTracks() {
+export function loadAdminTracks() {
   return readJson(KEYS.tracks, {})
 }
 
@@ -130,12 +130,17 @@ export function restoreAdminTrack(id) {
  * - Overrides with ids not in the catalog are appended (new tracks).
  * - Soft-deleted tracks are excluded unless includeDeleted is true.
  */
-export function getMergedTracks(baseTracks = []) {
-  const overrides = cleanOverrides(loadAdminTracks(), sanitizeTrackOverride)
+// Item 10 (29 Nov 2026): `overrides` is an optional 2nd param —
+// admin pages pass the overrides map they hold in state, so the
+// merged-list memo depends on data it actually reads instead of on
+// a version counter. Null (default) keeps the old behaviour: read
+// localStorage here, for the other callers.
+export function getMergedTracks(baseTracks = [], overrides = null) {
+  const resolved = cleanOverrides(overrides ?? loadAdminTracks(), sanitizeTrackOverride)
   const merged = []
   const seen = new Set()
   for (const base of baseTracks) {
-    const over = overrides[base.id]
+    const over = resolved[base.id]
     if (over && over.status === 'deleted' && !over._tombstone) {
       // deleted override of a catalog track — drop it
       seen.add(base.id)
@@ -148,7 +153,7 @@ export function getMergedTracks(baseTracks = []) {
     merged.push(over ? { ...base, ...over } : base)
     seen.add(base.id)
   }
-  for (const [id, over] of Object.entries(overrides)) {
+  for (const [id, over] of Object.entries(resolved)) {
     if (seen.has(id)) continue
     if (over.status === 'deleted') continue
     merged.push(over)
@@ -157,22 +162,22 @@ export function getMergedTracks(baseTracks = []) {
 }
 
 // ---------------------------------------------------------------- albums
-function loadAdminAlbums() {
+export function loadAdminAlbums() {
   return readJson(KEYS.albums, {})
 }
 
-export function getMergedAlbums(baseAlbums = []) {
-  const overrides = cleanOverrides(loadAdminAlbums(), sanitizeAdminOverride)
-  const merged = baseAlbums.map((a) => (overrides[a.id] ? { ...a, ...overrides[a.id] } : a))
+export function getMergedAlbums(baseAlbums = [], overrides = null) {
+  const resolved = cleanOverrides(overrides ?? loadAdminAlbums(), sanitizeAdminOverride)
+  const merged = baseAlbums.map((a) => (resolved[a.id] ? { ...a, ...resolved[a.id] } : a))
   const baseIds = new Set(baseAlbums.map((a) => a.id))
-  for (const [id, over] of Object.entries(overrides)) {
+  for (const [id, over] of Object.entries(resolved)) {
     if (!baseIds.has(id)) merged.push(over)
   }
   return merged
 }
 
 // ---------------------------------------------------------------- artists
-function loadAdminArtists() {
+export function loadAdminArtists() {
   return readJson(KEYS.artists, {})
 }
 
@@ -185,26 +190,26 @@ export function saveAdminArtist(artist) {
   return saved
 }
 
-export function getMergedArtists(baseArtists = []) {
-  const overrides = cleanOverrides(loadAdminArtists(), sanitizeAdminOverride)
-  const merged = baseArtists.map((a) => (overrides[a.id] ? { ...a, ...overrides[a.id] } : a))
+export function getMergedArtists(baseArtists = [], overrides = null) {
+  const resolved = cleanOverrides(overrides ?? loadAdminArtists(), sanitizeAdminOverride)
+  const merged = baseArtists.map((a) => (resolved[a.id] ? { ...a, ...resolved[a.id] } : a))
   const baseIds = new Set(baseArtists.map((a) => a.id))
-  for (const [id, over] of Object.entries(overrides)) {
+  for (const [id, over] of Object.entries(resolved)) {
     if (!baseIds.has(id)) merged.push(over)
   }
   return merged
 }
 
 // ---------------------------------------------------------------- playlists
-function loadAdminPlaylists() {
+export function loadAdminPlaylists() {
   return readJson(KEYS.playlists, {})
 }
 
-export function getMergedPlaylists(basePlaylists = []) {
-  const overrides = loadAdminPlaylists()
-  const merged = basePlaylists.map((p) => (overrides[p.id] ? { ...p, ...overrides[p.id] } : p))
+export function getMergedPlaylists(basePlaylists = [], overrides = null) {
+  const resolved = overrides ?? loadAdminPlaylists()
+  const merged = basePlaylists.map((p) => (resolved[p.id] ? { ...p, ...resolved[p.id] } : p))
   const baseIds = new Set(basePlaylists.map((p) => p.id))
-  for (const [id, over] of Object.entries(overrides)) {
+  for (const [id, over] of Object.entries(resolved)) {
     if (!baseIds.has(id)) merged.push(over)
   }
   return merged

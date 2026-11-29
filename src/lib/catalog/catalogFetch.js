@@ -1,0 +1,283 @@
+// Catalog raw fetchers — Supabase only, no static fallback.
+// Split from supabaseCatalog.js (item #11, 29 Nov 2026):
+// verbatim move, behaviour identical.
+
+import { supabase, isSupabaseConfigured } from '../supabase.js'
+import { reportError } from '../monitoring.js'
+import { setCatalogSource, fetchArtistsRows, fetchAlbumsRows } from './catalogState.js'
+import { isUuid, registerTrackDbIds } from './catalogIds.js'
+import { mapArtist, mapAlbum, mapTrack, mapPlaylist } from './catalogMappers.js'
+
+// ---------------------------------------------------------------------------
+// Raw fetchers — Supabase only. Each returns { rows, source } internally;
+// the exported fetch* helpers return just the list for hook consumption.
+// 28 Nov 2026: there is no static fallback any more. When the DB cannot
+// be reached (or is not configured) the fetcher THROWS so React Query
+// shows its error state — the pages never render the static catalog as
+// if it were live data. An empty table is a legitimate empty catalog
+// (rows [], source 'supabase').
+
+// Track column lists. FULL includes the M2 columns from
+// 002_gapfix_columns.sql; LEGACY is the pre-002 list. Until 002 is
+// applied live, a FULL select fails with Postgres 42703 (undefined
+// column) — queryTracks() retries once with LEGACY so the catalog
+// keeps serving Supabase data instead of erroring. Writes do NOT
+// retry: a missing column on save must fail loudly (see
+// supabaseAdmin.js), never silently drop fields.
+const TRACK_COLUMNS_FULL =
+  'id, slug, title_en, title_ta, artist_id, album_id, composer, lyricist, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date, hook_start_sec, hook_duration_sec, description, story, scheduled_at'
+const TRACK_COLUMNS_LEGACY =
+  'id, slug, title_en, title_ta, artist_id, album_id, composer, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date'
+
+/** Run a track query builder with the full column list, retrying once with the legacy list on 42703. */
+async function queryTracks(build) {
+  const first = await build(TRACK_COLUMNS_FULL)
+  if (first.error?.code === '42703') {
+    return build(TRACK_COLUMNS_LEGACY)
+  }
+  return first
+}
+
+export async function fetchTracksRows({ publishedOnly = true } = {}) {
+  if (!isSupabaseConfigured || !supabase) {
+    setCatalogSource('error')
+    throw new Error('Supabase is not configured')
+  }
+  const { data, error } = await queryTracks((columns) => {
+    let query = supabase
+      .from('tracks')
+      .select(columns)
+      .order('release_date', { ascending: false, nullsFirst: false })
+    if (publishedOnly) query = query.eq('status', 'published')
+    return query
+  })
+  if (error || !Array.isArray(data)) {
+    if (error) {
+      console.warn('[supabaseCatalog] tracks read failed:', error.message)
+      reportError(error, { source: 'supabaseCatalog', table: 'tracks', op: 'read' })
+    }
+    setCatalogSource('error')
+    throw error || new Error('tracks read returned no data')
+  }
+  return { rows: data, source: 'supabase' }
+}
+
+/** Shared join context (artists + albums) for track/playlist mapping. */
+async function fetchJoinContext() {
+  const [artistsRes, albumsRes] = await Promise.all([fetchArtistsRows(), fetchAlbumsRows()])
+  const artistsById = new Map()
+  const albumsById = new Map()
+  const artistList = (artistsRes.rows || []).map(mapArtist)
+  const albumList = (albumsRes.rows || []).map((r) =>
+    mapAlbum(r, new Map(artistList.map((a) => [a.id, a]))),
+  )
+  for (const a of artistList) artistsById.set(a.id, a)
+  for (const al of albumList) albumsById.set(al.id, al)
+  return { artistsById, albumsById, artistList, albumList }
+}
+
+export async function fetchArtists() {
+  const { rows, source } = await fetchArtistsRows()
+  setCatalogSource(source)
+  return rows.map(mapArtist)
+}
+
+export async function fetchAlbums() {
+  const { artistsById } = await fetchJoinContext()
+  const { rows, source } = await fetchAlbumsRows()
+  setCatalogSource(source)
+  return rows.map((r) => mapAlbum(r, artistsById))
+}
+
+export async function fetchTracks({ publishedOnly = true } = {}) {
+  const { artistsById, albumsById } = await fetchJoinContext()
+  const { rows, source } = await fetchTracksRows({ publishedOnly })
+  setCatalogSource(source)
+  const list = rows.map((r) => mapTrack(r, artistsById, albumsById))
+  registerTrackDbIds(list)
+  // H17: fetchTrack attached lyrics, fetchTracks did not — so the
+  // player (which plays list tracks) showed "Lyrics coming soon"
+  // even though the lyrics table has rows. One lyrics query for the
+  // whole list; DB rows win, the lists stay empty when there are none.
+  try {
+    const lyricsByTrack = await fetchLyricsMap()
+    for (const track of list) {
+      const lyrics = lyricsByTrack.get(track.dbId)
+      if (lyrics && (lyrics.ta.length > 0 || lyrics.en.length > 0)) {
+        track.lyricsTa = lyrics.ta
+        track.lyricsEn = lyrics.en
+        track.syncedLyrics = lyrics.synced
+      }
+    }
+  } catch {
+    /* lyrics are optional — a failure leaves the lists empty */
+  }
+  return list
+}
+
+export async function fetchPlaylists({ admin = false } = {}) {
+  if (!isSupabaseConfigured || !supabase) {
+    setCatalogSource('error')
+    throw new Error('Supabase is not configured')
+  }
+  const { artistsById, albumsById } = await fetchJoinContext()
+  const { rows: trackRows } = await fetchTracksRows({ publishedOnly: false })
+  const tracksByDbId = new Map()
+  for (const r of trackRows) {
+    const mapped = mapTrack(r, artistsById, albumsById)
+    tracksByDbId.set(r.id, mapped)
+  }
+  registerTrackDbIds([...tracksByDbId.values()])
+  let query = supabase
+    .from('playlists')
+    .select('id, title_en, title_ta, description_en, description_ta, cover_url, is_curated, playlist_tracks(track_id, position)')
+    .order('created_at', { ascending: false })
+  if (!admin) query = query.eq('is_curated', true)
+  const { data, error } = await query
+  if (error || !Array.isArray(data)) {
+    if (error) {
+      console.warn('[supabaseCatalog] playlists read failed:', error.message)
+      reportError(error, { source: 'supabaseCatalog', table: 'playlists', op: 'read' })
+    }
+    setCatalogSource('error')
+    throw error || new Error('playlists read returned no data')
+  }
+  setCatalogSource('supabase')
+  return data.map((row) => {
+    const ordered = [...(row.playlist_tracks || [])].sort((a, b) => (a.position || 0) - (b.position || 0))
+    return mapPlaylist({ ...row, playlist_tracks: ordered }, tracksByDbId)
+  })
+}
+
+/** One track by slug (public route id) or DB uuid, with lyrics attached.
+ *  Exported for tests (see fetchTrack.test.js). */
+export async function fetchTrack(idOrSlug) {
+  if (!idOrSlug) return null
+  if (!isSupabaseConfigured || !supabase) {
+    setCatalogSource('error')
+    throw new Error('Supabase is not configured')
+  }
+  const { artistsById, albumsById } = await fetchJoinContext()
+  let row = null
+  // L2: track each query's error separately. A plain "not found" miss
+  // (no row, no error) must not warn, and an error on the first query
+  // must not be reported when the second query finds the row.
+  let firstError = null
+  let secondError = null
+  const first = await queryTracks((columns) =>
+    supabase
+      .from('tracks')
+      .select(columns)
+      .eq('slug', String(idOrSlug))
+      .maybeSingle(),
+  )
+  if (!first.error) row = first.data
+  else firstError = first.error
+  if (!row && isUuid(idOrSlug)) {
+    const second = await queryTracks((columns) =>
+      supabase
+        .from('tracks')
+        .select(columns)
+        .eq('id', String(idOrSlug))
+        .maybeSingle(),
+    )
+    if (!second.error) row = second.data
+    else secondError = second.error
+  }
+  if (!row && (firstError || secondError)) {
+    const readError = firstError || secondError
+    console.warn(
+      '[supabaseCatalog] track read failed:',
+      readError.message,
+    )
+    reportError(readError, { source: 'supabaseCatalog', table: 'tracks', op: 'read' })
+    // M17: a query error is not a 404 — throw so React Query marks
+    // the track query failed (one retry, then the error state) instead
+    // of caching `undefined` as a successful result, which latched
+    // the Track page on "No results found" for the 5-min staleTime
+    // (live repro 28 Nov 2026: client-side nav showed the dead end
+    // while the fetch was still in flight / had failed).
+    throw firstError || secondError
+  }
+  if (!row) {
+    // The DB answered and the track is simply absent (deleted) —
+    // that is a 404, not an outage. Return null so the Track page
+    // shows Not Found (28 Nov 2026: a deleted Vaazhvinil used to
+    // render its full page from the static catalog — the fallback
+    // is gone, so a deletion now shows Not Found as it should).
+    setCatalogSource('supabase')
+    return null
+  }
+  setCatalogSource('supabase')
+  const track = mapTrack(row, artistsById, albumsById)
+  registerTrackDbIds([track])
+  // Lyrics (empty is fine — the lists stay empty).
+  try {
+    const lyrics = await fetchLyricsForTrack(row.id)
+    if (lyrics.ta.length > 0 || lyrics.en.length > 0) {
+      track.lyricsTa = lyrics.ta
+      track.lyricsEn = lyrics.en
+      track.syncedLyrics = lyrics.synced
+    }
+  } catch {
+    /* lyrics are optional — a failure leaves the lists empty */
+  }
+  return track
+}
+
+/** Shape raw lyrics rows (one track, any langs) into { ta, en, synced }.
+ * Shared with LyricsAdmin.jsx (fetchLyricsOrThrow) — the same shaping
+ * used to live in both files; keep it here once. */
+export function shapeLyricsRows(rows) {
+  const byLang = {}
+  for (const row of rows || []) byLang[row.lang] = row
+  const toTexts = (row) =>
+    (Array.isArray(row?.lines) ? row.lines : [])
+      .map((l) => (typeof l === 'string' ? l : l?.text || ''))
+      .filter(Boolean)
+  const ta = toTexts(byLang.ta)
+  const en = toTexts(byLang.en)
+  let synced = null
+  const syncedRow = byLang.ta || byLang.en
+  if (syncedRow?.synced) {
+    const taLines = Array.isArray(byLang.ta?.lines) ? byLang.ta.lines : []
+    const enLines = Array.isArray(byLang.en?.lines) ? byLang.en.lines : []
+    synced = taLines.map((l, i) => ({
+      t: typeof l?.startSec === 'number' ? l.startSec : null,
+      ta: typeof l === 'string' ? l : l?.text || '',
+      en: typeof enLines[i] === 'string' ? enLines[i] : enLines[i]?.text || null,
+    })).filter((l) => l.ta || l.en)
+    if (synced.length === 0) synced = null
+  }
+  return { ta, en, synced }
+}
+
+/** All lyrics rows, grouped by track DB uuid — one query for fetchTracks. */
+async function fetchLyricsMap() {
+  const out = new Map()
+  if (!isSupabaseConfigured || !supabase) return out
+  const { data, error } = await supabase
+    .from('lyrics')
+    .select('track_id, lang, lines, synced')
+  if (error || !Array.isArray(data)) return out
+  const byTrack = new Map()
+  for (const row of data) {
+    if (!row?.track_id) continue
+    if (!byTrack.has(row.track_id)) byTrack.set(row.track_id, [])
+    byTrack.get(row.track_id).push(row)
+  }
+  for (const [id, rows] of byTrack) out.set(id, shapeLyricsRows(rows))
+  return out
+}
+
+/** Lyrics rows for a track DB uuid -> plain + synced shapes. */
+export async function fetchLyricsForTrack(trackDbId) {
+  const empty = { ta: [], en: [], synced: null }
+  if (!trackDbId || !isSupabaseConfigured || !supabase) return empty
+  const { data, error } = await supabase
+    .from('lyrics')
+    .select('lang, lines, synced')
+    .eq('track_id', trackDbId)
+  if (error || !Array.isArray(data)) return empty
+  return shapeLyricsRows(data)
+}

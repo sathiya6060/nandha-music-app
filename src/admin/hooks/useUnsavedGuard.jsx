@@ -28,7 +28,13 @@ import { draftKey, serializeDraft } from '../lib/trackEditorSteps.js'
 
 export function useUnsavedGuard(dirty, draftId, formRefLatest) {
   const dirtyRef = useRef(dirty)
-  dirtyRef.current = dirty
+  // Item 10 (29 Nov 2026): synced in an effect, not during render
+  // (react/refs). Declared first, so on a render where both `dirty`
+  // and `draftId` change, the ref is updated before the unmount-save
+  // cleanup below reads it.
+  useEffect(() => {
+    dirtyRef.current = dirty
+  }, [dirty])
 
   useEffect(() => {
     if (!dirty) return undefined

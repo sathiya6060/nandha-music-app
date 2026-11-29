@@ -1,7 +1,13 @@
-# Nandha Music — CI (28 Nov 2026).
+# Nandha Music — CI (28 Nov 2026; perf budget added 29 Nov 2026, item #12).
 # Runs the same gate as the local pre-deploy check (scripts/pre-deploy-check.sh):
-#   oxlint (max 40 warnings) + vitest + vite build,
+#   oxlint (max 40 warnings) + vitest + vite build + bundle size budget,
 # plus Playwright E2E (e2e/guest.spec.js) against the production build.
+# The lighthouse job runs Lighthouse CI (lighthouserc.cjs: mobile, Slow 4G)
+# against the production build served locally — no secrets, no preview
+# deploy needed. NOTE: CI builds without .env, so the Lighthouse run
+# measures the app shell (config degrades gracefully), not the live
+# catalog; the full-catalog numbers are measured locally / on the
+# preview deployment — see docs/perf-budget.md.
 # Runs on every PR to main and every push to main, so a failing PR cannot
 # merge silently. Free for this public repo (standard GitHub-hosted runners).
 # No secrets are used: the app config degrades gracefully when env vars are
@@ -49,3 +55,24 @@ jobs:
         run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: E2E tests
         run: npm run test:e2e
+  lighthouse:
+    name: lighthouse (mobile, Slow 4G)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: check
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Build
+        run: npm run build
+      - name: Serve production build
+        run: ./node_modules/.bin/vite preview --port 4173 --strictPort --host 127.0.0.1 > /tmp/vite-preview.log 2>&1 &
+      - name: Wait for preview server
+        run: for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done; curl -sf http://127.0.0.1:4173/ >/dev/null
+      - name: Lighthouse CI (mobile, Slow 4G)
+        run: LHCI_URL=http://127.0.0.1:4173/ ./node_modules/.bin/lhci autorun --config=lighthouserc.cjs

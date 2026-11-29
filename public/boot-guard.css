@@ -1,0 +1,11 @@
+/* Nandha Music — boot-guard fallback styles (item #13).
+   Loaded via <link> from index.html. This file MUST stay external:
+   the fallback renders when the JS bundle fails, so its styles cannot
+   come from the bundle — and Vite minifies inline <style> content at
+   build time, so an inline block could never be CSP-hashed reliably.
+   Same brand colours as before (#1E293B slate, #FEF3C7 sand,
+   #F59E0B gold); only the delivery changed. */
+.boot-guard { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #1E293B; color: #FEF3C7; font-family: system-ui, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+.boot-guard-title { font-size: 20px; font-weight: 700; }
+.boot-guard-text { font-size: 14px; opacity: .85; }
+.boot-guard-reload { background: #F59E0B; color: #1E293B; border: 0; border-radius: 999px; padding: 12px 28px; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 44px; }

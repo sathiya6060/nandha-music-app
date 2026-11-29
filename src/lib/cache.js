@@ -19,6 +19,13 @@
  */
 import { redisDelViaProxy, invalidateCachedFetch } from './redisGuard.js';
 import { supabase } from './supabase.js';
+import {
+  enqueuePlays,
+  readPlayQueue,
+  clearPlayQueue,
+  dropPlayQueueEntries,
+  registerPlaySync,
+} from './playSync.js';
 
 // ---------------------------------------------------------------------------
 // TTLs
@@ -225,9 +232,9 @@ export async function invalidateCatalog(trackId) {
 // Play-count buffering — never write on every play.
 // ---------------------------------------------------------------------------
 const FLUSH_INTERVAL_MS = 5 * 60 * 1000; // 5 min
-const playBuffer = new Map(); // trackId -> count
 let flushTimer = null;
 let visibilityListenerAttached = false;
+let playSyncArmed = false;
 
 function ensureFlushTimer() {
   if (flushTimer !== null) return;
@@ -249,18 +256,43 @@ function ensureVisibilityFlush() {
   }
 }
 
+// Item 19 — arm the reconnect flush once a play is counted:
+// Background Sync when the browser has it, else an 'online'
+// listener. registerPlaySync is idempotent per page.
+function ensurePlaySync() {
+  if (playSyncArmed) return;
+  playSyncArmed = true;
+  void registerPlaySync(() => flushPlays());
+}
+
 /**
- * Record a play locally. Buffered in memory; flushed to Supabase
- * `play_events` every 5 min or when the tab is hidden/closed — and
- * promptly by the player when a play is counted (30s threshold or track
- * end, see PlayerContext), so admin stats move at once. Never on every
- * play. No-op when Supabase is unconfigured — counts stay local only.
+ * Record a play locally. Queued in the durable play queue
+ * (localStorage; in-memory fallback when localStorage is
+ * unavailable) and flushed to Supabase `play_events` every 5 min or
+ * when the tab is hidden/closed — and promptly by the player when a
+ * play is counted (30s threshold or track end, see PlayerContext),
+ * so admin stats move at once. Never on every play. A play recorded
+ * while offline survives a tab close and flushes on reconnect.
+ * No-op when Supabase is unconfigured — counts stay local only.
  */
 export function recordPlay(trackId) {
   if (!trackId) return;
-  playBuffer.set(trackId, (playBuffer.get(trackId) ?? 0) + 1);
+  enqueuePlays([{ trackId, count: 1 }]);
   ensureFlushTimer();
   ensureVisibilityFlush();
+  ensurePlaySync();
+}
+
+/**
+ * True when a flush failure is an auth rejection (no INSERT grant):
+ * PostgREST surfaces it as HTTP 401/403 or Postgres code 42501.
+ * Such rows can never succeed for this caller — they must be
+ * dropped, not re-queued forever.
+ */
+function isAuthError(err) {
+  if (!err || typeof err !== 'object') return false;
+  if (err.status === 401 || err.status === 403) return true;
+  return err.code === '42501';
 }
 
 /** Flush buffered play counts to Supabase `play_events`. Best-effort.
@@ -268,12 +300,29 @@ export function recordPlay(trackId) {
  * UI track id (the slug) — resolve slugs to uuids first. Rows that
  * cannot be resolved (e.g. a local-only track) are dropped, not
  * re-queued forever: re-queueing them would retry a FK violation
- * on every flush. */
+ * on every flush.
+ *
+ * Item 19 — the queue is durable: recordPlay writes localStorage
+ * (playSync.js), so a play recorded while offline survives a tab
+ * close and this flush picks it up on reconnect. The attempt reads
+ * the queue once; on success the attempted entries are dropped
+ * (cut off at their queuedAt, so a play recorded mid-flush for the
+ * same track is NOT dropped with them); on a transient failure the
+ * entries simply stay queued for the next attempt; on an auth
+ * rejection (401/403/42501 — e.g. a guest's plays, which have no
+ * INSERT grant) they are dropped, because retrying can never
+ * succeed. */
 export async function flushPlays() {
-  if (playBuffer.size === 0) return { flushed: 0 };
-  const entries = [...playBuffer.entries()];
-  playBuffer.clear();
-  if (!supabase) return { flushed: 0, skipped: 'no-supabase' };
+  const queued = readPlayQueue();
+  if (queued.length === 0) return { flushed: 0 };
+  const entries = queued.map((e) => [e.trackId, e.count]);
+  const cutoff = Math.max(0, ...queued.map((e) => e.queuedAt || 0));
+  const queuedIds = new Set(entries.map(([trackId]) => trackId));
+  if (!supabase) {
+    // No backend: the counts can never flush — drop the queue.
+    clearPlayQueue();
+    return { flushed: 0, skipped: 'no-supabase' };
+  }
   // M12: only RESOLVABLE rows are ever re-queued. The old catch block
   // re-queued all `entries`, including rows already filtered out as
   // unresolvable — so a dropped row cycled through resolveTrackDbIds
@@ -316,17 +365,33 @@ export async function flushPlays() {
     if (dropped.length > 0) {
       console.warn('[cache] dropping play counts with no DB track id:', dropped.map(([id]) => id));
     }
-    if (rows.length === 0) return { flushed: 0, skipped: 'no-db-id' };
+    if (rows.length === 0) {
+      // Nothing resolvable: drop the attempted ids — they would
+      // never resolve on a later flush either.
+      dropPlayQueueEntries(queuedIds, cutoff);
+      return { flushed: 0, skipped: 'no-db-id' };
+    }
     const { error } = await supabase.from('play_events').insert(rows);
     if (error) throw error;
+    // Success: drop the attempted entries (cut off at their
+    // queuedAt — a play recorded mid-flush survives).
+    dropPlayQueueEntries(queuedIds, cutoff);
     return { flushed: rows.length };
   } catch (err) {
-    // Put the RESOLVABLE counts back (under their original ids) so
-    // the next flush retries them; dropped (unresolvable) rows stay
-    // dropped.
-    resolvableEntries.forEach(([track_id, count]) => {
-      playBuffer.set(track_id, (playBuffer.get(track_id) ?? 0) + count);
-    });
+    if (isAuthError(err)) {
+      // Auth rejection: these rows can never succeed for this
+      // caller — drop them instead of retrying forever.
+      dropPlayQueueEntries(
+        new Set(resolvableEntries.map(([trackId]) => trackId)),
+        cutoff,
+      );
+      console.warn('[cache] play flush rejected (auth), dropping:', err?.message ?? err);
+      return { flushed: 0, error: err?.message ?? String(err), dropped: 'auth' };
+    }
+    // Transient failure: the entries stay queued as-is, so the next
+    // flush retries them; dropped (unresolvable) rows stay dropped.
+    // (The old code re-queued resolvable rows into an in-memory
+    // buffer — the durable queue now IS the retry store.)
     console.warn('[cache] play flush failed, will retry:', err?.message ?? err);
     return { flushed: 0, error: err?.message ?? String(err) };
   }
