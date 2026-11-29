@@ -254,9 +254,8 @@ export async function renderPlayerProvider({ track = null } = {}) {
   installDom('https://nandhamusic.pages.dev/', { media: true })
   const { createElement: h, act } = await import('react')
   const { createRoot } = await import('react-dom/client')
-  const { PlayerProvider, usePlayer } = await import(
-    '../../player/PlayerContext.jsx'
-  )
+  const { PlayerProvider } = await import('../../player/PlayerContext.jsx')
+  const { usePlayer } = await import('../../player/usePlayer.js')
 
   let latestPlayer = null
   function Probe() {
@@ -324,6 +323,13 @@ export async function renderPlayerProvider({ track = null } = {}) {
 export function mockAdminStoreBase(extra = {}) {
   return {
     getMergedTracks: (b = []) => [...b],
+    // Item 10 (29 Nov 2026): admin pages hold the local overrides in
+    // state and pass them to getMerged* — the loaders are stubbed
+    // here so the render tests keep working.
+    loadAdminTracks: () => ({}),
+    loadAdminAlbums: () => ({}),
+    loadAdminArtists: () => ({}),
+    loadAdminPlaylists: () => ({}),
     logActivity: () => {},
     STATUS_LABEL_KEYS: {
       draft: 'admin.statusDraft',
