@@ -3,12 +3,12 @@ import { Link, useParams } from 'react-router-dom'
 import { useI18n, localizedTitle, localizedDescription } from '../lib/i18n.js'
 import { moveItemInList } from '../lib/playlistOrder.js'
 import { usePlaylists, useTracks } from '../lib/supabaseCatalog.js'
-import { getUserPlaylists, USER_PLAYLISTS_KEY } from './Library.jsx'
+import { getUserPlaylists, USER_PLAYLISTS_KEY } from '../lib/libraryData.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
 import Icon from '../components/Icons.jsx'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import { syncPlaylists } from '../lib/userLibrary.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
@@ -53,18 +53,25 @@ export default function PlaylistDetail() {
   const { data: sbTracks, isLoading: tracksLoading, isError: tracksError, refetch: refetchTracks } = useTracks()
   const curatedPlaylists = sbPlaylists ?? EMPTY_LIST
   const allTracks = sbTracks ?? EMPTY_LIST
-  const [playlist, setPlaylist] = useState(() => findPlaylist(id, curatedPlaylists))
+  // Item 10 (29 Nov 2026): the playlist is derived, not state —
+  // findPlaylist is pure (localStorage read + list lookup), so the
+  // memo recomputes exactly when the old effect re-ran ([id,
+  // curatedPlaylists]). The user reorder resets when either changes,
+  // adjusted during render instead of in an effect
+  // (react/set-state-in-effect) — the guard compares the same two
+  // values the old effect depended on.
+  const playlist = useMemo(() => findPlaylist(id, curatedPlaylists), [id, curatedPlaylists])
   const [order, setOrder] = useState(null) // user reordering (array of ids)
+  const [prevPlaylistKey, setPrevPlaylistKey] = useState({ id, curatedPlaylists })
+  if (prevPlaylistKey.id !== id || prevPlaylistKey.curatedPlaylists !== curatedPlaylists) {
+    setPrevPlaylistKey({ id, curatedPlaylists })
+    setOrder(null)
+  }
   const [shareMsg, setShareMsg] = useState('')
   // Drag-reorder state (PT-009): the up/down buttons below remain the
   // keyboard path — drag alone is not keyboard-accessible.
   const [dragIndex, setDragIndex] = useState(null)
   const [dropIndex, setDropIndex] = useState(null)
-
-  useEffect(() => {
-    setPlaylist(findPlaylist(id, curatedPlaylists))
-    setOrder(null)
-  }, [id, curatedPlaylists])
 
   const orderedIds = useMemo(
     () => (playlist ? playlistTrackIds(playlist) : []),
