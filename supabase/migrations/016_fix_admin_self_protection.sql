@@ -69,6 +69,14 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+-- 016 FIX (30 Nov 02:20 IST, found by the live C3 test): the RETURNS TABLE
+-- output column "id" collides with profiles.id in ON CONFLICT (id) —
+-- PL/pgSQL raises 42702 ambiguous column. This defect was latent in
+-- 007 too (same body): any admin_set_user() call reaching the INSERT
+-- failed, so the RPC never worked end-to-end. use_column resolves
+-- every ambiguous reference to the table column (the OUT variables
+-- are never read by name in this body).
+#variable_conflict use_column
 declare
   _email text;
   _created_at timestamptz;
