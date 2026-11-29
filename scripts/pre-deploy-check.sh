@@ -17,4 +17,7 @@ npm test
 echo "== build (vite) =="
 npm run build
 
+echo "== bundle size budget (item #12 — see docs/perf-budget.md) =="
+node scripts/check-bundle-size.js
+
 echo "pre-deploy check: OK"
