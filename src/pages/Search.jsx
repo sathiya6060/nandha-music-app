@@ -203,9 +203,13 @@ export default function Search() {
   useEffect(() => {
     if (!noResults) return undefined
     let stale = false
-    fetchSearchSuggestions(debounced.trim(), allTracks).then((rows) => {
-      if (!stale) setSuggestions(rows)
-    })
+    fetchSearchSuggestions(debounced.trim(), allTracks)
+      .then((rows) => {
+        if (!stale) setSuggestions(rows)
+      })
+      .catch(() => {
+        if (!stale) setSuggestions([])
+      })
     return () => {
       stale = true
     }
