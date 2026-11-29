@@ -8,6 +8,7 @@ import { slugify, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
 import { uploadCover } from './adminUploads.js'
 import { resolvePlaylistDbId } from './adminResolve.js'
 import { invalidateAfterWrite } from './adminErrors.js'
+import { logAdminAction } from '../auditLog.js'
 
 // ---------------------------------------------------------------------------
 // Playlists (curated; track order via playlist_tracks.position)
@@ -98,6 +99,10 @@ export async function savePlaylistToSupabase(uiPlaylist, { coverFile = null, tra
   }
 
   await invalidateAfterWrite()
+  // Item #14: audit the playlist save (best-effort, after the write).
+  void logAdminAction(isEdit ? 'playlist.update' : 'playlist.create', 'playlist', saved.id, {
+    title: row.title_en,
+  })
   return { ...uiPlaylist, id: saved.id, cover: coverUrl, droppedTrackIds }
 }
 
@@ -107,4 +112,8 @@ export async function deletePlaylistFromSupabase(uiPlaylist) {
   // C3: .select() proves the row was really deleted.
   rowsOrThrow(await supabase.from('playlists').delete().eq('id', playlistId).select('id'))
   await invalidateAfterWrite()
+  // Item #14: audit the delete (best-effort, after the write).
+  void logAdminAction('playlist.delete', 'playlist', playlistId, {
+    title: uiPlaylist?.titleEn || uiPlaylist?.name || null,
+  })
 }

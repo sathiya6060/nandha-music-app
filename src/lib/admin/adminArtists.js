@@ -7,6 +7,7 @@ import { slugify, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
 import { uploadCover } from './adminUploads.js'
 import { resolveArtistDbId } from './adminResolve.js'
 import { invalidateAfterWrite } from './adminErrors.js'
+import { logAdminAction } from '../auditLog.js'
 
 // ---------------------------------------------------------------------------
 // Artists (no photo column — photo upload URL is returned for a local
@@ -40,6 +41,10 @@ export async function saveArtistToSupabase(uiArtist, { photoFile = null } = {}) 
     )
   }
   await invalidateAfterWrite()
+  // Item #14: audit the artist save (best-effort, after the write).
+  void logAdminAction(isEdit ? 'artist.update' : 'artist.create', 'artist', saved.id, {
+    name: row.name,
+  })
   return { id: saved.id, photoUrl }
 }
 
@@ -77,4 +82,6 @@ export async function deleteArtistFromSupabase(uiArtist, { confirmCascade = fals
   // C3: .select() proves the row was really deleted.
   rowsOrThrow(await supabase.from('artists').delete().eq('id', artistId).select('id'))
   await invalidateAfterWrite()
+  // Item #14: audit the delete (best-effort, after the write).
+  void logAdminAction('artist.delete', 'artist', artistId, { name: uiArtist?.name || null })
 }

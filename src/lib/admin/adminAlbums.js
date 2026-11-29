@@ -8,6 +8,7 @@ import { slugify, dbStatus, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
 import { uploadCover } from './adminUploads.js'
 import { resolveAlbumDbId, resolveArtistId } from './adminResolve.js'
 import { invalidateAfterWrite } from './adminErrors.js'
+import { logAdminAction } from '../auditLog.js'
 
 
 // ---------------------------------------------------------------------------
@@ -107,6 +108,11 @@ export async function saveAlbumToSupabase(uiAlbum, { coverFile = null, trackIds 
   }
 
   await invalidateAfterWrite()
+  // Item #14: audit the album save (best-effort, after the write).
+  void logAdminAction(isEdit ? 'album.update' : 'album.create', 'album', saved.id, {
+    title,
+    status: row.status,
+  })
   return { ...uiAlbum, id: saved.id, cover: coverUrl, droppedTrackIds }
 }
 
@@ -116,4 +122,6 @@ export async function deleteAlbumFromSupabase(uiAlbum) {
   // C3: .select() proves the row was really deleted.
   rowsOrThrow(await supabase.from('albums').delete().eq('id', albumId).select('id'))
   await invalidateAfterWrite()
+  // Item #14: audit the delete (best-effort, after the write).
+  void logAdminAction('album.delete', 'album', albumId, { title: uiAlbum?.titleEn || null })
 }

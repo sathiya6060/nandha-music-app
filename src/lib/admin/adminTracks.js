@@ -9,6 +9,7 @@ import { slugify, dbStatus, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
 import { uploadAudio, uploadCover, getAudioDurationSec } from './adminUploads.js'
 import { resolveArtistId, resolveAlbumId } from './adminResolve.js'
 import { invalidateAfterWrite } from './adminErrors.js'
+import { logAdminAction } from '../auditLog.js'
 
 
 // ---------------------------------------------------------------------------
@@ -172,6 +173,17 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
   }
 
   await invalidateAfterWrite(slug)
+  // Item #14: audit the save. A save that leaves the track published
+  // logs 'track.publish' (publishing is the security-relevant event —
+  // it makes content public); any other save logs create/update.
+  // Best-effort: logAdminAction never throws, and the log is fired
+  // after the write succeeded, so it can never fail the save.
+  void logAdminAction(
+    saved.status === 'published' ? 'track.publish' : isEdit ? 'track.update' : 'track.create',
+    'track',
+    saved.id,
+    { slug: saved.slug, title: saved.title_en, status: saved.status },
+  )
   return {
     id: saved.slug,
     slug: saved.slug,
@@ -212,6 +224,8 @@ export async function deleteTrackFromSupabase(uiTrack) {
   // delete returns 0 rows with no error, which used to report success.
   rowsOrThrow(await supabase.from('tracks').delete().eq(column, value).select('id'))
   await invalidateAfterWrite(uiTrack.slug || uiTrack.id)
+  // Item #14: audit the delete (best-effort, after the write).
+  void logAdminAction('track.delete', 'track', value, { slug: uiTrack.slug || null })
 }
 
 // ---------------------------------------------------------------------------
@@ -261,4 +275,6 @@ export async function saveLyricsToSupabase(trackDbId, { ta = [], en = [], lines 
     )
   }
   await invalidateAfterWrite()
+  // Item #14: audit the lyrics save (best-effort, after the write).
+  void logAdminAction('lyrics.update', 'lyrics', trackDbId, { synced: isSynced })
 }
