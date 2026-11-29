@@ -37,6 +37,16 @@ export default function AartiAlarmWatcher() {
   useEffect(() => {
     const id = setInterval(() => {
       if (!shouldFireAarti(alarm)) return
+      // 29 Nov 2026: never hijack active playback. The alarm used to
+      // fire Vaazhvinil over whatever the user had just started — the
+      // first Play tap on another track lost the race (live-verified
+      // 29 Nov: guest first click on Malaiyoram played Vaazhvinil,
+      // 2nd click correct; a fresh profile past 06:00 fires on the
+      // first 30s tick). While the user is listening, or their tap is
+      // still loading, skip this tick WITHOUT marking fired, so the
+      // alarm retries on the next tick once playback stops.
+      const p = playerRef.current
+      if (p?.isPlaying || p?.isLoading) return
       // H12: the alarm used to mark itself fired BEFORE looking up
       // the song — when the lookup failed (empty list, missing
       // track) the alarm was lost for the day with nothing played.
