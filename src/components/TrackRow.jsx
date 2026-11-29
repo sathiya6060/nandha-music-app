@@ -1,48 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import { useToast } from '../lib/toast.jsx'
 import { syncLike } from '../lib/userLibrary.js'
+// Item 10 (29 Nov 2026): the liked helpers + formatDuration live in
+// lib/trackUtils.js — this file only exports the TrackRow component
+// (react/only-export-components).
+import { formatDuration, isLiked, toggleLiked } from '../lib/trackUtils.js'
 import Icon, { HeartIcon } from './Icons.jsx'
 import Spinner from './Spinner.jsx'
-
-const LIKED_KEY = 'nandha-liked'
-
-export function getLikedIds() {
-  try {
-    const raw = localStorage.getItem(LIKED_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return new Set(Array.isArray(parsed) ? parsed : [])
-  } catch {
-    return new Set()
-  }
-}
-
-export function isLiked(trackId) {
-  return getLikedIds().has(trackId)
-}
-
-export function toggleLiked(trackId) {
-  const liked = getLikedIds()
-  const nowLiked = !liked.has(trackId)
-  if (nowLiked) liked.add(trackId)
-  else liked.delete(trackId)
-  try {
-    localStorage.setItem(LIKED_KEY, JSON.stringify([...liked]))
-  } catch {
-    // storage unavailable (private mode) — like state stays in memory only
-  }
-  window.dispatchEvent(new CustomEvent('nandha-liked-changed', { detail: { trackId, liked: nowLiked } }))
-  return nowLiked
-}
-
-export function formatDuration(totalSec) {
-  const sec = Math.max(0, Math.round(totalSec || 0))
-  const m = Math.floor(sec / 60)
-  const s = String(sec % 60).padStart(2, '0')
-  return `${m}:${s}`
-}
 
 /**
  * One track in a list.
