@@ -825,68 +825,6 @@ export function PlayerProvider({ children }) {
     }
   }, [loadTrackAt, showNotice])
 
-  /** Play a track. `opts.fromDiscover` starts at the track's hook
-   *  (track.hookStartSec, default 0) instead of the beginning.
-   *  M4: for a guest, a hook at/past the 5s preview limit is forced to
-   *  0 — otherwise the gate pauses immediately and the guest hears
-   *  nothing. Signed-in users keep hook playback unchanged.
-   *  Existing 1- and 2-arg calls are unchanged. */
-  const play = useCallback(
-    (trackToPlay, queueList, opts = {}) => {
-      if (!trackToPlay) return
-      // 28 Nov 2026 (PR #17): a rapid double-tap on a Play button
-      // used to reload the already-playing track (new mint, src
-      // reset, the player ended stopped at 0:00). A second Play
-      // for the SAME track while it is loading, or within the grace
-      // window after the last Play request, is a duplicate tap —
-      // ignore it. A different track still switches immediately,
-      // and a later tap restarts the track as before. queueRef /
-      // queueIndexRef are updated synchronously by play() itself,
-      // so the current-track read here is fresh even for taps in
-      // the same tick (trackRef only syncs via effect).
-      const currentNow =
-        queueRef.current[queueIndexRef.current] || trackRef.current
-      if (currentNow && currentNow.id === trackToPlay.id) {
-        if (isLoadingRef.current) return
-        if (
-          isPlayingRef.current &&
-          Date.now() - lastPlayRequestAtRef.current < DOUBLE_TAP_GRACE_MS
-        )
-          return
-      }
-      lastPlayRequestAtRef.current = Date.now()
-      // M4 / M23: for a guest, a hook at/past the 5s preview limit is
-      // forced to 0 — otherwise the gate pauses immediately and the
-      // guest hears nothing. Signed-in users keep hook playback.
-      const hookAt = clampGuestHookStart(hookStartFor(trackToPlay, opts), guestRef.current)
-      if (queueList && Array.isArray(queueList) && queueList.length > 0) {
-        // resolvePlayTarget: a track missing from the queue is
-        // appended and played — never queue[0] by silent default.
-        const { queue, target } = resolvePlayTarget(queueList, trackToPlay)
-        queueRef.current = queue
-        setQueue(queue)
-        queueIndexRef.current = target
-        if (!loadTrackAt(target, { startAt: hookAt })) {
-          skipToNextPlayable(target)
-        }
-        return
-      }
-      const list = queueRef.current
-      const existing = list.findIndex((t) => t && t.id === trackToPlay.id)
-      if (existing >= 0) {
-        if (!loadTrackAt(existing, { startAt: hookAt })) skipToNextPlayable(existing)
-      } else {
-        const nextList = [...list, trackToPlay]
-        queueRef.current = nextList
-        setQueue(nextList)
-        const target = nextList.length - 1
-        queueIndexRef.current = target
-        if (!loadTrackAt(target, { startAt: hookAt })) skipToNextPlayable(target)
-      }
-    },
-    [loadTrackAt, skipToNextPlayable],
-  )
-
   const playPause = useCallback(() => {
     const audio = audioRef.current
     const current = trackRef.current
