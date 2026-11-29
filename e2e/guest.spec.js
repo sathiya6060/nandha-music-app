@@ -82,6 +82,25 @@ test('admin redirects to login when signed out', async ({ page }) => {
   await page.goto('/admin')
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.locator('input[type="email"]')).toBeVisible()
+  // No admin chrome may ever render for a guest — not even briefly.
+  await expect(page.locator('.admin-shell')).toHaveCount(0)
+})
+
+test('deep admin routes redirect to login when signed out (URL changes, no admin chrome)', async ({ page }) => {
+  // Item 02 regression: /admin showed the Home page while the URL
+  // stayed /admin. The gate lives in AdminLayout (the parent of every
+  // /admin/* route), so a deep route must redirect exactly like the
+  // index — a silent render swap (wrong page, unchanged URL) is the
+  // failure this test catches. Runs in both modes: the redirect needs
+  // no backend (signed-out user -> /login in either environment).
+  for (const path of ['/admin/tracks', '/admin/settings', '/admin/analytics']) {
+    await page.goto(path)
+    // The URL itself must change to /login — not stay on /admin/*.
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.locator('input[type="email"]')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await expect(page.locator('.admin-shell')).toHaveCount(0)
+  }
 })
 
 test('clicking a track opens the mini player', async ({ page }) => {
