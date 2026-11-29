@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { usePlayer } from './PlayerContext.jsx'
+import { usePlayer } from './usePlayer.js'
 import { useI18n } from '../lib/i18n.js'
 import './player.css'
 
