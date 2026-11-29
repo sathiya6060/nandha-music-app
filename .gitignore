@@ -42,3 +42,7 @@ credentials*
 # buildId + builtAt, but it changes on every build and must never be
 # committed. The bare pattern matches at any depth (src + public).
 version.json
+
+# Storage inventory exports (item #7, 29 Nov 2026): the JSON lists
+# bucket object names + sizes. It is a local record, never committed.
+backups/
