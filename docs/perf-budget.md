@@ -37,6 +37,36 @@ Images dominate `dist/`: `vaazhvinil-cover.jpg` 1,565,596 B,
 
 Vite warns the index chunk exceeds 500 kB after minification.
 
+### Re-baseline on PR #30 merge (29 Nov 2026)
+
+The branch was cut from main at `07dcafe` (PR #20 merged). By merge
+time main had moved to `b504361` with 7 further PRs merged (#21, #22,
+#36, #25, #37, #35, #26) — including the Sentry integration (PR #37,
+item #04) — and the merged tree measures larger. The growth is in
+main's code, not this PR: the branch alone builds at 1,039,121 B
+total JS (1014.8 kB), inside the old budget, while the merged tree is
+1,539,173 B (1503.1 kB), +500,052 B (~+488 kB). The new `esm` chunk
+(Sentry, 464,516 B raw) alone accounts for ~93% of that growth. The
+three breached budgets were therefore re-based to the merged-tree
+measurement + ~10% headroom, per the Rule above — legitimate growth,
+not a ratchet dodge: Sentry and the 7 merged PRs are real, shipped
+code. Measured on build `mx1kqyq2-5464e1f5` (merged tree: main
+`b504361` + branch `44179f01`, local build with `.env` present).
+
+| Asset | Raw | Gzip |
+|---|---|---|
+| `index-<hash>.js` | 809,687 B | 222,704 B |
+| All JS (44 chunks) | 1,539,173 B | 464,786 B |
+| All CSS (6 files) | 101,123 B | 19,640 B |
+| Largest non-index chunk: `esm-<hash>.js` (Sentry) | 464,516 B | 154,823 B |
+| `dist/` total | 3,580,066 B | — |
+
+New enforced budgets from this re-baseline: total JS (raw)
+1,700,000 B, total JS (gzip) 515,000 B, total `dist/` 3,950,000 B.
+The other five budgets were not raised — the merged tree still
+passes them (index chunk 809,687 / 870,000 B; CSS 101,123 /
+107,000 B raw).
+
 ### Enforced bundle budgets (`scripts/check-bundle-size.js`)
 
 Run by `scripts/pre-deploy-check.sh` after the build, and by CI
@@ -44,14 +74,22 @@ Run by `scripts/pre-deploy-check.sh` after the build, and by CI
 
 | Check | Budget | Baseline | Headroom |
 |---|---|---|---|
-| index chunk (raw) | 870,000 B | 789,710 B | +10% |
-| index chunk (gzip) | 240,000 B | 218,450 B | +10% |
-| any single JS chunk (raw) | 870,000 B | 789,710 B | +10% |
-| total JS (raw) | 1,150,000 B | 1,038,678 B | +10% |
-| total JS (gzip) | 335,000 B | 302,089 B | +10% |
-| total CSS (raw) | 107,000 B | 97,331 B | +10% |
-| total CSS (gzip) | 21,000 B | 19,116 B | +10% |
-| total `dist/` | 3,400,000 B | 3,075,752 B | +10% |
+| index chunk (raw) | 870,000 B | 809,687 B | +7% |
+| index chunk (gzip) | 240,000 B | 222,704 B | +8% |
+| any single JS chunk (raw) | 870,000 B | 809,687 B | +7% |
+| total JS (raw) | 1,700,000 B | 1,539,173 B | +10% |
+| total JS (gzip) | 515,000 B | 464,786 B | +11% |
+| total CSS (raw) | 107,000 B | 101,123 B | +6% |
+| total CSS (gzip) | 21,000 B | 19,640 B | +7% |
+| total `dist/` | 3,950,000 B | 3,580,066 B | +10% |
+
+Baselines in this table are the PR #30 re-baseline above (29 Nov
+2026, merged tree); the original 29 Nov 2026 baseline is kept in the
+section above for history. The three raised budgets are the
+re-baseline + ~10% headroom, rounded up to a tidy number
+(1,539,173 × 1.1 = 1,693,090 → 1,700,000; 464,786 × 1.1 = 511,265
+→ 515,000; 3,580,066 × 1.1 = 3,938,073 → 3,950,000). The other five
+budgets are unchanged from the original baseline and still pass.
 
 ## Lighthouse CI (mobile, Slow 4G)
 
