@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LanguageProvider, useI18n } from './lib/i18n.js'
 import { AuthProvider, useAuth } from './lib/auth.jsx'
 import { PlayerProvider, usePlayer } from './player/PlayerContext.jsx'
-import { queryClientOptions, bindQueryClient } from './lib/cache.js'
+import { queryClientOptions, bindQueryClient, flushPlays } from './lib/cache.js'
 import { registerServiceWorker } from './lib/pwa.js'
 import Sidebar, { BottomNav } from './components/Sidebar.jsx'
 import TopBar from './components/TopBar.jsx'
@@ -286,6 +286,9 @@ export default function App() {
     // registerServiceWorker() is async — a failed registration must not
     // surface as an unhandled rejection (S9383).
     if (import.meta.env.PROD) registerServiceWorker().catch(() => {})
+    // Item 19: drain any plays queued offline in an earlier session
+    // (tab closed before reconnect). No-op when the queue is empty.
+    flushPlays().catch(() => {})
   }, [])
 
   return (
