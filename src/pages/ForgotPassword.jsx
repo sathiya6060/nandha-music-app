@@ -1,0 +1,106 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useI18n } from '../lib/i18n.js'
+import { authErrorKind, mapAuthError } from '../lib/authHelpers.js'
+import { config } from '../lib/config.js'
+import { turnstileRequired } from '../lib/turnstile.js'
+import { useAuth } from '../lib/auth.jsx'
+import TurnstileWidget from '../components/TurnstileWidget.jsx'
+
+// Route '/forgot-password' — item 06, 29 Nov 2026.
+//
+// Sends the Supabase password-reset email (resetPasswordForEmail).
+// The success message is deliberately neutral — "If an account
+// exists for this email…" — so the page never confirms or denies
+// whether an address has an account (user enumeration; see
+// docs/auth.md). Rate-limit failures (per-address 60s cooldown, or
+// the project-wide 2-emails/hour built-in sender cap) get their own
+// distinct message via mapAuthError.
+export default function ForgotPassword() {
+  const { t } = useI18n()
+  const { configError, requestPasswordReset } = useAuth()
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState(null)
+  const captchaBlocked = turnstileRequired(config.turnstileSiteKey, captchaToken)
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setError('')
+    if (captchaBlocked) {
+      setError(t('auth.captchaRequired'))
+      return
+    }
+    setBusy(true)
+    const { error: err } = await requestPasswordReset(email.trim(), captchaToken)
+    setBusy(false)
+    if (err) {
+      // A config error is honest here; a rate-limit / sender error
+      // names the wait or the setup gap. Any other failure still shows
+      // the neutral sent copy — never leak whether the address has
+      // an account.
+      const kind = authErrorKind(err, 'signin')
+      if (kind === 'config-error' || kind === 'rate-limited' || kind === 'email-rate-limited' || kind === 'email-not-authorized') {
+        setError(t(mapAuthError(err, 'signin') || 'auth.signInError'))
+        return
+      }
+      setSent(true)
+      return
+    }
+    setSent(true)
+  }
+
+  return (
+    <div style={{ maxWidth: 420, margin: '0 auto' }}>
+      <div className="page-head">
+        <h1 className="page-head__title">{t('auth.forgotPasswordTitle')}</h1>
+        <p className="page-head__sub">{t('auth.forgotPasswordHint')}</p>
+      </div>
+
+      {configError && (
+        <p role="alert" className="form-error">{t('auth.configError')}</p>
+      )}
+
+      {sent ? (
+        <>
+          <p role="status" className="topbar__notice">{t('auth.resetLinkSent')}</p>
+          <p style={{ marginTop: 16 }}>
+            <Link to="/login">{t('auth.backToSignIn')}</Link>
+          </p>
+        </>
+      ) : (
+        <form onSubmit={handleSubmit} className="inline-form" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          <label htmlFor="forgot-email">{t('auth.email')}</label>
+          <input
+            id="forgot-email"
+            className="input"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            disabled={configError}
+          />
+          {error && <p role="alert" className="form-error">{error}</p>}
+          {config.turnstileSiteKey && (
+            <TurnstileWidget siteKey={config.turnstileSiteKey} onToken={setCaptchaToken} />
+          )}
+          {captchaBlocked && (
+            <p role="status" className="topbar__notice">{t('auth.captchaRequired')}</p>
+          )}
+          <button type="submit" className="btn btn-primary" disabled={busy || configError || captchaBlocked}>
+            {busy ? t('common.loading') : t('auth.sendResetLink')}
+          </button>
+        </form>
+      )}
+
+      {!sent && (
+        <p style={{ marginTop: 16 }}>
+          <Link to="/login">{t('auth.backToSignIn')}</Link>
+        </p>
+      )}
+    </div>
+  )
+}

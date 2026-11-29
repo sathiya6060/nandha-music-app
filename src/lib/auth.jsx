@@ -61,10 +61,18 @@ export function AuthProvider({ children }) {
   // True when the last sign-in / session restore was refused because
   // the account is blocked — the Login page shows the blocked message.
   const [blocked, setBlocked] = useState(false)
+  // True when a live session died because its refresh token failed
+  // (item 06): the app shows a "Sign in again" banner instead of
+  // silently dropping to guest. Set only when a session actually
+  // existed — never on a plain signed-out state or an explicit
+  // sign-out (see signingOutRef below).
+  const [sessionExpired, setSessionExpired] = useState(false)
   // is_admin() RPC result for the current session (null = pending or
   // unavailable — the allowlist decides UI routing until it resolves).
   const [adminRpc, setAdminRpc] = useState(null)
   const adminRpcForUserRef = useRef(null)
+  const hadSessionRef = useRef(false)
+  const signingOutRef = useRef(false)
 
   // Resolve the admin RPC once for this session's user (guarded by
   // the ref, so re-renders and repeat auth events never re-call it).
@@ -89,6 +97,8 @@ export function AuthProvider({ children }) {
       setBlocked(false)
       return
     }
+    hadSessionRef.current = true
+    setSessionExpired(false)
     if (await checkBlockedStatus(supabase, sbUser.id)) {
       // Blocked: sign out at once and refuse the session.
       try {
@@ -144,7 +154,22 @@ export function AuthProvider({ children }) {
           if (mounted) setLoading(false)
         })
 
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+        // Item 06 — session expiry: supabase-js emits SIGNED_OUT when
+        // a refresh-token renewal fails (expired / revoked refresh
+        // token). autoRefreshToken already retried silently; by the
+        // time this fires there is nothing left to retry. If a session
+        // existed, tell the user plainly ("Sign in again") instead of
+        // silently dropping them to guest mid-playlist. An explicit
+        // signOut() sets signingOutRef first, so it never trips this.
+        if (event === 'SIGNED_OUT' && hadSessionRef.current && !signingOutRef.current) {
+          hadSessionRef.current = false
+          setSessionExpired(true)
+        }
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'PASSWORD_RECOVERY') {
+          hadSessionRef.current = Boolean(session?.user)
+          setSessionExpired(false)
+        }
         void settleSession(session?.user)
       })
       return () => {
@@ -164,12 +189,18 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const signInEmail = async (email, password) => {
+  const signInEmail = async (email, password, captchaToken) => {
     if (!isSupabaseConfigured()) {
       // No backend — refuse sign-in.
       return { user: null, error: { message: 'config_error' } }
     }
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      // Item 06: only sent when the Turnstile widget produced one.
+      // With CAPTCHA disabled in the dashboard Supabase ignores it.
+      ...(captchaToken ? { options: { captchaToken } } : {}),
+    })
     if (error || !data?.user) {
       return { user: null, error: error || { message: 'Invalid login credentials' } }
     }
@@ -191,12 +222,16 @@ export function AuthProvider({ children }) {
     return { user: data.user, error: null }
   }
 
-  const signUpEmail = async (email, password) => {
+  const signUpEmail = async (email, password, captchaToken) => {
     if (!isSupabaseConfigured()) {
       // No backend — refuse sign-up.
       return { user: null, session: null, error: { message: 'config_error' } }
     }
-    const { data, error } = await supabase.auth.signUp({ email, password })
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      ...(captchaToken ? { options: { captchaToken } } : {}),
+    })
     if (!error && data?.user) {
       setUser(data.user)
       setRole(resolveRole(data.user, null))
@@ -219,19 +254,69 @@ export function AuthProvider({ children }) {
     return { user: data?.user || null, error }
   }
 
+  // Item 06 — forgot password: email the reset link. redirectTo must
+  // be allowlisted in the Supabase dashboard (Auth > URL Configuration
+  // > Redirect URLs) or Supabase refuses to send. The link lands on
+  // /reset-password, which exchanges it for a recovery session.
+  const requestPasswordReset = async (email, captchaToken) => {
+    if (!isSupabaseConfigured()) {
+      return { error: { message: 'config_error' } }
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+      ...(captchaToken ? { captchaToken } : {}),
+    })
+    return { error: error || null }
+  }
+
+  // Item 06 — email-not-confirmed resend: re-sends the signup
+  // confirmation email. The caller only offers this after a sign-in
+  // failed with the unconfirmed-email error, never as a blind probe.
+  const resendConfirmation = async (email, captchaToken) => {
+    if (!isSupabaseConfigured()) {
+      return { error: { message: 'config_error' } }
+    }
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      ...(captchaToken ? { options: { captchaToken } } : {}),
+    })
+    return { error: error || null }
+  }
+
+  // Item 06 — reset page: set the new password for the recovery
+  // session. Supabase requires a live recovery session (from the
+  // email link); without one this errors and the page shows the
+  // expired-link state.
+  const updatePassword = async (newPassword) => {
+    if (!isSupabaseConfigured()) {
+      return { error: { message: 'config_error' } }
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    return { error: error || null }
+  }
+
+  const dismissSessionExpired = () => setSessionExpired(false)
+
   const signOut = async () => {
     if (!isSupabaseConfigured()) {
       setUser(null)
       setRole('listener')
       return { error: null }
     }
+    // Item 06: mark the sign-out explicit so the SIGNED_OUT listener
+    // does not mistake it for a failed token refresh.
+    signingOutRef.current = true
     const { error } = await supabase.auth.signOut()
+    signingOutRef.current = false
     if (!error) {
       setUser(null)
       setRole('listener')
       setAdminRpc(null)
       adminRpcForUserRef.current = null
       setBlocked(false)
+      hadSessionRef.current = false
+      setSessionExpired(false)
     }
     return { error }
   }
@@ -252,15 +337,22 @@ export function AuthProvider({ children }) {
       // True when Supabase reports the session email as confirmed
       // (null when confirmation is disabled or not applicable).
       emailConfirmed: user ? Boolean(user.email_confirmed_at) : null,
+      // Item 06: true when a live session died on a failed token
+      // refresh — AppShell shows a "Sign in again" banner.
+      sessionExpired,
+      dismissSessionExpired,
       signInEmail,
       signUpEmail,
       signInGoogle,
+      requestPasswordReset,
+      resendConfirmation,
+      updatePassword,
       signOut,
       loading,
     }),
     // signIn*/signOut are stable closures over state setters
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, role, configError, loading, blocked, adminRpc],
+    [user, role, configError, loading, blocked, adminRpc, sessionExpired],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
