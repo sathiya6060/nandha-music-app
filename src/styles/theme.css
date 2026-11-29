@@ -1733,6 +1733,30 @@ input[type="search"]::-webkit-search-decoration {
 }
 .legal-body p, .legal-body li { line-height: 1.65; }
 .legal-body ul { padding-left: 20px; }
+/* Cookie inventory table (item 15): the full audited storage list.
+ * Keys wrap mid-token (sb-… keys are long); the table scrolls
+ * horizontally on the narrowest phones instead of overflowing. */
+.cookie-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 4px;
+  font-size: 0.875rem;
+  display: block;
+  overflow-x: auto;
+}
+.cookie-table th, .cookie-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.5;
+}
+.cookie-table th { color: var(--muted); font-weight: 600; }
+.cookie-table td code {
+  word-break: break-all;
+  font-size: 0.8125rem;
+}
+.cookie-table tbody tr:last-child td { border-bottom: 0; }
 .legal-contact { margin: 24px 0 16px; }
 .legal-nav {
   display: flex;
