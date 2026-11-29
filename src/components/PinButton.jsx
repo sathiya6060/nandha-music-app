@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import { cachePinnedTrack, isTrackPinned, unpinTrack } from '../lib/pwa.js'
 import { resolvePlayableUrl } from '../lib/signedAudio.js'
 import Icon from './Icons.jsx'
