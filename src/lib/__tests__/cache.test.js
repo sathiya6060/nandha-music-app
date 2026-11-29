@@ -412,7 +412,10 @@ describe('flushPlays backoff + max attempts (Task 1)', () => {
     nowMs += ms
   }
 
-  it('a failed flush is not retried until its backoff expires', async () => {
+  // Shared setup for the single-failure tests: one play queued, one
+  // flush that fails (network down). Extracted so the two tests do
+  // not repeat the same 14-line setup (Sonar duplication gate).
+  async function failOneFlush() {
     await loadCache()
     resolveState.map = { slug1: UUID1 }
     insertState.error = { message: 'network down' }
@@ -421,6 +424,10 @@ describe('flushPlays backoff + max attempts (Task 1)', () => {
     expect(failed.flushed).toBe(0)
     expect(failed.error).toMatch(/network down/)
     expect(insertCalls).toHaveLength(1)
+  }
+
+  it('a failed flush is not retried until its backoff expires', async () => {
+    await failOneFlush()
     // Immediate retry: skipped, no second insert attempt.
     expect(await cache.flushPlays()).toEqual({ flushed: 0, skipped: 'backoff' })
     expect(insertCalls).toHaveLength(1)
@@ -432,12 +439,7 @@ describe('flushPlays backoff + max attempts (Task 1)', () => {
   })
 
   it('backoff state survives a module reload via the durable queue', async () => {
-    await loadCache()
-    resolveState.map = { slug1: UUID1 }
-    insertState.error = { message: 'network down' }
-    cache.recordPlay('slug1')
-    await cache.flushPlays()
-    expect(insertCalls).toHaveLength(1)
+    await failOneFlush()
     // Tab reopened: fresh module — the entry is still in backoff.
     await loadCache()
     expect(await cache.flushPlays()).toEqual({ flushed: 0, skipped: 'backoff' })
