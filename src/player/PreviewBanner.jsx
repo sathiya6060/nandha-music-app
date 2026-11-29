@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { usePlayer } from './PlayerContext.jsx'
+import { usePlayer } from './usePlayer.js'
 import { useI18n } from '../lib/i18n.js'
 
 /**

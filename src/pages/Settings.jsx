@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { useToast } from '../lib/toast.jsx'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 import { DEFAULT_ALARM_TIME, isValidAlarmTime, loadAlarm, saveAlarm } from '../lib/streak.js'
 import { SLEEP_OPTIONS_MINUTES, loadSleepDefault, saveSleepDefault } from '../lib/sleepTimer.js'
-import { clearLocalData, exportLocalData } from '../lib/localData.js'
+import { clearLocalData } from '../lib/localData.js'
+import { buildDataExport, downloadDataExport } from '../lib/dataExport.js'
+import { CONSENT_CHANGED_EVENT, clearConsent, getConsent } from '../lib/consent.js'
 import LanguageSwitcher from '../components/LanguageSwitcher.jsx'
 import OfflineStorage from '../components/OfflineStorage.jsx'
 import versionInfo from '../version.json'
@@ -34,12 +36,44 @@ export default function Settings() {
   const [sleepDefault, setSleepDefault] = useState(() => loadSleepDefault())
   const [confirmClear, setConfirmClear] = useState(false)
   const [alarmMsg, setAlarmMsg] = useState('')
+  const [exportMsg, setExportMsg] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const [consent, setConsent] = useState(() => getConsent())
 
   useEffect(() => {
     setPageMeta({ title: t('nav.settings') })
     return resetPageMeta
   }, [t])
 
+  // The consent choice can also change in another tab; keep this
+  // row in sync (clearConsent dispatches the same event the banner
+  // listens for, so the banner re-appears without a reload).
+  useEffect(() => {
+    const onChange = () => setConsent(getConsent())
+    window.addEventListener(CONSENT_CHANGED_EVENT, onChange)
+    return () => window.removeEventListener(CONSENT_CHANGED_EVENT, onChange)
+  }, [])
+
+  function consentLabel() {
+    if (!consent) return t('settings.cookieNotSet')
+    const choice = t(consent.choice === 'accepted' ? 'settings.cookieAccepted' : 'settings.cookieDeclined')
+    if (!consent.timestamp) return choice
+    return `${choice} · ${new Date(consent.timestamp).toLocaleDateString()}`
+  }
+
+  async function onExportData() {
+    if (exporting) return
+    setExporting(true)
+    setExportMsg('')
+    try {
+      const data = await buildDataExport()
+      setExportMsg(downloadDataExport(data) ? t('settings.exportDone') : t('settings.exportFailed'))
+    } catch {
+      setExportMsg(t('settings.exportFailed'))
+    } finally {
+      setExporting(false)
+    }
+  }
   // The alarm time/song can also change on Home (no — Home only reads
   // it now) or in another tab; keep this form in sync.
   useEffect(() => {
@@ -222,9 +256,19 @@ export default function Settings() {
         <div className="settings-row">
           <div className="settings-row__label">
             <p className="settings-row__hint">{t('settings.exportHint')}</p>
+            {exportMsg && <p className="settings-row__hint" role="status">{exportMsg}</p>}
           </div>
-          <button type="button" className="btn btn-ghost" onClick={exportLocalData}>
-            {t('settings.exportData')}
+          <button type="button" className="btn btn-ghost" onClick={onExportData} disabled={exporting}>
+            {exporting ? t('settings.exporting') : t('settings.exportData')}
+          </button>
+        </div>
+        <div className="settings-row">
+          <div className="settings-row__label">
+            <p className="settings-row__hint">{t('settings.cookieChoicesHint')}</p>
+            <p className="settings-row__hint">{consentLabel()}</p>
+          </div>
+          <button type="button" className="btn btn-ghost" onClick={() => clearConsent()}>
+            {t('settings.changeChoices')}
           </button>
         </div>
         <div className="settings-row">
