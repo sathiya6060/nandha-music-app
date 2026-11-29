@@ -2,11 +2,11 @@
 // toggleLiked round-trips.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../player/PlayerContext.jsx', () => ({ usePlayer: () => null }))
+vi.mock('../player/usePlayer.js', () => ({ usePlayer: () => null }))
 vi.mock('../lib/toast.jsx', () => ({ useToast: () => null }))
 vi.mock('../lib/userLibrary.js', () => ({ syncLike: async () => ({ ok: false }) }))
 
-import { getLikedIds, toggleLiked } from '../TrackRow.jsx'
+import { getLikedIds, toggleLiked } from '../../lib/trackUtils.js'
 
 function stubStorage() {
   const store = new Map()

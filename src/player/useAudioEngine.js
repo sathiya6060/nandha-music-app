@@ -1,0 +1,258 @@
+// Audio engine — split from PlayerContext.jsx (item #11, 29 Nov 2026).
+// Verbatim move of attachSrc / loadTrackAt / skipToNextPlayable —
+// behaviour identical. The hook takes the provider's refs, setters and
+// showNotice as params (all ref-stable, so the callbacks keep the same
+// identity semantics as the original useCallbacks); it owns no state.
+import { useCallback } from 'react'
+import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
+import { resolvePlayableUrl } from '../lib/signedAudio.js'
+import { PREVIEW_SECONDS, UNPLAYABLE_NOTICE } from './playerConstants.js'
+import { isPlayable } from './playerUtils.js'
+import { canPlayOfflinePinned } from './playerHelpers.js'
+
+/**
+ * @param {Object} deps provider refs + stable setters/callbacks
+ * @param {import('react').RefObject<HTMLAudioElement|null>} deps.audioRef
+ * @param {import('react').MutableRefObject<Array>} deps.queueRef
+ * @param {import('react').MutableRefObject<string>} deps.qualityRef
+ * @param {import('react').MutableRefObject<number>} deps.loadSeqRef
+ * @param {import('react').MutableRefObject<string|null>} deps.signedRetryRef
+ * @param {import('react').MutableRefObject<string|null>} deps.pinnedFallbackRef
+ * @param {import('react').MutableRefObject<string|null>} deps.pinnedBlobRef
+ * @param {import('react').MutableRefObject<Object|null>} deps.prefetchRef
+ * @param {import('react').MutableRefObject<string|null>} deps.playCountedRef
+ * @param {import('react').MutableRefObject<string|null>} deps.prefetchedForRef
+ * @param {import('react').MutableRefObject<boolean>} deps.previewEndedRef
+ * @param {import('react').MutableRefObject<boolean>} deps.guestRef
+ * @param {(index: number) => void} deps.setQueueIndex
+ * @param {(seconds: number) => void} deps.setCurrentTime
+ * @param {(seconds: number) => void} deps.setDuration
+ * @param {(ended: boolean) => void} deps.setPreviewEnded
+ * @param {(playing: boolean) => void} deps.setIsPlaying
+ * @param {(loading: boolean) => void} deps.setIsLoading
+ * @param {(message: string) => void} deps.showNotice
+ * @returns {{ attachSrc: Function, loadTrackAt: Function, skipToNextPlayable: Function }}
+ */
+export function useAudioEngine({
+  audioRef,
+  queueRef,
+  qualityRef,
+  loadSeqRef,
+  signedRetryRef,
+  pinnedFallbackRef,
+  pinnedBlobRef,
+  prefetchRef,
+  playCountedRef,
+  prefetchedForRef,
+  previewEndedRef,
+  guestRef,
+  setQueueIndex,
+  setCurrentTime,
+  setDuration,
+  setPreviewEnded,
+  setIsPlaying,
+  setIsLoading,
+  showNotice,
+}) {
+  /**
+   * Attach a playable src to the shared <audio> element. Async because the
+   * real track's URL is minted per play from the Edge Function (300 s
+   * signed URL); every other track resolves synchronously. `silent`
+   * suppresses the failure notice (used by the mount restore, which runs
+   * without a user gesture). Returns false when no URL could be resolved.
+   * Stale guard: if the user moved to another track while the signed URL
+   * was being minted, the late result is discarded.
+   */
+  const attachSrc = useCallback(
+    async (
+      audio,
+      trackToLoad,
+      qualityValue,
+      { autoplay = true, startAt = 0, silent = false } = {},
+    ) => {
+      const seq = loadSeqRef.current
+      // Offline + pinned (PT-019): play the cached copy instead of
+      // minting a signed URL the network cannot serve. The blob URL is
+      // revoked when the next src is attached (see below) so repeated
+      // plays do not leak object URLs.
+      let url = null
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        url = await getPinnedAudioBlobUrl(trackToLoad, { isSignedIn: !guestRef.current })
+      }
+      if (!url) url = await resolvePlayableUrl(trackToLoad, qualityValue)
+      if (seq !== loadSeqRef.current) return false
+      if (!url) {
+        // H15: a failed mint used to leave the PREVIOUS track's src
+        // attached — it kept playing under the new track's UI. Clear
+        // the element first, so a failure is silence, not a wrong song.
+        audio.removeAttribute('src')
+        audio.load()
+        setIsLoading(false)
+        if (!silent) {
+          showNotice('Could not play this track — try again')
+          setIsPlaying(false)
+        }
+        return false
+      }
+      if (pinnedBlobRef.current) {
+        URL.revokeObjectURL(pinnedBlobRef.current)
+        pinnedBlobRef.current = null
+      }
+      if (url.startsWith('blob:')) pinnedBlobRef.current = url
+      audio.src = url
+      audio.load()
+
+      // Clamp the hook start inside the track; 0 = normal start.
+      const hookAt =
+        Number.isFinite(startAt) &&
+        startAt > 0 &&
+        (!Number.isFinite(trackToLoad.durationSec) ||
+          startAt < trackToLoad.durationSec)
+          ? startAt
+          : 0
+
+      const startPlayback = () => {
+        audio
+          .play()
+          .then(() => {
+            setIsPlaying(true)
+            setIsLoading(false)
+          })
+          .catch(() => {
+            // Autoplay blocked (e.g. iOS needs a gesture) — stay paused,
+            // the user can tap play. Not an error. Clear loading so the
+            // Play button returns instead of spinning forever.
+            setIsPlaying(false)
+            setIsLoading(false)
+          })
+      }
+
+      if (hookAt > 0) {
+        // Seek only once metadata is available, then start playing.
+        setCurrentTime(hookAt)
+        const applyStart = () => {
+          audio.removeEventListener('loadedmetadata', applyStart)
+          try {
+            audio.currentTime = hookAt
+          } catch {
+            /* seeking before enough data — the timeupdate handler recovers */
+          }
+          setCurrentTime(hookAt)
+          if (autoplay) startPlayback()
+        }
+        // Metadata may already be cached (e.g. restored session).
+        if (audio.readyState >= 1) applyStart()
+        else audio.addEventListener('loadedmetadata', applyStart)
+      } else if (autoplay) {
+        startPlayback()
+      }
+      return true
+    },
+    [showNotice, loadSeqRef, pinnedBlobRef, guestRef, setCurrentTime, setIsLoading, setIsPlaying],
+  )
+
+  /** Load (but do not necessarily play) the track at `index`. Returns false
+   *  when the track has no audio — caller then skips on.
+   *  `opts.startAt` (seconds) starts playback part-way in — used for
+   *  Discover-feed hook playback; 0 (default) starts at the beginning. */
+  const loadTrackAt = useCallback(
+    (index, { autoplay = true, startAt = 0 } = {}) => {
+      const list = queueRef.current
+      const nextTrack = list[index]
+      if (!nextTrack) return false
+      const audio = audioRef.current
+      if (!audio) return false
+
+      setQueueIndex(index)
+      setCurrentTime(0)
+      // PR #20: a guest hears the 5 s preview clip, so the duration
+      // shown is 5 s from the start — the full track length would
+      // flash to 0:05 when the clip's metadata loads. Signed-in
+      // listeners keep the full duration.
+      setDuration(
+        guestRef.current
+          ? PREVIEW_SECONDS
+          : Number.isFinite(nextTrack.durationSec)
+            ? nextTrack.durationSec
+            : 0,
+      )
+      playCountedRef.current = null
+      prefetchedForRef.current = null
+      // A new track starts a fresh guest preview.
+      previewEndedRef.current = false
+      setPreviewEnded(false)
+      if (prefetchRef.current) {
+        prefetchRef.current.src = ''
+        prefetchRef.current = null
+      }
+
+      if (!isPlayable(nextTrack, qualityRef.current) && !canPlayOfflinePinned(nextTrack)) {
+        showNotice(UNPLAYABLE_NOTICE)
+        audio.removeAttribute('src')
+        audio.load()
+        setIsPlaying(false)
+        return false
+      }
+
+      loadSeqRef.current += 1
+      signedRetryRef.current = null
+      pinnedFallbackRef.current = null
+      // The load has started: the signed URL is minted async, so the
+      // UI shows a spinner from this instant — the tap must never
+      // look dead while the mint is in flight (28 Nov 2026).
+      setIsLoading(true)
+      // Fire-and-forget: the signed URL is minted async, but the track IS
+      // playable, so loadTrackAt still returns true synchronously (callers
+      // rely on it to decide whether to skip on). attachSrc shows a notice
+      // itself if the URL cannot be minted.
+      attachSrc(audio, nextTrack, qualityRef.current, {
+        autoplay,
+        startAt,
+      })
+      return true
+    },
+    [
+      showNotice,
+      attachSrc,
+      queueRef,
+      audioRef,
+      setQueueIndex,
+      setCurrentTime,
+      setDuration,
+      playCountedRef,
+      prefetchedForRef,
+      previewEndedRef,
+      guestRef,
+      setPreviewEnded,
+      prefetchRef,
+      qualityRef,
+      loadSeqRef,
+      signedRetryRef,
+      pinnedFallbackRef,
+      setIsLoading,
+      setIsPlaying,
+    ],
+  )
+
+  /** Advance to the next playable track from `fromIndex`. Returns true if
+   *  one was loaded. The loop guard covers a queue of unplayable tracks. */
+  const skipToNextPlayable = useCallback(
+    (fromIndex, { autoplay = true } = {}) => {
+      const list = queueRef.current
+      if (list.length === 0) return false
+      for (let step = 1; step <= list.length; step += 1) {
+        const idx = (fromIndex + step) % list.length
+        if (isPlayable(list[idx], qualityRef.current)) {
+          return loadTrackAt(idx, { autoplay })
+        }
+      }
+      // No playable track in the whole queue.
+      showNotice(UNPLAYABLE_NOTICE)
+      setIsPlaying(false)
+      return false
+    },
+    [loadTrackAt, showNotice, queueRef, qualityRef, setIsPlaying],
+  )
+
+  return { attachSrc, loadTrackAt, skipToNextPlayable }
+}

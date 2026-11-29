@@ -9,12 +9,20 @@
  *
  * The currently playing track id is read from localStorage
  * ('nandha-now-playing-id'), written by PlayerContext.
+ *
+ * Item 19 — offline downloads: pinning and pinned playback are
+ * SIGNED-IN only (see getPinnedAudioBlobUrl's fail-closed gate and
+ * PinButton). Expired pins move to a separate expired list
+ * ('nandha-pinned-expired') instead of vanishing, so Library can
+ * show "Expired — download again".
  */
+import { PIN_TTL_MS, isPinExpired, splitPins } from './offline.js'
 
 const AUDIO_CACHE = 'nandha-audio-v2'
 const MAX_PINNED = 50
-const PIN_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 const META_KEY = 'nandha-pinned-meta'
+const EXPIRED_META_KEY = 'nandha-pinned-expired'
+const MAX_EXPIRED = 50
 const NOW_PLAYING_KEY = 'nandha-now-playing-id'
 
 function readMeta() {
@@ -43,6 +51,50 @@ function getNowPlayingId() {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Expired pins (item 19)                                              */
+/* ------------------------------------------------------------------ */
+
+/** Read the expired-pin list (newest first). */
+function readExpired() {
+  try {
+    const raw = localStorage.getItem(EXPIRED_META_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function writeExpired(list) {
+  try {
+    localStorage.setItem(EXPIRED_META_KEY, JSON.stringify(list))
+  } catch {
+    /* storage unavailable — the expired list is best-effort */
+  }
+}
+
+/**
+ * Move a live pin entry to the expired list (bytes already deleted
+ * by the caller). Deduplicated by trackId, newest first, capped.
+ */
+function moveEntryToExpired(entry) {
+  if (!entry || entry.trackId == null) return
+  const list = readExpired().filter((m) => String(m.trackId) !== String(entry.trackId))
+  list.unshift({
+    trackId: entry.trackId,
+    title: entry.title || '',
+    expiredAt: Date.now(),
+  })
+  writeExpired(list.slice(0, MAX_EXPIRED))
+}
+
+/** Drop one track from the expired list (re-downloaded or removed). */
+function removeExpiredEntry(trackId) {
+  if (trackId == null) return
+  writeExpired(readExpired().filter((m) => String(m.trackId) !== String(trackId)))
+}
+
 /** Resolve the best audio URL for a track (320 preferred for pinning). */
 function audioUrlFor(track) {
   if (!track) return null
@@ -57,6 +109,18 @@ export async function registerServiceWorker() {
     const registration = await navigator.serviceWorker.register('/sw.js')
     // eslint-disable-next-line no-console
     console.log('[pwa] Service worker registered:', registration.scope)
+
+    // Item 19 — Background Sync: when the worker's `sync` event
+    // fires for 'nandha-play-flush' it posts 'nandha-flush-plays'
+    // to this page; flush the durable play queue then. The dynamic
+    // import keeps pwa.js free of a static cache.js cycle.
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event?.data?.type === 'nandha-flush-plays') {
+        import('./cache.js')
+          .then((m) => m.flushPlays())
+          .catch(() => {})
+      }
+    })
 
     // Deploy freshness: when a NEW worker installs while an old one is
     // already controlling the page, reload ONCE so the fresh shell/chunks
@@ -222,6 +286,8 @@ export async function cachePinnedTrack(track, opts = {}) {
       })
       writeMeta(meta)
     }
+    // Item 19: a re-download clears the expired entry for this track.
+    removeExpiredEntry(track.id)
     // Notify Library / pin toggles (same pattern as hiddenTracks).
     window.dispatchEvent(new CustomEvent('nandha-pinned-changed', { detail: { trackId: track.id, pinned: true } }))
     return { ok: true }
@@ -242,17 +308,28 @@ export function pinnedAudioKey(track) {
   return `/pinned-audio/${encodeURIComponent(String(track.id))}.mp3`
 }
 
-/** Is this pin entry expired (7-day TTL)? */
+/** Is this pin entry expired (7-day TTL)? Shared with offline.js. */
 function isExpired(entry, now = Date.now()) {
-  return !entry || typeof entry.pinnedAt !== 'number' || now - entry.pinnedAt >= PIN_TTL_MS
+  return isPinExpired(entry, now)
 }
 
-/** Blob URL for a pinned track's cached audio (offline playback), or null. */
-export async function getPinnedAudioBlobUrl(track) {
+/**
+ * Blob URL for a pinned track's cached audio (offline playback), or null.
+ *
+ * Item 19 — SIGNED-IN GATE, fail-closed: opts.isSignedIn must be
+ * explicitly true (PlayerContext passes !guestRef.current). A
+ * signed-out user never gets the bytes — the pin is NOT deleted, so
+ * signing back in restores playback. A caller that forgets the flag
+ * gets null, never audio.
+ */
+export async function getPinnedAudioBlobUrl(track, opts = {}) {
   if (!track || !('caches' in window)) return null
+  if (opts.isSignedIn !== true) return null
   // H16: the 7-day TTL was enforced when LISTING pins but never on
   // READ — an expired pin kept playing forever. Enforce it here and
   // delete the expired cache entry + meta so it never serves again.
+  // Item 19: the entry moves to the expired list (not silently
+  // dropped) so Library can offer a re-download.
   const meta = readMeta()
   const entry = meta.find((m) => String(m.trackId) === String(track.id))
   if (isExpired(entry)) {
@@ -263,7 +340,10 @@ export async function getPinnedAudioBlobUrl(track) {
     } catch {
       /* cache cleanup is best-effort */
     }
-    if (entry) writeMeta(meta.filter((m) => m !== entry))
+    if (entry) {
+      writeMeta(meta.filter((m) => m !== entry))
+      moveEntryToExpired(entry)
+    }
     return null
   }
   try {
@@ -282,8 +362,21 @@ export async function getPinnedTracks() {
   if (!('caches' in window)) return []
   const now = Date.now()
   const meta = readMeta()
-  const live = meta.filter((m) => now - m.pinnedAt < PIN_TTL_MS)
-  if (live.length !== meta.length) writeMeta(live)
+  // Item 19: expired pins move to the expired list (bytes deleted)
+  // instead of vanishing silently, so Library can offer a re-download.
+  const { live, expired } = splitPins(meta, now)
+  if (expired.length > 0) {
+    writeMeta(live)
+    expired.forEach(moveEntryToExpired)
+    try {
+      const cache = await caches.open(AUDIO_CACHE)
+      await Promise.all(
+        expired.map((m) => cache.delete(m.url).catch(() => {})),
+      )
+    } catch {
+      /* cache cleanup is best-effort */
+    }
+  }
   try {
     const cache = await caches.open(AUDIO_CACHE)
     const keys = await cache.keys()
@@ -296,11 +389,85 @@ export async function getPinnedTracks() {
   }
 }
 
+/** List expired pins (newest first) — bytes already deleted. */
+export async function getExpiredPins() {
+  return [...readExpired()].sort((a, b) => (b.expiredAt || 0) - (a.expiredAt || 0))
+}
+
+/** Drop one track from the expired list. */
+export async function removeExpiredPin(trackId) {
+  removeExpiredEntry(trackId)
+}
+
+/**
+ * Per-track sizes for the storage meter: [{ trackId, bytes }].
+ * Prefers the response's content-length; falls back to the blob
+ * size when the header is absent. bytes is null when the cached
+ * response itself is gone.
+ */
+export async function getPinnedSizes() {
+  if (!('caches' in window)) return []
+  const live = readMeta().filter((m) => !isExpired(m))
+  try {
+    const cache = await caches.open(AUDIO_CACHE)
+    const sizes = []
+    for (const entry of live) {
+      const res = await cache.match(entry.url)
+      if (!res) {
+        sizes.push({ trackId: entry.trackId, bytes: null })
+        continue
+      }
+      const header = res.headers?.get?.('content-length')
+      const fromHeader = header != null ? Number(header) : Number.NaN
+      if (Number.isFinite(fromHeader) && fromHeader >= 0) {
+        sizes.push({ trackId: entry.trackId, bytes: fromHeader })
+        continue
+      }
+      try {
+        const blob = await res.blob()
+        sizes.push({ trackId: entry.trackId, bytes: blob.size })
+      } catch {
+        sizes.push({ trackId: entry.trackId, bytes: null })
+      }
+    }
+    return sizes
+  } catch {
+    return live.map((entry) => ({ trackId: entry.trackId, bytes: null }))
+  }
+}
+
+/**
+ * Device storage estimate (navigator.storage.estimate): { supported,
+ * used, quota } in bytes. quota is null when the browser does not
+ * report one. Never throws.
+ */
+export async function getStorageEstimate() {
+  try {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.storage ||
+      typeof navigator.storage.estimate !== 'function'
+    ) {
+      return { supported: false, used: null, quota: null }
+    }
+    const estimate = await navigator.storage.estimate()
+    return {
+      supported: true,
+      used: typeof estimate.usage === 'number' ? estimate.usage : 0,
+      quota: typeof estimate.quota === 'number' ? estimate.quota : null,
+    }
+  } catch {
+    return { supported: false, used: null, quota: null }
+  }
+}
+
 /** Remove one pinned track from the audio cache. */
 export async function unpinTrack(track) {
   if (!track || !('caches' in window)) return false
   const url = audioUrlFor(track)
   const key = pinnedAudioKey(track)
+  // Item 19: a track cannot be both pinned and expired.
+  removeExpiredEntry(track.id)
   try {
     const cache = await caches.open(AUDIO_CACHE)
     const deletedKey = await cache.delete(key)
@@ -341,6 +508,7 @@ export async function clearAudioCache() {
   try {
     await caches.delete(AUDIO_CACHE)
     writeMeta([])
+    writeExpired([])
     window.dispatchEvent(new CustomEvent('nandha-pinned-changed', { detail: { cleared: true } }))
     return { ok: true }
   } catch (err) {

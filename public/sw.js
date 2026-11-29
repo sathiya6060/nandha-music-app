@@ -27,6 +27,7 @@ const FONT_CACHE = 'nandha-fonts-v2'
 
 const MAX_COVERS = 200
 const MAX_FONTS = 30
+const MAX_API = 50
 const COVER_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 const API_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
@@ -180,15 +181,37 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+// Item 19 — Background Sync: when a queued-play flush was
+// registered ('nandha-play-flush'), wake the page so it can flush
+// the durable play queue. The worker cannot insert into Supabase
+// itself (the session lives in the page), so it only messages the
+// clients; registerServiceWorker() forwards the message to
+// flushPlays(). If no client is open, the queue flushes on the next
+// app launch (App.jsx calls flushPlays on mount) or on the next
+// 'online' event.
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'nandha-play-flush') return
+  event.waitUntil(
+    (async () => {
+      const clients = await self.clients.matchAll({ includeUncontrolled: true })
+      clients.forEach((client) => {
+        client.postMessage({ type: 'nandha-flush-plays' })
+      })
+    })(),
+  )
+})
+
 // --- fetch routing ------------------------------------------------------
 
-/** True for Google Fonts (stylesheet + font files) — the only
- *  cross-origin hosts the worker serves from cache. */
-function isGoogleFontsRequest(request) {
+/** True for self-hosted font files (item #13) — same-origin
+ *  /fonts/*.woff2 served from the dedicated font cache. Google Fonts
+ *  is no longer used: no cross-origin font host exists any more. */
+function isSelfHostedFontRequest(request) {
   const url = new URL(request.url)
   return (
-    url.origin === 'https://fonts.googleapis.com' ||
-    url.origin === 'https://fonts.gstatic.com'
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/fonts/') &&
+    url.pathname.toLowerCase().endsWith('.woff2')
   )
 }
 
@@ -196,12 +219,12 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  // Only handle same-origin + Supabase + Google Fonts origins; leave
-  // everything else alone.
+  // Only handle same-origin + Supabase origins; leave everything
+  // else alone. (Fonts are same-origin now — item #13 — so there is
+  // no third origin to allowlist any more.)
   if (
     url.origin !== self.location.origin &&
-    !url.origin.includes('supabase.co') &&
-    !isGoogleFontsRequest(request)
+    !url.origin.includes('supabase.co')
   ) {
     return
   }
@@ -212,13 +235,12 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // 0b. Google Fonts — cache-first in their own cache (L26). The CSS
-  // from fonts.googleapis.com and the woff2 files from
-  // fonts.gstatic.com are static, credential-less, and served with
-  // CORS, so the Content-Type check below can read them; anything
-  // mistyped (or opaque) is never stored. Offline loads keep the
-  // brand fonts instead of falling back to system-ui.
-  if (isGoogleFontsRequest(request)) {
+  // 0b. Self-hosted fonts — cache-first in their own cache (L26).
+  // The woff2 files under /fonts/ are static and same-origin, so the
+  // Content-Type check below can read them; anything mistyped is never
+  // stored. Offline loads keep the brand fonts instead of falling back
+  // to system-ui.
+  if (isSelfHostedFontRequest(request)) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(FONT_CACHE)
@@ -251,14 +273,24 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 2. API / metadata — network-first, 5-minute cache fallback.
+  // M8 fix (item 19): NEVER cache a response to a request that
+  // carries an Authorization header — the response may be
+  // per-user, and the old code stored it under the request URL for
+  // any later caller on the device. The cache is also capped at 50
+  // entries (oldest first) — it used to grow without bound. In
+  // practice the Supabase client sends Authorization on every
+  // request, so almost nothing is cached any more: the offline
+  // fallback for catalog reads is the app's honest error state,
+  // and offline playback is the pinned-audio path (section 1).
   if (isApiRequest(request)) {
     event.respondWith(
       (async () => {
         try {
           const response = await fetch(request)
-          if (response.ok) {
+          if (response.ok && !request.headers.has('authorization')) {
             const cache = await caches.open(API_CACHE)
             cache.put(request, response.clone()).catch(() => {})
+            trimCache(API_CACHE, MAX_API).catch(() => {})
           }
           return response
         } catch {

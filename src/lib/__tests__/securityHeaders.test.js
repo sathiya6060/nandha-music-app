@@ -1,0 +1,179 @@
+// CSP + self-hosted-fonts guards (item #13, 29 Nov 2026).
+// The Content-Security-Policy in public/_headers must never regain
+// 'unsafe-inline' for scripts (or styles), and no Google Fonts URL may
+// creep back into any runtime source. The hash test recomputes the
+// sha256 of the inline boot-guard script in index.html exactly the way
+// browsers do it: the RAW text content between <script> and </script>,
+// leading/trailing whitespace INCLUDED (verified against headless
+// Chromium 29 Nov 2026 — a trimmed hash does NOT match). So editing
+// the script — or even re-indenting it — without updating _headers
+// fails here first, not silently live.
+// Styles are hash-free by design: there is no inline <style> (Vite
+// minifies inline <style> content at build time, so no source hash
+// could ever match the served bytes); the boot-guard CSS lives in the
+// external /boot-guard.css instead.
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+
+const root = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../..',
+)
+const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
+
+function sha256b64(text) {
+  return `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`
+}
+
+function cspDirectives() {
+  const headers = read('public/_headers')
+  const cspLine = headers
+    .split('\n')
+    .find((line) => line.trim().startsWith('Content-Security-Policy:'))
+  expect(cspLine).toBeDefined()
+  const csp = cspLine.split('Content-Security-Policy:')[1].trim()
+  const out = {}
+  for (const part of csp.split(';')) {
+    const [name, ...rest] = part.trim().split(/\s+/)
+    if (name) out[name] = rest.join(' ')
+  }
+  return { headers, csp, out }
+}
+
+// Every inline <script> / <style> block in index.html (the boot guard
+// script is the only <script> without attributes; there is no <style>).
+// The capture is returned RAW — browsers hash the text content exactly
+// as written, whitespace included, so .trim() here would compute a
+// hash no browser ever produces.
+function inlineBlocks(html, tag) {
+  const re = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g')
+  return [...html.matchAll(re)].map((m) => m[1])
+}
+
+describe('CSP in public/_headers', () => {
+  it("script-src has no 'unsafe-inline'", () => {
+    const { out } = cspDirectives()
+    expect(out['script-src']).toBeDefined()
+    expect(out['script-src']).not.toContain("'unsafe-inline'")
+  })
+
+  it("style-src has no 'unsafe-inline'", () => {
+    const { out } = cspDirectives()
+    expect(out['style-src']).toBeDefined()
+    expect(out['style-src']).not.toContain("'unsafe-inline'")
+  })
+
+  it('script-src allowlists the inline boot-guard script by hash', () => {
+    const { out } = cspDirectives()
+    const html = read('index.html')
+    const scripts = inlineBlocks(html, 'script').filter(
+      (block) => !block.includes('src='),
+    )
+    expect(scripts.length).toBe(1)
+    expect(out['script-src']).toContain(sha256b64(scripts[0]))
+  })
+
+  it("style-src is exactly 'self' — no hash, no 'unsafe-inline'", () => {
+    const { out } = cspDirectives()
+    expect(out['style-src']).toBe("'self'")
+  })
+
+  it('there is no inline <style> block for a hash to cover', () => {
+    const html = read('index.html')
+    expect(inlineBlocks(html, 'style').length).toBe(0)
+  })
+
+  it('boot-guard styles live in the external /boot-guard.css', () => {
+    const html = read('index.html')
+    expect(html).toContain('/boot-guard.css')
+    const css = read('public/boot-guard.css')
+    for (const cls of [
+      '.boot-guard ',
+      '.boot-guard-title ',
+      '.boot-guard-text ',
+      '.boot-guard-reload ',
+    ]) {
+      expect(css).toContain(cls)
+    }
+    expect(css).toContain('#1E293B')
+    expect(css).toContain('#FEF3C7')
+    expect(css).toContain('#F59E0B')
+  })
+
+  it("font-src is 'self' only (fonts are self-hosted)", () => {
+    const { out } = cspDirectives()
+    expect(out['font-src']).toBe("'self'")
+  })
+
+  it('declares a Reporting-Endpoint and report-to for CSP violations', () => {
+    const { headers, out } = cspDirectives()
+    expect(headers).toContain('Reporting-Endpoints:')
+    expect(headers).toMatch(/Reporting-Endpoints:\s*csp-endpoint=/)
+    expect(out['report-to']).toBe('csp-endpoint')
+  })
+
+  it('keeps the other security headers intact', () => {
+    const { headers } = cspDirectives()
+    expect(headers).toContain('Strict-Transport-Security:')
+    expect(headers).toContain('X-Frame-Options: DENY')
+    expect(headers).toContain('X-Content-Type-Options: nosniff')
+    expect(headers).toContain("frame-ancestors 'none'")
+    expect(headers).toContain("object-src 'none'")
+  })
+})
+
+describe('no Google Fonts in runtime sources', () => {
+  const runtimeFiles = [
+    'index.html',
+    'src/styles/theme.css',
+    'public/_headers',
+    'public/sw.js',
+    'public/fonts/fonts.css',
+  ]
+
+  it.each(runtimeFiles)('%s has no Google Fonts URL', (rel) => {
+    const content = read(rel)
+    expect(content).not.toContain('fonts.googleapis.com')
+    expect(content).not.toContain('fonts.gstatic.com')
+  })
+
+  it('index.html loads fonts from /fonts/ instead of a CDN', () => {
+    const html = read('index.html')
+    expect(html).toContain('/fonts/fonts.css')
+    expect(html).not.toContain('fonts.googleapis')
+  })
+
+  it('the boot-guard script has no inline event handlers, style attributes or innerHTML', () => {
+    const html = read('index.html')
+    const scripts = inlineBlocks(html, 'script')
+    expect(scripts.length).toBe(1)
+    expect(scripts[0]).not.toContain('onclick=')
+    expect(scripts[0]).not.toContain('style="')
+    expect(scripts[0]).not.toContain('innerHTML')
+  })
+})
+
+describe('self-hosted fonts.css', () => {
+  it('declares @font-face for Inter and Noto Sans Tamil with font-display: swap', () => {
+    const css = read('public/fonts/fonts.css')
+    expect(css).toContain("font-family: 'Inter'")
+    expect(css).toContain("font-family: 'Noto Sans Tamil'")
+    expect(css).toContain('font-display: swap')
+    expect(css).not.toMatch(/https?:\/\//)
+  })
+
+  it('references exactly the four woff2 files the README documents', () => {
+    const css = read('public/fonts/fonts.css')
+    for (const file of [
+      'inter-latin.woff2',
+      'inter-latin-ext.woff2',
+      'noto-sans-tamil.woff2',
+      'noto-sans-tamil-latin.woff2',
+    ]) {
+      expect(css).toContain(`/fonts/${file}`)
+    }
+  })
+})

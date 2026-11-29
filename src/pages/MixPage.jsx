@@ -4,9 +4,9 @@ import { useI18n } from '../lib/i18n.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { buildMix, MIX_IDS } from '../lib/mixes.js'
 import { getHiddenIds } from '../lib/hiddenTracks.js'
-import { getLikedIds } from '../components/TrackRow.jsx'
-import { getFollowedArtistIds } from './Library.jsx'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { getLikedIds } from '../lib/trackUtils.js'
+import { getFollowedArtistIds } from '../lib/libraryData.js'
+import { usePlayer } from '../player/usePlayer.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
@@ -74,7 +74,11 @@ export default function MixPage() {
       return `${mix.window?.[lang === 'ta' ? 'titleTa' : 'titleEn'] || ''} · ${tp('album.tracks', mix.tracks.length)}`
     }
     return tp('album.tracks', mix.tracks.length)
-  }, [mix, id, t, tp])
+    // Item 10 (29 Nov 2026): `lang` is a real dep — the subtitle
+    // reads it. Adding it changes nothing behaviourally (t/tp
+    // identities already change with `lang`), it just states the
+    // dep honestly instead of relying on that indirection.
+  }, [mix, id, t, tp, lang])
 
   if (!meta) {
     return (

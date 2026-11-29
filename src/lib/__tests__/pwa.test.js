@@ -10,6 +10,8 @@ const track = { id: 'vaazhvinil-orumurayenum', titleEn: 'Vaazhvinil Orumurayenum
 let metaStore
 let cacheEntries
 let deletedKeys
+let contentLengthByKey
+let blobSizeByKey
 
 function stubStorage() {
   const store = new Map()
@@ -27,11 +29,30 @@ beforeEach(async () => {
   metaStore = store
   cacheEntries = new Set()
   deletedKeys = []
+  contentLengthByKey = new Map()
+  blobSizeByKey = new Map()
   // pwa.js checks `'caches' in window`, so the stub must live on
   // window (as in a real browser) as well as on the global.
   const cachesStub = {
     open: async () => ({
-      match: async (key) => (cacheEntries.has(key) ? { blob: async () => new Blob(['audio']) } : null),
+      match: async (key) => {
+        const url = typeof key === 'string' ? key : key.url
+        if (!cacheEntries.has(url)) return null
+        const size = blobSizeByKey.get(url) ?? 5
+        const contentLength = contentLengthByKey.has(url)
+          ? contentLengthByKey.get(url)
+          : String(size)
+        return {
+          headers: {
+            get: (name) =>
+              name.toLowerCase() === 'content-length' ? contentLength : null,
+          },
+          blob: async () => new Blob([new Uint8Array(size)]),
+        }
+      },
+      put: async (key) => {
+        cacheEntries.add(typeof key === 'string' ? key : key.url)
+      },
       delete: async (key) => {
         deletedKeys.push(key)
         return cacheEntries.delete(key)
@@ -56,7 +77,7 @@ describe('pinned-audio TTL on read (H16)', () => {
       { url: pwa.pinnedAudioKey(track), trackId: track.id, title: track.titleEn, pinnedAt: Date.now() },
     ]))
     cacheEntries.add(pwa.pinnedAudioKey(track))
-    const url = await pwa.getPinnedAudioBlobUrl(track)
+    const url = await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true })
     expect(typeof url).toBe('string')
     expect(url.startsWith('blob:')).toBe(true)
   })
@@ -68,7 +89,7 @@ describe('pinned-audio TTL on read (H16)', () => {
       { url: key, trackId: track.id, title: track.titleEn, pinnedAt: Date.now() - 8 * DAY },
     ]))
     cacheEntries.add(key)
-    const url = await pwa.getPinnedAudioBlobUrl(track)
+    const url = await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true })
     expect(url).toBeNull()
     expect(deletedKeys).toContain(key)
     expect(cacheEntries.has(key)).toBe(false)
@@ -82,12 +103,12 @@ describe('pinned-audio TTL on read (H16)', () => {
       { url: pwa.pinnedAudioKey(track), trackId: track.id, title: track.titleEn, pinnedAt: Date.now() - 7 * DAY },
     ]))
     cacheEntries.add(pwa.pinnedAudioKey(track))
-    expect(await pwa.getPinnedAudioBlobUrl(track)).toBeNull()
+    expect(await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true })).toBeNull()
   })
 
   it('returns null when there is no pin at all', async () => {
     const pwa = await loadPwa()
-    expect(await pwa.getPinnedAudioBlobUrl(track)).toBeNull()
+    expect(await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true })).toBeNull()
   })
 
   it('isTrackPinned is false for an expired pin, true for a fresh one', async () => {
@@ -102,5 +123,139 @@ describe('pinned-audio TTL on read (H16)', () => {
       { url: pwa.pinnedAudioKey(track), trackId: track.id, title: track.titleEn, pinnedAt: Date.now() },
     ]))
     expect(await pwa.isTrackPinned(track)).toBe(true)
+  })
+})
+
+// Item 19 — the signed-in gate for offline playback. A pin is a
+// full song on the device: a signed-out user must never play it, even
+// though the bytes are still cached. The pin itself is NOT deleted —
+// signing back in restores playback. The gate is fail-closed: a
+// caller that does not say the user is signed in gets null.
+describe('signed-in gate for pinned playback (item 19)', () => {
+  it('returns null for a signed-out user and keeps the pin', async () => {
+    const pwa = await loadPwa()
+    const key = pwa.pinnedAudioKey(track)
+    metaStore.set('nandha-pinned-meta', JSON.stringify([
+      { url: key, trackId: track.id, title: track.titleEn, pinnedAt: Date.now() },
+    ]))
+    cacheEntries.add(key)
+    expect(await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: false })).toBeNull()
+    // Fail-closed default: no opts at all is also a signed-out read.
+    expect(await pwa.getPinnedAudioBlobUrl(track)).toBeNull()
+    // The pin survives — nothing was deleted, so sign-in restores it.
+    expect(deletedKeys).toEqual([])
+    expect(cacheEntries.has(key)).toBe(true)
+    const meta = JSON.parse(metaStore.get('nandha-pinned-meta'))
+    expect(meta).toHaveLength(1)
+    // ... and a signed-in read still plays it afterwards.
+    const url = await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true })
+    expect(typeof url).toBe('string')
+    expect(url.startsWith('blob:')).toBe(true)
+  })
+})
+
+// Item 19 — expired pins are no longer silently dropped: the bytes
+// are deleted, but the entry moves to an expired list so Library can
+// show "Expired — download again" instead of the pin vanishing.
+describe('expired pins list (item 19)', () => {
+  it('an expired pin read moves the entry to the expired list', async () => {
+    const pwa = await loadPwa()
+    const key = pwa.pinnedAudioKey(track)
+    metaStore.set('nandha-pinned-meta', JSON.stringify([
+      { url: key, trackId: track.id, title: track.titleEn, pinnedAt: Date.now() - 8 * DAY },
+    ]))
+    cacheEntries.add(key)
+    expect(await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true })).toBeNull()
+    expect(JSON.parse(metaStore.get('nandha-pinned-meta'))).toEqual([])
+    const expired = await pwa.getExpiredPins()
+    expect(expired).toHaveLength(1)
+    expect(expired[0].trackId).toBe(track.id)
+    expect(expired[0].title).toBe(track.titleEn)
+    expect(typeof expired[0].expiredAt).toBe('number')
+  })
+
+  it('getPinnedTracks prunes expired pins into the expired list', async () => {
+    const pwa = await loadPwa()
+    const key = pwa.pinnedAudioKey(track)
+    metaStore.set('nandha-pinned-meta', JSON.stringify([
+      { url: key, trackId: track.id, title: track.titleEn, pinnedAt: Date.now() - 9 * DAY },
+    ]))
+    cacheEntries.add(key)
+    expect(await pwa.getPinnedTracks()).toEqual([])
+    expect(await pwa.getExpiredPins()).toHaveLength(1)
+    // The expired bytes are gone.
+    expect(cacheEntries.has(key)).toBe(false)
+  })
+
+  it('removeExpiredPin drops one expired entry', async () => {
+    const pwa = await loadPwa()
+    metaStore.set('nandha-pinned-expired', JSON.stringify([
+      { trackId: track.id, title: track.titleEn, expiredAt: Date.now() },
+      { trackId: 'other', title: 'Other', expiredAt: Date.now() },
+    ]))
+    await pwa.removeExpiredPin(track.id)
+    expect((await pwa.getExpiredPins()).map((e) => e.trackId)).toEqual(['other'])
+  })
+
+  it('getExpiredPins starts empty', async () => {
+    const pwa = await loadPwa()
+    expect(await pwa.getExpiredPins()).toEqual([])
+  })
+})
+
+// Item 19 — per-track sizes for the storage meter.
+describe('pinned sizes + storage estimate (item 19)', () => {
+  it('getPinnedSizes reads content-length when present', async () => {
+    const pwa = await loadPwa()
+    const key = pwa.pinnedAudioKey(track)
+    metaStore.set('nandha-pinned-meta', JSON.stringify([
+      { url: key, trackId: track.id, title: track.titleEn, pinnedAt: Date.now() },
+    ]))
+    cacheEntries.add(key)
+    contentLengthByKey.set(key, '123456')
+    blobSizeByKey.set(key, 999)
+    expect(await pwa.getPinnedSizes()).toEqual([{ trackId: track.id, bytes: 123456 }])
+  })
+
+  it('getPinnedSizes falls back to the blob size without content-length', async () => {
+    const pwa = await loadPwa()
+    const key = pwa.pinnedAudioKey(track)
+    metaStore.set('nandha-pinned-meta', JSON.stringify([
+      { url: key, trackId: track.id, title: track.titleEn, pinnedAt: Date.now() },
+    ]))
+    cacheEntries.add(key)
+    contentLengthByKey.set(key, null)
+    blobSizeByKey.set(key, 777)
+    expect(await pwa.getPinnedSizes()).toEqual([{ trackId: track.id, bytes: 777 }])
+  })
+
+  it('getPinnedSizes skips pins whose bytes are gone', async () => {
+    const pwa = await loadPwa()
+    metaStore.set('nandha-pinned-meta', JSON.stringify([
+      { url: pwa.pinnedAudioKey(track), trackId: track.id, title: track.titleEn, pinnedAt: Date.now() },
+    ]))
+    expect(await pwa.getPinnedSizes()).toEqual([{ trackId: track.id, bytes: null }])
+  })
+
+  it('getStorageEstimate wraps navigator.storage.estimate', async () => {
+    const pwa = await loadPwa()
+    vi.stubGlobal('navigator', {
+      storage: { estimate: async () => ({ usage: 12345, quota: 987654 }) },
+    })
+    expect(await pwa.getStorageEstimate()).toEqual({
+      supported: true,
+      used: 12345,
+      quota: 987654,
+    })
+  })
+
+  it('getStorageEstimate reports unsupported without the API', async () => {
+    const pwa = await loadPwa()
+    vi.stubGlobal('navigator', {})
+    expect(await pwa.getStorageEstimate()).toEqual({
+      supported: false,
+      used: null,
+      quota: null,
+    })
   })
 })
