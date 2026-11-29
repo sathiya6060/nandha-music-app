@@ -152,6 +152,26 @@ async function setInputValue(container, act, selector, value) {
   })
 }
 
+// Shared by both rename tests (open the inline form, fill the name,
+// submit) — the two copies tripped Sonar's new-code duplication gate
+// on PR #25.
+async function submitRename(container, act, value) {
+  await act(async () => {
+    findButton(container, 'playlists.rename').dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    )
+    await new Promise((r) => setTimeout(r, 50))
+  })
+  await setInputValue(container, act, '#playlist-rename-name', value)
+  await act(async () => {
+    container
+      .querySelector('#playlist-rename-name')
+      .closest('form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await new Promise((r) => setTimeout(r, 50))
+  })
+}
+
 describe('PlaylistDetail user-playlist management', () => {
   beforeEach(() => {
     toastCalls.length = 0
@@ -172,20 +192,7 @@ describe('PlaylistDetail user-playlist management', () => {
   it('renames a user playlist via the inline form and toasts', async () => {
     const { container, act, cleanup } = await renderDetail('/playlist/user-1')
     try {
-      await act(async () => {
-        findButton(container, 'playlists.rename').dispatchEvent(
-          new MouseEvent('click', { bubbles: true }),
-        )
-        await new Promise((r) => setTimeout(r, 50))
-      })
-      await setInputValue(container, act, '#playlist-rename-name', 'Renamed Mix')
-      await act(async () => {
-        container
-          .querySelector('#playlist-rename-name')
-          .closest('form')
-          .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-        await new Promise((r) => setTimeout(r, 50))
-      })
+      await submitRename(container, act, 'Renamed Mix')
       expect(storedPlaylist().title).toBe('Renamed Mix')
       expect(toastCalls).toContain('toast.playlistRenamed')
       expect(container.innerHTML).toContain('Renamed Mix')
@@ -197,20 +204,7 @@ describe('PlaylistDetail user-playlist management', () => {
   it('rejects an empty rename and keeps the old title', async () => {
     const { container, act, cleanup } = await renderDetail('/playlist/user-1')
     try {
-      await act(async () => {
-        findButton(container, 'playlists.rename').dispatchEvent(
-          new MouseEvent('click', { bubbles: true }),
-        )
-        await new Promise((r) => setTimeout(r, 50))
-      })
-      await setInputValue(container, act, '#playlist-rename-name', '   ')
-      await act(async () => {
-        container
-          .querySelector('#playlist-rename-name')
-          .closest('form')
-          .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-        await new Promise((r) => setTimeout(r, 50))
-      })
+      await submitRename(container, act, '   ')
       expect(storedPlaylist().title).toBe('Road Mix')
       expect(container.querySelector('[role="alert"]')?.textContent).toContain(
         'playlists.nameRequired',
