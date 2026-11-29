@@ -42,3 +42,10 @@ credentials*
 # buildId + builtAt, but it changes on every build and must never be
 # committed. The bare pattern matches at any depth (src + public).
 version.json
+
+# Playwright run output (backlog #9, 29 Nov 2026): failure traces,
+# screenshots and the visual-capture/ error-state shots are CI
+# artifacts, not repo content. Baselines in e2e/visual-baselines/
+# ARE committed — do not ignore them.
+test-results/
+playwright-report/
