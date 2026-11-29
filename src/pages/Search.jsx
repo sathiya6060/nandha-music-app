@@ -9,7 +9,7 @@ import {
   getRecentSearches,
   removeRecentSearch,
 } from '../lib/recentSearches.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
@@ -46,7 +46,13 @@ export default function Search() {
   const initialQuery = searchParams.get('q') || searchParams.get('genre') || ''
   const [query, setQuery] = useState(initialQuery)
   const [debounced, setDebounced] = useState(initialQuery)
-  const [searching, setSearching] = useState(false)
+  // Item 10 (29 Nov 2026): `searching` is derived, not state — it is
+  // true exactly while the input and the settled query differ, which
+  // is what the old debounce effect's setSearching(true/false) did.
+  // Deriving it removes the set-state-in-effect warning without
+  // changing any render: the skeleton, the no-result guard and the
+  // recent-search effect all read the same value at the same time.
+  const searching = query !== debounced
   // Recent searches (Spotify batch, 27 Nov 2026 — F-028): persisted
   // locally, clearable, kept in sync via the change event.
   const [recent, setRecent] = useState(() => getRecentSearches())
@@ -62,18 +68,22 @@ export default function Search() {
   }, [])
 
   // Keep the input in sync when arriving via a deep link (?q= / ?genre=).
-  useEffect(() => {
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. The guard compares the URL
+  // query string, so typing (which changes only `query`) never
+  // re-syncs; a navigation that changes the URL query resets both.
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery)
+  if (prevInitialQuery !== initialQuery) {
+    setPrevInitialQuery(initialQuery)
     setQuery(initialQuery)
     setDebounced(initialQuery)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams])
+  }
 
   // 300ms debounce.
   useEffect(() => {
-    setSearching(true)
     const timer = setTimeout(() => {
       setDebounced(query)
-      setSearching(false)
     }, DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [query])
