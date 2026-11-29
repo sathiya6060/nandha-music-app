@@ -34,6 +34,7 @@ import './lists.css'
 import {
   getMergedTracks,
   getMergedAlbums,
+  loadAdminAlbums,
   logActivity,
 } from '../lib/adminStore.js'
 import { useAuth } from '../lib/auth.jsx'
@@ -50,13 +51,16 @@ export default function AlbumsAdmin() {
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const { data: sbAlbums, isLoading: albumsLoading, refetch: refetchAlbums } = useAlbums()
   const adminTracks = useMemo(() => getMergedTracks(sbTracks ?? []), [sbTracks])
-  const [version, setVersion] = useState(0)
+  // Item 10 (29 Nov 2026): the local overrides live in state, so
+  // the merged-list memo below depends on data it actually reads
+  // (react-hooks/exhaustive-deps) instead of on a version counter.
+  const [localAlbums, setLocalAlbums] = useState(() => loadAdminAlbums())
   const [editing, setEditing] = useState(null) // album id or 'new'
   const [form, setForm] = useState(EMPTY_ALBUM)
   const cover = useCoverFile()
   const showToast = useToast()
 
-  const mergedAlbums = useMemo(() => getMergedAlbums(sbAlbums ?? []), [version, sbAlbums])
+  const mergedAlbums = useMemo(() => getMergedAlbums(sbAlbums ?? [], localAlbums), [localAlbums, sbAlbums])
   const albumTrackCount = (a) => (Array.isArray(a.trackIds)
     ? a.trackIds.length
     : adminTracks.filter((tr) => tr.albumId === a.id).length)
@@ -78,7 +82,7 @@ export default function AlbumsAdmin() {
     },
     sortKind: (key) => (key === 'releaseDate' ? 'date' : 'text'),
     initialSort: { key: 'title', dir: 'asc' },
-    bumpVersion: () => setVersion((v) => v + 1),
+    bumpVersion: () => setLocalAlbums(loadAdminAlbums()),
   })
 
   const startNew = () => {
@@ -176,7 +180,7 @@ export default function AlbumsAdmin() {
   }
 
   // No refetch after an album delete (unlike Tracks/Playlists) — the
-  // version bump re-reads the merged list, as before.
+  // bump re-reads the local overrides into state, as before.
   const doDeleteAlbum = (album) =>
     list.deleteOne({
       item: album,

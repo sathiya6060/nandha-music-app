@@ -754,9 +754,14 @@ export function getDailyMixFrom(list, date = new Date(), limit = 20) {
   return mix
 }
 
-export function getSongOfTheDayFrom(list, date = new Date()) {
+export function getSongOfTheDayFrom(list, date = new Date(), storedOverride = null) {
   try {
-    const override = JSON.parse(localStorage.getItem('nandha-song-of-day') || 'null')
+    // Item 10 (29 Nov 2026): `storedOverride` is an optional 3rd
+    // param — SiteSettings passes the override it holds in state, so
+    // its memo depends on data it actually reads instead of on a
+    // version counter. Null (default) keeps the old behaviour: read
+    // localStorage here, for the other callers (Home).
+    const override = storedOverride ?? JSON.parse(localStorage.getItem('nandha-song-of-day') || 'null')
     if (override && override.date === date.toDateString()) {
       const t = (list || []).find((tr) => tr.id === override.trackId)
       if (t) return t

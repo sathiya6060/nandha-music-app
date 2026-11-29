@@ -50,8 +50,11 @@ vi.mock('../../lib/i18n.js', () => ({
   useI18n: () => ({ lang: 'en', setLang: () => {}, t: (k) => k, tp: (k) => k, locales: ['en'] }),
 }))
 
-vi.mock('../../player/PlayerContext.jsx', () => ({
+vi.mock('../../player/usePlayer.js', () => ({
   usePlayer: () => ({ play: vi.fn(), openPlayer: vi.fn(), addToQueue: vi.fn(), setNotice: vi.fn() }),
+}))
+
+vi.mock('../../player/playerHelpers.js', () => ({
   formatTime: (s) => `${s}`,
 }))
 

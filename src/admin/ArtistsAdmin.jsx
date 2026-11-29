@@ -34,6 +34,7 @@ import {
 import './lists.css'
 import {
   getMergedArtists,
+  loadAdminArtists,
   saveAdminArtist,
   logActivity,
   invalidateCaches,
@@ -58,7 +59,10 @@ const EMPTY_ARTIST = {
 export default function ArtistsAdmin() {
   const { user, isAdmin } = useAuth()
   const { t } = useI18n()
-  const [version, setVersion] = useState(0)
+  // Item 10 (29 Nov 2026): the local overrides live in state, so
+  // the merged-list memo below depends on data it actually reads
+  // (react-hooks/exhaustive-deps) instead of on a version counter.
+  const [localArtists, setLocalArtists] = useState(() => loadAdminArtists())
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_ARTIST)
   const photo = useCoverFile()
@@ -67,7 +71,7 @@ export default function ArtistsAdmin() {
   // Supabase read layer (B1); local overrides merge over the DB list —
   // no static fallback (28 Nov 2026).
   const { data: sbArtists, isLoading: artistsLoading, refetch: refetchArtists } = useArtists()
-  const mergedArtists = useMemo(() => getMergedArtists(sbArtists ?? []), [version, sbArtists])
+  const mergedArtists = useMemo(() => getMergedArtists(sbArtists ?? [], localArtists), [localArtists, sbArtists])
   const artistName = (a) => a.nameTa || a.name || a.nameEn || ''
   const list = useAdminList({
     t,
@@ -83,7 +87,7 @@ export default function ArtistsAdmin() {
     sortValue: (a) => artistName(a),
     sortKind: () => 'text',
     initialSort: { key: 'name', dir: 'asc' },
-    bumpVersion: () => setVersion((v) => v + 1),
+    bumpVersion: () => setLocalArtists(loadAdminArtists()),
   })
 
   const startNew = () => {
@@ -209,7 +213,7 @@ export default function ArtistsAdmin() {
   }
 
   // No refetch after an artist delete (unlike Tracks/Playlists) — the
-  // version bump re-reads the merged list, as before.
+  // bump re-reads the local overrides into state, as before.
   const doDeleteArtist = (artist) =>
     list.deleteOne({
       item: artist,

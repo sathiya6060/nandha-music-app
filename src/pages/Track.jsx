@@ -10,8 +10,9 @@ import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
 import Icon from '../components/Icons.jsx'
 import Spinner from '../components/Spinner.jsx'
+import { usePlayer } from '../player/usePlayer.js'
+import { formatTime } from '../player/playerHelpers.js'
 import AddToPlaylistPicker from '../components/AddToPlaylistPicker.jsx'
-import { usePlayer, formatTime } from '../player/PlayerContext.jsx'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 /**

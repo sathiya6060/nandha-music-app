@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import {
   CONSENT_CHANGED_EVENT,
   getConsent,
@@ -33,11 +33,16 @@ import {
 export default function ConsentBanner() {
   const { t } = useI18n()
   const { previewEnded, notice } = usePlayer()
-  const [visible, setVisible] = useState(false)
+  // Item 10 (29 Nov 2026): lazy init instead of a mount effect that
+  // called setVisible (react/set-state-in-effect). The choice is
+  // fixed for the visit — it only changes via choose() below or via
+  // CONSENT_CHANGED_EVENT (Settings → "Change cookie choices" clears
+  // the record). getConsent() is storage-safe (returns null when
+  // localStorage is unavailable), so no try/catch is needed here.
+  const [visible, setVisible] = useState(() => getConsent() === null)
 
   useEffect(() => {
     const check = () => setVisible(getConsent() === null)
-    check()
     window.addEventListener(CONSENT_CHANGED_EVENT, check)
     return () => window.removeEventListener(CONSENT_CHANGED_EVENT, check)
   }, [])

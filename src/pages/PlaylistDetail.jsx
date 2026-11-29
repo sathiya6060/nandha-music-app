@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useI18n, localizedTitle, localizedDescription } from '../lib/i18n.js'
 import { moveItemInList } from '../lib/playlistOrder.js'
 import { usePlaylists, useTracks } from '../lib/supabaseCatalog.js'
-import { getUserPlaylists } from '../lib/userPlaylists.js'
+import { getUserPlaylists } from '../lib/libraryData.js'
 import { renamePlaylist, deletePlaylist, removeTrackFromPlaylist, reorderPlaylistTracks } from '../lib/userPlaylists.js'
 import { useToast } from '../lib/toast.jsx'
 import TrackRow from '../components/TrackRow.jsx'
@@ -11,13 +11,13 @@ import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
 import ConfirmDialog from '../admin/components/ConfirmDialog.jsx'
 import Icon from '../components/Icons.jsx'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
-function findPlaylist(id, curatedList) {
+function findPlaylist(id, curatedList, userList) {
   const curated = curatedList.find((p) => String(p.id) === String(id))
   if (curated) return { ...curated, isUser: false }
-  const user = getUserPlaylists().find((p) => String(p.id) === String(id))
+  const user = userList.find((p) => String(p.id) === String(id))
   return user ? { ...user, isUser: true } : null
 }
 
@@ -57,8 +57,26 @@ export default function PlaylistDetail() {
   const { data: sbTracks, isLoading: tracksLoading, isError: tracksError, refetch: refetchTracks } = useTracks()
   const curatedPlaylists = sbPlaylists ?? EMPTY_LIST
   const allTracks = sbTracks ?? EMPTY_LIST
-  const [playlist, setPlaylist] = useState(() => findPlaylist(id, curatedPlaylists))
+  // Item 10 (29 Nov 2026): the playlist is derived, not state —
+  // findPlaylist is pure (localStorage read + list lookup), so the
+  // memo recomputes exactly when the old effect re-ran ([id,
+  // curatedPlaylists]). The user reorder resets when either changes,
+  // adjusted during render instead of in an effect
+  // (react/set-state-in-effect) — the guard compares the same two
+  // values the old effect depended on.
+  // Item 10 + item 3 merge (29 Nov 2026): the playlist is derived, not
+  // state — but rename / remove mutate localStorage, which neither id
+  // nor curatedPlaylists sees. So the user list itself is state
+  // (re-read after each mutation below, same as Library.jsx's sync),
+  // and the memo genuinely consumes it.
+  const [userPlaylists, setUserPlaylists] = useState(() => getUserPlaylists())
+  const playlist = useMemo(() => findPlaylist(id, curatedPlaylists, userPlaylists), [id, curatedPlaylists, userPlaylists])
   const [order, setOrder] = useState(null) // user reordering (array of ids)
+  const [prevPlaylistKey, setPrevPlaylistKey] = useState({ id, curatedPlaylists })
+  if (prevPlaylistKey.id !== id || prevPlaylistKey.curatedPlaylists !== curatedPlaylists) {
+    setPrevPlaylistKey({ id, curatedPlaylists })
+    setOrder(null)
+  }
   const [shareMsg, setShareMsg] = useState('')
   // Item 3: rename / delete for USER playlists (curated lists get
   // neither — they are owned by the label, not the visitor).
@@ -70,11 +88,6 @@ export default function PlaylistDetail() {
   // keyboard path — drag alone is not keyboard-accessible.
   const [dragIndex, setDragIndex] = useState(null)
   const [dropIndex, setDropIndex] = useState(null)
-
-  useEffect(() => {
-    setPlaylist(findPlaylist(id, curatedPlaylists))
-    setOrder(null)
-  }, [id, curatedPlaylists])
 
   const orderedIds = useMemo(
     () => (playlist ? playlistTrackIds(playlist) : []),
@@ -152,7 +165,7 @@ export default function PlaylistDetail() {
     if (result === 'nameRequired') { setRenameError(t('playlists.nameRequired')); return }
     if (result === 'nameTooLong') { setRenameError(t('playlists.nameTooLong')); return }
     if (result !== 'renamed') { showToast?.(t('toast.playlistFailed')); return }
-    setPlaylist((p) => (p ? { ...p, title: renameName.trim() } : p))
+    setUserPlaylists(getUserPlaylists())
     setRenaming(false)
     setRenameError('')
     showToast?.(t('toast.playlistRenamed'))
@@ -179,9 +192,7 @@ export default function PlaylistDetail() {
       showToast?.(t('toast.playlistFailed'))
       return
     }
-    setPlaylist((p) =>
-      p ? { ...p, trackIds: (p.trackIds || []).filter((t) => String(t) !== String(trackId)) } : p,
-    )
+    setUserPlaylists(getUserPlaylists())
     setOrder((o) => (o ? o.filter((t) => String(t) !== String(trackId)) : o))
     showToast?.(t('toast.playlistTrackRemoved'))
   }

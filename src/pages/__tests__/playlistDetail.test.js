@@ -58,7 +58,7 @@ vi.mock('../../lib/i18n.js', () => ({
   localizedDescription: (p) => p?.description || '',
 }))
 
-vi.mock('../../player/PlayerContext.jsx', () => ({
+vi.mock('../../player/usePlayer.js', () => ({
   usePlayer: () => ({ play: vi.fn() }),
 }))
 

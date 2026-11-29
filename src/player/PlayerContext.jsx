@@ -1,16 +1,26 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+// Item 10 (29 Nov 2026): the context object lives in playerContext.js
+// and the pure helpers in playerHelpers.js — this file only exports
+// the PlayerProvider component (react/only-export-components).
+import { PlayerContext } from './playerContext.js'
+import {
+  DOUBLE_TAP_GRACE_MS,
+  PREVIEW_SECONDS,
+  formatTime,
+  guestPreviewEnded,
+  isPlayable,
+  resolvePlayTarget,
+  stoppedPlayerState,
+} from './playerHelpers.js'
 import { useMediaSession } from './useMediaSession.js'
 import { useAuth } from '../lib/auth.jsx'
 import { recordPlay, flushPlays } from '../lib/cache.js'
-import { audioUrl } from '../lib/config.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { getRadioCandidates } from '../lib/mixes.js'
 import { getHiddenIds } from '../lib/hiddenTracks.js'
@@ -32,59 +42,6 @@ import { sanitizeQueue } from '../lib/validateStored.js'
 // elsewhere in the bundle, so the dynamic imports split nothing —
 // Vite reported them as INEFFECTIVE_DYNAMIC_IMPORT. They are now
 // plain static imports; recordPlay / audioUrl are called directly.
-export const PREVIEW_SECONDS = 5
-
-/**
- * Double-tap grace (28 Nov 2026, PR #17): a second Play tap that
- * lands within this window after a Play request is an accidental
- * double-tap, not a deliberate Pause / restart. Live: two taps
- * ~466 ms apart stopped the song at 0:00 — the warm signed-URL
- * mint resolves in ~0 ms (cached URL), so PR #16's isLoading
- * no-op, which only covers the mint window, had already cleared
- * and the second tap toggled Pause / reloaded the track. 700 ms
- * covers double-taps while a deliberate Pause 700 ms+ after Play
- * still works at once.
- */
-export const DOUBLE_TAP_GRACE_MS = 700
-
-/** Pure guest-gate predicate, exported for tests (see guestGate.test.js). */
-export function guestPreviewEnded(currentTime, isGuest) {
-  return Boolean(isGuest) && currentTime >= PREVIEW_SECONDS
-}
-
-/** The player state after stopPlayback(): empty queue, no track,
- *  paused, closed. Exported for tests (see stopPlayback.test.js);
- *  stopPlayback() applies exactly these values. */
-export function stoppedPlayerState() {
-  return {
-    queue: [],
-    queueIndex: 0,
-    isPlaying: false,
-    isLoading: false,
-    currentTime: 0,
-    duration: 0,
-    isPlayerOpen: false,
-    previewEnded: false,
-  }
-}
-
-/**
- * Pure queue resolution for play(track, queueList), exported for
- * tests (see playerPlayTarget.test.js). A track that is already in
- * the given queue plays at its own index; a track that is NOT in
- * the queue is appended and plays at the appended index — it must
- * never silently fall back to queue[0] (28 Nov 2026: pressing Play
- * on Malaiyoram / on a draft played Vaazhvinil instead, because
- * findIndex returned -1 and the target defaulted to 0).
- */
-export function resolvePlayTarget(queueList, trackToPlay) {
-  const list = Array.isArray(queueList) ? queueList : []
-  const idx = list.findIndex((t) => t && trackToPlay && t.id === trackToPlay.id)
-  if (idx >= 0) return { queue: list, target: idx }
-  return { queue: [...list, trackToPlay], target: list.length }
-}
-
-const PlayerContext = createContext(null)
 
 const LS_VOLUME = 'nandha-player-volume'
 const LS_QUALITY = 'nandha-player-quality'
@@ -166,24 +123,6 @@ function readStoredFlag(key, defaultValue) {
   }
 }
 
-/** Resolve the playable audio URL for a track at a given quality. */
-function resolveAudioUrl(track, quality = '128') {
-  if (!track) return null
-  try {
-    const url = audioUrl(track, quality)
-    if (url) return url
-  } catch {
-    /* fall through to the raw fields */
-  }
-  const url = quality === '320' ? track.audio320 || track.audio128 : track.audio128 || track.audio320
-  return url || null
-}
-
-export function isPlayable(track, quality = '128') {
-  if (!track) return false
-  return Boolean(resolveAudioUrl(track, quality))
-}
-
 /**
  * Hook start for Discover-feed playback: when a track is played from the
  * Discover feed (opts.fromDiscover), playback starts at track.hookStartSec
@@ -196,13 +135,6 @@ function hookStartFor(track, opts = {}) {
   if (!Number.isFinite(start) || start <= 0) return 0
   if (Number.isFinite(track?.durationSec) && start >= track.durationSec) return 0
   return start
-}
-
-function formatTime(s) {
-  if (!Number.isFinite(s) || s < 0) return '0:00'
-  const m = Math.floor(s / 60)
-  const sec = Math.floor(s % 60)
-  return `${m}:${String(sec).padStart(2, '0')}`
 }
 
 export function PlayerProvider({ children }) {
@@ -329,26 +261,36 @@ export function PlayerProvider({ children }) {
   // objects — re-resolve each queued track id against the fresh
   // catalog (order preserved; ids the catalog does not know keep
   // their stored object). Runs once per catalog version.
+  //
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. The guard compares the
+  // catalog version, so the re-render the setQueue triggers sees
+  // the same version and stops; the updater returns the previous
+  // queue unchanged when nothing resolves differently, so React
+  // bails out of that re-render entirely.
   const catalogUpdatedAt = tracksQuery.dataUpdatedAt
-  useEffect(() => {
+  const [prevCatalogUpdatedAt, setPrevCatalogUpdatedAt] = useState(catalogUpdatedAt)
+  if (prevCatalogUpdatedAt !== catalogUpdatedAt) {
+    setPrevCatalogUpdatedAt(catalogUpdatedAt)
     const fresh = tracksQuery.data
-    if (!Array.isArray(fresh) || fresh.length === 0) return
-    const byId = new Map(fresh.map((tr) => [String(tr.id), tr]))
-    setQueue((prev) => {
-      if (prev.length === 0) return prev
-      let changed = false
-      const next = prev.map((item) => {
-        const replacement = byId.get(String(item?.id))
-        if (replacement && replacement !== item) {
-          changed = true
-          return replacement
-        }
-        return item
+    if (Array.isArray(fresh) && fresh.length > 0) {
+      const byId = new Map(fresh.map((tr) => [String(tr.id), tr]))
+      setQueue((prev) => {
+        if (prev.length === 0) return prev
+        let changed = false
+        const next = prev.map((item) => {
+          const replacement = byId.get(String(item?.id))
+          if (replacement && replacement !== item) {
+            changed = true
+            return replacement
+          }
+          return item
+        })
+        return changed ? next : prev
       })
-      return changed ? next : prev
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogUpdatedAt])
+    }
+  }
   useEffect(() => {
     userQueueRef.current = userQueue
   }, [userQueue])
@@ -414,12 +356,17 @@ export function PlayerProvider({ children }) {
 
   // Signing in lifts the preview gate: clear the ended prompt so the
   // listener can resume from where the preview stopped.
-  useEffect(() => {
-    if (user) {
-      previewEndedRef.current = false
-      setPreviewEnded(false)
-    }
-  }, [user])
+  //
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. previewEndedRef follows via
+  // the sync effect above, which runs in the same commit's effect
+  // flush, before any audio handler can read the ref.
+  const [prevUserForGate, setPrevUserForGate] = useState(user)
+  if (prevUserForGate !== user) {
+    setPrevUserForGate(user)
+    if (user) setPreviewEnded(false)
+  }
 
   const showNotice = useCallback((message) => {
     setNotice(message)
@@ -1643,12 +1590,3 @@ export function PlayerProvider({ children }) {
   )
 }
 
-export function usePlayer() {
-  const ctx = useContext(PlayerContext)
-  if (!ctx) {
-    throw new Error('usePlayer must be used inside <PlayerProvider>')
-  }
-  return ctx
-}
-
-export { formatTime }

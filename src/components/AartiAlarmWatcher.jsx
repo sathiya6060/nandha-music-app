@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
 import { REAL_TRACK_ID } from '../data/catalog.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import { loadAlarm, markAartiFired, shouldFireAarti } from '../lib/streak.js'
 
 // Item 7 (27 Nov 2026): the Aarti alarm used to live in Home's
