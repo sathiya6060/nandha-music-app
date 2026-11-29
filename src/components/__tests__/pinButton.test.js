@@ -16,7 +16,7 @@ const { authState, playerState, pinCalls } = vi.hoisted(() => ({
 vi.mock('../../lib/auth.jsx', () => ({
   useAuth: () => ({ user: authState.user, isAdmin: false, loading: false }),
 }))
-vi.mock('../../player/PlayerContext.jsx', () => ({
+vi.mock('../../player/usePlayer.js', () => ({
   usePlayer: () => playerState,
 }))
 vi.mock('../../lib/pwa.js', () => ({
