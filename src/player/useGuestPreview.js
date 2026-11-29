@@ -47,20 +47,12 @@ export function useGuestPreview({ isGuest, user, track, currentTime, audioRef, s
   // stale closures, so the gate works without re-subscribing handlers).
   useEffect(() => {
     guestRef.current = isGuest
-  }, [isGuest])
+  }, [isGuest, guestRef])
   useEffect(() => {
     previewEndedRef.current = previewEnded
-  }, [previewEnded])
+  }, [previewEnded, previewEndedRef])
 
-  // Signing in lifts the preview gate: clear the ended prompt so the
-  // listener can resume from where the preview stopped.
-  useEffect(() => {
-    if (user) {
-      previewEndedRef.current = false
-      setPreviewEnded(false)
-    }
-  }, [user])
-
+  
   /**
    * Dismiss the guest preview-ended banner without signing in. The
    * prompt is advisory, never a trap: hiding it rewinds the preview
