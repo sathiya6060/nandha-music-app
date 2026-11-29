@@ -12,12 +12,14 @@ import { reviewTrack } from '../lib/supabaseAdmin.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import { useToast } from '../lib/toast.jsx'
+import { useToday } from './lib/useToday.js'
 
 export default function ReviewQueue() {
   const { t, lang } = useI18n()
   const { user } = useAuth()
   const showToast = useToast()
   const { data: sbTracks, isLoading, refetch } = useTracks({ publishedOnly: false })
+  const today = useToday()
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
   const [rejectingId, setRejectingId] = useState(null)
@@ -143,7 +145,7 @@ export default function ReviewQueue() {
             </tbody>
           </table>
           <p className="admin-muted" style={{ marginTop: 12 }}>
-            {pending.length} {t('admin.reviewPendingCount')} · {new Date().toLocaleDateString(lang)}
+            {pending.length} {t('admin.reviewPendingCount')} · {today.toLocaleDateString(lang)}
           </p>
         </div>
       )}

@@ -26,13 +26,16 @@ describe('NAV_GROUPS', () => {
     ])
   })
 
-  it('groups Users under People, Analytics + Royalties under Insights, Settings under System', () => {
+  it('groups Users under People, Analytics + Royalties under Insights, Settings + Audit Log under System', () => {
     expect(NAV_GROUPS[2].items).toEqual([{ to: '/admin/users', key: 'admin.users' }])
     expect(NAV_GROUPS[3].items).toEqual([
       { to: '/admin/analytics', key: 'admin.analytics' },
       { to: '/admin/royalties', key: 'admin.royalties' },
     ])
-    expect(NAV_GROUPS[4].items).toEqual([{ to: '/admin/settings', key: 'admin.siteSettings' }])
+    expect(NAV_GROUPS[4].items).toEqual([
+      { to: '/admin/settings', key: 'admin.siteSettings' },
+      { to: '/admin/audit-log', key: 'admin.auditLog' },
+    ])
   })
 })
 
@@ -58,10 +61,13 @@ describe('getBreadcrumb', () => {
     // breadcrumb array.
     const cases = [
       ['/admin/tracks', 'admin.tracks'],
+      ['/admin/review', 'admin.reviewQueue'],
       ['/admin/albums', 'admin.albums'],
       ['/admin/users', 'admin.users'],
       ['/admin/analytics', 'admin.analytics'],
+      ['/admin/royalties', 'admin.royalties'],
       ['/admin/settings', 'admin.siteSettings'],
+      ['/admin/audit-log', 'admin.auditLog'],
       ['/admin/artists', 'admin.artists'],
       ['/admin/lyrics', 'admin.lyrics'],
       ['/admin/playlists', 'admin.playlists'],
