@@ -25,6 +25,11 @@
 // user JWT (role 'authenticated') — anonymous writes are rejected
 // with 401. Reads are unaffected: they go direct browser -> Upstash
 // with the read-only token and never touch this function.
+// Item #14 (G2): DEL additionally requires an ADMIN (user_roles row
+// checked server-side via PostgREST with the service_role key) —
+// invalidation is an admin operation and only invalidateCatalog()
+// calls it. SET stays at the verified-user bar (cache population);
+// a non-admin DEL fails closed with 403 'admin_only'.
 // DEL tolerates mixed key arrays: the client sends 'home' together
 // with dead keys ('tracks', 'search', 'track:<id>') that are never
 // SET anywhere (see review M35) — only the home key is deleted, the
@@ -134,25 +139,68 @@ function json(
   });
 }
 
-// Is the caller's JWT a verified user session (role 'authenticated')
-// rather than the public anon key (role 'anon')? Same approach as
-// get-audio-url's isAuthenticatedCaller, in a tighter shape: the
-// gateway has already verified the JWT signature ("Verify JWT" ON);
-// decoding the payload here only reads its role claim — it grants
-// nothing by itself. Anything unparseable is treated as anonymous.
-// (Written compactly on purpose: the longhand copy of this helper is
-// duplicated across the Edge Functions, and a shared module would
-// break the single-file dashboard deploy path — see the header.)
-function isAuthenticatedCaller(req: Request): boolean {
+// Decode the JWT payload from the Authorization header WITHOUT
+// verifying it — the gateway has already verified the signature
+// ("Verify JWT" ON); decoding here only reads claims. Anything
+// unparseable returns null (fail closed). Shared by the two checks
+// below. (Written compactly on purpose: the longhand copy of this
+// helper is duplicated across the Edge Functions, and a shared module
+// would break the single-file dashboard deploy path — see the header.)
+function jwtPayload(req: Request): { role?: unknown; sub?: unknown } | null {
   const [, payloadB64] = (req.headers.get("authorization") ?? "")
     .replace(/^Bearer /, "")
     .split(".");
-  if (!payloadB64) return false;
+  if (!payloadB64) return null;
   try {
-    const payload = JSON.parse(
+    return JSON.parse(
       atob(payloadB64.replace(/-/g, "+").replace(/_/g, "/")),
-    ) as { role?: unknown };
-    return payload.role === "authenticated";
+    ) as { role?: unknown; sub?: unknown };
+  } catch {
+    return null;
+  }
+}
+
+// Is the caller's JWT a verified user session (role 'authenticated')
+// rather than the public anon key (role 'anon')? Same approach as
+// get-audio-url's isAuthenticatedCaller. The role claim grants
+// nothing by itself — the gateway verified the signature.
+function isAuthenticatedCaller(req: Request): boolean {
+  return jwtPayload(req)?.role === "authenticated";
+}
+
+// Item #14 (G2) — is the caller an ADMIN? DEL is cache invalidation,
+// an admin operation (only invalidateCatalog() calls it, after admin
+// writes), so DEL requires a user_roles row with role 'admin' for the
+// JWT's `sub`. Checked server-side via PostgREST with the
+// service_role key (same auto-injected env vars get-audio-url uses);
+// the JWT itself carries no admin claim, so it cannot be forged.
+// Fail closed on every error: unknown -> not admin. SET deliberately
+// stays at the authenticated bar (see the handler comment) because
+// the home cache is populated by whoever loads Home first.
+async function isAdminCaller(req: Request): Promise<boolean> {
+  const sub = jwtPayload(req)?.sub;
+  if (typeof sub !== "string" || sub.length === 0) return false;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) return false;
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/user_roles?select=user_id&user_id=eq.${
+        encodeURIComponent(sub)
+      }&role=eq.admin`,
+      {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        signal: typeof AbortSignal?.timeout === "function"
+          ? AbortSignal.timeout(5_000)
+          : undefined,
+      },
+    );
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) && rows.length > 0;
   } catch {
     return false;
   }
@@ -317,12 +365,14 @@ export async function handleRequest(req: Request): Promise<Response> {
   // with the read-only token and never touch this function — only
   // writes are gated. Anonymous writes fail closed with 401; the app
   // treats a failed write as a plain cache skip (never a crash).
-  // Residual, documented: open self-registration means ANY signed-in
-  // user can still write a schema-valid feed. Admin-only would close
-  // that, but it would also stop cache population on ordinary
-  // (guest/listener) Home visits — the cache is filled by whoever
-  // loads Home first — so the bar stays at verified-user JWT. Full
-  // closure would need server-side DB verification of SET values.
+  // Item #14 (G2): DEL additionally requires an admin (see the DEL
+  // branch below) — invalidation is an admin operation. SET stays at
+  // the verified-user bar on purpose: the home cache is populated by
+  // whoever loads Home first, so admin-only SET would stop cache
+  // population on ordinary visits. Residual, documented: open
+  // self-registration means ANY signed-in user can still write a
+  // schema-valid feed. Full closure would need server-side DB
+  // verification of SET values.
   if (!isAuthenticatedCaller(req)) {
     return json({ error: "unauthorized" }, 401, headers);
   }
@@ -365,6 +415,20 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
 
   // op === 'del' (L28): only the exact home key is ever deleted.
+  // Item #14 (G2): DEL is admin-only. Any signed-in user could
+  // previously delete the home key (minor cache-DoS: every DEL forces
+  // a DB reload on the next Home visit). The only caller is
+  // invalidateCatalog(), which runs after admin writes with the
+  // admin's JWT, so gating DEL on user_roles changes no legitimate
+  // flow — a non-admin DEL fails closed with 403 and the app treats
+  // it as a plain cache skip. Missing Supabase env is a server
+  // misconfiguration (500), not a silent pass.
+  if (!Deno.env.get("SUPABASE_URL") || !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) {
+    return json({ error: "server_misconfigured" }, 500, headers);
+  }
+  if (!(await isAdminCaller(req))) {
+    return json({ error: "admin_only" }, 403, headers);
+  }
   // The client also sends dead keys ('tracks', 'search', 'track:<id>')
   // that no SET ever creates — those are ignored, not rejected, so
   // invalidateCatalog's mixed ['home', 'tracks', 'search'] call still

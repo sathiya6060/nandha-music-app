@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
-import { isLiked, toggleLiked } from '../components/TrackRow.jsx'
+import { usePlayer } from '../player/usePlayer.js'
+import { isLiked, toggleLiked } from '../lib/trackUtils.js'
 import Icon, { HeartIcon } from '../components/Icons.jsx'
 import Spinner from '../components/Spinner.jsx'
 
@@ -149,7 +149,13 @@ export function DiscoverFeed({ style }) {
 
   // Mirror isPlaying in a ref so the autoplay effect reads the live
   // value instead of the closure from the render that set the index.
-  isPlayingRef.current = !!player?.isPlaying
+  // Item 10 (29 Nov 2026): synced in an effect, not during render
+  // (react/refs). This effect is declared BEFORE the autoplay effect,
+  // so effects run in order and the autoplay tick always reads the
+  // value from the latest committed render — never a stale one.
+  useEffect(() => {
+    isPlayingRef.current = !!player?.isPlaying
+  })
 
   const current = feed[index]
   const title = current ? (current.titleTa || current.titleEn || '') : ''

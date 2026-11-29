@@ -14,6 +14,8 @@ import {
   SAVE_TIMEOUT_MS,
 } from '../lib/supabaseAdmin.js'
 import { useToast } from '../lib/toast.jsx'
+import { createPreviewLink } from '../lib/previewToken.js'
+import { triggerScheduledPublish } from '../lib/scheduledPublish.js'
 import { useAdminList } from './lib/useAdminList.jsx'
 import {
   AdminPageHead,
@@ -31,6 +33,7 @@ import {
 import './lists.css'
 import {
   getMergedTracks,
+  loadAdminTracks,
   restoreAdminTrack,
   logActivity,
   invalidateCaches,
@@ -53,12 +56,26 @@ function formatDuration(sec) {
 // The Edit / Unpublish / Delete action set, rendered identically in
 // the table row and the mobile card (the table's deleted-row Restore
 // button stays in the page — only the shared set moves here).
-function TrackActions({ t, tr, isAdmin, onUnpublish, onDelete }) {
+// Item 17: drafts/scheduled tracks also get a Preview-link button —
+// a signed, 7-day link that renders the track page without
+// publishing it (createPreviewLink mints the token).
+function TrackActions({ t, tr, isAdmin, onUnpublish, onDelete, onPreviewLink, previewBusy, previewCopiedId }) {
+  const isUnpublished = normalizeStatus(tr.status) === 'draft' || normalizeStatus(tr.status) === 'scheduled'
   return (
     <>
       <Link to={`/admin/tracks/${tr.id}/edit`} className="admin-btn admin-btn-small">
         {t('common.edit')}
       </Link>
+      {isUnpublished && tr.dbId && (
+        <button
+          type="button"
+          className="admin-btn admin-btn-small"
+          onClick={() => onPreviewLink(tr)}
+          disabled={previewBusy === tr.id}
+        >
+          {previewCopiedId === tr.id ? t('player.copied') : t('admin.previewLink')}
+        </button>
+      )}
       {isAdmin && normalizeStatus(tr.status) === 'published' && (
         <button type="button" className="admin-btn admin-btn-small" onClick={() => onUnpublish(tr)}>
           {t('common.unpublish')}
@@ -81,8 +98,15 @@ export default function TracksAdmin() {
   const [genreFilter, setGenreFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [showDeleted, setShowDeleted] = useState(false)
-  const [version, setVersion] = useState(0)
+  // Item 10 (29 Nov 2026): the local overrides live in state, so
+  // the merged-list memo below depends on data it actually reads
+  // (react-hooks/exhaustive-deps) instead of on a version counter.
+  const [localTracks, setLocalTracks] = useState(() => loadAdminTracks())
   const showToast = useToast()
+  // Item 17: scheduler manual trigger + preview-link copy state.
+  const [publishDueState, setPublishDueState] = useState('')
+  const [previewBusy, setPreviewBusy] = useState(null)
+  const [previewCopiedId, setPreviewCopiedId] = useState(null)
 
   const statusLabel = (s) => t(STATUS_LABEL_KEYS[normalizeStatus(s)] || 'admin.statusDraft')
   const genreLabel = (g) => (GENRE_LABEL_KEYS[g] ? t(GENRE_LABEL_KEYS[g]) : g || '—')
@@ -91,7 +115,7 @@ export default function TracksAdmin() {
   // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const { data: sbAlbums, isLoading: albumsLoading, refetch: refetchAlbums } = useAlbums()
-  const adminTracks = useMemo(() => getMergedTracks(sbTracks ?? []), [version, sbTracks])
+  const adminTracks = useMemo(() => getMergedTracks(sbTracks ?? [], localTracks), [localTracks, sbTracks])
   const albumOptions = sbAlbums ?? []
   // Page-specific filters (search/sort/page/selection live in the hook).
   const preFiltered = useMemo(
@@ -126,7 +150,7 @@ export default function TracksAdmin() {
     },
     sortKind: (key) => (key === 'plays' ? 'number' : 'text'),
     initialSort: { key: 'title', dir: 'asc' },
-    bumpVersion: () => setVersion((v) => v + 1),
+    bumpVersion: () => setLocalTracks(loadAdminTracks()),
   })
 
   const bulkSetStatus = async (status) => {
@@ -247,6 +271,51 @@ export default function TracksAdmin() {
   }
 
   const deleteTrack = list.confirmState?.item
+
+  // Item 17: "Publish due now" — the manual trigger for the
+  // publish-scheduled Edge Function (the hourly GitHub Actions cron
+  // is the normal trigger). Admin-only; the function itself enforces
+  // it again server-side (401 anon / 403 non-admin).
+  const handlePublishDue = async () => {
+    if (!isAdmin) {
+      list.setError(t('admin.notAdmin'))
+      return
+    }
+    setPublishDueState(t('admin.publishDueRunning'))
+    const result = await triggerScheduledPublish()
+    if (!result.ok) {
+      setPublishDueState('')
+      list.setError(t('admin.publishDueFailed'))
+      return
+    }
+    await refetchTracks()
+    setPublishDueState('')
+    showToast(
+      result.count > 0
+        ? t('admin.publishDueDone', { count: result.count, titles: result.published.join(', ') })
+        : t('admin.publishDueNone'),
+    )
+    list.bumpVersion()
+  }
+
+  // Item 17: mint a signed 7-day preview link and copy it. The link
+  // renders the draft track page without publishing it.
+  const handlePreviewLink = async (track) => {
+    if (!track.dbId) return
+    setPreviewBusy(track.id)
+    try {
+      const link = await createPreviewLink(track.dbId, track.slug || track.id)
+      await navigator.clipboard.writeText(link.url)
+      setPreviewCopiedId(track.id)
+      showToast(t('admin.previewCopied'))
+      setTimeout(() => setPreviewCopiedId((v) => (v === track.id ? null : v)), 3000)
+    } catch {
+      list.setError(t('admin.previewFailed'))
+    } finally {
+      setPreviewBusy(null)
+    }
+  }
+
   return (
     <div className="admin-page">
       <AdminPageHead
@@ -300,6 +369,9 @@ export default function TracksAdmin() {
           <input type="checkbox" checked={showDeleted} onChange={(e) => { setShowDeleted(e.target.checked); list.setPage(1) }} />
           {t('admin.statusDeleted')}
         </label>
+        <button type="button" className="admin-btn admin-btn-small" onClick={handlePublishDue} disabled={Boolean(publishDueState)}>
+          {publishDueState || t('admin.publishDue')}
+        </button>
       </AdminToolbar>
 
       <AdminBulkBar t={t} list={list}>
@@ -369,6 +441,9 @@ export default function TracksAdmin() {
                   <span className={`admin-badge admin-badge-${normalizeStatus(tr.status)}`}>
                     {statusLabel(tr.status)}
                   </span>
+                  {tr.reviewStatus === 'pending' && (
+                    <span className="admin-badge admin-badge-scheduled"> {t('admin.inReview')}</span>
+                  )}
                   {normalizeStatus(tr.status) === 'scheduled' && (tr.scheduledAt || tr.releaseDate) && (
                     <span className="admin-cell-sub"> {tr.scheduledAt || tr.releaseDate}</span>
                   )}
@@ -381,7 +456,7 @@ export default function TracksAdmin() {
                         {t('common.restore')}
                       </button>
                     ) : (
-                      <TrackActions t={t} tr={tr} isAdmin={isAdmin} onUnpublish={handleUnpublish} onDelete={handleDelete} />
+                      <TrackActions t={t} tr={tr} isAdmin={isAdmin} onUnpublish={handleUnpublish} onDelete={handleDelete} onPreviewLink={handlePreviewLink} previewBusy={previewBusy} previewCopiedId={previewCopiedId} />
                     )}
                   </div>
                 </td>
@@ -410,6 +485,9 @@ export default function TracksAdmin() {
                     <span className={`admin-badge admin-badge-${normalizeStatus(tr.status)}`}>
                       {statusLabel(tr.status)}
                     </span>
+                    {tr.reviewStatus === 'pending' && (
+                      <span className="admin-badge admin-badge-scheduled"> {t('admin.inReview')}</span>
+                    )}
                     {normalizeStatus(tr.status) === 'scheduled' && (tr.scheduledAt || tr.releaseDate) && (
                       <span className="admin-cell-sub">{tr.scheduledAt || tr.releaseDate}</span>
                     )}
@@ -417,7 +495,7 @@ export default function TracksAdmin() {
                 }
                 menuLabel={`${t('common.actions')} — ${tr.titleTa || tr.titleEn || tr.id}`}
               >
-                <TrackActions t={t} tr={tr} isAdmin={isAdmin} onUnpublish={handleUnpublish} onDelete={handleDelete} />
+                <TrackActions t={t} tr={tr} isAdmin={isAdmin} onUnpublish={handleUnpublish} onDelete={handleDelete} onPreviewLink={handlePreviewLink} previewBusy={previewBusy} previewCopiedId={previewCopiedId} />
               </AdminCard>
             ))}
           </AdminCards>

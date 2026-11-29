@@ -10,7 +10,7 @@
 // Error logging lives in ONE place here (componentDidCatch): the
 // Phase 4 observability hook extends this method, nowhere else.
 import { Component } from 'react'
-import { recordError } from '../lib/errors.js'
+import { reportError } from '../lib/monitoring.js'
 
 // Brand colours (exact): Charcoal Slate #1E293B, Warm Sand #FEF3C7,
 // Amber Gold #F59E0B, Pure White #FFFFFF.
@@ -83,14 +83,17 @@ export default class ErrorBoundary extends Component {
     // S11: also persist to the in-memory ring buffer (src/lib/errors.js)
     // so the last 50 errors are inspectable via window.nandhaErrors
     // (a snapshot copy — the live buffer is never exposed, L11).
-    // Nothing leaves the device; there is no third-party reporter.
+    // Item #4: reportError() records to that buffer AND captures to
+    // Sentry when a DSN is configured; with no DSN it is buffer-only
+    // and nothing leaves the device.
     console.error('[ErrorBoundary] render error caught:', error, errorInfo)
     try {
-      recordError('ErrorBoundary', error, {
+      reportError(error, {
+        source: 'ErrorBoundary',
         componentStack: errorInfo?.componentStack || undefined,
       })
     } catch {
-      /* recording must never break the fallback UI */
+      /* reporting must never break the fallback UI */
     }
   }
 

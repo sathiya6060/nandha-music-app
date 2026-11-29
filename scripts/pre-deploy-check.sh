@@ -5,16 +5,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "== lint (oxlint, max 40 warnings — see docs/lint-baseline.md) =="
+echo "== lint (oxlint, max 0 warnings — see docs/lint-baseline.md) =="
 # S6505: never invoke via the package runner (it can install packages
 # on-demand and run their lifecycle scripts) — use the locally
 # installed binary.
-./node_modules/.bin/oxlint --max-warnings 40
+./node_modules/.bin/oxlint --max-warnings 0
 
 echo "== tests (vitest) =="
 npm test
 
 echo "== build (vite) =="
 npm run build
+
+echo "== bundle size budget (item #12 — see docs/perf-budget.md) =="
+node scripts/check-bundle-size.js
 
 echo "pre-deploy check: OK"

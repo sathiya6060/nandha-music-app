@@ -6,8 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- CSP lives only in public/_headers (wrangler applies it on every
          deploy). No meta CSP here: SonarQube S7039 flags a meta tag's
-         'unsafe-inline', and the header CSP already makes that same
-         allowance for the inline boot-guard script. -->
+         'unsafe-inline'. The header CSP allowlists the one inline block
+         on this page by sha256 hash (see public/_headers) — the
+         boot-guard script at the end of <body>. If that script changes,
+         its hash in _headers must change too, or it silently stops
+         working (the securityHeaders test fails first — it recomputes
+         the hash). Styles are all external files; style-src is 'self'
+         with no hash and no 'unsafe-inline'. -->
     <meta name="theme-color" content="#1E293B" />
     <meta name="description" content="Nandha Music — Official Tamil Music Label. Love, Devotional, Melody. Stream Vaazhvinil Orumurayenum and the Nandha Music catalog. YOUR BEAT. YOUR ECHO." />
     <meta property="og:title" content="Nandha Music — YOUR BEAT. YOUR ECHO." />
@@ -30,9 +35,14 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Fonts are self-hosted (public/fonts/, item #13): no Google Fonts
+         CDN links anywhere in the app. -->
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <!-- Boot-guard fallback styles live in /boot-guard.css (external file,
+         loaded below) — NOT in an inline <style> block: Vite minifies
+         inline <style> content at build time, so no source hash could
+         ever match the served bytes. External CSS needs no CSP hash. -->
+    <link rel="stylesheet" href="/boot-guard.css" />
     <title>Nandha Music — YOUR BEAT. YOUR ECHO.</title>
   </head>
   <body>
@@ -41,19 +51,34 @@
          otherwise sit blank (dark background only). Show a visible,
          brand-coloured fallback with a Reload button instead. A successful
          React mount wipes this automatically, and normal loads mount in
-         well under 8s, so it never flashes on a healthy load. -->
+         well under 8s, so it never flashes on a healthy load.
+         CSP note: this script builds its markup with the DOM API
+         (createElement + addEventListener) — no innerHTML, no inline
+         style attributes, no onclick handler — so it runs under a
+         hash-only script-src with no 'unsafe-inline'. -->
     <script>
       (function () {
         function bootCheck() {
           setTimeout(function () {
             var root = document.getElementById('root')
             if (root && !root.hasChildNodes()) {
-              root.innerHTML =
-                '<div style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#1E293B;color:#FEF3C7;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box">' +
-                '<div style="font-size:20px;font-weight:700">Nandha Music is taking too long to load</div>' +
-                '<div style="font-size:14px;opacity:.85">Please check your connection and try again.</div>' +
-                '<button type="button" onclick="window.location.reload()" style="background:#F59E0B;color:#1E293B;border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer;min-height:44px">Reload</button>' +
-                '</div>'
+              var wrap = document.createElement('div')
+              wrap.className = 'boot-guard'
+              var title = document.createElement('div')
+              title.className = 'boot-guard-title'
+              title.textContent = 'Nandha Music is taking too long to load'
+              var text = document.createElement('div')
+              text.className = 'boot-guard-text'
+              text.textContent = 'Please check your connection and try again.'
+              var button = document.createElement('button')
+              button.type = 'button'
+              button.className = 'boot-guard-reload'
+              button.textContent = 'Reload'
+              button.addEventListener('click', function () { window.location.reload() })
+              wrap.appendChild(title)
+              wrap.appendChild(text)
+              wrap.appendChild(button)
+              root.appendChild(wrap)
             }
           }, 8000)
         }

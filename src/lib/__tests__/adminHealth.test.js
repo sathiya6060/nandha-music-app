@@ -5,12 +5,16 @@ import { getHealthSnapshot, checkStorageHealth } from '../../admin/lib/adminHeal
 
 describe('getHealthSnapshot', () => {
   it('reports live data source + ok role + ok storage when everything is healthy', () => {
+    // Item #4: the snapshot also carries the DB + Edge Function
+    // probes — both 'unknown' until their probes settle.
     expect(
       getHealthSnapshot({ catalogSource: 'supabase', roleWarning: false, storage: 'ok' }),
     ).toEqual({
       dataSource: { status: 'live', labelKey: 'admin.statusDataLive' },
       role: { status: 'ok' },
       storage: { status: 'ok' },
+      database: { status: 'unknown' },
+      edgeFunction: { status: 'unknown' },
     })
   })
 

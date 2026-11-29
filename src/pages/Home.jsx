@@ -10,7 +10,7 @@ import {
   getDailyMixFrom,
   getSongOfTheDayFrom,
 } from '../lib/supabaseCatalog.js'
-import { usePlayer } from '../player/PlayerContext.jsx'
+import { usePlayer } from '../player/usePlayer.js'
 import {
   DEFAULT_ALARM_TIME,
   getStreak,
@@ -21,8 +21,8 @@ import {
 import { shareOrDownloadStoryCard } from '../lib/shareCard.js'
 import { buildMix, MIX_IDS } from '../lib/mixes.js'
 import { getHiddenIds } from '../lib/hiddenTracks.js'
-import { getLikedIds } from '../components/TrackRow.jsx'
-import { getFollowedArtistIds } from './Library.jsx'
+import { getLikedIds } from '../lib/trackUtils.js'
+import { getFollowedArtistIds } from '../lib/libraryData.js'
 import Section from '../components/Section.jsx'
 import TrackCard from '../components/TrackCard.jsx'
 import TrackRow from '../components/TrackRow.jsx'

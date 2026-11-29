@@ -1,4 +1,4 @@
-import { usePlayer } from './PlayerContext.jsx'
+import { usePlayer } from './usePlayer.js'
 import { useI18n } from '../lib/i18n.js'
 import { SLEEP_OPTIONS_MINUTES, formatSleepRemaining, loadSleepDefault } from '../lib/sleepTimer.js'
 import Icon from '../components/Icons.jsx'

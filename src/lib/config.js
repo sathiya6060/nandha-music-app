@@ -14,6 +14,13 @@
  *                                   src/lib/redisGuard.js). The
  *                                   full-access token lives ONLY in the
  *                                   redis-cache Edge Function env.
+ *   VITE_TURNSTILE_SITE_KEY       Cloudflare Turnstile site key (public).
+ *                                   When empty, auth forms work exactly
+ *                                   as before — no widget, no gating.
+ *                                   The secret key NEVER goes here; it
+ *                                   lives only in the Supabase dashboard
+ *                                   (Auth > Bot and Abuse Protection).
+ *                                   See docs/auth.md.
  *   VITE_REDIS_MONTHLY_BUDGET       Redis command budget/month, default
  *                                   450000 (90% of the 500K free tier).
  * Copy `.env.example` (when present) to `.env.local` and fill in values.
@@ -38,8 +45,8 @@ function readEnv(name) {
   if (typeof fromImportMeta === 'string' && fromImportMeta.trim() !== '') {
     return fromImportMeta.trim();
   }
-  // Node test harness only (mobile-verify/test-redis-guard.mjs): the
-  // browser build never has process.env.
+  // Node test harness only (~/workspace/mobile-verify/test-redis-guard.mjs,
+  // outside the repo tree): the browser build never has process.env.
   if (typeof process !== 'undefined' && process?.env?.[name]) {
     const v = process.env[name];
     if (typeof v === 'string' && v.trim() !== '') return v.trim();
@@ -60,6 +67,8 @@ export const config = {
   audioBaseUrl: stripTrailingSlashes(readEnv('VITE_AUDIO_BASE_URL')),
   upstashRedisUrl: stripTrailingSlashes(readEnv('VITE_UPSTASH_REDIS_REST_URL')),
   upstashRedisToken: readEnv('VITE_UPSTASH_REDIS_REST_TOKEN'),
+  /** Cloudflare Turnstile site key (public). Empty = no CAPTCHA widget. */
+  turnstileSiteKey: readEnv('VITE_TURNSTILE_SITE_KEY'),
   /** Monthly Redis command budget (redisGuard.js). Default 450,000. */
   redisMonthlyBudget: parseBudget(readEnv('VITE_REDIS_MONTHLY_BUDGET')),
 };

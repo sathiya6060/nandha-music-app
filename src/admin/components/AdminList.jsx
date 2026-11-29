@@ -40,6 +40,55 @@ export function AdminErrorNotice({ error, role = 'alert', retryLabel, onRetry })
   )
 }
 
+// The plain table shell shared by the admin pages that do not use the
+// selectable list (Audit Log, Users, Analytics): wrapper + thead from
+// the page's column labels + the page's own rows as children. The
+// loading skeleton below renders the same shell with skeleton rows
+// instead of data. (The selectable list pages use AdminTable below,
+// which adds the select-all column.) One shared copy of this shell
+// replaces the per-page copies that Sonar flagged as duplication.
+function AdminTableHead({ columns }) {
+  return (
+    <thead>
+      <tr>
+        {columns.map((column, i) => (
+          <th key={i} scope="col">{column}</th>
+        ))}
+      </tr>
+    </thead>
+  )
+}
+
+export function AdminTableShell({ columns, children, wrapClassName }) {
+  return (
+    <div className={wrapClassName ? `admin-table-wrap ${wrapClassName}` : 'admin-table-wrap'}>
+      <table className="admin-table">
+        <AdminTableHead columns={columns} />
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  )
+}
+
+export function AdminTableSkeleton({ columns, rows = 3, label }) {
+  return (
+    <div className="admin-table-wrap" aria-busy="true" aria-label={label}>
+      <table className="admin-table">
+        <AdminTableHead columns={columns} />
+        <tbody>
+          {Array.from({ length: rows }, (_, i) => (
+            <tr key={i} className="dash-skeleton-row">
+              {columns.map((_, j) => (
+                <td key={j}><span className="dash-skeleton-bar" /></td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export function AdminToolbar({ t, list, searchPlaceholder, searchLabel, children }) {
   return (
     <div className="admin-toolbar">

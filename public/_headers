@@ -1,10 +1,46 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https://*.supabase.co blob:; connect-src 'self' https://*.supabase.co https://*.upstash.io; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-OxqzKvLrq+ZHnZ3uWg0VYeC1KeFrNNCuxUMeHDM6peI=' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: https:; media-src 'self' https://*.supabase.co blob:; connect-src 'self' https://*.supabase.co https://*.upstash.io https://*.ingest.sentry.io https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to csp-endpoint; report-uri https://nandhamusic.pages.dev/api/csp-report
+  Reporting-Endpoints: csp-endpoint="https://nandhamusic.pages.dev/api/csp-report"
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+# CSP notes (item #13, 29 Nov 2026):
+# - script-src has NO 'unsafe-inline'. The only inline script is the
+#   boot-guard in index.html, allowlisted by sha256 hash
+#   (sha256-OxqzKvLrq+ZHnZ3uWg0VYeC1KeFrNNCuxUMeHDM6peI=). It builds its
+#   markup with the DOM API — no innerHTML, no inline style attributes,
+#   no onclick — so nothing else needs an inline allowance. React's
+#   style={} props set styles through the CSSOM, which CSP does not
+#   block. If the boot-guard script changes, recompute its hash (the
+#   securityHeaders test does this and fails first).
+# - style-src is 'self' with NO 'unsafe-inline' and NO hash: there is
+#   no inline <style> anywhere. The boot-guard fallback CSS lives in
+#   /boot-guard.css (external file, loads with the page even when the JS
+#   bundle fails). Vite minifies inline <style> content at build time,
+#   so a source hash could never match the served bytes — that is why
+#   the style block was moved out instead of hashed. All other styles
+#   are same-origin stylesheets too.
+# - font-src 'self' only: fonts are self-hosted under /fonts/
+#   (public/fonts/fonts.css). No Google Fonts origins remain anywhere.
+# - Reporting-Endpoint is a PLACEHOLDER: /api/csp-report does not exist
+#   yet, so violation reports currently POST to a path that 404s and
+#   are dropped (harmless — no console noise, no breakage). Before
+#   relying on violation reports, point csp-endpoint at a real
+#   collector (e.g. a report-uri.com endpoint) and update both lines
+#   above. Do NOT invent a collector URL here.
+# - connect-src keeps https://*.upstash.io: the browser reads the Home
+#   cache direct from Upstash (read-only token path); the full-access
+#   token is server-side only in the redis-cache Edge Function and
+#   never appears in the bundle (verified 29 Nov 2026).
+# - connect-src ALSO keeps https://*.ingest.sentry.io (Sentry error
+#   reporting, item #4) and https://challenges.cloudflare.com, and
+#   frame-src keeps 'self' https://challenges.cloudflare.com (Turnstile
+#   challenge, item #6) — all from main's CSP union (PR #39). The
+#   Turnstile widget loads its script from challenges.cloudflare.com
+#   (external src, allowlisted by URL) and renders in an iframe, so
+#   dropping 'unsafe-inline' does not break it.
 /sw.js
   Cache-Control: no-cache
 /version.json
@@ -13,6 +49,12 @@
   Cache-Control: public, max-age=31536000, immutable
 /assets/*.css
   Cache-Control: public, max-age=31536000, immutable
+/fonts/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/boot-guard.css
+  Cache-Control: no-cache
+/fonts/fonts.css
+  Cache-Control: no-cache
 /
   Cache-Control: no-cache
 /index.html

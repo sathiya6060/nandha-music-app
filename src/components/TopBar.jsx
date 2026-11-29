@@ -32,16 +32,29 @@ export default function TopBar() {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(() => searchParams.get('q') || searchParams.get('genre') || '')
   const [focused, setFocused] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
-  useEffect(() => {
-    if (focused) return
-    setQuery(searchParams.get('q') || searchParams.get('genre') || '')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.search, focused])
+  // The search box follows the URL ?q= — the same single source of
+  // truth as the in-page search box — so the two never disagree. The
+  // sync is skipped while this input is focused, so typing here is
+  // never clobbered by the in-page box writing its debounced query
+  // to the URL.
+  //
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. The guard compares the URL
+  // string + focus flag, so typing (which changes neither) never
+  // re-syncs, and losing focus after a navigation re-syncs once.
+  const [prevSearch, setPrevSearch] = useState(location.search)
+  const [prevFocused, setPrevFocused] = useState(false)
+  if (prevSearch !== location.search || prevFocused !== focused) {
+    setPrevSearch(location.search)
+    setPrevFocused(focused)
+    if (!focused) setQuery(searchParams.get('q') || searchParams.get('genre') || '')
+  }
 
   // Close the account menu on Back/forward (the menu Links already
   // close it for taps; programmatic navigations from inside the menu

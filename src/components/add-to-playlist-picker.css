@@ -1,0 +1,154 @@
+/* Add-to-playlist picker + TrackRow overflow menu (item #3, 29 Nov 2026).
+   Brand: Amber Gold #F59E0B, Charcoal Slate #1E293B, Warm Sand #FEF3C7.
+   Mobile: bottom sheet; desktop: centred dialog. Motion uses the
+   --nm-ease token; reduced-motion disables the slide. */
+.atp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 0;
+}
+.atp-panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: min(80vh, 640px);
+  overflow-y: auto;
+  background: var(--slate);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+  animation: atp-sheet-in 200ms var(--nm-ease);
+}
+@keyframes atp-sheet-in {
+  from { transform: translateY(24px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (min-width: 640px) {
+  .atp-overlay { align-items: center; padding: 24px; }
+  .atp-panel {
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    animation: atp-dialog-in 150ms var(--nm-ease);
+  }
+}
+@keyframes atp-dialog-in {
+  from { transform: scale(0.97); opacity: 0.6; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atp-panel { animation: none; }
+}
+.atp-head { margin-bottom: 12px; }
+.atp-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+.atp-track {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.atp-label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.atp-hint { margin: 0 0 12px; color: var(--muted); font-size: 0.9375rem; }
+.atp-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.atp-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.atp-item:hover,
+.atp-item:focus-visible { background: var(--surface-2); color: var(--text-strong); }
+.atp-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.atp-item:disabled { cursor: default; opacity: 0.75; }
+.atp-item:disabled:hover { background: transparent; }
+.atp-item__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.atp-item__meta {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.atp-item:disabled .atp-item__meta { color: var(--gold); }
+.atp-new-btn { width: 100%; min-height: 44px; justify-content: flex-start; }
+.atp-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.atp-new .input { flex: 1 1 180px; min-width: 0; }
+.atp-new .form-error { flex-basis: 100%; margin: 0; }
+.atp-close { width: 100%; min-height: 44px; margin-top: 12px; }
+
+/* TrackRow overflow menu — same menu chrome as the topbar account
+   menu, scoped to the row so the popover anchors to the ⋯ button. */
+.atp-menu-wrap { position: relative; flex-shrink: 0; }
+.atp-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 200px;
+  max-width: calc(100vw - 24px);
+  background: var(--slate);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  padding: 6px;
+  z-index: 120;
+}
+.atp-menu-item {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.atp-menu-item:hover,
+.atp-menu-item:focus-visible { background: var(--surface-2); color: var(--text-strong); }
+.atp-menu-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
