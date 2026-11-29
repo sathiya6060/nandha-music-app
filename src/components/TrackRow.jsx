@@ -5,6 +5,7 @@ import { usePlayer } from '../player/PlayerContext.jsx'
 import { useToast } from '../lib/toast.jsx'
 import { syncLike } from '../lib/userLibrary.js'
 import Icon, { HeartIcon } from './Icons.jsx'
+import PinButton from './PinButton.jsx'
 import Spinner from './Spinner.jsx'
 
 const LIKED_KEY = 'nandha-liked'
@@ -168,6 +169,9 @@ export default function TrackRow({ track, index, queue, onPlay }) {
         >
           <Icon name="queueAdd" size={20} />
         </button>
+        {/* Item 19: download-for-offline pin (signed-in only — the
+            button itself gates guests with a sign-in notice). */}
+        <PinButton track={track} variant="icon" />
         <button
           type="button"
           className="track-row__play"
