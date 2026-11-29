@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase.js'
 import { getMergedTracks, getNoResultSearches } from '../lib/adminStore.js'
 import { useI18n } from '../lib/i18n.js'
 import FallbackBanner from './FallbackBanner.jsx'
+import { AdminTableShell } from './components/AdminList.jsx'
 import { bucketisePlaysByDay, totalPlays, xLabelAnchor } from './lib/analytics.js'
 import './dashboard.css'
 
@@ -122,26 +123,15 @@ function DataTable({ caption, columns, rows }) {
   return (
     <details className="dash-chart-fallback">
       <summary>{caption}</summary>
-      <div className="admin-table-wrap">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c} scope="col">{c}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={row.key || i}>
-                {row.cells.map((cell, j) => (
-                  <td key={j}>{cell}</td>
-                ))}
-              </tr>
+      <AdminTableShell columns={columns}>
+        {rows.map((row, i) => (
+          <tr key={row.key || i}>
+            {row.cells.map((cell, j) => (
+              <td key={j}>{cell}</td>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </tr>
+        ))}
+      </AdminTableShell>
     </details>
   )
 }
@@ -277,30 +267,21 @@ export default function Analytics() {
           {sortedNoResults.length === 0 ? (
             <p className="admin-muted">{t('admin.noResultHint')}</p>
           ) : (
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('common.search')}</th>
-                    <th scope="col">{t('admin.timesSearched')}</th>
-                    <th scope="col">{t('admin.lastSearched')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedNoResults.map((s) => (
-                    <tr key={s.query}>
-                      <td>{s.query}</td>
-                      <td>{s.count}</td>
-                      <td>
-                        {s.lastAt
-                          ? new Date(s.lastAt).toLocaleDateString(lang, { day: 'numeric', month: 'short' })
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AdminTableShell
+              columns={[t('common.search'), t('admin.timesSearched'), t('admin.lastSearched')]}
+            >
+              {sortedNoResults.map((s) => (
+                <tr key={s.query}>
+                  <td>{s.query}</td>
+                  <td>{s.count}</td>
+                  <td>
+                    {s.lastAt
+                      ? new Date(s.lastAt).toLocaleDateString(lang, { day: 'numeric', month: 'short' })
+                      : '—'}
+                  </td>
+                </tr>
+              ))}
+            </AdminTableShell>
           )}
         </section>
       </div>

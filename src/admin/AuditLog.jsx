@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { fetchAuditLog, formatAuditDetails, AUDIT_LOG_LIMIT } from '../lib/auditLog.js'
 import { useI18n } from '../lib/i18n.js'
+import { AdminErrorNotice, AdminTableShell, AdminTableSkeleton } from './components/AdminList.jsx'
 import './dashboard.css'
 
 export default function AuditLog() {
@@ -74,6 +75,14 @@ export default function AuditLog() {
     }
   }
 
+  const columns = [
+    t('admin.auditActor'),
+    t('admin.auditAction'),
+    t('admin.auditEntity'),
+    t('admin.auditDetails'),
+    t('admin.auditWhen'),
+  ]
+
   return (
     <div className="admin-page">
       <div className="admin-page-head">
@@ -91,77 +100,33 @@ export default function AuditLog() {
         </button>
       </div>
 
-      {shownError && (
-        <div className="admin-notice admin-notice-warn" role="alert" aria-live="polite">
-          {shownError}
-          <button
-            type="button"
-            className="admin-btn admin-btn-small"
-            onClick={() => void load()}
-            style={{ marginLeft: 12 }}
-          >
-            {t('admin.fallbackRetry')}
-          </button>
-        </div>
-      )}
+      <AdminErrorNotice
+        error={shownError}
+        retryLabel={t('admin.fallbackRetry')}
+        onRetry={() => void load()}
+      />
 
       {loading ? (
-        <div className="admin-table-wrap" aria-busy="true" aria-label={t('common.loading')}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('admin.auditActor')}</th>
-                <th scope="col">{t('admin.auditAction')}</th>
-                <th scope="col">{t('admin.auditEntity')}</th>
-                <th scope="col">{t('admin.auditDetails')}</th>
-                <th scope="col">{t('admin.auditWhen')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[0, 1, 2].map((i) => (
-                <tr key={i} className="dash-skeleton-row">
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                  <td><span className="dash-skeleton-bar" /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminTableSkeleton columns={columns} label={t('common.loading')} />
       ) : entries.length === 0 && !shownError ? (
         <p className="admin-muted">{t('admin.noAuditEntries')}</p>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('admin.auditActor')}</th>
-                <th scope="col">{t('admin.auditAction')}</th>
-                <th scope="col">{t('admin.auditEntity')}</th>
-                <th scope="col">{t('admin.auditDetails')}</th>
-                <th scope="col">{t('admin.auditWhen')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry) => (
-                <tr key={entry.id}>
-                  <td data-label={t('admin.auditActor')}>
-                    <span className="admin-cell-main">{entry.actor_email || entry.actor_id || '—'}</span>
-                  </td>
-                  <td data-label={t('admin.auditAction')}>{entry.action}</td>
-                  <td data-label={t('admin.auditEntity')}>
-                    {entry.entity}
-                    {entry.entity_id ? ` · ${String(entry.entity_id).slice(0, 8)}` : ''}
-                  </td>
-                  <td data-label={t('admin.auditDetails')}>{formatAuditDetails(entry.details)}</td>
-                  <td data-label={t('admin.auditWhen')}>{formatWhen(entry.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminTableShell columns={columns}>
+          {entries.map((entry) => (
+            <tr key={entry.id}>
+              <td data-label={t('admin.auditActor')}>
+                <span className="admin-cell-main">{entry.actor_email || entry.actor_id || '—'}</span>
+              </td>
+              <td data-label={t('admin.auditAction')}>{entry.action}</td>
+              <td data-label={t('admin.auditEntity')}>
+                {entry.entity}
+                {entry.entity_id ? ` · ${String(entry.entity_id).slice(0, 8)}` : ''}
+              </td>
+              <td data-label={t('admin.auditDetails')}>{formatAuditDetails(entry.details)}</td>
+              <td data-label={t('admin.auditWhen')}>{formatWhen(entry.created_at)}</td>
+            </tr>
+          ))}
+        </AdminTableShell>
       )}
     </div>
   )
