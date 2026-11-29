@@ -8,7 +8,8 @@
    secondary text uses a Warm Sand tint so it keeps 4.5:1+ contrast. */
 
 /* Typography: Tamil = Noto Sans Tamil Bold; English = Inter (clean sans). */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Tamil:wght@400;700&display=swap');
+/* Fonts are self-hosted: /fonts/fonts.css is linked from index.html
+   (item #13) — no Google Fonts @import here any more. */
 
 :root {
   /* Primitive — approved brand palette, exact hex (do not change) */
