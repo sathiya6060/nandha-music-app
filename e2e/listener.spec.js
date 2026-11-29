@@ -44,6 +44,22 @@ async function createPlaylist(page, name) {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
+// Open the add-to-playlist picker from Search and return it.
+async function openAddToPlaylistPicker(page) {
+  await page.goto('/search')
+  await page.locator('#main input[type="search"]').fill('Vaazhvinil')
+  await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
+  await page.getByRole('button', { name: `Add to playlist: ${TRACK_TA}` }).first().click()
+  return page.getByRole('dialog', { name: /add to playlist/i })
+}
+
+// Save the track into a new playlist from the open picker.
+async function savePickerAsNewPlaylist(picker, name) {
+  await picker.getByRole('button', { name: 'New playlist' }).click()
+  await picker.locator('input[type="text"]').fill(name)
+  await picker.getByRole('button', { name: 'Save', exact: true }).click()
+}
+
 // The playlist-CRUD tests below are skipped until PR #3 (item #3)
 // merges — see the TODO on each test.
 const TODO_PR3 =
@@ -185,16 +201,10 @@ test.describe('playlist CRUD (PR #3)', () => {
   test('add-to-playlist picker offers "New playlist" and adds the track', async ({ page }) => {
     test.skip(true, TODO_PR3)
     await signInAsListener(page, 'no backend in CI')
-    await page.goto('/search')
-    await page.locator('#main input[type="search"]').fill('Vaazhvinil')
-    await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
-    await page.getByRole('button', { name: `Add to playlist: ${TRACK_TA}` }).first().click()
-    const picker = page.getByRole('dialog', { name: /add to playlist/i })
+    const picker = await openAddToPlaylistPicker(page)
     await expect(picker).toBeVisible()
     await expect(picker.getByRole('button', { name: 'New playlist' })).toBeVisible()
-    await picker.getByRole('button', { name: 'New playlist' }).click()
-    await picker.locator('input[type="text"]').fill(`E2E Picker Playlist ${Date.now()}`)
-    await picker.getByRole('button', { name: 'Save', exact: true }).click()
+    await savePickerAsNewPlaylist(picker, `E2E Picker Playlist ${Date.now()}`)
     await expect(picker.getByText(TRACK_TA)).toBeVisible()
   })
 
@@ -231,14 +241,8 @@ test.describe('playlist CRUD (PR #3)', () => {
     test.skip(true, TODO_PR3)
     await signInAsListener(page, 'no backend in CI')
     const name = `E2E Remove Track ${Date.now()}`
-    await page.goto('/search')
-    await page.locator('#main input[type="search"]').fill('Vaazhvinil')
-    await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
-    await page.getByRole('button', { name: `Add to playlist: ${TRACK_TA}` }).first().click()
-    const picker = page.getByRole('dialog', { name: /add to playlist/i })
-    await picker.getByRole('button', { name: 'New playlist' }).click()
-    await picker.locator('input[type="text"]').fill(name)
-    await picker.getByRole('button', { name: 'Save', exact: true }).click()
+    const picker = await openAddToPlaylistPicker(page)
+    await savePickerAsNewPlaylist(picker, name)
     await picker.getByRole('button', { name: 'Close' }).click()
     await page.goto('/playlists')
     await page.getByText(name).first().click()

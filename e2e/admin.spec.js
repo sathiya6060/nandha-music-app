@@ -66,6 +66,13 @@ async function confirmDelete(page, expectedBody = 'This cannot be undone.') {
   await expect(dialog).toHaveCount(0, { timeout: 15000 })
 }
 
+// Fill the two required fields on the new-track form (the form must
+// already be open — the caller does the goto and any heading assert).
+async function fillTrackTitleAndArtist(page, title) {
+  await page.getByLabel('Title (Tamil)').fill(title)
+  await page.getByLabel('Artist display name').fill('Nandha Music')
+}
+
 // Delete the admin-list row for this name and assert it is gone.
 // The row must already be on the current list page; the 'Saved.'
 // assertion (when a create just happened) stays in the caller.
@@ -92,8 +99,7 @@ test('admin creates a track draft, edits it, and deletes it', async ({ page }) =
   // Create: title + artist are the only required fields for a draft.
   await page.goto('/admin/tracks/new')
   await expect(page.getByRole('heading', { name: 'New Track' })).toBeVisible()
-  await page.getByLabel('Title (Tamil)').fill(title)
-  await page.getByLabel('Artist display name').fill('Nandha Music')
+  await fillTrackTitleAndArtist(page, title)
   await page.getByRole('button', { name: 'Save draft' }).click()
   await expect(page.getByText('Saved · 1 row')).toBeVisible({ timeout: 30000 })
   // A new save navigates to the edit route for the saved row.
@@ -122,8 +128,7 @@ test('admin publishes a track with audio, then unpublishes and deletes it', asyn
   const title = `E2E Publish Track ${Date.now()}`
 
   await page.goto('/admin/tracks/new')
-  await page.getByLabel('Title (Tamil)').fill(title)
-  await page.getByLabel('Artist display name').fill('Nandha Music')
+  await fillTrackTitleAndArtist(page, title)
   // Audio lives on the Media step (a tab in the step tablist); the
   // file input is hidden (the dropzone opens it), but setInputFiles
   // works on it directly.
