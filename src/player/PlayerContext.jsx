@@ -872,7 +872,7 @@ export function PlayerProvider({ children }) {
             // burn a short-lived URL, and the old Pages path is dead.
             !isSignedTrack(nextTrack, qualityRef.current)
           ) {
-            const url = resolveAudioUrl(nextTrack, qualityRef.current)
+            const url = resolvePlayableUrl(nextTrack, qualityRef.current)
             if (url) {
               // Fetch just the first chunk (Range) — warms the HTTP
               // cache without downloading the whole file. Best-effort:
