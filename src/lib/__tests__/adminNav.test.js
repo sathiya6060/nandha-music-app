@@ -53,38 +53,25 @@ describe('getBreadcrumb', () => {
   })
 
   it('returns Dashboard + the section for list pages', () => {
-    expect(getBreadcrumb('/admin/tracks')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.tracks', to: null },
-    ])
-    expect(getBreadcrumb('/admin/albums')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.albums', to: null },
-    ])
-    expect(getBreadcrumb('/admin/users')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.users', to: null },
-    ])
-    expect(getBreadcrumb('/admin/analytics')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.analytics', to: null },
-    ])
-    expect(getBreadcrumb('/admin/settings')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.siteSettings', to: null },
-    ])
-    expect(getBreadcrumb('/admin/artists')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.artists', to: null },
-    ])
-    expect(getBreadcrumb('/admin/lyrics')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.lyrics', to: null },
-    ])
-    expect(getBreadcrumb('/admin/playlists')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.playlists', to: null },
-    ])
+    // Table-driven (item 17 Sonar dedup): one expect shape, one row
+    // per section — the same assertions, without eight copies of the
+    // breadcrumb array.
+    const cases = [
+      ['/admin/tracks', 'admin.tracks'],
+      ['/admin/albums', 'admin.albums'],
+      ['/admin/users', 'admin.users'],
+      ['/admin/analytics', 'admin.analytics'],
+      ['/admin/settings', 'admin.siteSettings'],
+      ['/admin/artists', 'admin.artists'],
+      ['/admin/lyrics', 'admin.lyrics'],
+      ['/admin/playlists', 'admin.playlists'],
+    ]
+    for (const [path, labelKey] of cases) {
+      expect(getBreadcrumb(path)).toEqual([
+        { labelKey: 'admin.dashboard', to: '/admin' },
+        { labelKey, to: null },
+      ])
+    }
   })
 
   it('returns Dashboard + Tracks + New track for /admin/tracks/new', () => {
@@ -96,16 +83,13 @@ describe('getBreadcrumb', () => {
   })
 
   it('returns Dashboard + Tracks + Edit track for /admin/tracks/:id/edit', () => {
-    expect(getBreadcrumb('/admin/tracks/vaazhvinil-orumurayenum/edit')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.tracks', to: '/admin/tracks' },
-      { labelKey: 'admin.crumbEditTrack', to: null },
-    ])
-    expect(getBreadcrumb('/admin/tracks/33333333-4444-5555-6666-777777777777/edit')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.tracks', to: '/admin/tracks' },
-      { labelKey: 'admin.crumbEditTrack', to: null },
-    ])
+    for (const id of ['vaazhvinil-orumurayenum', '33333333-4444-5555-6666-777777777777']) {
+      expect(getBreadcrumb(`/admin/tracks/${id}/edit`)).toEqual([
+        { labelKey: 'admin.dashboard', to: '/admin' },
+        { labelKey: 'admin.tracks', to: '/admin/tracks' },
+        { labelKey: 'admin.crumbEditTrack', to: null },
+      ])
+    }
   })
 
   it('tolerates a trailing slash', () => {
