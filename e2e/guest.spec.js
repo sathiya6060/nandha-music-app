@@ -6,7 +6,7 @@
 //    (PR #18 removed the local-catalog fallback entirely).
 // So backend-only tests skip in CI; UI/navigation tests run in both.
 import { test, expect } from '@playwright/test'
-import { TRACK_TA, LOAD_ERROR, detectMode, dismissCookies } from './mode.js'
+import { TRACK_TA, LOAD_ERROR, LOAD_FAILED, detectMode, dismissCookies } from './mode.js'
 
 test.beforeEach(async ({ page }) => {
   await detectMode(page)
@@ -28,6 +28,20 @@ test('home shows an honest error state when no backend is configured', async ({ 
   test.skip(mode === 'backend', 'backend present — tracks load instead')
   await expect(page.getByText(LOAD_ERROR).first()).toBeVisible({ timeout: 30000 })
   await expect(page.getByText(TRACK_TA)).toHaveCount(0)
+  // PR #18's error/retry UI: the error state offers a retry and the
+  // page is settled — no skeletons left behind.
+  await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible()
+  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
+})
+
+test('track page shows an honest error with retry when no backend is configured', async ({ page }) => {
+  const mode = await detectMode(page)
+  test.skip(mode === 'backend', 'backend present — track loads instead')
+  await page.goto('/track/vaazhvinil-orumurayenum')
+  await expect(page.getByText(LOAD_FAILED).first()).toBeVisible({ timeout: 30000 })
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(page.getByText(TRACK_TA)).toHaveCount(0)
+  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
 })
 
 test('search finds the track', async ({ page }) => {
@@ -82,6 +96,25 @@ test('admin redirects to login when signed out', async ({ page }) => {
   await page.goto('/admin')
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.locator('input[type="email"]')).toBeVisible()
+  // No admin chrome may ever render for a guest — not even briefly.
+  await expect(page.locator('.admin-shell')).toHaveCount(0)
+})
+
+test('deep admin routes redirect to login when signed out (URL changes, no admin chrome)', async ({ page }) => {
+  // Item 02 regression: /admin showed the Home page while the URL
+  // stayed /admin. The gate lives in AdminLayout (the parent of every
+  // /admin/* route), so a deep route must redirect exactly like the
+  // index — a silent render swap (wrong page, unchanged URL) is the
+  // failure this test catches. Runs in both modes: the redirect needs
+  // no backend (signed-out user -> /login in either environment).
+  for (const path of ['/admin/tracks', '/admin/settings', '/admin/analytics']) {
+    await page.goto(path)
+    // The URL itself must change to /login — not stay on /admin/*.
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.locator('input[type="email"]')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await expect(page.locator('.admin-shell')).toHaveCount(0)
+  }
 })
 
 test('clicking a track opens the mini player', async ({ page }) => {

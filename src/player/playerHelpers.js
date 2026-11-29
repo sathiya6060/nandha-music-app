@@ -1,0 +1,84 @@
+// Player pure helpers (item 10, 29 Nov 2026): these lived in
+// PlayerContext.jsx alongside the PlayerProvider component, which
+// tripped react(only-export-components) — a component file must only
+// export components. The provider imports them back from here; the
+// unit tests import them from here too. Behaviour is unchanged —
+// this is a verbatim move.
+import { audioUrl } from '../lib/config.js'
+
+export const PREVIEW_SECONDS = 5
+
+/**
+ * Double-tap grace (28 Nov 2026, PR #17): a second Play tap that
+ * lands within this window after a Play request is an accidental
+ * double-tap, not a deliberate Pause / restart. Live: two taps
+ * ~466 ms apart stopped the song at 0:00 — the warm signed-URL
+ * mint resolves in ~0 ms (cached URL), so PR #16's isLoading
+ * no-op, which only covers the mint window, had already cleared
+ * and the second tap toggled Pause / reloaded the track. 700 ms
+ * covers double-taps while a deliberate Pause 700 ms+ after Play
+ * still works at once.
+ */
+export const DOUBLE_TAP_GRACE_MS = 700
+
+/** Pure guest-gate predicate, exported for tests (see guestGate.test.js). */
+export function guestPreviewEnded(currentTime, isGuest) {
+  return Boolean(isGuest) && currentTime >= PREVIEW_SECONDS
+}
+
+/** The player state after stopPlayback(): empty queue, no track,
+ *  paused, closed. Exported for tests (see stopPlayback.test.js);
+ *  stopPlayback() applies exactly these values. */
+export function stoppedPlayerState() {
+  return {
+    queue: [],
+    queueIndex: 0,
+    isPlaying: false,
+    isLoading: false,
+    currentTime: 0,
+    duration: 0,
+    isPlayerOpen: false,
+    previewEnded: false,
+  }
+}
+
+/**
+ * Pure queue resolution for play(track, queueList), exported for
+ * tests (see playerPlayTarget.test.js). A track that is already in
+ * the given queue plays at its own index; a track that is NOT in
+ * the queue is appended and plays at the appended index — it must
+ * never silently fall back to queue[0] (28 Nov 2026: pressing Play
+ * on Malaiyoram / on a draft played Vaazhvinil instead, because
+ * findIndex returned -1 and the target defaulted to 0).
+ */
+export function resolvePlayTarget(queueList, trackToPlay) {
+  const list = Array.isArray(queueList) ? queueList : []
+  const idx = list.findIndex((t) => t && trackToPlay && t.id === trackToPlay.id)
+  if (idx >= 0) return { queue: list, target: idx }
+  return { queue: [...list, trackToPlay], target: list.length }
+}
+
+/** Resolve the playable audio URL for a track at a given quality. */
+function resolveAudioUrl(track, quality = '128') {
+  if (!track) return null
+  try {
+    const url = audioUrl(track, quality)
+    if (url) return url
+  } catch {
+    /* fall through to the raw fields */
+  }
+  const url = quality === '320' ? track.audio320 || track.audio128 : track.audio128 || track.audio320
+  return url || null
+}
+
+export function isPlayable(track, quality = '128') {
+  if (!track) return false
+  return Boolean(resolveAudioUrl(track, quality))
+}
+
+export function formatTime(s) {
+  if (!Number.isFinite(s) || s < 0) return '0:00'
+  const m = Math.floor(s / 60)
+  const sec = Math.floor(s % 60)
+  return `${m}:${String(sec).padStart(2, '0')}`
+}

@@ -13,20 +13,32 @@
 // resolvePlayTarget, isPlayable and formatTime from here (the grep-based
 // smoke check in src/lib/guestGate.js still finds the names here).
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+// Item 10 (29 Nov 2026): the context object lives in playerContext.js
+// and the pure helpers in playerHelpers.js — this file only exports
+// the PlayerProvider component (react/only-export-components).
+import { PlayerContext } from './playerContext.js'
+import {
+  DOUBLE_TAP_GRACE_MS,
+  PREVIEW_SECONDS,
+  formatTime,
+  guestPreviewEnded,
+  isPlayable,
+  resolvePlayTarget,
+  stoppedPlayerState,
+} from './playerHelpers.js'
 import { useMediaSession } from './useMediaSession.js'
 import { useAuth } from '../lib/auth.jsx'
 import { recordPlay, flushPlays } from '../lib/cache.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
-import { clampGuestSeek, clampGuestResume } from '../lib/guestGate.js'
+import { clampGuestSeek, clampGuestHookStart, clampGuestResume } from '../lib/guestGate.js'
+import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import {
   resolvePlayableUrl,
   isSignedTrack,
@@ -38,44 +50,106 @@ import { useSleepTimer } from './useSleepTimer.js'
 import { useGuestPreview } from './useGuestPreview.js'
 import { useAudioEngine } from './useAudioEngine.js'
 import { usePlayerQueue } from './usePlayerQueue.js'
-import {
-  DOUBLE_TAP_GRACE_MS,
-  LS_VOLUME,
-  LS_QUALITY,
-  LS_QUEUE,
-  LS_NOW_PLAYING,
-  LS_USER_QUEUE,
-  LS_SMART_SHUFFLE,
-  LS_RADIO,
-  UNPLAYABLE_NOTICE,
-} from './playerConstants.js'
-import {
-  guestPreviewEnded,
-  stoppedPlayerState,
-  isPlayable,
-  formatTime,
-  readVolume,
-  readQuality,
-  readQueue,
-  readUserQueue,
-  readStoredFlag,
-} from './playerUtils.js'
 
 // Static imports (S9, 27 Nov 2026): cache.js and config.js used to be
 // loaded with dynamic import() here, but both are statically imported
 // elsewhere in the bundle, so the dynamic imports split nothing —
 // Vite reported them as INEFFECTIVE_DYNAMIC_IMPORT. They are now
-// plain static imports; recordPlay is called directly.
-export { PREVIEW_SECONDS, DOUBLE_TAP_GRACE_MS } from './playerConstants.js'
-export {
-  guestPreviewEnded,
-  stoppedPlayerState,
-  isPlayable,
-  formatTime,
-} from './playerUtils.js'
-export { resolvePlayTarget } from './playerUtils.js'
+// plain static imports; recordPlay / audioUrl are called directly.
 
-const PlayerContext = createContext(null)
+const LS_VOLUME = 'nandha-player-volume'
+const LS_QUALITY = 'nandha-player-quality'
+const LS_QUEUE = 'nandha-player-queue'
+const LS_NOW_PLAYING = 'nandha-now-playing-id'
+// Spotify batch (27 Nov 2026): user-added queue (PT-015), Smart
+// Shuffle (PT-017) and radio autoplay (PT-016) are per-device prefs.
+const LS_USER_QUEUE = 'nandha-player-userqueue'
+const LS_SMART_SHUFFLE = 'nandha-player-smart-shuffle'
+const LS_RADIO = 'nandha-player-radio'
+
+// Guest preview limit (user rule, 26 Nov 2026): without sign-in only the
+// first 5 seconds of a song play; signed-in users get the full song.
+// Enforced in the <audio> timeupdate handler + seekTo (see below).
+// (PREVIEW_SECONDS is exported at the top of this file for tests.)
+const UNPLAYABLE_NOTICE = 'Could not play this track — try again'
+
+function readJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw == null ? fallback : JSON.parse(raw)
+  } catch {
+    return fallback
+  }
+}
+
+function readVolume() {
+  try {
+    const raw = localStorage.getItem(LS_VOLUME)
+    const v = raw == null ? 0.8 : Number(raw)
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8
+  } catch {
+    return 0.8
+  }
+}
+
+function readQuality() {
+  try {
+    return localStorage.getItem(LS_QUALITY) === '320' ? '320' : '128'
+  } catch {
+    return '128'
+  }
+}
+
+function readQueue() {
+  const saved = readJSON(LS_QUEUE, null)
+  if (saved && Array.isArray(saved.queue)) {
+    // A3-6 (28 Nov 2026): validate restored queue entries — a tampered
+    // stored entry with a forged audio URL must never be played.
+    const queue = sanitizeQueue(saved.queue)
+    return {
+      queue,
+      queueIndex:
+        Number.isInteger(saved.queueIndex) &&
+        saved.queueIndex >= 0 &&
+        saved.queueIndex < queue.length
+          ? saved.queueIndex
+          : 0,
+    }
+  }
+  return { queue: [], queueIndex: 0 }
+}
+
+/** User-added queue (PT-015): tracks the listener queued explicitly.
+ *  These play BEFORE the context queue continues. */
+function readUserQueue() {
+  const saved = readJSON(LS_USER_QUEUE, null)
+  // A3-6 (28 Nov 2026): same validation as the main queue.
+  return sanitizeQueue(saved)
+}
+
+function readStoredFlag(key, defaultValue) {
+  try {
+    const raw = localStorage.getItem(key)
+    if (raw === null) return defaultValue
+    return raw === '1'
+  } catch {
+    return defaultValue
+  }
+}
+
+/**
+ * Hook start for Discover-feed playback: when a track is played from the
+ * Discover feed (opts.fromDiscover), playback starts at track.hookStartSec
+ * instead of 0. Returns 0 for a normal start, a missing/invalid hook, or a
+ * hook at/after the end of the track.
+ */
+function hookStartFor(track, opts = {}) {
+  if (!opts || !opts.fromDiscover) return 0
+  const start = Number(track?.hookStartSec)
+  if (!Number.isFinite(start) || start <= 0) return 0
+  if (Number.isFinite(track?.durationSec) && start >= track.durationSec) return 0
+  return start
+}
 
 export function PlayerProvider({ children }) {
   // Guest preview gate (Fix 3): signed-in state comes from AuthProvider,
@@ -206,26 +280,36 @@ export function PlayerProvider({ children }) {
   // objects — re-resolve each queued track id against the fresh
   // catalog (order preserved; ids the catalog does not know keep
   // their stored object). Runs once per catalog version.
+  //
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. The guard compares the
+  // catalog version, so the re-render the setQueue triggers sees
+  // the same version and stops; the updater returns the previous
+  // queue unchanged when nothing resolves differently, so React
+  // bails out of that re-render entirely.
   const catalogUpdatedAt = tracksQuery.dataUpdatedAt
-  useEffect(() => {
+  const [prevCatalogUpdatedAt, setPrevCatalogUpdatedAt] = useState(catalogUpdatedAt)
+  if (prevCatalogUpdatedAt !== catalogUpdatedAt) {
+    setPrevCatalogUpdatedAt(catalogUpdatedAt)
     const fresh = tracksQuery.data
-    if (!Array.isArray(fresh) || fresh.length === 0) return
-    const byId = new Map(fresh.map((tr) => [String(tr.id), tr]))
-    setQueue((prev) => {
-      if (prev.length === 0) return prev
-      let changed = false
-      const next = prev.map((item) => {
-        const replacement = byId.get(String(item?.id))
-        if (replacement && replacement !== item) {
-          changed = true
-          return replacement
-        }
-        return item
+    if (Array.isArray(fresh) && fresh.length > 0) {
+      const byId = new Map(fresh.map((tr) => [String(tr.id), tr]))
+      setQueue((prev) => {
+        if (prev.length === 0) return prev
+        let changed = false
+        const next = prev.map((item) => {
+          const replacement = byId.get(String(item?.id))
+          if (replacement && replacement !== item) {
+            changed = true
+            return replacement
+          }
+          return item
+        })
+        return changed ? next : prev
       })
-      return changed ? next : prev
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogUpdatedAt])
+    }
+  }
   useEffect(() => {
     userQueueRef.current = userQueue
   }, [userQueue])
@@ -256,6 +340,49 @@ export function PlayerProvider({ children }) {
       /* ignore */
     }
   }, [radioOn])
+
+  // Sleep-timer countdown display: tick once a second while a
+  // minutes timer is armed. The firing itself is a setTimeout in
+  // setSleepTimer (below), not this interval. The remaining-seconds
+  // reset lives in clearSleepTimer/setSleepTimer (event handlers),
+  // not here — setState synchronously in an effect is the
+  // react(set-state-in-effect) pattern the lint baseline avoids.
+  useEffect(() => {
+    if (!sleepTimer || sleepTimer.mode !== 'minutes' || !sleepTimer.endsAt) {
+      return undefined
+    }
+    const tick = () => {
+      const left = sleepRemainingMs(sleepTimer.endsAt)
+      setSleepRemainingSec(Math.ceil(left / 1000))
+      if (left <= 0) clearInterval(id)
+    }
+    const id = setInterval(tick, 1000)
+    tick()
+    return () => clearInterval(id)
+  }, [sleepTimer])
+
+  // Keep the preview-gate refs in sync (audio handlers read refs, not
+  // stale closures, so the gate works without re-subscribing handlers).
+  useEffect(() => {
+    guestRef.current = isGuest
+  }, [isGuest])
+  useEffect(() => {
+    previewEndedRef.current = previewEnded
+  }, [previewEnded])
+
+  // Signing in lifts the preview gate: clear the ended prompt so the
+  // listener can resume from where the preview stopped.
+  //
+  // Item 10 (29 Nov 2026): adjusted during render instead of in an
+  // effect (react/set-state-in-effect) — the documented "adjusting
+  // state when a prop changes" pattern. previewEndedRef follows via
+  // the sync effect above, which runs in the same commit's effect
+  // flush, before any audio handler can read the ref.
+  const [prevUserForGate, setPrevUserForGate] = useState(user)
+  if (prevUserForGate !== user) {
+    setPrevUserForGate(user)
+    if (user) setPreviewEnded(false)
+  }
 
   const showNotice = useCallback((message) => {
     setNotice(message)
@@ -435,6 +562,8 @@ export function PlayerProvider({ children }) {
     if (ended) {
       previewEndedRef.current = true
       setPreviewEnded(true)
+      // Item #5: gate hit via seeking past 5s (track id only, no PII).
+      trackAnalytics(ANALYTICS_EVENTS.GATE_HIT, { trackId: trackRef.current?.id })
       audio.pause()
       setIsPlaying(false)
     } else {
@@ -704,6 +833,8 @@ export function PlayerProvider({ children }) {
       if (!previewEndedRef.current && guestPreviewEnded(t, guestRef.current)) {
         previewEndedRef.current = true
         setPreviewEnded(true)
+        // Item #5: the 5s guest gate fired (track id only, no PII).
+        trackAnalytics(ANALYTICS_EVENTS.GATE_HIT, { trackId: trackRef.current?.id })
         audio.pause()
         setIsPlaying(false)
       }
@@ -1076,10 +1207,3 @@ export function PlayerProvider({ children }) {
   )
 }
 
-export function usePlayer() {
-  const ctx = useContext(PlayerContext)
-  if (!ctx) {
-    throw new Error('usePlayer must be used inside <PlayerProvider>')
-  }
-  return ctx
-}

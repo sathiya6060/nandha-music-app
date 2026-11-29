@@ -7,7 +7,7 @@
 // cleared and the bar actually disappears) is verified headless
 // against vite preview, because it needs a real DOM + audio element.
 import { describe, it, expect } from 'vitest'
-import { stoppedPlayerState } from '../../player/PlayerContext.jsx'
+import { stoppedPlayerState } from '../../player/playerHelpers.js'
 
 describe('stopPlayback state contract', () => {
   it('clears the queue, the track, playback and the open player', () => {

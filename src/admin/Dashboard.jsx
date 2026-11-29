@@ -18,6 +18,7 @@ import { useI18n } from '../lib/i18n.js'
 import { SITE_URL } from '../lib/pageMeta.js'
 import FallbackBanner from './FallbackBanner.jsx'
 import { bucketisePlaysByDay, totalPlays, deriveNeedsAttention, sparklineX } from './lib/analytics.js'
+import { useToday } from './lib/useToday.js'
 import './dashboard.css'
 
 // Supabase free tier storage limit (1 GB).
@@ -145,10 +146,10 @@ export default function Dashboard() {
       return iso
     }
   }
-  // Date label, computed during render (accepted lint baseline item:
-  // react(purity) — it is a pure function of `lang` + today, and the
-  // admin page re-renders on every edit anyway; see docs/lint-baseline.md).
-  const todayLabel = new Date().toLocaleDateString(lang, {
+  // Date label, computed from the state-held date (item 10, 29 Nov
+  // 2026 — useToday keeps the render pure; see useToday.js).
+  const today = useToday()
+  const todayLabel = today.toLocaleDateString(lang, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

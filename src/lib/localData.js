@@ -30,10 +30,18 @@ function readExportValue(key) {
   }
 }
 
-/** Downloads a JSON file with the user's device-local data. */
-export function exportLocalData() {
+/** The device-local data object (no download). Shared with the
+ *  full export (src/lib/dataExport.js) so both files export the
+ *  same local section. */
+export function readLocalExportData() {
   const data = { exportedAt: new Date().toISOString(), app: 'Nandha Music' }
   for (const [name, key] of EXPORT_KEYS) data[name] = readExportValue(key)
+  return data
+}
+
+/** Downloads a JSON file with the user's device-local data. */
+export function exportLocalData() {
+  const data = readLocalExportData()
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
