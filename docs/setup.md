@@ -18,7 +18,9 @@ Required env vars: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 `VITE_UPSTASH_REDIS_REST_URL` / `VITE_UPSTASH_REDIS_REST_TOKEN`
 (**read-only** token only — see §5), `VITE_REDIS_MONTHLY_BUDGET`
 (default 450000). `VITE_AUDIO_BASE_URL` stays unset (no R2 bucket;
-audio is signed Supabase Storage URLs).
+audio is signed Supabase Storage URLs). Error + performance
+monitoring (Sentry, free tier) is off unless `VITE_SENTRY_DSN` is
+set — see `docs/monitoring.md` for the signup + DSN + token steps.
 
 Node: see `engines` in `package.json`
 (`^20.19.0 || >=22.12.0` — what Vite 8 requires).
