@@ -7,23 +7,18 @@
 // aspirational, so the current build passes and the budget ratchets
 // down only when the bundle actually shrinks (see docs/perf-budget.md).
 //
-// Usage: node scripts/check-bundle-size.js [distDir]
-//   Defaults to ./dist. Exits 0 when every budget passes, 1 otherwise.
+// Usage: node scripts/check-bundle-size.js
+//   Checks ./dist. Exits 0 when every budget passes, 1 otherwise.
 //   Reads only files under dist/; never touches the network or secrets.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 
-// The dist dir comes from a CLI arg, so resolve it against the current
-// working directory (the repo root when run via npm / pre-deploy-check)
-// and refuse anything outside it — a `..` or absolute path must never
-// let this script read outside the repo (Sonar jssecurity:S8707).
-const projectRoot = resolve(process.cwd());
-const distDir = resolve(projectRoot, process.argv[2] ?? 'dist');
-if (distDir !== projectRoot && !distDir.startsWith(projectRoot + sep)) {
-  console.error(`Refusing dist dir outside the project: ${process.argv[2]}`);
-  process.exit(1);
-}
+// Fixed to ./dist (the vite build output, resolved against the repo
+// root). The directory is deliberately NOT taken from a CLI argument:
+// no caller passes one, and a user-supplied path must never be able
+// to redirect this script outside the repo (Sonar jssecurity:S8707).
+const distDir = resolve(process.cwd(), 'dist');
 const assetsDir = join(distDir, 'assets');
 
 // Budgets in bytes (raw / gzip where noted). See docs/perf-budget.md
