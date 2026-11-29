@@ -15,13 +15,37 @@
 //     merges this queue with the in-memory buffer and inserts one
 //     batch into play_events.
 //
-// Queue shape: [{ trackId, count, queuedAt }], oldest first, capped
-// at MAX_QUEUED_PLAYS (oldest dropped). Entries are keyed by the UI
-// track id (slug); flushPlays resolves slugs to DB uuids, exactly
-// like the in-memory buffer, and drops unresolvable rows.
+// Queue shape: [{ trackId, count, queuedAt, attempts, nextRetryAt }],
+// oldest first, capped at MAX_QUEUED_PLAYS (oldest dropped). Entries
+// are keyed by the UI track id (slug); flushPlays resolves slugs to
+// DB uuids, exactly like the in-memory buffer, and drops
+// unresolvable rows.
+//
+// Task 1 (30 Nov 2026) — bounded retry: a failed flush no longer
+// retries forever. Each entry carries `attempts` (failed flushes
+// for this entry) and `nextRetryAt` (epoch ms before which it must
+// NOT be retried). After a failed attempt the entry backs off
+// (playFlushBackoffMs: 1m, 2m, 4m, 8m, capped at 15m); after
+// MAX_FLUSH_ATTEMPTS failed attempts it is dropped — loudly
+// (console.warn in flushPlays), never silently. Entries written
+// by older app versions lack both fields and read as attempts 0,
+// nextRetryAt 0 (immediately due).
 export const PLAY_QUEUE_KEY = 'nandha-play-queue-v1'
 export const MAX_QUEUED_PLAYS = 200
 export const PLAY_SYNC_TAG = 'nandha-play-flush'
+
+// Task 1: a failed play is retried at most this many times, with
+// exponential backoff between attempts, then dropped (with a
+// warning). Without the cap, a permanently failing event — e.g.
+// the pre-015 trigger error — retried forever on every flush.
+export const MAX_FLUSH_ATTEMPTS = 5
+const MAX_BACKOFF_MS = 15 * 60 * 1000 // 15 min
+
+/** Delay before the next retry after `attempts` failed attempts. */
+export function playFlushBackoffMs(attempts) {
+  const step = Math.max(1, Math.floor(attempts) || 1)
+  return Math.min(2 ** (step - 1) * 60 * 1000, MAX_BACKOFF_MS)
+}
 
 let onlineListenerAttached = false
 
@@ -42,7 +66,14 @@ let memoryQueue = []
 let storageFailed = false
 
 function cloneQueue(queue) {
-  return queue.map((e) => ({ ...e }))
+  // Normalise Task 1 retry fields: rows written by older app
+  // versions lack them and read as attempts 0, nextRetryAt 0
+  // (immediately due, exactly as before Task 1).
+  return queue.map((e) => ({
+    ...e,
+    attempts: Number.isFinite(e.attempts) ? e.attempts : 0,
+    nextRetryAt: Number.isFinite(e.nextRetryAt) ? e.nextRetryAt : 0,
+  }))
 }
 
 /** Read the durable queue (oldest first); corrupt storage reads as empty. */
@@ -52,8 +83,10 @@ export function readPlayQueue() {
     const raw = localStorage.getItem(PLAY_QUEUE_KEY)
     const parsed = raw ? JSON.parse(raw) : []
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (e) => e && typeof e.trackId === 'string' && e.trackId.length > 0,
+    return cloneQueue(
+      parsed.filter(
+        (e) => e && typeof e.trackId === 'string' && e.trackId.length > 0,
+      ),
     )
   } catch {
     return []
@@ -76,7 +109,9 @@ export function savePlayQueue(queue) {
   }
 }
 
-/** Merge new plays into the durable queue (counts add per track). */
+/** Merge new plays into the durable queue (counts add per track).
+ * Merging into an entry in backoff keeps its attempts/nextRetryAt —
+ * the fresh play rides the same backoff instead of resetting it. */
 export function enqueuePlays(entries) {
   if (!Array.isArray(entries) || entries.length === 0) return
   const queue = readPlayQueue()
@@ -89,7 +124,7 @@ export function enqueuePlays(entries) {
     }
     const existing = queue.find((e) => e.trackId === trackId)
     if (existing) existing.count += count
-    else queue.push({ trackId, count, queuedAt: now })
+    else queue.push({ trackId, count, queuedAt: now, attempts: 0, nextRetryAt: 0 })
   }
   // Cap: drop the oldest entries (the queue is oldest-first).
   while (queue.length > MAX_QUEUED_PLAYS) queue.shift()
@@ -123,6 +158,44 @@ export function dropPlayQueueEntries(trackIds, queuedBefore = Number.POSITIVE_IN
       (e) => !trackIds.has(e.trackId) || e.queuedAt > queuedBefore,
     ),
   )
+}
+
+/**
+ * Task 1 — record a failed flush attempt for the given entries.
+ * Each matching entry's `attempts` rises by one and its
+ * `nextRetryAt` moves to now + the backoff for that attempt, so
+ * the next flush skips it until then. An entry that reaches
+ * MAX_FLUSH_ATTEMPTS is REMOVED (the caller must log the drop —
+ * a failed play must never disappear silently). Returns which
+ * trackIds were kept for a later retry and which were dropped.
+ * Matching uses the same (trackId, queuedAt <= queuedBefore)
+ * rule as dropPlayQueueEntries, so a play recorded mid-flush
+ * is never charged with the attempt.
+ */
+export function markPlayFlushFailed(trackIds, queuedBefore, nowMs) {
+  const retried = []
+  const dropped = []
+  if (!trackIds || trackIds.size === 0) return { retried, dropped }
+  const next = []
+  for (const entry of readPlayQueue()) {
+    if (!trackIds.has(entry.trackId) || entry.queuedAt > queuedBefore) {
+      next.push(entry)
+      continue
+    }
+    const attempts = (entry.attempts ?? 0) + 1
+    if (attempts >= MAX_FLUSH_ATTEMPTS) {
+      dropped.push(entry.trackId)
+      continue
+    }
+    retried.push(entry.trackId)
+    next.push({
+      ...entry,
+      attempts,
+      nextRetryAt: nowMs + playFlushBackoffMs(attempts),
+    })
+  }
+  savePlayQueue(next)
+  return { retried, dropped }
 }
 
 /**

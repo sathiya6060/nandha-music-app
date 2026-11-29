@@ -47,8 +47,10 @@ describe('durable play queue', () => {
       { trackId: 'b', count: 1 },
     ])
     expect(readPlayQueue()).toEqual([
-      { trackId: 'a', count: 3, queuedAt: expect.any(Number) },
-      { trackId: 'b', count: 1, queuedAt: expect.any(Number) },
+      // Task 1: every entry carries its retry state (fresh entries
+      // have made 0 attempts and are due immediately).
+      { trackId: 'a', count: 3, queuedAt: expect.any(Number), attempts: 0, nextRetryAt: 0 },
+      { trackId: 'b', count: 1, queuedAt: expect.any(Number), attempts: 0, nextRetryAt: 0 },
     ])
   })
 
@@ -88,7 +90,8 @@ describe('durable play queue', () => {
 
   it('savePlayQueue round-trips through localStorage', () => {
     savePlayQueue([{ trackId: 'x', count: 4, queuedAt: 123 }])
-    expect(readPlayQueue()).toEqual([{ trackId: 'x', count: 4, queuedAt: 123 }])
+    // Task 1: cloneQueue normalises retry fields on read.
+    expect(readPlayQueue()).toEqual([{ trackId: 'x', count: 4, queuedAt: 123, attempts: 0, nextRetryAt: 0 }])
   })
 
   it('a corrupt stored queue reads as empty instead of throwing', () => {
@@ -119,7 +122,8 @@ describe('in-memory fallback when localStorage is unavailable', () => {
     const playSync = await loadFresh()
     playSync.enqueuePlays([{ trackId: 'a', count: 2 }])
     expect(playSync.readPlayQueue()).toEqual([
-      { trackId: 'a', count: 2, queuedAt: expect.any(Number) },
+      // Task 1: every entry carries its retry state.
+      { trackId: 'a', count: 2, queuedAt: expect.any(Number), attempts: 0, nextRetryAt: 0 },
     ])
   })
 
