@@ -73,6 +73,23 @@ async function fillTrackTitleAndArtist(page, title) {
   await page.getByLabel('Artist display name').fill('Nandha Music')
 }
 
+// Create a named row (album / artist / curated playlist) from its
+// admin list page, then delete it again — the catalog is back to its
+// prior state. The three create-and-delete tests share this flow;
+// only the list page, button/label names and the delete-dialog body
+// differ.
+async function createAndDeleteNamedRow(
+  page,
+  { listPath, newButton, label, saveButton, name, deleteBody },
+) {
+  await page.goto(listPath)
+  await page.getByRole('button', { name: newButton }).click()
+  await page.locator('form.admin-form').getByLabel(label).fill(name)
+  await page.getByRole('button', { name: saveButton }).click()
+  await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30000 })
+  await deleteRowByName(page, name, deleteBody)
+}
+
 // Delete the admin-list row for this name and assert it is gone.
 // The row must already be on the current list page; the 'Saved.'
 // assertion (when a create just happened) stays in the caller.
@@ -157,42 +174,36 @@ test('admin publishes a track with audio, then unpublishes and deletes it', asyn
 
 test('admin creates and deletes an album', async ({ page }) => {
   await signInAsAdmin(page)
-  const title = `E2E Test Album ${Date.now()}`
-
-  await page.goto('/admin/albums')
-  await page.getByRole('button', { name: 'New Album' }).click()
-  await page.locator('form.admin-form').getByLabel('Title (Tamil)').fill(title)
-  await page.getByRole('button', { name: 'Save Album' }).click()
-  await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30000 })
-  await deleteRowByName(
-    page,
-    title,
-    'The 0 track(s) in this album will stay published but lose their album link.',
-  )
+  await createAndDeleteNamedRow(page, {
+    listPath: '/admin/albums',
+    newButton: 'New Album',
+    label: 'Title (Tamil)',
+    saveButton: 'Save Album',
+    name: `E2E Test Album ${Date.now()}`,
+    deleteBody: 'The 0 track(s) in this album will stay published but lose their album link.',
+  })
 })
 
 test('admin creates and deletes an artist', async ({ page }) => {
   await signInAsAdmin(page)
-  const name = `E2E Test Artist ${Date.now()}`
-
-  await page.goto('/admin/artists')
-  await page.getByRole('button', { name: 'New Artist' }).click()
-  await page.locator('form.admin-form').getByLabel('Name (English)').fill(name)
-  await page.getByRole('button', { name: 'Save Artist' }).click()
-  await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30000 })
-  await deleteRowByName(page, name)
+  await createAndDeleteNamedRow(page, {
+    listPath: '/admin/artists',
+    newButton: 'New Artist',
+    label: 'Name (English)',
+    saveButton: 'Save Artist',
+    name: `E2E Test Artist ${Date.now()}`,
+  })
 })
 
 test('admin creates and deletes a curated playlist', async ({ page }) => {
   await signInAsAdmin(page)
-  const name = `E2E Test Playlist ${Date.now()}`
-
-  await page.goto('/admin/playlists')
-  await page.getByRole('button', { name: 'New Playlist' }).click()
-  await page.locator('form.admin-form').getByLabel('Title').fill(name)
-  await page.getByRole('button', { name: 'Save Playlist' }).click()
-  await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30000 })
-  await deleteRowByName(page, name)
+  await createAndDeleteNamedRow(page, {
+    listPath: '/admin/playlists',
+    newButton: 'New Playlist',
+    label: 'Title',
+    saveButton: 'Save Playlist',
+    name: `E2E Test Playlist ${Date.now()}`,
+  })
 })
 
 test('admin changes a listener role to artist and reverts it', async ({ page }) => {
