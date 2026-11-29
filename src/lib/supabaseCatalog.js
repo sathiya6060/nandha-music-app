@@ -35,6 +35,6 @@
 export { clearCatalogRowCache, getCatalogSource, isCatalogSourceSettled, setCatalogSource, onCatalogSourceChange } from './catalog/catalogState.js'
 export { isUuid, slugify, findByIdOrSlug, resolveTrackDbIds } from './catalog/catalogIds.js'
 export { mapTrack } from './catalog/catalogMappers.js'
-export { fetchTrack, shapeLyricsRows, fetchLyricsForTrack } from './catalog/catalogFetch.js'
+export { fetchTrack, fetchSlugRedirect, shapeLyricsRows, fetchLyricsForTrack } from './catalog/catalogFetch.js'
 export { useTracks, useTrack, useAlbums, useArtists, usePlaylists } from './catalog/catalogHooks.js'
 export { searchTracksIn, getDaypartTracksFrom, getDailyMixFrom, getSongOfTheDayFrom } from './catalog/catalogDiscovery.js'

@@ -73,6 +73,12 @@ export function mapTrack(row, artistsById = new Map(), albumsById = new Map()) {
     cover: cardCoverUrl(row.cover_url),
     coverOg: row.cover_url || null,
     status: row.status || 'draft',
+    // Item 17: artist review queue (013_release_scheduling.sql).
+    // NULL on the legacy column list (pre-013) reads as 'approved':
+    // admin-created tracks were never pending.
+    reviewStatus: row.review_status || 'approved',
+    reviewNote: row.review_note || '',
+    submittedBy: row.submitted_by || null,
     plays: Number(row.plays) || 0,
     releaseDate: row.release_date || null,
     // M2: hook timing, description and story now come from the DB

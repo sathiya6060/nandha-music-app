@@ -25,7 +25,7 @@ import { mapArtist, mapAlbum, mapTrack, mapPlaylist } from './catalogMappers.js'
 // retry: a missing column on save must fail loudly (see
 // supabaseAdmin.js), never silently drop fields.
 const TRACK_COLUMNS_FULL =
-  'id, slug, title_en, title_ta, artist_id, album_id, composer, lyricist, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date, hook_start_sec, hook_duration_sec, description, story, scheduled_at'
+  'id, slug, title_en, title_ta, artist_id, album_id, composer, lyricist, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date, hook_start_sec, hook_duration_sec, description, story, scheduled_at, review_status, review_note, submitted_by'
 const TRACK_COLUMNS_LEGACY =
   'id, slug, title_en, title_ta, artist_id, album_id, composer, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date'
 
@@ -149,6 +149,28 @@ export async function fetchPlaylists({ admin = false } = {}) {
   })
 }
 
+/**
+ * Item 17: resolve an old slug through public.slug_redirects (a
+ * rename keeps the old link working). Returns the track uuid, or
+ * null. Never throws: before migration 013 is applied the table
+ * does not exist yet, and a failed lookup must read as "no
+ * redirect" (a normal 404), not an outage.
+ */
+export async function fetchSlugRedirect(oldSlug) {
+  if (!oldSlug || !isSupabaseConfigured || !supabase) return null
+  try {
+    const { data, error } = await supabase
+      .from('slug_redirects')
+      .select('track_id')
+      .eq('old_slug', String(oldSlug))
+      .maybeSingle()
+    if (error || !data?.track_id) return null
+    return String(data.track_id)
+  } catch {
+    return null
+  }
+}
+
 /** One track by slug (public route id) or DB uuid, with lyrics attached.
  *  Exported for tests (see fetchTrack.test.js). */
 export async function fetchTrack(idOrSlug) {
@@ -183,6 +205,25 @@ export async function fetchTrack(idOrSlug) {
     )
     if (!second.error) row = second.data
     else secondError = second.error
+  }
+  // Item 17: an old slug (renamed track) resolves through
+  // slug_redirects to the track uuid, then the same id query.
+  // A redirect lookup that fails (e.g. pre-013, no table) is a
+  // plain miss, never an error — fetchSlugRedirect already
+  // swallows it.
+  if (!row && !isUuid(idOrSlug)) {
+    const redirectedId = await fetchSlugRedirect(idOrSlug)
+    if (redirectedId) {
+      const third = await queryTracks((columns) =>
+        supabase
+          .from('tracks')
+          .select(columns)
+          .eq('id', redirectedId)
+          .maybeSingle(),
+      )
+      if (!third.error) row = third.data
+      else secondError = third.error
+    }
   }
   if (!row && (firstError || secondError)) {
     const readError = firstError || secondError

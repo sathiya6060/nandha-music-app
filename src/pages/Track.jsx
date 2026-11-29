@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { useTrack, useTracks, findByIdOrSlug } from '../lib/supabaseCatalog.js'
+import { validatePreviewToken } from '../lib/previewToken.js'
+import { shareLink } from '../lib/share.js'
+import { absoluteUrl } from '../lib/pageMeta.js'
 import { shareOrDownloadStoryCard } from '../lib/shareCard.js'
 import TrackRow from '../components/TrackRow.jsx'
 import PinButton from '../components/PinButton.jsx'
@@ -26,12 +29,42 @@ import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 export default function Track() {
   const { t } = useI18n()
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
   const player = usePlayer()
   const [shared, setShared] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
   const [cardState, setCardState] = useState('')
   const [cardBusy, setCardBusy] = useState(false)
   // Item 3: "Add to playlist" picker for this track.
   const [pickerOpen, setPickerOpen] = useState(false)
+
+  // Item 17: draft preview (?preview=<token>) — a signed, expiring
+  // link that renders the track page without publishing it. The token
+  // is validated server-side (validate_preview_token RPC); an unknown
+  // or expired token falls through to the normal flow, which shows
+  // the expired state below instead of the track.
+  const previewToken = searchParams.get('preview')
+  // The token the loaded preview belongs to — when the URL token
+  // changes, the derived values below read as "not checked yet"
+  // until the new validation resolves (no setState-in-effect).
+  const [previewState, setPreviewState] = useState({
+    token: previewToken,
+    track: null,
+    checked: !previewToken,
+  })
+  useEffect(() => {
+    if (!previewToken) return undefined
+    let cancelled = false
+    void validatePreviewToken(previewToken).then((track) => {
+      if (cancelled) return
+      setPreviewState({ token: previewToken, track, checked: true })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [previewToken])
+  const previewTrack = previewState.token === previewToken ? previewState.track : null
+  const previewChecked = previewState.token === previewToken ? previewState.checked : false
 
   // Supabase read layer first (B1) — no static fallback (28 Nov 2026):
   // while the DB answers, nothing has resolved yet and the loading
@@ -49,7 +82,7 @@ export default function Track() {
   const { data: sbTrack, isLoading: trackLoading, isError: trackError, refetch: refetchTrack } = useTrack(id)
   const { data: sbTracks, isLoading: tracksLoading } = useTracks()
   const track =
-    findByIdOrSlug(sbTracks, id) ?? sbTrack ?? null
+    previewTrack ?? findByIdOrSlug(sbTracks, id) ?? sbTrack ?? null
   // L20: the "more from this album" list reads this too — the
   // Supabase-only list left it empty while the catalog was loading.
   const allTracks = sbTracks ?? []
@@ -77,7 +110,8 @@ export default function Track() {
 
   // M17: while either query is still in flight and nothing has
   // resolved yet, show a loading state — never the not-found state.
-  if ((trackLoading || tracksLoading) && !track) {
+  // Item 17: a preview token still being validated is loading too.
+  if (((trackLoading || tracksLoading) && !track) || (previewToken && !previewChecked)) {
     return <DetailLoading />
   }
 
@@ -88,6 +122,23 @@ export default function Track() {
   }
 
   if (!track) {
+    // Item 17: a preview link whose token is unknown or expired —
+    // the draft itself must stay hidden, so this is an expired-link
+    // state, not the track.
+    if (previewToken && previewChecked) {
+      return (
+        <div>
+          <div className="page-head">
+            <h1 className="page-head__title">{t('track.previewExpiredTitle')}</h1>
+          </div>
+          <EmptyState
+            title={t('track.previewExpiredTitle')}
+            message={t('track.previewExpires')}
+            action={<Link className="btn btn-primary" to="/">{t('nav.home')}</Link>}
+          />
+        </div>
+      )
+    }
     return (
       <div>
         <div className="page-head">
@@ -100,6 +151,14 @@ export default function Track() {
         />
       </div>
     )
+  }
+
+  // Item 17: 404-safe slugs — a renamed track's old slug resolves
+  // through slug_redirects in fetchTrack, then this canonicalises
+  // the URL to the current slug (and a uuid id to its slug). The
+  // preview link keeps its ?preview= token, so it never redirects.
+  if (!previewToken && track.slug && track.slug !== id) {
+    return <Navigate to={`/track/${track.slug}`} replace />
   }
 
   const albumTracks = allTracks.filter(
@@ -155,8 +214,44 @@ export default function Track() {
     }
   }
 
+  // Item 17: copy-link — the canonical deep link for this track
+  // (shareLink falls back to the clipboard when Web Share is
+  // absent, and reports 'shared' / 'copied' / 'cancelled').
+  async function copyLink() {
+    const url = absoluteUrl(`/track/${track.id}`)
+    const result = await shareLink({
+      title: track.titleEn || track.titleTa,
+      text: `${track.titleTa || track.titleEn} — ${track.artist} | Nandha Music`,
+      url,
+    })
+    if (result === 'copied' || result === 'shared') {
+      setLinkCopied(true)
+      player?.setNotice?.(t('player.linkCopied'))
+      setTimeout(() => setLinkCopied(false), 2000)
+    } else if (result === 'failed') {
+      player?.setNotice?.(t('player.shareFailed'))
+    }
+  }
+
   return (
     <div>
+      {track.isPreview && (
+        <p
+          role="status"
+          style={{
+            margin: '0 0 16px',
+            padding: '12px 16px',
+            borderRadius: 12,
+            background: '#FEF3C7',
+            color: '#1E293B',
+            border: '1px solid #F59E0B',
+            fontSize: '0.875rem',
+          }}
+        >
+          {t('track.previewBanner')}
+          {track.previewExpiresAt ? ` ${t('track.previewExpiresOn', { date: new Date(track.previewExpiresAt).toLocaleDateString() })}` : ''}
+        </p>
+      )}
       <div className="detail-head">
         {track.cover ? (
           <img className="detail-head__cover" src={track.cover} alt={`Cover art for ${track.titleEn || track.titleTa}`} width={800} height={800} fetchPriority="high" />
@@ -180,8 +275,9 @@ export default function Track() {
               type="button"
               className="btn btn-primary"
               onClick={playTrack}
-              disabled={Boolean(player?.isLoading)}
+              disabled={Boolean(player?.isLoading) || Boolean(track.isPreview)}
               aria-busy={player?.isLoading || undefined}
+              title={track.isPreview ? t('track.previewNoPlay') : undefined}
             >
               {player?.isLoading ? (
                 <>
@@ -193,6 +289,9 @@ export default function Track() {
             </button>
             <button type="button" className="btn" onClick={share}>
               {shared ? t('player.copied') : t('common.share')}
+            </button>
+            <button type="button" className="btn" onClick={copyLink}>
+              {linkCopied ? t('player.copied') : t('track.copyLink')}
             </button>
             {/* Share-as-status card (PT-025): the 1080x1920 brand card,
                 Web Share with download fallback. */}

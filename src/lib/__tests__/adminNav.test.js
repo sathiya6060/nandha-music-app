@@ -15,9 +15,10 @@ describe('NAV_GROUPS', () => {
     expect(NAV_GROUPS[0].items).toEqual([{ to: '/admin', key: 'admin.dashboard', end: true }])
   })
 
-  it('groups Tracks, Albums, Artists, Lyrics, Playlists under Content', () => {
+  it('groups Tracks, Review queue, Albums, Artists, Lyrics, Playlists under Content', () => {
     expect(NAV_GROUPS[1].items.map((i) => i.to)).toEqual([
       '/admin/tracks',
+      '/admin/review',
       '/admin/albums',
       '/admin/artists',
       '/admin/lyrics',
@@ -25,9 +26,12 @@ describe('NAV_GROUPS', () => {
     ])
   })
 
-  it('groups Users under People, Analytics under Insights, Settings + Audit Log under System', () => {
+  it('groups Users under People, Analytics + Royalties under Insights, Settings + Audit Log under System', () => {
     expect(NAV_GROUPS[2].items).toEqual([{ to: '/admin/users', key: 'admin.users' }])
-    expect(NAV_GROUPS[3].items).toEqual([{ to: '/admin/analytics', key: 'admin.analytics' }])
+    expect(NAV_GROUPS[3].items).toEqual([
+      { to: '/admin/analytics', key: 'admin.analytics' },
+      { to: '/admin/royalties', key: 'admin.royalties' },
+    ])
     expect(NAV_GROUPS[4].items).toEqual([
       { to: '/admin/settings', key: 'admin.siteSettings' },
       { to: '/admin/audit-log', key: 'admin.auditLog' },
@@ -52,12 +56,16 @@ describe('getBreadcrumb', () => {
   })
 
   it('returns Dashboard + the section for list pages', () => {
-    // Table-driven: one row per list page (same assertion for each).
+    // Table-driven (item 17 Sonar dedup): one expect shape, one row
+    // per section — the same assertions, without eight copies of the
+    // breadcrumb array.
     const cases = [
       ['/admin/tracks', 'admin.tracks'],
+      ['/admin/review', 'admin.reviewQueue'],
       ['/admin/albums', 'admin.albums'],
       ['/admin/users', 'admin.users'],
       ['/admin/analytics', 'admin.analytics'],
+      ['/admin/royalties', 'admin.royalties'],
       ['/admin/settings', 'admin.siteSettings'],
       ['/admin/audit-log', 'admin.auditLog'],
       ['/admin/artists', 'admin.artists'],
@@ -81,16 +89,13 @@ describe('getBreadcrumb', () => {
   })
 
   it('returns Dashboard + Tracks + Edit track for /admin/tracks/:id/edit', () => {
-    expect(getBreadcrumb('/admin/tracks/vaazhvinil-orumurayenum/edit')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.tracks', to: '/admin/tracks' },
-      { labelKey: 'admin.crumbEditTrack', to: null },
-    ])
-    expect(getBreadcrumb('/admin/tracks/33333333-4444-5555-6666-777777777777/edit')).toEqual([
-      { labelKey: 'admin.dashboard', to: '/admin' },
-      { labelKey: 'admin.tracks', to: '/admin/tracks' },
-      { labelKey: 'admin.crumbEditTrack', to: null },
-    ])
+    for (const id of ['vaazhvinil-orumurayenum', '33333333-4444-5555-6666-777777777777']) {
+      expect(getBreadcrumb(`/admin/tracks/${id}/edit`)).toEqual([
+        { labelKey: 'admin.dashboard', to: '/admin' },
+        { labelKey: 'admin.tracks', to: '/admin/tracks' },
+        { labelKey: 'admin.crumbEditTrack', to: null },
+      ])
+    }
   })
 
   it('tolerates a trailing slash', () => {

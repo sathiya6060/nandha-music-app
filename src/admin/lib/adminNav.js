@@ -16,6 +16,7 @@ export const NAV_GROUPS = [
     groupKey: 'admin.navContent',
     items: [
       { to: '/admin/tracks', key: 'admin.tracks' },
+      { to: '/admin/review', key: 'admin.reviewQueue' },
       { to: '/admin/albums', key: 'admin.albums' },
       { to: '/admin/artists', key: 'admin.artists' },
       { to: '/admin/lyrics', key: 'admin.lyrics' },
@@ -28,7 +29,10 @@ export const NAV_GROUPS = [
   },
   {
     groupKey: 'admin.navInsights',
-    items: [{ to: '/admin/analytics', key: 'admin.analytics' }],
+    items: [
+      { to: '/admin/analytics', key: 'admin.analytics' },
+      { to: '/admin/royalties', key: 'admin.royalties' },
+    ],
   },
   {
     groupKey: 'admin.navSystem',
@@ -50,12 +54,14 @@ export const NEW_MENU_ITEMS = [
 
 const SECTION_LABEL_KEYS = {
   '/admin/tracks': 'admin.tracks',
+  '/admin/review': 'admin.reviewQueue',
   '/admin/albums': 'admin.albums',
   '/admin/artists': 'admin.artists',
   '/admin/lyrics': 'admin.lyrics',
   '/admin/playlists': 'admin.playlists',
   '/admin/users': 'admin.users',
   '/admin/analytics': 'admin.analytics',
+  '/admin/royalties': 'admin.royalties',
   '/admin/settings': 'admin.siteSettings',
   '/admin/audit-log': 'admin.auditLog',
 }

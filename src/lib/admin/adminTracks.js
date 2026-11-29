@@ -6,10 +6,11 @@ import { supabase } from '../supabase.js'
 import { reportError } from '../monitoring.js'
 import { isUuid } from '../catalog/catalogIds.js'
 import { slugify, dbStatus, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
-import { uploadAudio, uploadCover, getAudioDurationSec } from './adminUploads.js'
+import { uploadAudio, uploadCover, getAudioDurationSec, uploadSubmissionAudio, uploadSubmissionCover } from './adminUploads.js'
 import { resolveArtistId, resolveAlbumId } from './adminResolve.js'
 import { invalidateAfterWrite } from './adminErrors.js'
 import { logAdminAction } from '../auditLog.js'
+import { validateSubmission } from '../releaseScheduling.js'
 
 
 // ---------------------------------------------------------------------------
@@ -120,6 +121,13 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     description: (uiTrack.description || '').trim() || null,
     story: (uiTrack.storyTa || uiTrack.story || '').trim() || null,
     scheduled_at: uiTrack.scheduledAt || null,
+    // Item 17: review columns ONLY when the caller sets them (the
+    // artist submit path). The admin editor never sets them, so admin
+    // saves keep working before migration 013 is applied (a 42703
+    // on a missing column must fail loudly, never silently drop).
+    ...(uiTrack.reviewStatus
+      ? { review_status: uiTrack.reviewStatus, submitted_by: uiTrack.submittedBy || null }
+      : {}),
   }
   if (!row.artist_id) {
     throw new Error('Artist not found in Supabase — pick an artist that exists in the database')
@@ -215,6 +223,108 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     lyricsOk,
     lyricsError,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Artist self-service (item 17, 29 Nov 2026)
+// ---------------------------------------------------------------------------
+/**
+ * Submit a track into the admin review queue. Validates first (no
+ * upload starts on an incomplete submission), uploads the audio to
+ * the submissions/ prefix, then saves the track as draft +
+ * review_status 'pending' via saveTrackToSupabase. The DB guard
+ * trigger (013) forces the same values server-side, so a forged
+ * client cannot self-publish or self-approve.
+ */
+export async function submitTrackForReview(uiTrack, { audioFile = null, coverFile = null, userId = null } = {}) {
+  const errors = validateSubmission({
+    titleEn: uiTrack?.titleEn,
+    titleTa: uiTrack?.titleTa,
+    artistId: uiTrack?.artistId,
+    audioFile,
+  })
+  if (errors.length > 0) {
+    const err = new Error(`Submission is incomplete: ${errors.join(', ')}`)
+    err.code = 'invalid-submission'
+    err.fields = errors
+    throw err
+  }
+  if (!userId) throw new Error('Sign in to submit a track')
+  const slug = slugify(uiTrack.titleEn || uiTrack.titleTa)
+  const audioPath = await uploadSubmissionAudio(audioFile, slug, userId)
+  let coverUrl = null
+  if (coverFile) coverUrl = await uploadSubmissionCover(coverFile, slug, userId)
+  const durationSec = (await getAudioDurationSec(audioFile)) || 0
+  return saveTrackToSupabase(
+    {
+      ...uiTrack,
+      slug,
+      status: 'draft',
+      reviewStatus: 'pending',
+      submittedBy: userId,
+      audio128: audioPath,
+      audio320: audioPath,
+      cover: coverUrl,
+      durationSec,
+    },
+    { audioFile: null, coverFile: null },
+  )
+}
+
+/**
+ * Admin review decision. Approve relocates a submissions/ audio file
+ * to the live `audio/<slug>.mp3` path FIRST (get-audio-url only
+ * mints for that exact path) and only then marks the track approved
+ * — a failed move aborts the approval, so the queue never shows an
+ * approved track whose audio cannot play. Reject only flips the
+ * review columns. Throws NO_ROWS_ERROR when RLS blocks the write.
+ */
+export async function reviewTrack(dbId, decision, { note = '', reviewerId = null } = {}) {
+  if (decision !== 'approved' && decision !== 'rejected') {
+    throw new Error('Unknown review decision')
+  }
+  if (!dbId) throw new Error('No track selected')
+  const now = new Date().toISOString()
+  if (decision === 'rejected') {
+    rowsOrThrow(
+      await supabase
+        .from('tracks')
+        .update({ review_status: 'rejected', review_note: note || null, reviewed_at: now, reviewed_by: reviewerId })
+        .eq('id', dbId)
+        .select('id'),
+    )
+    return { dbId, decision, audioMoved: false }
+  }
+  const row = singleRowOrThrow(
+    await supabase
+      .from('tracks')
+      .select('id, slug, audio_128_url, audio_320_url')
+      .eq('id', dbId)
+      .single(),
+  )
+  const audioPath = row.audio_128_url || row.audio_320_url || null
+  let newAudio = null
+  if (audioPath && String(audioPath).startsWith('audio/submissions/')) {
+    const dest = `audio/${row.slug}.mp3`
+    const { error } = await supabase.storage.from('audio').move(audioPath, dest)
+    if (error) throw error
+    newAudio = dest
+  }
+  const patch = {
+    review_status: 'approved',
+    review_note: note || null,
+    reviewed_at: now,
+    reviewed_by: reviewerId,
+  }
+  if (newAudio) {
+    patch.audio_128_url = newAudio
+    patch.audio_320_url = newAudio
+  }
+  rowsOrThrow(
+    await supabase.from('tracks').update(patch).eq('id', dbId).select('id'),
+  )
+  await invalidateAfterWrite(row.slug)
+  return { dbId, decision, audioMoved: Boolean(newAudio) }
 }
 
 export async function deleteTrackFromSupabase(uiTrack) {
