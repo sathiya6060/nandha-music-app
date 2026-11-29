@@ -25,6 +25,25 @@ import {
 const NO_LISTENER_CREDS =
   'needs E2E_LISTENER_EMAIL / E2E_LISTENER_PASSWORD (CI secrets — see docs/staging.md §5)'
 
+// Sign in as the listener test account. The no-backend skip reason
+// differs per test (each test names what it needs the backend for).
+async function signInAsListener(page, noBackendReason) {
+  const mode = await detectMode(page)
+  test.skip(mode === 'unconfigured', noBackendReason)
+  const creds = listenerCreds()
+  test.skip(!creds, NO_LISTENER_CREDS)
+  await signIn(page, creds)
+  return creds
+}
+
+// Create a playlist with this name on /playlists.
+async function createPlaylist(page, name) {
+  await page.goto('/playlists')
+  await page.getByRole('button', { name: 'Create playlist' }).click()
+  await page.locator('#new-playlist-name').fill(name)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+}
+
 // The playlist-CRUD tests below are skipped until PR #3 (item #3)
 // merges — see the TODO on each test.
 const TODO_PR3 =
@@ -91,21 +110,13 @@ test('sign up creates an account and signs in — or asks for email confirmation
 })
 
 test('listener signs in with the test account', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — sign-in needs Supabase Auth')
-  const creds = listenerCreds()
-  test.skip(!creds, NO_LISTENER_CREDS)
-  await signIn(page, creds)
+  const creds = await signInAsListener(page, 'no backend in CI — sign-in needs Supabase Auth')
   await expectSignedInAs(page, creds.email)
   await expect(page).toHaveURL(/\/$/)
 })
 
 test('listener can like a track and see it in Liked Songs', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — likes need the catalog')
-  const creds = listenerCreds()
-  test.skip(!creds, NO_LISTENER_CREDS)
-  await signIn(page, creds)
+  await signInAsListener(page, 'no backend in CI — likes need the catalog')
 
   // Find the track on Search (TrackRow carries the like button).
   await page.goto('/search')
@@ -133,19 +144,12 @@ test('listener can like a track and see it in Liked Songs', async ({ page }) => 
 })
 
 test('listener can create a playlist and see it on /playlists', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — playlists need the catalog')
-  const creds = listenerCreds()
-  test.skip(!creds, NO_LISTENER_CREDS)
-  await signIn(page, creds)
+  await signInAsListener(page, 'no backend in CI — playlists need the catalog')
 
   // Unique name: sign-in merges remote playlists back into this
   // browser, so earlier runs' test playlists may still be listed.
   const name = `E2E Listener Playlist ${Date.now()}`
-  await page.goto('/playlists')
-  await page.getByRole('button', { name: 'Create playlist' }).click()
-  await page.locator('#new-playlist-name').fill(name)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await createPlaylist(page, name)
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 15000 })
 
   // The playlist opens: title + an empty track list (adding tracks
@@ -160,11 +164,7 @@ test('listener can create a playlist and see it on /playlists', async ({ page })
 })
 
 test('listener can sign out from the account menu', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — sign-out needs a session')
-  const creds = listenerCreds()
-  test.skip(!creds, NO_LISTENER_CREDS)
-  await signIn(page, creds)
+  const creds = await signInAsListener(page, 'no backend in CI — sign-out needs a session')
   await expectSignedInAs(page, creds.email)
   await signOut(page)
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
@@ -184,11 +184,7 @@ test('listener can sign out from the account menu', async ({ page }) => {
 test.describe('playlist CRUD (PR #3)', () => {
   test('add-to-playlist picker offers "New playlist" and adds the track', async ({ page }) => {
     test.skip(true, TODO_PR3)
-    const mode = await detectMode(page)
-    test.skip(mode === 'unconfigured', 'no backend in CI')
-    const creds = listenerCreds()
-    test.skip(!creds, NO_LISTENER_CREDS)
-    await signIn(page, creds)
+    await signInAsListener(page, 'no backend in CI')
     await page.goto('/search')
     await page.locator('#main input[type="search"]').fill('Vaazhvinil')
     await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
@@ -204,17 +200,10 @@ test.describe('playlist CRUD (PR #3)', () => {
 
   test('rename a user playlist', async ({ page }) => {
     test.skip(true, TODO_PR3)
-    const mode = await detectMode(page)
-    test.skip(mode === 'unconfigured', 'no backend in CI')
-    const creds = listenerCreds()
-    test.skip(!creds, NO_LISTENER_CREDS)
-    await signIn(page, creds)
+    await signInAsListener(page, 'no backend in CI')
     const name = `E2E Rename Me ${Date.now()}`
     const renamed = `${name} (renamed)`
-    await page.goto('/playlists')
-    await page.getByRole('button', { name: 'Create playlist' }).click()
-    await page.locator('#new-playlist-name').fill(name)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await createPlaylist(page, name)
     await page.getByText(name).first().click()
     await page.getByRole('button', { name: 'Rename' }).click()
     await page.locator('input[type="text"]').first().fill(renamed)
@@ -227,16 +216,9 @@ test.describe('playlist CRUD (PR #3)', () => {
 
   test('delete a user playlist', async ({ page }) => {
     test.skip(true, TODO_PR3)
-    const mode = await detectMode(page)
-    test.skip(mode === 'unconfigured', 'no backend in CI')
-    const creds = listenerCreds()
-    test.skip(!creds, NO_LISTENER_CREDS)
-    await signIn(page, creds)
+    await signInAsListener(page, 'no backend in CI')
     const name = `E2E Delete Me ${Date.now()}`
-    await page.goto('/playlists')
-    await page.getByRole('button', { name: 'Create playlist' }).click()
-    await page.locator('#new-playlist-name').fill(name)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await createPlaylist(page, name)
     await expect(page.getByText(name).first()).toBeVisible()
     await page.getByText(name).first().click()
     await page.getByRole('button', { name: 'Delete' }).click()
@@ -247,11 +229,7 @@ test.describe('playlist CRUD (PR #3)', () => {
 
   test('remove a track from a user playlist', async ({ page }) => {
     test.skip(true, TODO_PR3)
-    const mode = await detectMode(page)
-    test.skip(mode === 'unconfigured', 'no backend in CI')
-    const creds = listenerCreds()
-    test.skip(!creds, NO_LISTENER_CREDS)
-    await signIn(page, creds)
+    await signInAsListener(page, 'no backend in CI')
     const name = `E2E Remove Track ${Date.now()}`
     await page.goto('/search')
     await page.locator('#main input[type="search"]').fill('Vaazhvinil')
@@ -272,20 +250,13 @@ test.describe('playlist CRUD (PR #3)', () => {
 
   test('reorder tracks in a user playlist', async ({ page }) => {
     test.skip(true, TODO_PR3)
-    const mode = await detectMode(page)
-    test.skip(mode === 'unconfigured', 'no backend in CI')
-    const creds = listenerCreds()
-    test.skip(!creds, NO_LISTENER_CREDS)
-    await signIn(page, creds)
+    await signInAsListener(page, 'no backend in CI')
     // Needs two tracks in one playlist — only possible once the PR #3
     // picker exists (main has no way to add tracks to a playlist).
     // The reorder buttons themselves (Move up / Move down) already
     // exist on user-playlist detail on main.
     const name = `E2E Reorder ${Date.now()}`
-    await page.goto('/playlists')
-    await page.getByRole('button', { name: 'Create playlist' }).click()
-    await page.locator('#new-playlist-name').fill(name)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await createPlaylist(page, name)
     await page.getByText(name).first().click()
     // TODO(item08): add Malaiyoram + Vaazhvinil via the picker, then
     // move the first track down and assert the DOM order flips.

@@ -66,6 +66,17 @@ async function confirmDelete(page, expectedBody = 'This cannot be undone.') {
   await expect(dialog).toHaveCount(0, { timeout: 15000 })
 }
 
+// Delete the admin-list row for this name and assert it is gone.
+// The row must already be on the current list page; the 'Saved.'
+// assertion (when a create just happened) stays in the caller.
+async function deleteRowByName(page, name, expectedBody = 'This cannot be undone.') {
+  const row = page.locator('tr', { hasText: name }).first()
+  await expect(row).toBeVisible({ timeout: 15000 })
+  await row.getByRole('button', { name: 'Delete', exact: true }).click()
+  await confirmDelete(page, expectedBody)
+  await expect(page.getByText(name)).toHaveCount(0)
+}
+
 test('admin signs in and lands on the dashboard', async ({ page }) => {
   const creds = await signInAsAdmin(page)
   await expect(page).toHaveURL(/\/admin$/)
@@ -103,11 +114,7 @@ test('admin creates a track draft, edits it, and deletes it', async ({ page }) =
 
   // Delete: row Delete -> confirm dialog -> gone from the list.
   await page.goto('/admin/tracks')
-  const editedRow = page.locator('tr', { hasText: edited }).first()
-  await expect(editedRow).toBeVisible({ timeout: 15000 })
-  await editedRow.getByRole('button', { name: 'Delete', exact: true }).click()
-  await confirmDelete(page)
-  await expect(page.getByText(edited)).toHaveCount(0)
+  await deleteRowByName(page, edited)
 })
 
 test('admin publishes a track with audio, then unpublishes and deletes it', async ({ page }) => {
@@ -140,11 +147,7 @@ test('admin publishes a track with audio, then unpublishes and deletes it', asyn
   await row.getByRole('button', { name: 'Unpublish' }).click()
   await expect(page.getByText(`“${title}” unpublished.`)).toBeVisible({ timeout: 30000 })
   await page.goto('/admin/tracks')
-  const unpublishedRow = page.locator('tr', { hasText: title }).first()
-  await expect(unpublishedRow).toBeVisible({ timeout: 15000 })
-  await unpublishedRow.getByRole('button', { name: 'Delete', exact: true }).click()
-  await confirmDelete(page)
-  await expect(page.getByText(title)).toHaveCount(0)
+  await deleteRowByName(page, title)
 })
 
 test('admin creates and deletes an album', async ({ page }) => {
@@ -156,12 +159,11 @@ test('admin creates and deletes an album', async ({ page }) => {
   await page.locator('form.admin-form').getByLabel('Title (Tamil)').fill(title)
   await page.getByRole('button', { name: 'Save Album' }).click()
   await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30000 })
-  await expect(page.locator('tr', { hasText: title }).first()).toBeVisible({ timeout: 15000 })
-
-  const row = page.locator('tr', { hasText: title }).first()
-  await row.getByRole('button', { name: 'Delete', exact: true }).click()
-  await confirmDelete(page, 'The 0 track(s) in this album will stay published but lose their album link.')
-  await expect(page.getByText(title)).toHaveCount(0)
+  await deleteRowByName(
+    page,
+    title,
+    'The 0 track(s) in this album will stay published but lose their album link.',
+  )
 })
 
 test('admin creates and deletes an artist', async ({ page }) => {
@@ -173,12 +175,7 @@ test('admin creates and deletes an artist', async ({ page }) => {
   await page.locator('form.admin-form').getByLabel('Name (English)').fill(name)
   await page.getByRole('button', { name: 'Save Artist' }).click()
   await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30000 })
-  await expect(page.locator('tr', { hasText: name }).first()).toBeVisible({ timeout: 15000 })
-
-  const row = page.locator('tr', { hasText: name }).first()
-  await row.getByRole('button', { name: 'Delete', exact: true }).click()
-  await confirmDelete(page)
-  await expect(page.getByText(name)).toHaveCount(0)
+  await deleteRowByName(page, name)
 })
 
 test('admin creates and deletes a curated playlist', async ({ page }) => {
@@ -190,12 +187,7 @@ test('admin creates and deletes a curated playlist', async ({ page }) => {
   await page.locator('form.admin-form').getByLabel('Title').fill(name)
   await page.getByRole('button', { name: 'Save Playlist' }).click()
   await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30000 })
-  await expect(page.locator('tr', { hasText: name }).first()).toBeVisible({ timeout: 15000 })
-
-  const row = page.locator('tr', { hasText: name }).first()
-  await row.getByRole('button', { name: 'Delete', exact: true }).click()
-  await confirmDelete(page)
-  await expect(page.getByText(name)).toHaveCount(0)
+  await deleteRowByName(page, name)
 })
 
 test('admin changes a listener role to artist and reverts it', async ({ page }) => {
