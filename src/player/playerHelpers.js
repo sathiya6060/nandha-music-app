@@ -59,7 +59,7 @@ export function resolvePlayTarget(queueList, trackToPlay) {
 }
 
 /** Resolve the playable audio URL for a track at a given quality. */
-function resolveAudioUrl(track, quality = '128') {
+export function resolveAudioUrl(track, quality = '128') {
   if (!track) return null
   try {
     const url = audioUrl(track, quality)
