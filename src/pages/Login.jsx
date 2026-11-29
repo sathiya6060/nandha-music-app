@@ -6,6 +6,7 @@ import { config } from '../lib/config.js'
 import { turnstileRequired } from '../lib/turnstile.js'
 import { useAuth } from '../lib/auth.jsx'
 import TurnstileWidget from '../components/TurnstileWidget.jsx'
+import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 
 /**
  * Route '/login' — deliberately NOT linked anywhere in the public UI.
@@ -96,6 +97,8 @@ export default function Login() {
         setSearchParams({}, { replace: true })
         return
       }
+      // Item #5: signup completed (no props — never the email or id).
+      track(ANALYTICS_EVENTS.SIGNUP, {})
       goAfterSignIn(created)
       return
     }

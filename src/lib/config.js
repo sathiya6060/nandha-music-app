@@ -45,8 +45,8 @@ function readEnv(name) {
   if (typeof fromImportMeta === 'string' && fromImportMeta.trim() !== '') {
     return fromImportMeta.trim();
   }
-  // Node test harness only (mobile-verify/test-redis-guard.mjs): the
-  // browser build never has process.env.
+  // Node test harness only (~/workspace/mobile-verify/test-redis-guard.mjs,
+  // outside the repo tree): the browser build never has process.env.
   if (typeof process !== 'undefined' && process?.env?.[name]) {
     const v = process.env[name];
     if (typeof v === 'string' && v.trim() !== '') return v.trim();

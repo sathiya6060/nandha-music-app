@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { usePlayer } from '../player/PlayerContext.jsx'
 import { useToast } from '../lib/toast.jsx'
 import { syncLike } from '../lib/userLibrary.js'
+import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import Icon, { HeartIcon } from './Icons.jsx'
 import Spinner from './Spinner.jsx'
+import AddToPlaylistPicker from './AddToPlaylistPicker.jsx'
 
 const LIKED_KEY = 'nandha-liked'
 
@@ -59,6 +61,26 @@ export default function TrackRow({ track, index, queue, onPlay }) {
   const player = usePlayer()
   const showToast = useToast()
   const [liked, setLiked] = useState(() => isLiked(track.id))
+  // Item 3: overflow menu (⋯) → "Add to playlist" picker.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    function handlePointerDown(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false)
+    }
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [menuOpen])
 
   useEffect(() => {
     function sync(e) {
@@ -97,6 +119,8 @@ export default function TrackRow({ track, index, queue, onPlay }) {
   function handleLike() {
     const nowLiked = toggleLiked(track.id)
     setLiked(nowLiked)
+    // Item #5: like event on like only (track id, no user data).
+    if (nowLiked) trackAnalytics(ANALYTICS_EVENTS.LIKE, { trackId: track.id })
     showToast?.(nowLiked ? t('toast.likedAdded') : t('toast.likedRemoved'))
     syncLike(track.id, nowLiked).catch(() => {})
   }
@@ -168,6 +192,31 @@ export default function TrackRow({ track, index, queue, onPlay }) {
         >
           <Icon name="queueAdd" size={20} />
         </button>
+        <span className="atp-menu-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className="track-row__queue"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={`${t('common.more')}: ${title}`}
+            title={t('common.more')}
+          >
+            <Icon name="more" size={20} />
+          </button>
+          {menuOpen && (
+            <div className="atp-menu" role="menu">
+              <button
+                type="button"
+                className="atp-menu-item"
+                role="menuitem"
+                onClick={() => { setMenuOpen(false); setPickerOpen(true) }}
+              >
+                {t('playlists.addToPlaylist')}
+              </button>
+            </div>
+          )}
+        </span>
         <button
           type="button"
           className="track-row__play"
@@ -188,6 +237,9 @@ export default function TrackRow({ track, index, queue, onPlay }) {
           )}
         </button>
       </div>
+      {pickerOpen && (
+        <AddToPlaylistPicker track={track} open={pickerOpen} onClose={() => setPickerOpen(false)} />
+      )}
     </article>
   )
 }
