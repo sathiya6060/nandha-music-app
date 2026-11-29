@@ -55,23 +55,31 @@ const ALLOWED_ORIGINS = new Set(
 // An hourly cron makes at most a few calls; 10/min stops abuse loops.
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 10;
-const hits = new Map<string, { count: number; resetAt: number }>();
 
-function rateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = hits.get(ip);
-  if (!entry || now >= entry.resetAt) {
-    hits.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_MAX;
+// The limiter is a small factory (not a bare module-level map) so the
+// window and cap read as configuration at the call site below.
+function createRateLimiter(windowMs: number, max: number) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (ip: string): boolean => {
+    const now = Date.now();
+    const entry = hits.get(ip);
+    if (!entry || now >= entry.resetAt) {
+      hits.set(ip, { count: 1, resetAt: now + windowMs });
+      return false;
+    }
+    entry.count += 1;
+    return entry.count > max;
+  };
 }
+const rateLimited = createRateLimiter(RATE_WINDOW_MS, RATE_MAX);
 
-// A4-2: unknown or missing origins get NO Access-Control-Allow-Origin
-// header at all (fail closed) instead of defaulting to the production
-// origin.
-function corsHeaders(origin: string | null): Record<string, string> {
+// One responder per request, bound to the caller's origin: it owns
+// the CORS headers (A4-2: unknown origins get NO
+// Access-Control-Allow-Origin header at all, fail closed) and the
+// JSON envelope, so the handler reads as a flat sequence of
+// ok/err returns instead of threading a headers object plus a
+// separate json() helper through every branch.
+function responder(origin: string | null) {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type",
@@ -81,18 +89,18 @@ function corsHeaders(origin: string | null): Record<string, string> {
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
-  return headers;
-}
-
-function json(
-  body: unknown,
-  status: number,
-  headers: Record<string, string>,
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...headers, "Content-Type": "application/json" },
-  });
+  const send = (status: number, body: unknown): Response =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...headers, "Content-Type": "application/json" },
+    });
+  return {
+    ok: (body: unknown): Response => send(200, body),
+    err: (error: string, status: number, detail?: string): Response =>
+      send(status, detail ? { error, detail } : { error }),
+    plain: (status: number, text: string): Response =>
+      new Response(text, { status, headers }),
+  };
 }
 
 // Is the caller's JWT a verified user session (role 'authenticated')
@@ -102,14 +110,14 @@ function json(
 // here only reads its role claim — it grants nothing by itself.
 // Anything unparseable is treated as anonymous.
 function isAuthenticatedCaller(req: Request): boolean {
-  const [, payloadB64] = (req.headers.get("authorization") ?? "")
-    .replace(/^Bearer /, "")
-    .split(".");
-  if (!payloadB64) return false;
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  const segments = token.split(".");
+  if (segments.length !== 3) return false;
   try {
-    const payload = JSON.parse(
-      atob(payloadB64.replace(/-/g, "+").replace(/_/g, "/")),
-    ) as { role?: unknown };
+    const decoded = atob(
+      segments[1].replace(/-/g, "+").replace(/_/g, "/"),
+    );
+    const payload = JSON.parse(decoded) as { role?: unknown };
     return payload.role === "authenticated";
   } catch {
     return false;
@@ -120,34 +128,33 @@ function isAuthenticatedCaller(req: Request): boolean {
 // importing this module must NOT start a server — serve() only runs
 // when the file is the Deno entrypoint.
 export async function handleRequest(req: Request): Promise<Response> {
-  const origin = req.headers.get("origin");
-  const headers = corsHeaders(origin);
+  const res = responder(req.headers.get("origin"));
 
   // A4-3 (accepted): preflight stays unauthenticated and
   // un-rate-limited — standard preflight behaviour, leaks nothing.
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers });
+    return res.plain(200, "ok");
   }
   if (req.method !== "POST") {
-    return json({ error: "method_not_allowed" }, 405, headers);
+    return res.err("method_not_allowed", 405);
   }
 
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (rateLimited(ip)) {
-    return json({ error: "rate_limited" }, 429, headers);
+    return res.err("rate_limited", 429);
   }
 
   // PR #19 pattern: anonymous callers fail closed with 401.
   if (!isAuthenticatedCaller(req)) {
-    return json({ error: "unauthorized" }, 401, headers);
+    return res.err("unauthorized", 401);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !anonKey || !serviceKey) {
-    return json({ error: "server_misconfigured" }, 500, headers);
+    return res.err("server_misconfigured", 500);
   }
 
   // Admin-only: the caller's own JWT (forwarded) decides is_admin()
@@ -159,7 +166,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   });
   const { data: isAdmin, error: adminError } = await callerClient.rpc("is_admin");
   if (adminError || isAdmin !== true) {
-    return json({ error: "forbidden" }, 403, headers);
+    return res.err("forbidden", 403);
   }
 
   // Service-role write: flips every due scheduled track in one
@@ -177,12 +184,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     .or(`scheduled_at.lte.${nowIso},and(scheduled_at.is.null,release_date.lte.${today})`)
     .select("slug");
   if (error) {
-    return json({ error: "publish_failed", detail: String(error.message).slice(0, 200) }, 502, headers);
+    return res.err("publish_failed", 502, String(error.message).slice(0, 200));
   }
   const published = (Array.isArray(data) ? data : []).map((row) =>
     String((row as { slug?: unknown }).slug ?? "")
   ).filter(Boolean);
-  return json({ ok: true, published, count: published.length }, 200, headers);
+  return res.ok({ ok: true, published, count: published.length });
 }
 
 if (import.meta.main) {
