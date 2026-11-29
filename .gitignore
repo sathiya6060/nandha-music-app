@@ -42,3 +42,8 @@ credentials*
 # buildId + builtAt, but it changes on every build and must never be
 # committed. The bare pattern matches at any depth (src + public).
 version.json
+
+# Lighthouse CI output (item #12): local run reports + assertion
+# results — regenerated on every run, never committed.
+.lhci/
+.lighthouseci/
