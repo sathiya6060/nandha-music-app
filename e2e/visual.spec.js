@@ -48,7 +48,7 @@ const ROUTES = [
   { slug: 'library', path: '/library', needsBackend: false },
   { slug: 'discover', path: '/discover', needsBackend: true },
   { slug: 'track', path: '/track/vaazhvinil-orumurayenum', needsBackend: true },
-  { slug: 'login', path: '/login', needsBackend: false },
+  { slug: 'login', path: '/login', needsBackend: true },
 ]
 
 // Locators masked before comparison, per route. A locator that matches
