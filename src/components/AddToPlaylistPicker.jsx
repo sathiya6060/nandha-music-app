@@ -17,9 +17,12 @@
 // - A playlist that already has the track shows "Already in this
 //   playlist" and is disabled — tapping it again can never
 //   duplicate the track (the lib also guards with 'already').
-// - Esc / overlay tap / Close button dismiss; focus moves into the
+// - Esc / backdrop tap / Close button dismiss; focus moves into the
 //   dialog on open and returns to the opener on close (same
 //   contract as the admin ConfirmDialog).
+//   The backdrop is a real <button> (S6848: no onClick on a plain
+//   div) sitting behind the panel — clicks on the panel never reach
+//   it, clicks anywhere else dismiss.
 // - Every outcome toasts: added, already-in (defensive), create,
 //   validation error inline + failed toast on a missing playlist.
 import { useEffect, useRef, useState } from 'react'
@@ -99,7 +102,13 @@ export default function AddToPlaylistPicker({ track, open, onClose }) {
   }
 
   return createPortal(
-    <div className="atp-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose?.() }}>
+    <div className="atp-overlay">
+      <button
+        type="button"
+        className="atp-backdrop"
+        aria-label={t('common.cancel')}
+        onClick={() => onClose?.()}
+      />
       <div
         ref={panelRef}
         className="atp-panel"

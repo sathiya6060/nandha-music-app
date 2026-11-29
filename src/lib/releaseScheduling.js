@@ -52,7 +52,10 @@ export function selectDueTracks(tracks, now = new Date()) {
 
 /** Absolute draft-preview URL: /track/<slug>?preview=<token>. */
 export function buildPreviewUrl(origin, slug, token) {
-  const base = String(origin || '').replace(/\/+$/, '')
+  // Strip trailing slashes without a quantifier-anchored regex (S8786:
+  // /\/+$/ has super-linear backtracking on long slash runs).
+  let base = String(origin || '')
+  while (base.endsWith('/')) base = base.slice(0, -1)
   return `${base}/track/${slug}?preview=${token}`
 }
 

@@ -10,10 +10,14 @@
 // as a function) and is NOT part of any pasted dashboard deploy.
 
 export function b64url(obj: unknown): string {
-  return btoa(JSON.stringify(obj))
+  const encoded = btoa(JSON.stringify(obj))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  // Strip base64 padding without a quantifier-anchored regex (S8786:
+  // /=+$/ has super-linear backtracking on long padding runs).
+  let out = encoded
+  while (out.endsWith("=")) out = out.slice(0, -1)
+  return out
 }
 
 export function fakeJwt(role: string): string {
