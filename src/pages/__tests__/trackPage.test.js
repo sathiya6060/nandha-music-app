@@ -65,6 +65,11 @@ vi.mock('../../lib/shareCard.js', () => ({
 vi.mock('../../lib/pageMeta.js', () => ({
   setPageMeta: () => {},
   resetPageMeta: () => {},
+  // P-M4 (batch 2): Track sets MusicRecording JSON-LD on mount.
+  setJsonLd: () => {},
+  // Pre-existing import (share feature) — unused by these tests,
+  // but the mock must provide it or the module fails to load.
+  absoluteUrl: (path) => `https://nandhamusic.pages.dev${path || ''}`,
 }))
 
 vi.mock('../../components/TrackRow.jsx', () => ({ default: () => null }))

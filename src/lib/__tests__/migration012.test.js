@@ -17,6 +17,16 @@ const SQL = readFileSync(
   'utf8',
 )
 
+// 020 (full audit, batch 2) EXTENDS the 012 action CHECK with
+// 'user.delete' (delete-account logs self-deletion server-side).
+// The client allowlist must match the EFFECTIVE (post-020) CHECK, not
+// 012 alone — reading 012 only would flag 'user.delete' as drift
+// when it is the deliberate 020 extension. Entities are unchanged.
+const SQL_020 = readFileSync(
+  new URL('../../../supabase/migrations/020_audit_batch2_logging.sql', import.meta.url),
+  'utf8',
+)
+
 describe('012_audit_log.sql — table', () => {
   it('creates admin_audit_log with the exact columns the app reads', () => {
     for (const column of [
@@ -38,11 +48,17 @@ describe('012_audit_log.sql — table', () => {
   })
 
   it('keeps the client action/entity allowlists in sync with the SQL CHECK constraints', () => {
+    // Effective CHECK = 012 as extended by 020 (see the SQL_020 note
+    // above). If an action is added to the client allowlist it must
+    // also be added to the SQL CHECK (012 or a later migration), and
+    // vice versa — otherwise the client log call is rejected by the
+    // CHECK or the server log has no client mirror.
+    const EFFECTIVE_SQL = SQL + SQL_020
     for (const action of AUDIT_ACTIONS) {
-      expect(SQL).toContain(`'${action}'`)
+      expect(EFFECTIVE_SQL).toContain(`'${action}'`)
     }
     for (const entity of AUDIT_ENTITIES) {
-      expect(SQL).toContain(`'${entity}'`)
+      expect(EFFECTIVE_SQL).toContain(`'${entity}'`)
     }
   })
 })

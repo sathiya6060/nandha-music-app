@@ -242,6 +242,41 @@ async function isBlockedCaller(req: Request): Promise<boolean> {
   }
 }
 
+// M2 (full audit, batch 2): record a rate-limit hit in
+// public.security_events (migration 020) — best-effort, raw fetch
+// mirroring isAdminCaller above (the function has no supabase-js
+// client). A log failure must never change the response: the caller
+// still gets its 429. Skipped when the env vars are missing (the
+// handler returns server_misconfigured for real work anyway).
+async function logRateLimited(ip: string, userId: string | null): Promise<void> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) return;
+  try {
+    await fetch(`${supabaseUrl}/rest/v1/security_events`, {
+      method: "POST",
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        event_type: "rate_limited",
+        function_name: "redis-cache",
+        user_id: userId,
+        ip_address: ip,
+        details: {},
+      }),
+      signal: typeof AbortSignal?.timeout === "function"
+        ? AbortSignal.timeout(5_000)
+        : undefined,
+    });
+  } catch {
+    // Best-effort: the 429 is the response either way.
+  }
+}
+
 async function upstash(
   url: string,
   token: string,
@@ -376,6 +411,11 @@ export async function handleRequest(req: Request): Promise<Response> {
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (rateLimited(ip)) {
+    // M2: the hit is logged (best-effort) before the 429 is returned.
+    // The 429 branch runs before auth, so the actor is the JWT sub
+    // when one was sent, null for an anonymous caller.
+    const sub = jwtPayload(req)?.sub;
+    await logRateLimited(ip, typeof sub === "string" ? sub : null);
     return json({ error: "rate_limited" }, 429, headers);
   }
 

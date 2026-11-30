@@ -104,15 +104,21 @@ function post(body: unknown, headers: Record<string, string>): Request {
 // PostgREST with the service_role key. The stub answers from the
 // requested user_id: only sub "test-user-id" holds the admin role.
 let fetchCalls: unknown[][] = [];
+// M2 (batch 2): every fetch URL, so the tests can assert the
+// security_events insert was attempted (the Upstash commands in
+// fetchCalls carry no URL).
+let fetchUrls: string[] = [];
 
 function stubFetch() {
   fetchCalls = [];
+  fetchUrls = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === "string"
       ? input
       : input instanceof URL
       ? input.href
       : input.url;
+    fetchUrls.push(url);
     if (url.includes("/rest/v1/user_roles")) {
       const sub = new URL(url).searchParams.get("user_id")?.replace(/^eq\./, "") ?? "";
       const rows = sub === "test-user-id" ? [{ user_id: sub }] : [];
@@ -123,6 +129,12 @@ function stubFetch() {
       const sub = new URL(url).searchParams.get("id")?.replace(/^eq\./, "") ?? "";
       const rows = sub === "blocked-user-id" ? [{ id: sub }] : [];
       return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
+    }
+    // M2 (batch 2): the rate-limit log insert. Answered early — the
+    // fall-through below would mis-parse the JSON object body as an
+    // Upstash command array.
+    if (url.includes("/rest/v1/security_events")) {
+      return { ok: true, json: async () => ({}), text: async () => "" } as unknown as Response;
     }
     const command = JSON.parse(String(init?.body ?? "[]")) as unknown[];
     fetchCalls.push(command);
@@ -298,4 +310,33 @@ Deno.test("OPTIONS preflight stays unauthenticated by design (A4-3)", async () =
     new Request(FUNCTION_URL, { method: "OPTIONS", headers: noAuthHeaders() }),
   );
   assertEquals(res.status, 200);
+});
+
+Deno.test("rate limit: 31st POST from the same IP is 429 and the hit is logged (M2)", async () => {
+  setupEnv();
+  stubFetch();
+  // A fixed IP for all 31 calls — the per-test helpers give each
+  // request a NEW IP, which would never trip the per-IP limiter.
+  const fixedIpHeaders = (): Record<string, string> => ({
+    "Content-Type": "application/json",
+    "x-forwarded-for": "203.0.113.250",
+  });
+  const statuses: number[] = [];
+  for (let i = 0; i < 31; i++) {
+    const res = await handleRequest(
+      post({ op: "set", key: HOME_KEY, value: VALID_VALUE }, fixedIpHeaders()),
+    );
+    statuses.push(res.status);
+    await res.text();
+  }
+  // First 30 pass the limiter (and fail auth, no JWT sent) — the
+  // 31st is rate-limited. The limit is 30/min per IP.
+  assertEquals(statuses.slice(0, 30), Array(30).fill(401));
+  assertEquals(statuses[30], 429);
+  // M2: the 429 wrote one security_events row (rate_limited, function
+  // redis-cache, this IP, no user — the call was anonymous).
+  const rateUrls = fetchUrls.filter((u) => u.includes("/rest/v1/security_events"));
+  assertEquals(rateUrls.length, 1);
+  // And no Upstash write was attempted by the rate-limited call.
+  assertEquals(fetchCalls.length, 0);
 });

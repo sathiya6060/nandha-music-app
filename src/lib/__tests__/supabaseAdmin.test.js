@@ -167,6 +167,96 @@ describe('M5 — publish without audio is blocked', () => {
   })
 })
 
+describe('C-H2 — new-track save never upserts on slug (full audit, batch 2)', () => {
+  beforeEach(resetAdminMocks)
+
+  it('inserts a new track and never calls upsert on tracks', async () => {
+    const savedRow = {
+      id: '22222222-3333-4444-5555-666666666666',
+      slug: 'brand-new-song',
+      title_en: 'Brand New Song',
+      title_ta: null,
+      artist_id: ARTIST_UUID,
+      album_id: null,
+      composer: null,
+      lyricist: null,
+      genre: 'Melody',
+      language: 'Tamil',
+      duration_sec: 200,
+      audio_128_url: 'audio/brand-new-song.mp3',
+      audio_320_url: 'audio/brand-new-song.mp3',
+      cover_url: null,
+      status: 'draft',
+      plays: 0,
+      release_date: null,
+      hook_start_sec: 0,
+      hook_duration_sec: 30,
+      description: null,
+      story: null,
+      scheduled_at: null,
+    }
+    tableResults.set('tracks', { data: savedRow, error: null })
+    tableResults.set('lyrics', { data: null, error: null })
+    const saved = await saveTrackToSupabase({
+      titleEn: 'Brand New Song',
+      artistId: ARTIST_UUID,
+      status: 'draft',
+      durationSec: 200,
+      audio128: 'audio/brand-new-song.mp3',
+      audio320: 'audio/brand-new-song.mp3',
+      lyricsTa: [],
+      lyricsEn: [],
+    })
+    expect(saved.slug).toBe('brand-new-song')
+    const trackCalls = queryLog.filter((c) => c.table === 'tracks')
+    expect(trackCalls.some((c) => c.method === 'insert')).toBe(true)
+    expect(trackCalls.some((c) => c.method === 'upsert')).toBe(false)
+  })
+
+  it('a slug collision (23505) fails loudly instead of overwriting the existing track', async () => {
+    tableResults.set('tracks', {
+      data: null,
+      error: {
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "tracks_slug_key"',
+      },
+    })
+    await expect(
+      saveTrackToSupabase({
+        titleEn: 'Marakka Mudiyuma',
+        artistId: ARTIST_UUID,
+        status: 'draft',
+        durationSec: 200,
+        audio128: 'audio/marakka-mudiyuma.mp3',
+        audio320: 'audio/marakka-mudiyuma.mp3',
+        lyricsTa: [],
+        lyricsEn: [],
+      }),
+    ).rejects.toThrow(
+      'A track with this title already exists (slug "marakka-mudiyuma"). Change the title or edit the existing track instead of creating a new one.',
+    )
+  })
+
+  it('a non-23505 insert error is re-thrown unchanged', async () => {
+    tableResults.set('tracks', {
+      data: null,
+      error: { code: '42501', message: 'permission denied for table tracks' },
+    })
+    await expect(
+      saveTrackToSupabase({
+        titleEn: 'Blocked Song',
+        artistId: ARTIST_UUID,
+        status: 'draft',
+        durationSec: 200,
+        audio128: 'audio/blocked-song.mp3',
+        audio320: 'audio/blocked-song.mp3',
+        lyricsTa: [],
+        lyricsEn: [],
+      }),
+    ).rejects.toThrow('permission denied for table tracks')
+  })
+})
+
 describe('M3 — lyrics save failure is reported, not swallowed', () => {
   beforeEach(() => {
     tableResults.clear()

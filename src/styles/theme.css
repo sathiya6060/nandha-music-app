@@ -80,6 +80,19 @@ html, body, #root { min-height: 100%; }
    clipped instead of pushing the page wider than the viewport. */
 html, body { overflow-x: clip; }
 
+/* A-M1 (full audit, batch 2, WCAG 2.2 AA 2.4.11 Focus Not Obscured):
+   a focused element must not land under the fixed bottom chrome
+   (bottom nav + mini-player + consent banner). scroll-padding-bottom
+   on the viewport scroller reserves that space for every focus /
+   scroll-into-view jump. --chrome-bottom is the player+nav height
+   (desktop: player only, the nav is hidden); --consent-banner-h is
+   published by ConsentBanner when the banner is visible (0 when it
+   is not). Over-padding while the player is hidden is harmless —
+   the element simply stops a little higher, still fully visible. */
+html {
+  scroll-padding-bottom: calc(var(--chrome-bottom, 64px) + var(--consent-banner-h, 0px) + env(safe-area-inset-bottom, 0px));
+}
+
 body {
   margin: 0;
   font-family: var(--font);
@@ -543,15 +556,29 @@ input[type="search"]::-webkit-search-decoration {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* WCAG 2.5.8 (target size, axe target-size, 29 Nov 2026): the
-     title link was a 19px-tall touch target — the 24px line-height
-     makes the link (still inline, so the ellipsis above keeps
-     working) a 24px-minimum target. */
+  /* A-H1 (full audit, batch 2): the 24px target comes from the link's
+     inline-block + min-height below — NOT from this line-height. The
+     old comment claimed line-height made the inline link 24px; it
+     does not (an inline rect follows the em box, so the link measured
+     19px). The line-height stays: it sets the title row's height. */
   line-height: 24px;
 }
 /* M20: the title is a /track/ link — it keeps the card-title colour,
    not the global gold link colour. */
-.track-card__title a { color: inherit; }
+/* A-H1 (full audit, batch 2, WCAG 2.5.8 target size): the title link
+   was a 19px-tall target. inline-block + min-height makes it a real
+   24px target; the link carries its own ellipsis so long titles
+   still truncate with "…" (the h3's ellipsis cannot reach inside an
+   inline-block child). */
+.track-card__title a {
+  color: inherit;
+  display: inline-block;
+  min-height: 24px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* Phase 2 (S4): explicit button/link resets — the old inline
    `all: unset` also reset outline-style to none and, as an inline style,
    beat the global :focus-visible rule, so these had no focus ring. These

@@ -36,11 +36,15 @@ const { authedHeaders, noAuthHeaders, post } = createRequestBuilder(
 
 // --- Supabase stub --------------------------------------------------------
 // is_admin() RPC -> `isAdminResult`; tracks UPDATE -> `updateResult`
-// (an array of { slug } rows, or an error shaped like PostgREST).
+// (an array of { id, slug } rows, or an error shaped like PostgREST).
+// POST bodies are captured in `fetchBodies` (parallel to `fetchCalls`)
+// so the tests can assert what the handler WROTE, not just what it
+// read — the C-M11 audit rows and the M2 rate-limit rows.
 let fetchCalls: string[] = [];
+let fetchBodies: Array<{ url: string; body: string }> = [];
 let isAdminResult: boolean | { error: string } = true;
 let updateResult: unknown[] | { error: string } = [
-  { slug: "vaazhvinil-orumurayenum" },
+  { id: "11111111-1111-1111-1111-111111111111", slug: "vaazhvinil-orumurayenum" },
 ];
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -55,13 +59,17 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function stubFetch() {
   fetchCalls = [];
-  globalThis.fetch = (async (input: string | URL | Request) => {
+  fetchBodies = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === "string"
       ? input
       : input instanceof URL
       ? input.toString()
       : input.url;
     fetchCalls.push(url);
+    if (typeof init?.body === "string") {
+      fetchBodies.push({ url, body: init.body });
+    }
     if (url.includes("/rpc/is_admin")) {
       if (typeof isAdminResult === "object") {
         return jsonResponse({ message: isAdminResult.error }, 400);
@@ -73,6 +81,12 @@ function stubFetch() {
         return jsonResponse({ message: (updateResult as { error: string }).error }, 400);
       }
       return jsonResponse(updateResult);
+    }
+    if (url.includes("/rest/v1/admin_audit_log")) {
+      return jsonResponse([{}], 201);
+    }
+    if (url.includes("/rest/v1/security_events")) {
+      return jsonResponse({}, 201);
     }
     return jsonResponse({ message: "unexpected call" }, 500);
   }) as typeof fetch;
@@ -117,7 +131,10 @@ Deno.test("authenticated admin publishes due tracks and returns their slugs", as
   setupEnv();
   stubFetch();
   isAdminResult = true;
-  updateResult = [{ slug: "vaazhvinil-orumurayenum" }, { slug: "marakka-mudiyuma" }];
+  updateResult = [
+    { id: "11111111-1111-1111-1111-111111111111", slug: "vaazhvinil-orumurayenum" },
+    { id: "22222222-2222-2222-2222-222222222222", slug: "marakka-mudiyuma" },
+  ];
   const res = await handleRequest(post({}, authedHeaders()));
   assertEquals(res.status, 200);
   const body = await res.json() as { ok: boolean; published: string[]; count: number };
@@ -127,6 +144,28 @@ Deno.test("authenticated admin publishes due tracks and returns their slugs", as
   const updateUrl = fetchCalls.find((u) => u.includes("/rest/v1/tracks"));
   assert(updateUrl !== undefined);
   assert(updateUrl!.includes("status=eq.scheduled"));
+  // S12 (batch 2): the flip is scoped to approved tracks only — a
+  // pending-review submission must never go live from the cron.
+  assert(updateUrl!.includes("review_status=eq.approved"));
+  // C-M11 (batch 2): one audit row per published track, actor = the
+  // admin's JWT sub (fakeJwt's sub is "test-user-id"), entity = the
+  // track id, details carry the slug + the publish path.
+  const auditWrites = fetchBodies.filter((b) => b.url.includes("/rest/v1/admin_audit_log"));
+  assertEquals(auditWrites.length, 2);
+  // supabase-js sends a single-row insert as an object (or a
+  // one-element array, depending on version) — accept either shape.
+  const auditRows = auditWrites.map((b) => {
+    const parsed: unknown = JSON.parse(b.body);
+    return (Array.isArray(parsed) ? parsed[0] : parsed) as Record<string, unknown>;
+  });
+  assertEquals(auditRows[0].action, "track.publish");
+  assertEquals(auditRows[0].entity, "track");
+  assertEquals(auditRows[0].entity_id, "11111111-1111-1111-1111-111111111111");
+  assertEquals(auditRows[0].actor_id, "test-user-id");
+  assertEquals((auditRows[0].details as Record<string, unknown>).slug, "vaazhvinil-orumurayenum");
+  assertEquals((auditRows[0].details as Record<string, unknown>).via, "publish-scheduled");
+  assertEquals(auditRows[1].entity_id, "22222222-2222-2222-2222-222222222222");
+  assertEquals((auditRows[1].details as Record<string, unknown>).slug, "marakka-mudiyuma");
 });
 
 Deno.test("authenticated admin with nothing due returns an empty publish list", async () => {
@@ -138,6 +177,42 @@ Deno.test("authenticated admin with nothing due returns an empty publish list", 
   assertEquals(res.status, 200);
   const body = await res.json() as { ok: boolean; published: string[]; count: number };
   assertEquals(body, { ok: true, published: [], count: 0 });
+  // C-M11: nothing flipped, so no audit row is written.
+  assert(!fetchBodies.some((b) => b.url.includes("/rest/v1/admin_audit_log")));
+});
+
+Deno.test("rate limit: 11th POST from the same IP is 429 and the hit is logged (M2)", async () => {
+  setupEnv();
+  stubFetch();
+  isAdminResult = true;
+  updateResult = [];
+  // A fixed IP for all 11 calls — the shared builder gives each
+  // request a NEW IP, which would never trip the per-IP limiter.
+  const fixedIpHeaders = (): Record<string, string> => ({
+    "Content-Type": "application/json",
+    "x-forwarded-for": "203.0.113.250",
+  });
+  const statuses: number[] = [];
+  for (let i = 0; i < 11; i++) {
+    const res = await handleRequest(post({}, fixedIpHeaders()));
+    statuses.push(res.status);
+    await res.text();
+  }
+  // First 10 pass the limiter (and fail auth, no JWT sent) — the
+  // 11th is rate-limited. The limit is 10/min per IP.
+  assertEquals(statuses.slice(0, 10), Array(10).fill(401));
+  assertEquals(statuses[10], 429);
+  // M2: the 429 wrote one security_events row (rate_limited,
+  // function publish-scheduled, this IP). The row is best-effort —
+  // the stub answers 201 — so the assertion is that the insert was
+  // ATTEMPTED with the right payload.
+  const rateRows = fetchBodies.filter((b) => b.url.includes("/rest/v1/security_events"));
+  assertEquals(rateRows.length, 1);
+  const rateRow = JSON.parse(rateRows[0].body) as Record<string, unknown>;
+  assertEquals(rateRow.event_type, "rate_limited");
+  assertEquals(rateRow.function_name, "publish-scheduled");
+  assertEquals(rateRow.ip_address, "203.0.113.250");
+  assertEquals(rateRow.user_id, null);
 });
 
 Deno.test("missing Supabase env vars fail with 500, not a publish", async () => {

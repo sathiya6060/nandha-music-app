@@ -16,7 +16,7 @@ import Spinner from '../components/Spinner.jsx'
 import { usePlayer } from '../player/usePlayer.js'
 import { formatTime } from '../player/playerHelpers.js'
 import AddToPlaylistPicker from '../components/AddToPlaylistPicker.jsx'
-import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
+import { setPageMeta, resetPageMeta, setJsonLd } from '../lib/pageMeta.js'
 
 /**
  * Route '/track/:id' — deep link to a single song (H1, OpenCodeReview
@@ -100,6 +100,16 @@ export default function Track() {
       image: track.coverOg || track.cover,
       url: `/track/${track.id}`,
       type: 'music.song',
+    })
+    // P-M4: structured data for the song (removed by resetPageMeta
+    // on cleanup, so it never leaks onto the next route).
+    setJsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'MusicRecording',
+      name,
+      byArtist: { '@type': 'MusicGroup', name: track.artist || 'Nandha Music' },
+      url: absoluteUrl(`/track/${track.id}`),
+      ...(track.durationSec > 0 ? { duration: `PT${Math.round(track.durationSec)}S` } : {}),
     })
     return resetPageMeta
   }, [track])

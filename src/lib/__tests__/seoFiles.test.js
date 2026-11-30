@@ -1,0 +1,63 @@
+// SEO basics (P-M1/P-M2/P-M4/P-L1/P-L5, full audit batch 2) —
+// static-file guards: the canonical link + site JSON-LD in
+// index.html, lastmod + the two missing track URLs in the sitemap,
+// and the admin/auth Disallow lines in robots.txt.
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const indexHtml = readFileSync(
+  fileURLToPath(new URL('../../../index.html', import.meta.url)),
+  'utf8',
+)
+const sitemap = readFileSync(
+  fileURLToPath(new URL('../../../public/sitemap.xml', import.meta.url)),
+  'utf8',
+)
+const robots = readFileSync(
+  fileURLToPath(new URL('../../../public/robots.txt', import.meta.url)),
+  'utf8',
+)
+
+describe('SEO static files (full audit, batch 2)', () => {
+  it('P-M1: index.html ships a self-referencing canonical for the home route', () => {
+    expect(indexHtml).toContain(
+      '<link rel="canonical" href="https://nandhamusic.pages.dev/" />',
+    )
+  })
+
+  it('P-M4: index.html ships a valid MusicGroup JSON-LD block', () => {
+    const match = indexHtml.match(
+      /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+    )
+    expect(match).toBeTruthy()
+    const jsonLd = JSON.parse(match[1])
+    expect(jsonLd['@type']).toBe('MusicGroup')
+    expect(jsonLd.name).toBe('Nandha Music')
+    expect(jsonLd.url).toBe('https://nandhamusic.pages.dev/')
+    expect(jsonLd.sameAs).toContain('https://www.instagram.com/nandhamusic.official')
+    expect(jsonLd.sameAs).toContain('https://youtube.com/@officialnandhamusic')
+  })
+
+  it('P-L1: every sitemap URL carries a lastmod', () => {
+    const urls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)]
+    expect(urls.length).toBeGreaterThan(0)
+    for (const [, block] of urls) {
+      expect(block).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
+    }
+  })
+
+  it('P-L1: the sitemap lists all three real track URLs', () => {
+    expect(sitemap).toContain('https://nandhamusic.pages.dev/track/vaazhvinil-orumurayenum')
+    expect(sitemap).toContain('https://nandhamusic.pages.dev/track/marakka-mudiyuma')
+    expect(sitemap).toContain('https://nandhamusic.pages.dev/track/malaiyoram-veesiya-kaatre')
+  })
+
+  it('P-L5: robots.txt disallows the admin and auth routes', () => {
+    expect(robots).toMatch(/^Disallow: \/admin\/$/m)
+    expect(robots).toMatch(/^Disallow: \/login$/m)
+    expect(robots).toMatch(/^Disallow: \/reset-password$/m)
+    expect(robots).toMatch(/^Disallow: \/forgot-password$/m)
+    expect(robots).toContain('Sitemap: https://nandhamusic.pages.dev/sitemap.xml')
+  })
+})

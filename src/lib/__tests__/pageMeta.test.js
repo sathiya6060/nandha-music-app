@@ -1,6 +1,16 @@
 // Per-route meta URLs (S7) — absoluteUrl() unit tests.
-import { describe, it, expect, afterEach } from 'vitest'
-import { absoluteUrl, DEFAULT_IMAGE, SITE_URL, getDefaultImage } from '../pageMeta.js'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
+import { installDom } from './testHelpers.js'
+import {
+  absoluteUrl,
+  DEFAULT_IMAGE,
+  SITE_URL,
+  getDefaultImage,
+  setPageMeta,
+  resetPageMeta,
+  setJsonLd,
+  removeJsonLd,
+} from '../pageMeta.js'
 
 afterEach(() => {
   delete globalThis.localStorage
@@ -62,5 +72,60 @@ describe('getDefaultImage', () => {
   it('falls back to the brand OG card on corrupt saved settings', () => {
     globalThis.localStorage = { getItem: () => '{not json' }
     expect(getDefaultImage()).toBe(DEFAULT_IMAGE)
+  })
+})
+
+describe('setPageMeta canonical + JSON-LD (P-M1/P-M4, full audit batch 2)', () => {
+  beforeEach(() => {
+    installDom('https://nandhamusic.pages.dev/')
+  })
+
+  afterEach(() => {
+    delete globalThis.localStorage
+  })
+
+  it('sets a self-referencing canonical per route and restores the root on reset', () => {
+    setPageMeta({ title: 'Search', url: '/search' })
+    const link = document.querySelector('link[rel="canonical"]')
+    expect(link).toBeTruthy()
+    expect(link.getAttribute('href')).toBe(`${SITE_URL}/search`)
+    expect(document.title).toBe('Search | Nandha Music')
+    resetPageMeta()
+    expect(document.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(
+      `${SITE_URL}`,
+    )
+    expect(document.title).toBe('Nandha Music — YOUR BEAT. YOUR ECHO.')
+  })
+
+  it('creates the canonical link when the document has none', () => {
+    document.querySelector('link[rel="canonical"]')?.remove()
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull()
+    setPageMeta({ title: 'Discover', url: '/discover' })
+    expect(document.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(
+      `${SITE_URL}/discover`,
+    )
+  })
+
+  it('sets route JSON-LD, replaces it on a second call, and removes it on reset', () => {
+    setJsonLd({ '@type': 'MusicRecording', name: 'Marakka Mudiyuma' })
+    let scripts = document.querySelectorAll('script[data-nandha-jsonld]')
+    expect(scripts).toHaveLength(1)
+    expect(JSON.parse(scripts[0].textContent)).toMatchObject({
+      '@type': 'MusicRecording',
+      name: 'Marakka Mudiyuma',
+    })
+    setJsonLd({ '@type': 'MusicRecording', name: 'Malaiyoram' })
+    scripts = document.querySelectorAll('script[data-nandha-jsonld]')
+    expect(scripts).toHaveLength(1)
+    expect(JSON.parse(scripts[0].textContent).name).toBe('Malaiyoram')
+    removeJsonLd()
+    expect(document.querySelector('script[data-nandha-jsonld]')).toBeNull()
+  })
+
+  it('resetPageMeta removes the dynamic JSON-LD', () => {
+    setJsonLd({ '@type': 'MusicRecording', name: 'Vaazhvinil Orumurayenum' })
+    expect(document.querySelector('script[data-nandha-jsonld]')).toBeTruthy()
+    resetPageMeta()
+    expect(document.querySelector('script[data-nandha-jsonld]')).toBeNull()
   })
 })

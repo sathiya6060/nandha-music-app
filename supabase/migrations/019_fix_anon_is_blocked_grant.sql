@@ -1,0 +1,44 @@
+-- ============================================================================
+-- Nandha Music — 019_fix_anon_is_blocked_grant.sql (HOTFIX, 30 Nov 2026)
+--
+-- LIVE REGRESSION from migration 018 (applied 30 Nov 10:54 IST, deployed
+-- 11:13 IST): guest (anonymous) catalog reads broke — albums, tracks,
+-- playlists and lyrics SELECTs fail with
+--   42501 permission denied for function is_blocked
+-- while artists still works and signed-in users are unaffected.
+--
+-- Mechanism (verified against the LIVE database with the anon key,
+-- 30 Nov 2026 — the probe ran a plain anon select per table):
+-- 018 added `and not public.is_blocked()` to the FOR ALL "admin all"
+-- policies (albums, tracks, playlists, lyrics, ...). A FOR ALL policy
+-- applies to SELECT as well as writes, so every anon SELECT evaluates
+-- the policy qual — and 007 revoked EXECUTE on is_blocked() from
+-- public, granting it to `authenticated` only. An anon caller cannot
+-- execute the function, so the policy evaluation itself errors and the
+-- whole query fails. (Artists escapes only because its public-read
+-- policy is `using (true)`, which the planner simplifies away; albums
+-- / tracks use `status = 'published'`, so the OR keeps the admin-all
+-- qual and it is evaluated.)
+--
+-- Fix: grant EXECUTE on is_blocked() to `anon`. The function is
+-- SECURITY DEFINER, STABLE, takes no arguments, and only reads the
+-- CALLER's own profiles row (auth.uid() — NULL for anon, so it returns
+-- false for every anonymous caller). It leaks nothing, and it is the
+-- same exposure is_admin() already has (executable by public by
+-- default — 005 never revoked it). The storage policies are unaffected
+-- (their admin policies are `TO authenticated`, so anon never
+-- evaluates them). The S1 enforcement is unchanged: a blocked
+-- authenticated user still cannot write, because the write policies
+-- still carry `and not public.is_blocked()`.
+--
+-- Live proof (anon key, project qldhyzgpxuzpsymongvf, 30 Nov 2026):
+--   BEFORE: albums/tracks/playlists/lyrics -> 42501 is_blocked;
+--           artists -> OK; profiles -> 42501 (no anon policy — expected).
+--   AFTER (this grant): re-run the probe — all four must return OK.
+-- The SQL test (019_fix_anon_is_blocked_grant.test.sql) asserts the
+-- grant AND runs the catalog SELECTs as role anon, so this regression
+-- can never silently return.
+-- ============================================================================
+
+-- The grant is the whole fix. No policy text changes.
+grant execute on function public.is_blocked() to anon;

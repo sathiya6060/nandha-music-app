@@ -149,14 +149,39 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
         .single(),
     )
   } else {
-    // New track: upsert on slug so a retry does not create a duplicate.
-    saved = singleRowOrThrow(
-      await supabase
+    // C-H2 (full audit, batch 2): a new track is a plain INSERT, never
+    // an upsert on slug. The old upsert silently OVERWROTE the
+    // existing track whenever two titles slugified the same way
+    // (same title, or titles differing only by punctuation/case) —
+    // the first track's audio, cover and plays were replaced without
+    // any warning. A slug collision now fails loudly (23505) with a
+    // message telling the admin to change the title or edit the
+    // existing track instead. Retries no longer dedupe by slug — a
+    // retried save after a failed lyrics write creates a second row
+    // only if the first save actually committed; the editor's save
+    // flow navigates to the saved row's edit page, so a retry edits
+    // rather than re-creates.
+    let insertResult
+    try {
+      insertResult = await supabase
         .from('tracks')
-        .upsert(row, { onConflict: 'slug' })
+        .insert(row)
         .select(TRACK_SELECT)
-        .single(),
-    )
+        .single()
+    } catch (err) {
+      if (err?.code === '23505') {
+        throw new Error(
+          `A track with this title already exists (slug "${row.slug}"). Change the title or edit the existing track instead of creating a new one.`,
+        )
+      }
+      throw err
+    }
+    if (insertResult?.error?.code === '23505') {
+      throw new Error(
+        `A track with this title already exists (slug "${row.slug}"). Change the title or edit the existing track instead of creating a new one.`,
+      )
+    }
+    saved = singleRowOrThrow(insertResult)
   }
 
   // Plain-text lyrics from the editor -> lyrics table (ta + en rows).

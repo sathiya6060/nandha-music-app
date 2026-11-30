@@ -254,4 +254,71 @@ describe('AddToPlaylistPicker', () => {
       await cleanup()
     }
   })
+
+  // A-H2 (full audit, batch 2): with no playlists the picker opened
+  // with focus on <body> and no focus trap — Tab walked out of the
+  // dialog. The panel itself is now the focus fallback (tabIndex -1)
+  // and Tab cycles inside the dialog.
+  it('focuses the panel itself when there are no playlists (never <body>)', async () => {
+    const { cleanup } = await renderPicker({ seed: false })
+    try {
+      const panel = document.querySelector('.atp-panel')
+      expect(panel).toBeTruthy()
+      expect(panel.getAttribute('tabindex')).toBe('-1')
+      expect(document.activeElement).toBe(panel)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  it('focuses the first playlist item on open when playlists exist', async () => {
+    const { cleanup } = await renderPicker({ seed: true })
+    try {
+      const first = document.querySelector('.atp-item')
+      expect(first).toBeTruthy()
+      expect(document.activeElement).toBe(first)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  it('traps Tab inside the dialog: Tab from the panel goes to the first control, not out', async () => {
+    const { cleanup } = await renderPicker({ seed: false })
+    try {
+      expect(document.activeElement).toBe(document.querySelector('.atp-panel'))
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+      expect(document.activeElement).toBe(document.querySelector('.atp-new-btn'))
+      expect(document.querySelector('.atp-panel').contains(document.activeElement)).toBe(true)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  it('traps Tab inside the dialog: Tab on the last control wraps to the first', async () => {
+    const { cleanup } = await renderPicker({ seed: false })
+    try {
+      const closeBtn = document.querySelector('.atp-close')
+      closeBtn.focus()
+      expect(document.activeElement).toBe(closeBtn)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+      expect(document.activeElement).toBe(document.querySelector('.atp-new-btn'))
+    } finally {
+      await cleanup()
+    }
+  })
+
+  it('traps Tab inside the dialog: Shift+Tab on the first control wraps to the last', async () => {
+    const { cleanup } = await renderPicker({ seed: false })
+    try {
+      const newBtn = document.querySelector('.atp-new-btn')
+      newBtn.focus()
+      expect(document.activeElement).toBe(newBtn)
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }),
+      )
+      expect(document.activeElement).toBe(document.querySelector('.atp-close'))
+    } finally {
+      await cleanup()
+    }
+  })
 })

@@ -168,6 +168,10 @@ function stubFetch() {
     if (url.includes("/rest/v1/tracks")) {
       return stubResponse(trackExists ? [{ id: "track-id" }] : []);
     }
+    if (url.includes("/rest/v1/security_events")) {
+      // M2 (batch 2): the rate-limit log insert — 201, like a real insert.
+      return stubResponse([{}], 201);
+    }
     if (url.includes("/storage/v1/object/sign/")) {
       return stubResponse({
         signedURL: `/object/sign/audio/audio/${TRACK}?token=test`,
@@ -314,6 +318,10 @@ Deno.test("61st mint in the hour is rejected with 429 rate_limited", async () =>
   // Never reaches the track gate or storage.
   assert(!fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
   assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+  // M2 (batch 2): the rate-limit hit is logged in security_events.
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/security_events")));
+  // And no mint was logged (the 429 happens before the mint).
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/audio_mint_log")));
 });
 
 Deno.test("flagged user (over 200/hr) is also rejected with 429", async () => {
