@@ -65,6 +65,9 @@ declare
   _jwt jsonb;
   _n int;
   _cfg text[];
+  _base_role int;
+  _base_block int;
+  _base_all int;
 begin
   select u.id into _admin
   from auth.users u
@@ -92,6 +95,22 @@ begin
   _jwt := jsonb_build_object('sub', _admin::text, 'role', 'authenticated');
   perform set_config('request.jwt.claims', _jwt::text, true);
 
+  -- 30 Nov 13:56 IST fix (G3 failure): admin_audit_log already held 2
+  -- user.role_change rows for this (target, admin) pair from 29 Nov
+  -- 21:07 UTC (old client-side logging, Task 2 live test) — counting
+  -- ALL rows assumed a clean slate. Count deltas instead, and never
+  -- delete pre-existing audit history in the restore step.
+  select count(*) into _base_role from public.admin_audit_log
+    where action = 'user.role_change' and entity = 'user'
+      and entity_id = _target::text and actor_id = _admin
+      and details->>'role' = 'artist';
+  select count(*) into _base_block from public.admin_audit_log
+    where action = 'user.block_change' and entity = 'user'
+      and entity_id = _target::text and actor_id = _admin
+      and (details->>'blocked')::boolean is true;
+  select count(*) into _base_all from public.admin_audit_log
+    where entity_id = _target::text and actor_id = _admin;
+
   -- G — C-M11: admin_set_user() logs server-side. No client call is
   -- made here at all — if the rows exist, the server wrote them.
   perform public.admin_set_user(_target, 'artist', null);
@@ -101,8 +120,8 @@ begin
       and entity_id = _target::text
       and actor_id = _admin
       and details->>'role' = 'artist';
-  if _n < 1 then
-    raise exception 'ASSERTION G1 FAILED: admin_set_user(role) wrote no user.role_change audit row';
+  if _n - _base_role <> 1 then
+    raise exception 'ASSERTION G1 FAILED: admin_set_user(role) wrote % new user.role_change audit rows, expected 1 (before %, after %)', _n - _base_role, _base_role, _n;
   end if;
 
   perform public.admin_set_user(_target, null, true);
@@ -112,16 +131,16 @@ begin
       and entity_id = _target::text
       and actor_id = _admin
       and (details->>'blocked')::boolean is true;
-  if _n < 1 then
-    raise exception 'ASSERTION G2 FAILED: admin_set_user(blocked) wrote no user.block_change audit row';
+  if _n - _base_block <> 1 then
+    raise exception 'ASSERTION G2 FAILED: admin_set_user(blocked) wrote % new user.block_change audit rows, expected 1 (before %, after %)', _n - _base_block, _base_block, _n;
   end if;
 
   -- A call with neither parameter logs nothing extra.
   perform public.admin_set_user(_target, null, null);
   select count(*) into _n from public.admin_audit_log
     where entity_id = _target::text and actor_id = _admin;
-  if _n <> 2 then
-    raise exception 'ASSERTION G3 FAILED: expected exactly 2 audit rows for the test user, got %', _n;
+  if _n - _base_all <> 2 then
+    raise exception 'ASSERTION G3 FAILED: expected exactly 2 NEW audit rows for the test user, got % (before %, after %)', _n - _base_all, _base_all, _n;
   end if;
 
   -- H — M2: security_events shape + RLS.
@@ -165,8 +184,15 @@ begin
 
   -- Restore the target exactly (roles + profiles row) and remove the
   -- audit rows this test wrote.
+  -- Delete only the rows this run created; the _base_all oldest rows
+  -- for this pair (pre-existing audit history) are preserved.
   delete from public.admin_audit_log
-    where entity_id = _target::text and actor_id = _admin;
+    where entity_id = _target::text and actor_id = _admin
+      and id not in (
+        select id from public.admin_audit_log
+        where entity_id = _target::text and actor_id = _admin
+        order by created_at, id limit _base_all
+      );
   delete from public.user_roles where user_id = _target;
   if _target_roles is not null then
     insert into public.user_roles (user_id, role)
