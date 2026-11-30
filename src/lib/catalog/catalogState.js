@@ -17,9 +17,23 @@ import { reportError } from '../monitoring.js'
 export const ROW_CACHE_TTL_MS = 5 * 60 * 1000
 let artistsRowsCache = null // { at, rows }
 let albumsRowsCache = null
+// P-H1 (full audit, batch 2): the settled cache above only helps
+// calls AFTER the first one settles. Home mounts fetchTracks +
+// fetchAlbums + fetchArtists (+ the player's second useTracks) in the
+// same tick, so every one of them fired its own artists/albums REST
+// request before the first settled (11 REST calls per Home load).
+// These in-flight promises dedupe the race: concurrent callers share
+// the one request. The slot clears when the request settles (so a
+// later call re-queries — no staleness beyond the tick), and a
+// failure clears it too, so the next call retries instead of caching
+// the rejection.
+let artistsRowsPromise = null
+let albumsRowsPromise = null
 export function clearCatalogRowCache() {
   artistsRowsCache = null
   albumsRowsCache = null
+  artistsRowsPromise = null
+  albumsRowsPromise = null
 }
 
 // Last source that settled catalog data: 'unknown' until the first
@@ -74,6 +88,15 @@ export async function fetchArtistsRows() {
   if (artistsRowsCache && Date.now() - artistsRowsCache.at < ROW_CACHE_TTL_MS) {
     return { rows: artistsRowsCache.rows, source: 'supabase' }
   }
+  if (!artistsRowsPromise) {
+    artistsRowsPromise = loadArtistsRows().finally(() => {
+      artistsRowsPromise = null
+    })
+  }
+  return artistsRowsPromise
+}
+
+async function loadArtistsRows() {
   if (!isSupabaseConfigured || !supabase) {
     setCatalogSource('error')
     throw new Error('Supabase is not configured')
@@ -98,6 +121,15 @@ export async function fetchAlbumsRows() {
   if (albumsRowsCache && Date.now() - albumsRowsCache.at < ROW_CACHE_TTL_MS) {
     return { rows: albumsRowsCache.rows, source: 'supabase' }
   }
+  if (!albumsRowsPromise) {
+    albumsRowsPromise = loadAlbumsRows().finally(() => {
+      albumsRowsPromise = null
+    })
+  }
+  return albumsRowsPromise
+}
+
+async function loadAlbumsRows() {
   if (!isSupabaseConfigured || !supabase) {
     setCatalogSource('error')
     throw new Error('Supabase is not configured')

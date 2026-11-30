@@ -109,9 +109,45 @@ export function setPageMeta({ title, description, image, url, type } = {}) {
   setMeta('meta[name="twitter:title"]', fullTitle)
   setMeta('meta[name="twitter:description"]', desc)
   setMeta('meta[name="twitter:image"]', img)
+  // P-M1: the canonical URL moves with the route (index.html ships
+  // the site root as canonical; this updates it per route).
+  setCanonical(pageUrl)
+}
+
+/** The canonical URL for the current route (P-M1). */
+export function setCanonical(url) {
+  if (typeof document === 'undefined') return
+  let el = document.querySelector('link[rel="canonical"]')
+  if (!el) {
+    el = document.createElement('link')
+    el.setAttribute('rel', 'canonical')
+    document.head.appendChild(el)
+  }
+  el.setAttribute('href', url ? absoluteUrl(url) : SITE_URL)
+}
+
+/** Structured data for the current route (P-M4). The dynamic block is
+ * tagged data-nandha-jsonld so resetPageMeta can remove it without
+ * touching the static site-level JSON-LD in index.html. */
+export function setJsonLd(obj) {
+  if (typeof document === 'undefined' || !obj || typeof obj !== 'object') return
+  let el = document.querySelector('script[data-nandha-jsonld]')
+  if (!el) {
+    el = document.createElement('script')
+    el.setAttribute('type', 'application/ld+json')
+    el.setAttribute('data-nandha-jsonld', '')
+    document.head.appendChild(el)
+  }
+  el.textContent = JSON.stringify(obj)
+}
+
+export function removeJsonLd() {
+  if (typeof document === 'undefined') return
+  document.querySelector('script[data-nandha-jsonld]')?.remove()
 }
 
 /** Restore the site-default title + meta (index.html values). */
 export function resetPageMeta() {
   setPageMeta({})
+  removeJsonLd()
 }

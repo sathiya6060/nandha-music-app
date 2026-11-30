@@ -38,7 +38,27 @@ async function queryTracks(build) {
   return first
 }
 
+const tracksRowsPromises = new Map()
+
 export async function fetchTracksRows({ publishedOnly = true } = {}) {
+  // P-H1 (full audit, batch 2): Home mounts two useTracks hooks with
+  // different React Query keys (['tracks', { cache: 'home' }] and
+  // ['tracks']), so both fired their own tracks query in the same
+  // tick. Share the in-flight request per publishedOnly value; the
+  // slot clears on settle, so a later refresh re-queries.
+  const key = publishedOnly ? 'published' : 'all'
+  if (!tracksRowsPromises.has(key)) {
+    tracksRowsPromises.set(
+      key,
+      loadTracksRows({ publishedOnly }).finally(() => {
+        tracksRowsPromises.delete(key)
+      }),
+    )
+  }
+  return tracksRowsPromises.get(key)
+}
+
+async function loadTracksRows({ publishedOnly = true } = {}) {
   if (!isSupabaseConfigured || !supabase) {
     setCatalogSource('error')
     throw new Error('Supabase is not configured')
@@ -73,24 +93,43 @@ async function fetchJoinContext() {
   )
   for (const a of artistList) artistsById.set(a.id, a)
   for (const al of albumList) albumsById.set(al.id, al)
-  return { artistsById, albumsById, artistList, albumList }
+  return { artistsById, albumsById, artistList, albumList, source: artistsRes.source }
+}
+
+// P-H1 (full audit, batch 2): fetchTracks + fetchAlbums + fetchTrack
+// each built their own join context in the same tick, so the
+// artists/albums rows were re-queried per caller even though the row
+// cache dedupes settled reads. Share the in-flight context; the slot
+// clears on settle, so a later call re-queries.
+let joinContextPromise = null
+function getJoinContext() {
+  if (!joinContextPromise) {
+    joinContextPromise = fetchJoinContext().finally(() => {
+      joinContextPromise = null
+    })
+  }
+  return joinContextPromise
 }
 
 export async function fetchArtists() {
-  const { rows, source } = await fetchArtistsRows()
+  // P-H1: reuse the shared join context instead of a second
+  // artists query — the artist list is the context's mapped list.
+  const { artistList, source } = await getJoinContext()
   setCatalogSource(source)
-  return rows.map(mapArtist)
+  return artistList
 }
 
 export async function fetchAlbums() {
-  const { artistsById } = await fetchJoinContext()
-  const { rows, source } = await fetchAlbumsRows()
+  // P-H1: the old code built a join context (2 queries) and then
+  // fetched the albums rows AGAIN for the mapping — 3 albums-table
+  // hits per Home load. The context already holds the mapped list.
+  const { albumList, source } = await getJoinContext()
   setCatalogSource(source)
-  return rows.map((r) => mapAlbum(r, artistsById))
+  return albumList
 }
 
 export async function fetchTracks({ publishedOnly = true } = {}) {
-  const { artistsById, albumsById } = await fetchJoinContext()
+  const { artistsById, albumsById } = await getJoinContext()
   const { rows, source } = await fetchTracksRows({ publishedOnly })
   setCatalogSource(source)
   const list = rows.map((r) => mapTrack(r, artistsById, albumsById))
@@ -120,7 +159,7 @@ export async function fetchPlaylists({ admin = false } = {}) {
     setCatalogSource('error')
     throw new Error('Supabase is not configured')
   }
-  const { artistsById, albumsById } = await fetchJoinContext()
+  const { artistsById, albumsById } = await getJoinContext()
   const { rows: trackRows } = await fetchTracksRows({ publishedOnly: false })
   const tracksByDbId = new Map()
   for (const r of trackRows) {
@@ -179,7 +218,7 @@ export async function fetchTrack(idOrSlug) {
     setCatalogSource('error')
     throw new Error('Supabase is not configured')
   }
-  const { artistsById, albumsById } = await fetchJoinContext()
+  const { artistsById, albumsById } = await getJoinContext()
   let row = null
   // L2: track each query's error separately. A plain "not found" miss
   // (no row, no error) must not warn, and an error on the first query
@@ -293,8 +332,23 @@ export function shapeLyricsRows(rows) {
   return { ta, en, synced }
 }
 
+let lyricsMapPromise = null
+
 /** All lyrics rows, grouped by track DB uuid — one query for fetchTracks. */
 async function fetchLyricsMap() {
+  // P-H1 (full audit, batch 2): the two useTracks hooks each called
+  // fetchTracks in the same tick, so the lyrics table was queried
+  // twice per Home load. Share the in-flight request; the slot clears
+  // on settle, so a later refresh re-queries.
+  if (!lyricsMapPromise) {
+    lyricsMapPromise = loadLyricsMap().finally(() => {
+      lyricsMapPromise = null
+    })
+  }
+  return lyricsMapPromise
+}
+
+async function loadLyricsMap() {
   const out = new Map()
   if (!isSupabaseConfigured || !supabase) return out
   const { data, error } = await supabase

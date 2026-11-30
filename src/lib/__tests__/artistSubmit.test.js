@@ -114,8 +114,14 @@ describe('submitTrackForReview', () => {
     expect(storageCalls).toContainEqual(
       expect.objectContaining({ bucket: 'audio', method: 'upload', path: `audio/submissions/${USER_UUID}/new-song.mp3` }),
     )
-    const upsert = queryLog.find((c) => c.table === 'tracks' && c.method === 'upsert')
-    expect(upsert.args[0]).toMatchObject({
+    // C-H2 (full audit, batch 2): the artist submit path saves a NEW
+    // track with a plain INSERT, never an upsert on slug — the old
+    // upsert silently overwrote the existing track on a slug
+    // collision. The row payload is unchanged.
+    const insert = queryLog.find((c) => c.table === 'tracks' && c.method === 'insert')
+    expect(insert).toBeTruthy()
+    expect(queryLog.find((c) => c.table === 'tracks' && c.method === 'upsert')).toBeUndefined()
+    expect(insert.args[0]).toMatchObject({
       status: 'draft',
       review_status: 'pending',
       submitted_by: USER_UUID,

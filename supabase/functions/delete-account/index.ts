@@ -3,7 +3,10 @@
 // Deletes the CALLER's own account: the function verifies the JWT
 // from the Authorization header, deletes the user's library rows
 // (liked_tracks, followed_artists, playlists — playlist_tracks go
-// away via cascade) and then the Auth user itself.
+// away via cascade) and then the Auth user itself. The deletion is
+// logged server-side in admin_audit_log ('user.delete', migration
+// 020) — after the Auth row is gone that row is the only record the
+// account existed.
 //
 // Security:
 // - SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are
@@ -60,7 +63,7 @@ function corsHeaders(origin: string | null) {
   return headers;
 }
 
-serve(async (req: Request) => {
+export async function handleRequest(req: Request): Promise<Response> {
   const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(origin) });
@@ -116,7 +119,36 @@ serve(async (req: Request) => {
     });
   }
 
+  // M2 (full audit, batch 2): the self-deletion is logged server-side
+  // in admin_audit_log (migration 020 adds 'user.delete' to the
+  // action CHECK). After deleteUser the auth row is gone, so this row
+  // is the only record the account existed. The actor is the user
+  // themselves — the id comes from the verified JWT, never the body.
+  // Best-effort with a console warning: a log failure must never
+  // trap the user in an account they asked to delete (the 200 is
+  // returned either way).
+  try {
+    const { error: logError } = await admin.from("admin_audit_log").insert({
+      actor_id: userId,
+      actor_email: user.email ?? null,
+      action: "user.delete",
+      entity: "user",
+      entity_id: userId,
+      details: { email: user.email ?? null, via: "delete-account" },
+    });
+    if (logError) console.warn("delete-account: audit log failed", logError.message);
+  } catch (e) {
+    console.warn("delete-account: audit log failed", String(e));
+  }
+
   return new Response(JSON.stringify({ ok: true }), {
     headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
   });
-});
+}
+
+// Exported for tests (supabase/functions/delete-account/index.test.ts):
+// importing this module must NOT start a server — serve() only runs
+// when the file is the Deno entrypoint.
+if (import.meta.main) {
+  serve(handleRequest);
+}

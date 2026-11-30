@@ -55,16 +55,51 @@ export default function AddToPlaylistPicker({ track, open, onClose }) {
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     // Focus into the panel: the first playlist button, or the
-    // new-playlist name input when there is nothing to pick.
+    // new-playlist name input when there is nothing to pick — or the
+    // panel itself (tabIndex -1) when neither exists, so focus never
+    // stays on <body> with no playlists (A-H2: the old code's
+    // target?.focus() was a no-op in that state, and Tab then walked
+    // out of the dialog).
     const target =
       panelRef.current?.querySelector('.atp-item') ||
-      panelRef.current?.querySelector('input')
+      panelRef.current?.querySelector('input') ||
+      panelRef.current
     target?.focus()
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
         onClose?.()
+        return
+      }
+      // A-H2: trap Tab inside the dialog. The panel itself is
+      // focusable (tabIndex -1) but is NOT a tab stop, so the cycle
+      // runs over the panel's buttons/inputs only; focus on the panel
+      // (or somehow outside it) tabs to the first/last item instead
+      // of leaving the dialog.
+      if (event.key !== 'Tab' || !panelRef.current) return
+      const items = [...panelRef.current.querySelectorAll(
+        'button:not([disabled]), input, select, textarea, [href], [tabindex]:not([tabindex="-1"])',
+      )]
+      if (items.length === 0) {
+        event.preventDefault()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (!panelRef.current.contains(active) || active === panelRef.current) {
+        event.preventDefault()
+        const next = event.shiftKey ? last : first
+        next.focus()
+        return
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault()
+        first.focus()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
@@ -114,6 +149,7 @@ export default function AddToPlaylistPicker({ track, open, onClose }) {
         className="atp-panel"
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-label={`${t('playlists.addToPlaylist')}: ${title}`}
       >
         <div className="atp-head">

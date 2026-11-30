@@ -103,6 +103,26 @@ function responder(origin: string | null) {
   };
 }
 
+// Decode the caller's JWT payload (the gateway has already verified
+// the signature — "Verify JWT" ON; decoding here only READS claims,
+// it grants nothing). Returns null when the token is not a well-formed
+// JWT. C-M11 (full audit, batch 2): the publish audit rows record the
+// caller's `sub` as actor without an extra Auth call, and the
+// rate-limit log records it too.
+function jwtPayload(req: Request): { role?: unknown; sub?: unknown } | null {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  const segments = token.split(".");
+  if (segments.length !== 3) return null;
+  try {
+    const decoded = atob(
+      segments[1].replace(/-/g, "+").replace(/_/g, "/"),
+    );
+    return JSON.parse(decoded) as { role?: unknown; sub?: unknown };
+  } catch {
+    return null;
+  }
+}
+
 // Is the caller's JWT a verified user session (role 'authenticated')
 // rather than the public anon key (role 'anon')? Same approach as
 // redis-cache's isAuthenticatedCaller: the gateway has already
@@ -110,17 +130,40 @@ function responder(origin: string | null) {
 // here only reads its role claim — it grants nothing by itself.
 // Anything unparseable is treated as anonymous.
 function isAuthenticatedCaller(req: Request): boolean {
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
-  const segments = token.split(".");
-  if (segments.length !== 3) return false;
+  return jwtPayload(req)?.role === "authenticated";
+}
+
+// M2 (full audit, batch 2): record a rate-limit hit in
+// public.security_events (migration 020) — best-effort, raw fetch so
+// the logger needs no extra dependency. A log failure must never
+// change the response: the caller still gets its 429.
+async function logRateLimited(
+  functionName: string,
+  ip: string,
+  userId: string | null,
+): Promise<void> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceKey) return;
   try {
-    const decoded = atob(
-      segments[1].replace(/-/g, "+").replace(/_/g, "/"),
-    );
-    const payload = JSON.parse(decoded) as { role?: unknown };
-    return payload.role === "authenticated";
+    await fetch(`${supabaseUrl}/rest/v1/security_events`, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        event_type: "rate_limited",
+        function_name: functionName,
+        user_id: userId,
+        ip_address: ip,
+        details: {},
+      }),
+    });
   } catch {
-    return false;
+    // Best-effort: the 429 is the response either way.
   }
 }
 
@@ -142,6 +185,9 @@ export async function handleRequest(req: Request): Promise<Response> {
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (rateLimited(ip)) {
+    // M2: the hit is logged (best-effort) before the 429 is returned.
+    const sub = jwtPayload(req)?.sub;
+    await logRateLimited("publish-scheduled", ip, typeof sub === "string" ? sub : null);
     return res.err("rate_limited", 429);
   }
 
@@ -172,6 +218,10 @@ export async function handleRequest(req: Request): Promise<Response> {
   // Service-role write: flips every due scheduled track in one
   // UPDATE. The tracks_review_guard trigger skips auth.uid() IS
   // NULL (service role), so the flip is never clamped back to draft.
+  // S12 (full audit, batch 2): review_status = 'approved' — an
+  // artist-submitted track that is still pending review must never
+  // go live from the cron. The default is 'approved' (013), so
+  // admin-created tracks are unaffected.
   const serviceClient = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -181,14 +231,44 @@ export async function handleRequest(req: Request): Promise<Response> {
     .from("tracks")
     .update({ status: "published", updated_at: nowIso })
     .eq("status", "scheduled")
+    .eq("review_status", "approved")
     .or(`scheduled_at.lte.${nowIso},and(scheduled_at.is.null,release_date.lte.${today})`)
-    .select("slug");
+    .select("id, slug");
   if (error) {
     return res.err("publish_failed", 502, String(error.message).slice(0, 200));
   }
-  const published = (Array.isArray(data) ? data : []).map((row) =>
+  const rows = Array.isArray(data) ? data : [];
+  const published = rows.map((row) =>
     String((row as { slug?: unknown }).slug ?? "")
   ).filter(Boolean);
+  // C-M11 (full audit, batch 2): the publish is logged server-side.
+  // The cron path has no client to log it, so without these rows the
+  // flip is invisible in the audit log — and a direct call to this
+  // function would publish with no record at all. One row per
+  // published track, actor = the admin who called the function
+  // (their `sub` from the already-verified JWT — no extra Auth call).
+  // Best-effort: a failed insert never hides a publish that already
+  // happened. Skipped entirely when no track flipped or the actor
+  // cannot be determined (actor_id is NOT NULL).
+  const actorSub = jwtPayload(req)?.sub;
+  if (published.length > 0 && typeof actorSub === "string" && actorSub) {
+    for (const row of rows) {
+      const slug = String((row as { slug?: unknown }).slug ?? "");
+      const id = String((row as { id?: unknown }).id ?? "");
+      if (!slug || !id) continue;
+      try {
+        await serviceClient.from("admin_audit_log").insert({
+          actor_id: actorSub,
+          action: "track.publish",
+          entity: "track",
+          entity_id: id,
+          details: { slug, via: "publish-scheduled" },
+        });
+      } catch {
+        // Best-effort: the track is published either way.
+      }
+    }
+  }
   return res.ok({ ok: true, published, count: published.length });
 }
 

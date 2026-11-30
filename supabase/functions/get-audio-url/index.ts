@@ -182,6 +182,10 @@ function callerIdentity(req: Request): {
 export async function handleRequest(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
   const headers = corsHeaders(origin);
+  // M2 (full audit, batch 2): the caller's IP, recorded on the
+  // rate-limit log row (and only there — mints log the user, not the IP).
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers });
@@ -271,6 +275,21 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
   const rateRow = Array.isArray(rateData) ? rateData[0] : null;
   if (!rateRow || rateRow.allowed !== true) {
+    // M2 (full audit, batch 2): the rate-limit hit is logged in
+    // public.security_events (migration 020) — best-effort, same
+    // pattern as the mint log below: awaited and swallowed, so a
+    // log failure never changes the 429.
+    try {
+      await supabase.from("security_events").insert({
+        event_type: "rate_limited",
+        function_name: "get-audio-url",
+        user_id: userId,
+        ip_address: ip,
+        details: {},
+      });
+    } catch {
+      /* security log is best-effort — the 429 is the response either way */
+    }
     return json({ error: "rate_limited" }, 429, headers);
   }
 

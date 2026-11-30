@@ -165,4 +165,26 @@ describe('mobile UI defects (30 Nov 2026)', () => {
       /flex-wrap:\s*wrap/,
     )
   })
+
+  it('A-H1: track-card title links are a real 24px target (inline-block + min-height, not line-height)', () => {
+    // The old rule relied on the h3's 24px line-height, which does
+    // nothing for an inline link's rect (it measured 19px). The link
+    // must be inline-block with its own min-height — and its own
+    // ellipsis, since the h3's ellipsis cannot reach inside an
+    // inline-block child.
+    const link = ruleBlock(themeCss, '.track-card__title a')
+    expect(link).toMatch(/display:\s*inline-block/)
+    expect(link).toMatch(/min-height:\s*24px/)
+    expect(link).toMatch(/max-width:\s*100%/)
+    expect(link).toMatch(/text-overflow:\s*ellipsis/)
+  })
+
+  it('A-M1: the viewport reserves the fixed bottom chrome so focused elements never land under it (WCAG 2.4.11)', () => {
+    // scroll-padding-bottom on html, built from the same variables
+    // the layout already publishes: --chrome-bottom (player + nav)
+    // and --consent-banner-h (banner height when visible).
+    expect(themeCss).toMatch(
+      /html\s*\{[^}]*scroll-padding-bottom:\s*calc\(var\(--chrome-bottom[^)]*\)\s*\+\s*var\(--consent-banner-h/,
+    )
+  })
 })

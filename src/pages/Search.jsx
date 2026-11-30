@@ -16,6 +16,7 @@ import {
   removeRecentSearch,
 } from '../lib/recentSearches.js'
 import { usePlayer } from '../player/usePlayer.js'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
@@ -48,6 +49,15 @@ export default function Search() {
   const { t, tp } = useI18n()
   const { user } = useAuth()
   const player = usePlayer()
+  // P-M2: per-route title/meta (was Home's title/meta).
+  useEffect(() => {
+    setPageMeta({
+      title: 'Search',
+      description: 'Search the Nandha Music catalog — songs, albums and artists.',
+      url: '/search',
+    })
+    return resetPageMeta
+  }, [])
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   // M17: isLoading gates the empty state + no-result analytics below —
   // while the catalog loads, results are empty and a query matching

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { usePlayer } from '../player/usePlayer.js'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 import { isLiked, toggleLiked } from '../lib/trackUtils.js'
 import Icon, { HeartIcon } from '../components/Icons.jsx'
 import Spinner from '../components/Spinner.jsx'
@@ -305,6 +306,15 @@ export function DiscoverFeed({ style }) {
 export default function Discover() {
   const { t } = useI18n()
   const player = usePlayer()
+  // P-M2: per-route title/meta (was Home's title/meta).
+  useEffect(() => {
+    setPageMeta({
+      title: 'Discover',
+      description: 'Discover Nandha Music — swipe through songs and find your next favourite.',
+      url: '/discover',
+    })
+    return resetPageMeta
+  }, [])
   return (
     <div>
       <h1 className="sr-only">{t('discover.title')}</h1>

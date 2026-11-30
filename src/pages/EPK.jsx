@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
@@ -91,6 +92,15 @@ const EMPTY_LIST = []
 export default function EPK() {
   const { t, tp } = useI18n()
   const player = usePlayer()
+  // P-M2: per-route title/meta (was Home's title/meta).
+  useEffect(() => {
+    setPageMeta({
+      title: 'Press Kit',
+      description: 'Nandha Music press kit — bio, photos, streaming links and contact.',
+      url: '/epk',
+    })
+    return resetPageMeta
+  }, [])
   const [downloaded, setDownloaded] = useState(false)
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   const { data: sbTracks, isError: tracksError } = useTracks()

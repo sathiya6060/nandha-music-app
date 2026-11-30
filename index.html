@@ -19,6 +19,29 @@
     <meta property="og:description" content="Official Tamil Music Label | Love • Devotional • Melody | Stream Vaazhvinil Orumurayenum now." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://nandhamusic.pages.dev/" />
+    <!-- P-M1: self-referencing canonical for the home route; setPageMeta
+         updates it per route (pageMeta.js). -->
+    <link rel="canonical" href="https://nandhamusic.pages.dev/" />
+    <!-- P-M4: site-level structured data (MusicGroup). Route-level
+         JSON-LD (MusicRecording) is set by pageMeta.setJsonLd. This
+         block is type="application/ld+json", so it is not executable
+         and needs no CSP hash (the securityHeaders test only hashes
+         bare script blocks). -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "MusicGroup",
+      "name": "Nandha Music",
+      "url": "https://nandhamusic.pages.dev/",
+      "genre": ["Tamil", "Devotional", "Melody"],
+      "sameAs": [
+        "https://www.instagram.com/nandhamusic.official",
+        "https://youtube.com/@officialnandhamusic",
+        "https://www.facebook.com/profile.php?id=61596981507074",
+        "https://www.threads.com/@officialnandhamusic"
+      ]
+    }
+    </script>
     <meta property="og:site_name" content="Nandha Music" />
     <meta property="og:image" content="https://nandhamusic.pages.dev/assets/nandha-og.jpg" />
     <meta property="og:image:type" content="image/jpeg" />

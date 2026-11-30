@@ -36,6 +36,8 @@ export const AUDIT_ACTIONS = [
   'lyrics.update',
   'user.role_change',
   'user.block_change',
+  // 020 (M2): self-deletion, logged server-side by delete-account.
+  'user.delete',
 ]
 
 export const AUDIT_ENTITIES = ['track', 'album', 'artist', 'playlist', 'lyrics', 'user']
