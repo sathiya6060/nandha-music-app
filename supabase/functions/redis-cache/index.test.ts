@@ -68,6 +68,12 @@ function nonAdminHeaders(): Record<string, string> {
   return authedHeaders("authenticated", "listener-user-id");
 }
 
+// 018 (S1): the stubbed profiles lookup treats this sub as blocked;
+// any other sub is unblocked.
+function blockedHeaders(): Record<string, string> {
+  return authedHeaders("authenticated", "blocked-user-id");
+}
+
 function anonHeaders(): Record<string, string> {
   return {
     Authorization: "Bearer " + fakeJwt("anon"),
@@ -110,6 +116,12 @@ function stubFetch() {
     if (url.includes("/rest/v1/user_roles")) {
       const sub = new URL(url).searchParams.get("user_id")?.replace(/^eq\./, "") ?? "";
       const rows = sub === "test-user-id" ? [{ user_id: sub }] : [];
+      return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
+    }
+    // 018 (S1): the blocked check queries profiles for a blocked row.
+    if (url.includes("/rest/v1/profiles")) {
+      const sub = new URL(url).searchParams.get("id")?.replace(/^eq\./, "") ?? "";
+      const rows = sub === "blocked-user-id" ? [{ id: sub }] : [];
       return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
     }
     const command = JSON.parse(String(init?.body ?? "[]")) as unknown[];
@@ -221,6 +233,29 @@ Deno.test("non-admin SET still succeeds (cache population stays at the verified-
   );
   assertEquals(res.status, 200);
   assertEquals((await res.json() as { ok: boolean }).ok, true);
+});
+
+// --- 018 (S1): blocked users cannot write the cache -----------------------
+Deno.test("blocked SET is rejected with 403 user_blocked and never touches Upstash", async () => {
+  setupEnv();
+  stubFetch();
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE }, blockedHeaders()),
+  );
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as { error: string }).error, "user_blocked");
+  assertEquals(fetchCalls.length, 0);
+});
+
+Deno.test("blocked DEL is rejected with 403 user_blocked and never touches Upstash", async () => {
+  setupEnv();
+  stubFetch();
+  const res = await handleRequest(
+    post({ op: "del", keys: [HOME_KEY] }, blockedHeaders()),
+  );
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as { error: string }).error, "user_blocked");
+  assertEquals(fetchCalls.length, 0);
 });
 
 Deno.test("DEL with missing Supabase env fails closed with 500, never touches Upstash", async () => {

@@ -63,6 +63,41 @@ describe('resolveRole (is_admin RPC is the source of truth)', () => {
   })
 })
 
+describe('resolveRole — 018 (C-M3): the DB artist RPC is read', () => {
+  // The pre-018 bug: the DB artist role was never read client-side
+  // (is_artist() had no grant, so the RPC would 42501), and
+  // app_metadata.role is never set anywhere — so a real DB artist
+  // resolved to 'listener' and lost every artist-gated UI path.
+  const DB_ARTIST = {
+    id: 'db-artist',
+    email: 'artist@example.com',
+    app_metadata: {},
+    user_metadata: {},
+  }
+
+  it('artistRpc true makes a DB artist an artist — even with no app_metadata role', () => {
+    expect(resolveRole(DB_ARTIST, false, true)).toBe('artist')
+    // An admin RPC answer still wins over the artist RPC.
+    expect(resolveRole(DB_ARTIST, true, true)).toBe('admin')
+  })
+
+  it('both RPCs false: the DB answer wins over stale app_metadata', () => {
+    expect(resolveRole(ARTIST, false, false)).toBe('listener')
+    expect(resolveRole(LISTENER, false, false)).toBe('listener')
+  })
+
+  it('artistRpc false with adminRpc pending: allowlist decides admin only', () => {
+    expect(resolveRole(ADMIN, null, false)).toBe('admin')
+    expect(resolveRole(LISTENER, null, false)).toBe('listener')
+  })
+
+  it('artistRpc null (pre-018 / grant missing): legacy fallback unchanged', () => {
+    expect(resolveRole(ARTIST, false, null)).toBe('artist')
+    expect(resolveRole(DB_ARTIST, false, null)).toBe('listener')
+    expect(resolveRole(ADMIN, null, null)).toBe('admin')
+  })
+})
+
 describe('mapAuthError (distinct sign-up / sign-in messages)', () => {
   it('returns null when there is no error', () => {
     expect(mapAuthError(null)).toBeNull()

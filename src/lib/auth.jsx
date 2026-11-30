@@ -41,6 +41,27 @@ export async function checkAdminRpc(client) {
   }
 }
 
+// 018 (C-M3): the DB artist role, read the same way as is_admin.
+// 005 granted is_admin() to authenticated but is_artist() had NO
+// grant, so this RPC 42501'd and every artist resolved to listener.
+// 018 grants is_artist() to authenticated; until the migration is
+// applied this returns null and AuthProvider falls back to the
+// app_metadata role, exactly like checkAdminRpc.
+export async function checkArtistRpc(client) {
+  try {
+    const { data, error } = await client.rpc('is_artist')
+    if (error) throw error
+    return typeof data === 'boolean' ? data : null
+  } catch (err) {
+    console.warn(
+      '[auth] is_artist RPC failed — using the app_metadata role for UI routing only '
+        + '(writes are still enforced by RLS):',
+      err?.message || err,
+    )
+    return null
+  }
+}
+
 export function isSupabaseConfigured() {
   return Boolean(
     supabase &&

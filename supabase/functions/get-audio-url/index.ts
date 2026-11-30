@@ -241,6 +241,23 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ error: "email_not_confirmed" }, 403, headers);
   }
 
+  // 018 (S1): blocked users must not mint audio. A blocked account's
+  // JWT stays valid until it expires, so the client-side sign-in
+  // refusal alone does not stop minting. No profiles row = not blocked
+  // (legacy accounts predate the row); a lookup error fails closed.
+  const { data: profileRow, error: profileError } = await supabase
+    .from("profiles")
+    .select("blocked")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profileError) {
+    console.error("get-audio-url profiles lookup failed:", profileError.message);
+    return json({ error: "server_error" }, 500, headers);
+  }
+  if (profileRow?.blocked === true) {
+    return json({ error: "user_blocked" }, 403, headers);
+  }
+
   // Task 3 — per-USER rate limit (migration 017), checked BEFORE the
   // track gate so probing random file names burns the caller's budget
   // too. 60 mints/rolling hour (61st → 429); above 200/hr the user
