@@ -206,6 +206,42 @@ async function isAdminCaller(req: Request): Promise<boolean> {
   }
 }
 
+// 018 (S1) — is the caller BLOCKED? SET and DEL are writes; a blocked
+// account's JWT stays valid until it expires, so the client-side
+// sign-in refusal alone does not stop cache writes. Checked
+// server-side via PostgREST with the service_role key, mirroring
+// isAdminCaller. Fail CLOSED on every error: unknown -> blocked
+// (the app treats a failed write as a plain cache skip, so the blast
+// radius of a transient lookup failure is a missed write, not a leak).
+async function isBlockedCaller(req: Request): Promise<boolean> {
+  const sub = jwtPayload(req)?.sub;
+  if (typeof sub !== "string" || sub.length === 0) return true;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) return true;
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/profiles?select=id&id=eq.${
+        encodeURIComponent(sub)
+      }&blocked=eq.true`,
+      {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        signal: typeof AbortSignal?.timeout === "function"
+          ? AbortSignal.timeout(5_000)
+          : undefined,
+      },
+    );
+    if (!res.ok) return true;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) && rows.length > 0;
+  } catch {
+    return true;
+  }
+}
+
 async function upstash(
   url: string,
   token: string,
@@ -373,8 +409,17 @@ export async function handleRequest(req: Request): Promise<Response> {
   // self-registration means ANY signed-in user can still write a
   // schema-valid feed. Full closure would need server-side DB
   // verification of SET values.
+  // 018 (S1): both SET and DEL additionally refuse blocked callers
+  // (profiles.blocked) — a blocked JWT stays valid until expiry, so
+  // the client-side sign-in refusal alone does not stop cache writes.
   if (!isAuthenticatedCaller(req)) {
     return json({ error: "unauthorized" }, 401, headers);
+  }
+  if (!Deno.env.get("SUPABASE_URL") || !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) {
+    return json({ error: "server_misconfigured" }, 500, headers);
+  }
+  if (await isBlockedCaller(req)) {
+    return json({ error: "user_blocked" }, 403, headers);
   }
 
   const restUrl = Deno.env.get("UPSTASH_REDIS_REST_URL");

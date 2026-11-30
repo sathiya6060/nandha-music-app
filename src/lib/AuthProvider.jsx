@@ -6,7 +6,7 @@
 // FIRST, then clear loading).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
-import { AuthContext, checkAdminRpc, isSupabaseConfigured } from './auth.jsx'
+import { AuthContext, checkAdminRpc, checkArtistRpc, isSupabaseConfigured } from './auth.jsx'
 import {
   checkBlockedStatus,
   resolveRole,
@@ -34,27 +34,41 @@ export function AuthProvider({ children }) {
   // unavailable — the allowlist decides UI routing until it resolves).
   const [adminRpc, setAdminRpc] = useState(null)
   const adminRpcForUserRef = useRef(null)
+  // 018 (C-M3): is_artist() RPC result, same shape. The DB artist
+  // role was never read client-side — artists resolved to listener
+  // from app_metadata, which is never set anywhere.
+  const [artistRpc, setArtistRpc] = useState(null)
+  const artistRpcForUserRef = useRef(null)
 
-  // Resolve the admin RPC once for this session's user (guarded by
-  // the ref, so re-renders and repeat auth events never re-call it).
-  const resolveAdminOnce = (sbUser) => {
+  // Resolve the role RPCs once for this session's user (guarded by
+  // the refs, so re-renders and repeat auth events never re-call
+  // them). Both RPCs run in parallel and the role is set ONCE from
+  // their combined result — setting it in each .then would flash a
+  // wrong role while the second RPC is still pending.
+  const resolveRoleRpcsOnce = (sbUser) => {
     if (!sbUser || adminRpcForUserRef.current === sbUser.id) return
     adminRpcForUserRef.current = sbUser.id
-    void checkAdminRpc(supabase).then((rpc) => {
-      if (adminRpcForUserRef.current === sbUser.id) {
-        setAdminRpc(rpc)
-        setRole(resolveRole(sbUser, rpc))
-      }
-    })
+    artistRpcForUserRef.current = sbUser.id
+    void Promise.all([checkAdminRpc(supabase), checkArtistRpc(supabase)]).then(
+      ([admin, artist]) => {
+        if (adminRpcForUserRef.current === sbUser.id) {
+          setAdminRpc(admin)
+          setArtistRpc(artist)
+          setRole(resolveRole(sbUser, admin, artist))
+        }
+      },
+    )
   }
 
-  // Apply a session user: enforce `blocked` first, then the admin RPC.
+  // Apply a session user: enforce `blocked` first, then the role RPCs.
   const applySessionUser = async (sbUser) => {
     if (!sbUser) {
       setUser(null)
       setRole('listener')
       setAdminRpc(null)
       adminRpcForUserRef.current = null
+      setArtistRpc(null)
+      artistRpcForUserRef.current = null
       setBlocked(false)
       return
     }
@@ -69,13 +83,15 @@ export function AuthProvider({ children }) {
       setRole('listener')
       setAdminRpc(null)
       adminRpcForUserRef.current = null
+      setArtistRpc(null)
+      artistRpcForUserRef.current = null
       setBlocked(true)
       return
     }
     setBlocked(false)
     setUser(sbUser)
     setRole(resolveRole(sbUser, null))
-    resolveAdminOnce(sbUser)
+    resolveRoleRpcsOnce(sbUser)
   }
 
   useEffect(() => {
@@ -152,7 +168,7 @@ export function AuthProvider({ children }) {
     setBlocked(false)
     setUser(data.user)
     setRole(resolveRole(data.user, null))
-    resolveAdminOnce(data.user)
+    resolveRoleRpcsOnce(data.user)
     return { user: data.user, error: null }
   }
 
@@ -165,10 +181,10 @@ export function AuthProvider({ children }) {
     if (!error && data?.user) {
       setUser(data.user)
       setRole(resolveRole(data.user, null))
-      // Only resolve the admin RPC once a real session exists — a
+      // Only resolve the role RPCs once a real session exists — a
       // confirmation-pending sign-up has no session yet, and its RPC
-      // answer (false) must not stick for the later sign-in.
-      if (data.session) resolveAdminOnce(data.user)
+      // answers (false) must not stick for the later sign-in.
+      if (data.session) resolveRoleRpcsOnce(data.user)
     }
     // data.session is null when email confirmation is required — the
     // caller shows the confirm-email hint in that case.
@@ -196,6 +212,8 @@ export function AuthProvider({ children }) {
       setRole('listener')
       setAdminRpc(null)
       adminRpcForUserRef.current = null
+      setArtistRpc(null)
+      artistRpcForUserRef.current = null
       setBlocked(false)
     }
     return { error }
@@ -211,8 +229,9 @@ export function AuthProvider({ children }) {
       // True when the account is blocked (migration 007). The Login
       // page reads this after a refused session restore.
       blocked,
-      // Which source decided the current role: 'rpc' once is_admin()
-      // answered, 'allowlist' while it is pending or unavailable.
+      // Which source decided the current role: 'rpc' once the role
+      // RPCs answered, 'allowlist' while they are pending or
+      // unavailable.
       adminSource: adminRpc === null ? 'allowlist' : 'rpc',
       // True when Supabase reports the session email as confirmed
       // (null when confirmation is disabled or not applicable).
@@ -225,7 +244,7 @@ export function AuthProvider({ children }) {
     }),
     // signIn*/signOut are stable closures over state setters
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, role, configError, loading, blocked, adminRpc],
+    [user, role, configError, loading, blocked, adminRpc, artistRpc],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

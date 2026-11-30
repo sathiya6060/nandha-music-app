@@ -5,14 +5,14 @@
 // outside the provider.
 //
 // Admin authority (contract with migration 005 + 007, Area C-ADMIN):
-// the client calls supabase.rpc('is_admin') ONCE per session and uses
-// its result as the isAdmin source of truth — the DB user_roles row
-// decides, not the email. If the RPC errors (e.g. migration 005 not
-// applied yet), the ADMIN_EMAILS allowlist is the fallback FOR UI
-// ROUTING ONLY (a console warning is logged), because RLS still
-// enforces every write server-side. Blocked users
-// (migration 007: profiles.blocked, via the is_blocked() RPC) cannot
-// sign in and cannot restore a session.
+// the client calls supabase.rpc('is_admin') and supabase.rpc('is_artist')
+// ONCE per session (018/C-M3) and uses their results as the role source
+// of truth — the DB user_roles row decides, not the email. If an RPC
+// errors (e.g. migration 005/018 not applied yet), the ADMIN_EMAILS
+// allowlist is the fallback FOR UI ROUTING ONLY (a console warning is
+// logged), because RLS still enforces every write server-side. Blocked
+// users (migration 007: profiles.blocked, via the is_blocked() RPC)
+// cannot sign in and cannot restore a session.
 
 /** The ONLY account that may access /admin. Case-insensitive. */
 export const ADMIN_EMAILS = ['officialnandhamusic@gmail.com']
@@ -32,15 +32,25 @@ export function roleFromSupabaseUser(sbUser) {
 }
 
 /**
- * Effective role from the session user + the is_admin() RPC result.
+ * Effective role from the session user + the is_admin() / is_artist()
+ * RPC results.
  * - adminRpc === true  → 'admin' (DB user_roles is the source of truth)
- * - adminRpc === false → not a DB admin; artist still comes from app_metadata
- * - adminRpc === null  → RPC pending or failed; allowlist fallback for
- *   UI routing only (writes are still enforced by RLS).
+ * - artistRpc === true → 'artist' (DB user_roles; app_metadata is never
+ *   set anywhere, so the DB is the only real artist source — 018/C-M3)
+ * - both RPCs false    → 'listener' (the DB answered; stale app_metadata
+ *   does not override it)
+ * - artistRpc === false, adminRpc pending → 'admin' only for the
+ *   allowlist email, else 'listener'
+ * - either RPC null    → RPC pending or failed; allowlist fallback for
+ *   UI routing only (writes are still enforced by RLS). Until 018 is
+ *   applied is_artist() is ungranted (42501 → null), so artists keep
+ *   resolving via app_metadata exactly as before.
  */
-export function resolveRole(sbUser, adminRpc) {
+export function resolveRole(sbUser, adminRpc, artistRpc) {
   if (adminRpc === true) return 'admin'
-  if (adminRpc === false) return sbUser?.app_metadata?.role === 'artist' ? 'artist' : 'listener'
+  if (artistRpc === true) return 'artist'
+  if (adminRpc === false && artistRpc === false) return 'listener'
+  if (artistRpc === false) return roleFromSupabaseUser(sbUser) === 'admin' ? 'admin' : 'listener'
   return roleFromSupabaseUser(sbUser)
 }
 

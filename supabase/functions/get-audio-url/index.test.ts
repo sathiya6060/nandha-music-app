@@ -110,6 +110,9 @@ let stubRateAllowed = true;
 let stubRateCount = 1;
 let stubRateFlagged = false;
 let stubRateError = false;
+// 018 (S1): profiles lookup — the stub user is unblocked by default.
+let stubBlocked = false;
+let stubProfilesError = false;
 
 function stubResponse(body: unknown, status = 200): Response {
   const text = JSON.stringify(body);
@@ -133,6 +136,8 @@ function stubFetch() {
   stubRateCount = 1;
   stubRateFlagged = false;
   stubRateError = false;
+  stubBlocked = false;
+  stubProfilesError = false;
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
@@ -154,6 +159,11 @@ function stubFetch() {
         hour_count: stubRateCount,
         flagged: stubRateFlagged,
       }]);
+    }
+    if (url.includes("/rest/v1/profiles")) {
+      if (stubProfilesError) return stubResponse({ message: "db down" }, 500);
+      // maybeSingle() expects a single object, not an array.
+      return stubResponse(stubBlocked ? { blocked: true } : { blocked: false });
     }
     if (url.includes("/rest/v1/tracks")) {
       return stubResponse(trackExists ? [{ id: "track-id" }] : []);
@@ -265,6 +275,31 @@ Deno.test("user lookup failure fails closed with 500", async () => {
   const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
   assertEquals(res.status, 500);
   assertEquals((await res.json() as { error: string }).error, "user_check_failed");
+});
+
+// --- 018 (S1): blocked users cannot mint ----------------------------------
+Deno.test("blocked user is rejected with 403 user_blocked and never mints", async () => {
+  setupEnv();
+  stubFetch();
+  stubBlocked = true;
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as { error: string }).error, "user_blocked");
+  // Never reaches the rate check, the track gate, storage or the log.
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/rpc/")));
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
+  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/audio_mint_log")));
+});
+
+Deno.test("profiles lookup failure fails closed with 500 server_error", async () => {
+  setupEnv();
+  stubFetch();
+  stubProfilesError = true;
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 500);
+  assertEquals((await res.json() as { error: string }).error, "server_error");
+  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
 });
 
 // --- Task 3: per-user rate limit ------------------------------------------
