@@ -80,6 +80,9 @@ describe('analytics consent gate', () => {
   })
 
   it('is a no-op without provider config even after consent', async () => {
+    vi.stubEnv('VITE_ANALYTICS_PROVIDER', '')
+    vi.stubEnv('VITE_ANALYTICS_URL', '')
+    vi.stubEnv('VITE_ANALYTICS_KEY', '')
     consent()
     await loadAnalytics()
     analytics.track('play_start', { trackId: 't1' })
