@@ -100,9 +100,9 @@ export const test = base.extend({
       }
 
       expect(
-        violations.sort(),
+        violations.sort((a, b) => a.localeCompare(b)),
         `zero-console/network gate violations:\n${violations.join('\n')}`,
-      ).toEqual([...expectedViolations].sort())
+      ).toEqual([...expectedViolations].sort((a, b) => a.localeCompare(b)))
     },
     { auto: true },
   ],
