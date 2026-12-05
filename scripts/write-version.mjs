@@ -7,9 +7,12 @@
 // (served live, fetched with cache: 'no-store').
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { buildVersionPayload, resolveCommitProvenance } from './releaseProvenance.mjs'
 
+const packageJson = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+)
 const buildId = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`
 const provenance = resolveCommitProvenance({
   env: process.env,
@@ -29,6 +32,7 @@ const provenance = resolveCommitProvenance({
   },
 })
 const payload = buildVersionPayload({
+  version: packageJson.version,
   buildId,
   builtAt: new Date().toISOString(),
   provenance,
@@ -40,5 +44,5 @@ writeFileSync(new URL('../public/version.json', import.meta.url), body)
 
 // eslint-disable-next-line no-console
 console.log(
-  `[version] buildId=${buildId} commitSha=${payload.commitSha || 'unknown'} release=${payload.release}`,
+  `[version] version=${payload.version} buildId=${buildId} commitSha=${payload.commitSha || 'unknown'} release=${payload.release}`,
 )

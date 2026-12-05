@@ -24,6 +24,10 @@ must be green. It runs:
      core guest gate gains a skip, or if the zero-error fixture
      gains an allowlist.
    - `releaseProvenance.test.js` pins commit-SHA resolution.
+   - `versionHistoryContract.test.js` pins package.json,
+     package-lock.json, CHANGELOG.md latest entry, generated
+     version.json, and Settings version display to one semantic
+     version.
 2. **Playwright E2E** (`npm run test:e2e`): every spec is mapped to
    guest/listener/admin projects. `permanent-gate.spec.js` never
    skips — unconfigured CI asserts honest error states, a configured
@@ -42,7 +46,8 @@ must be green. It runs:
    `VITE_TURNSTILE_SITE_KEY` is set (unset in production today, so
    no Turnstile script/iframe/cookie exists live). If a third-party
    embed ever warns, fix or remove the embed — never allowlist it.
-4. **Release provenance**: `version.json` carries `buildId`,
+4. **Release provenance**: `version.json` carries `version`
+   (semantic version from package.json), `buildId`,
    `commitSha`, `release` (`nandha-music@<commitSha>`), `dirty`,
    `commitSource`. CI passes the PR head / main SHA explicitly;
    local git builds resolve HEAD + dirty flag; archive builds must
@@ -94,6 +99,15 @@ slug redirects, preview tokens). After merging a migration, apply
 it to production Supabase (SQL Editor) and run the matching
 `supabase/tests/*.test.sql` privilege assertions. A merged migration
 that was never applied does not fix production.
+
+## Version history rule
+
+Every merge bumps the semantic version and adds a CHANGELOG.md entry
+naming the issue fixed, in the same PR. PATCH = bug fix, MINOR =
+feature, MAJOR = big change. package.json is the source of truth;
+package-lock.json and the latest CHANGELOG.md entry must match it
+(contract-tested). After merge + deploy, tag the release
+`v<version>` so version history is easy to inspect in Git.
 
 ## Rule for every future fix
 

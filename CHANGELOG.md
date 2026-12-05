@@ -1,0 +1,58 @@
+# Nandha Music — Version History
+
+Simple maintenance history: which version fixed which issue.
+
+## Version rule
+
+- PATCH = bug fix (`1.1.1`)
+- MINOR = feature (`1.2.0`)
+- MAJOR = big change (`2.0.0`)
+- Every merge bumps the version and adds the issue fixed here, in
+  the same PR.
+- `package.json` is the source of truth. `package-lock.json`, the
+  latest entry below, generated `version.json`, and Settings →
+  About → App version must show the same version.
+- After merge + deploy, tag the release `v<version>` in Git.
+
+## [1.1.0] - 2026-12-06
+
+### Added
+
+- Semantic version + version history for simple frontend
+  maintenance: Settings shows `Version 1.1.0` with the build id
+  below it, `version.json` carries `version`, and this changelog
+  records what each version fixed.
+
+## History before version numbers
+
+These fixes shipped before semantic version numbers started, so no
+version is invented for them. Newest first.
+
+### 2026-12-06 — PR #57 — build `mxat9bc4-c140d64b`
+
+- Fixed: console zero-error / zero-warning gate now covers every
+  core Playwright spec; admin health probe no longer creates a
+  console 401.
+
+### 2026-12-06 — PR #56 — build `mxas39ua-38bbf8f8`
+
+- Fixed: Playwright core suite runs with no skips; security tests
+  added; player bar no longer covers track-row tap targets.
+
+### 2026-12-05 — PR #55 — build `mxao7llq-2a7a0fd2`
+
+- Fixed: forgot-password, reset-password, resend-confirmation and
+  session-expired flows wired to real auth methods; sleep-timer
+  crash removed.
+
+### 2026-12-05 — PR #53 — build `mxanjuoe-384e06c3`
+
+- Fixed: permanent regression gate added (zero-console fixture,
+  grant/policy contract, release provenance); migration 022
+  codified missing database grants and owner-artist draft access.
+
+### 2026-12-05 — PR #52 — no deploy needed
+
+- Fixed: signed-in playback 500 error codified in migration 021
+  (service-role grants for profiles, audio mint log and security
+  events) with SQL + CI regression tests.

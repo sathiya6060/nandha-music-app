@@ -275,7 +275,10 @@ export default function Settings() {
           <div className="settings-row__label">
             <span>{t('settings.version')}</span>
           </div>
-          <span className="settings-version">{versionInfo?.buildId || '—'}</span>
+          <span className="settings-version" data-testid="app-version">
+            <span>Version {versionInfo?.version || '—'}</span>
+            <span className="settings-version__build">Build {versionInfo?.buildId || '—'}</span>
+          </span>
         </div>
         <div className="settings-row">
           <div className="settings-row__label">

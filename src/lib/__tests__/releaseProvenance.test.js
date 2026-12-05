@@ -60,11 +60,13 @@ describe('release provenance', () => {
     )
     expect(
       buildVersionPayload({
+        version: '1.1.0',
         buildId: 'build-1',
         builtAt: '2026-12-05T00:00:00.000Z',
         provenance: { commitSha: null, commitSource: 'unknown', dirty: null },
       }),
     ).toEqual({
+      version: '1.1.0',
       buildId: 'build-1',
       commitSha: null,
       release: 'nandha-music@unknown-build-1',
