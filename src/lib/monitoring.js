@@ -10,10 +10,10 @@
 // Rules:
 // - initMonitoring() never throws and never blocks boot: a bad DSN, a
 //   blocked network, or a failed SDK import leaves monitoring off.
-// - release is the version.json buildId — the same id App.jsx already
-//   compares against the live /version.json (scripts/write-version.mjs
-//   writes it on every build). It is resolved even with no DSN, so the
-//   admin/status diagnostics can always read the running build.
+// - release is version.json `release` (`nandha-music@<commitSha>` when
+//   provenance is known) — the same payload App.jsx compares against
+//   live /version.json. It is resolved even with no DSN, so diagnostics
+//   can always read the running build + commit.
 // - No PII ever leaves the device: beforeSend runs scrubSentryEvent
 //   over every event (emails, JWTs, Supabase keys, Bearer tokens,
 //   passwords, auth/cookie headers, URL query strings). sendDefaultPii
@@ -31,13 +31,15 @@ export const SENTRY_TRACES_SAMPLE_RATE = 0.1
 
 let monitoringEnabled = false
 let monitoringRelease = 'unknown'
+let monitoringBuildId = 'unknown'
+let monitoringCommitSha = null
 let sentryModule = null
 
 // ---------------------------------------------------------------------------
 // Pure helpers (unit-tested in src/lib/__tests__/monitoring.test.js)
 // ---------------------------------------------------------------------------
 
-/** Normalise a build id to a Sentry release. Empty/missing -> 'unknown'. */
+/** Normalise a release/build id. Empty/missing -> 'unknown'. */
 export function getRelease(buildId) {
   const id = typeof buildId === 'string' ? buildId.trim() : ''
   return id === '' ? 'unknown' : id
@@ -246,7 +248,12 @@ export function scrubSentryEvent(event) {
 
 /** { enabled, release } — read-only diagnostic (window.nandhaMonitoring). */
 export function getMonitoringStatus() {
-  return { enabled: monitoringEnabled, release: monitoringRelease }
+  return {
+    enabled: monitoringEnabled,
+    release: monitoringRelease,
+    buildId: monitoringBuildId,
+    commitSha: monitoringCommitSha,
+  }
 }
 
 /**
@@ -254,7 +261,9 @@ export function getMonitoringStatus() {
  *
  * @param {object} [overrides] — test/override hooks only.
  * @param {string} [overrides.dsn] — DSN to use instead of VITE_SENTRY_DSN.
- * @param {string} [overrides.release] — build id instead of version.json.
+ * @param {string} [overrides.release] — release instead of version.json.
+ * @param {string} [overrides.buildId] — build id instead of version.json.
+ * @param {string|null} [overrides.commitSha] — commit instead of version.json.
  * @param {object} [overrides.sentryModule] — fake @sentry/react (tests).
  * @returns {Promise<{enabled: boolean, release: string}>}
  *
@@ -271,16 +280,21 @@ export async function initMonitoring(overrides = {}) {
 
   // The release is resolved even with no DSN, so diagnostics and the
   // e2e smoke can always read the running build id.
-  let buildId = overrides.release
-  if (!buildId) {
+  let version = {}
+  if (!overrides.release || !overrides.buildId || overrides.commitSha === undefined) {
     try {
       const mod = await import('../version.json')
-      buildId = mod?.default?.buildId || mod?.buildId || ''
+      version = mod?.default || mod || {}
     } catch {
-      buildId = ''
+      version = {}
     }
   }
-  monitoringRelease = getRelease(buildId)
+  monitoringBuildId = getRelease(overrides.buildId || version.buildId)
+  monitoringCommitSha =
+    overrides.commitSha !== undefined ? overrides.commitSha : version.commitSha || null
+  monitoringRelease = getRelease(
+    overrides.release || version.release || version.buildId,
+  )
 
   if (!isMonitoringEnabled(dsn)) {
     monitoringEnabled = false

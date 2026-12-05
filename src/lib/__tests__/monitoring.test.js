@@ -182,20 +182,44 @@ describe('initMonitoring', () => {
 
   it('stays off with no DSN and never touches the SDK', async () => {
     const fake = fakeSentry()
-    const status = await initMonitoring({ dsn: '', release: 'build-no-dsn', sentryModule: fake })
-    expect(status).toEqual({ enabled: false, release: 'build-no-dsn' })
+    const status = await initMonitoring({
+      dsn: '',
+      release: 'nandha-music@12b15067789eacb7aa44f9adbb3b7943e10984a6',
+      buildId: 'build-no-dsn',
+      commitSha: '12b15067789eacb7aa44f9adbb3b7943e10984a6',
+      sentryModule: fake,
+    })
+    expect(status).toEqual({
+      enabled: false,
+      release: 'nandha-music@12b15067789eacb7aa44f9adbb3b7943e10984a6',
+      buildId: 'build-no-dsn',
+      commitSha: '12b15067789eacb7aa44f9adbb3b7943e10984a6',
+    })
     expect(fake.init).not.toHaveBeenCalled()
     expect(getMonitoringStatus().enabled).toBe(false)
   })
 
   it('initialises the SDK with the DSN, the buildId release, and the scrubber', async () => {
     const fake = fakeSentry()
-    const status = await initMonitoring({ dsn: DSN, release: 'mx0t7x3u-d74cc493', sentryModule: fake })
-    expect(status).toEqual({ enabled: true, release: 'mx0t7x3u-d74cc493' })
+    const status = await initMonitoring({
+      dsn: DSN,
+      release: 'nandha-music@12b15067789eacb7aa44f9adbb3b7943e10984a6',
+      buildId: 'mx0t7x3u-d74cc493',
+      commitSha: '12b15067789eacb7aa44f9adbb3b7943e10984a6',
+      sentryModule: fake,
+    })
+    expect(status).toEqual({
+      enabled: true,
+      release: 'nandha-music@12b15067789eacb7aa44f9adbb3b7943e10984a6',
+      buildId: 'mx0t7x3u-d74cc493',
+      commitSha: '12b15067789eacb7aa44f9adbb3b7943e10984a6',
+    })
     expect(fake.init).toHaveBeenCalledTimes(1)
     const options = fake.init.mock.calls[0][0]
     expect(options.dsn).toBe(DSN)
-    expect(options.release).toBe('mx0t7x3u-d74cc493')
+    expect(options.release).toBe(
+      'nandha-music@12b15067789eacb7aa44f9adbb3b7943e10984a6',
+    )
     expect(options.tracesSampleRate).toBe(SENTRY_TRACES_SAMPLE_RATE)
     expect(options.sendDefaultPii).toBe(false)
     expect(options.replaysSessionSampleRate).toBe(0)

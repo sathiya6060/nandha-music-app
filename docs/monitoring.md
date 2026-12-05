@@ -16,11 +16,12 @@ agent has no browser access and must never sign up for a service).
   (`window.nandhaErrors`, `src/lib/errors.js`) and nothing leaves the
   device. The SDK chunk is only downloaded when a DSN is set
   (dynamic `import('@sentry/react')`).
-- **Release = the `version.json` buildId** — the same id App.jsx
-  already compares against the live `/version.json`
-  (`scripts/write-version.mjs` writes it on every build). Every
-  Sentry event carries it, so an error can be tied to the exact
-  deployment that shipped it.
+- **Release = `nandha-music@<commitSha>`** from `version.json`
+  (permanent gate, 5 Dec 2026; `scripts/write-version.mjs` writes
+  buildId + commitSha + release on every build). Every Sentry event
+  carries it, so an error can be tied to the exact commit; the
+  per-deployment buildId stays in `/version.json`. See
+  `docs/permanent-gate.md`.
 - **Performance sampling 0.1** (10% of transactions) to stay inside
   the free tier. Session replay is off (`replaysSessionSampleRate: 0`).
 - **PII scrubbing** (`beforeSend`, unit-tested): emails, JWTs,
@@ -51,7 +52,7 @@ agent has no browser access and must never sign up for a service).
   a GET is not a mint). No new backend service. The strip turns red
   whenever any probe fails.
 - Diagnostics: `window.nandhaMonitoring.getStatus()` returns
-  `{ enabled, release }`.
+  `{ enabled, release, buildId, commitSha }`.
 
 ## Morning steps (BLOCKED — needs Sathiya, browser)
 
@@ -123,8 +124,8 @@ the CI build) — it is not a merge blocker, only a provisioning step.
    `*.ingest.sentry.io` appear only after an error occurs.
 2. Sentry → Issues: trigger a test error (e.g. open a bad route
    that throws, or use the admin editor with the network off) and
-   confirm the event arrives with `release` = the live buildId from
-   `/version.json`, and tags `source` / `table` / `op`.
+   confirm the event arrives with `release` =
+   `nandha-music@<commitSha>` matching live `/version.json`, and tags `source` / `table` / `op`.
 3. Open that event: confirm there is **no email, token, password or
    query string** anywhere in the message, stack, breadcrumbs or
    request data.

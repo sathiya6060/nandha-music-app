@@ -10,6 +10,7 @@
 // imported elsewhere, so it split nothing).
 import { invalidateTrack, invalidateHome, invalidateSearch } from './cache.js'
 import { sanitizeTrackOverride, sanitizeAdminOverride } from './validateStored.js'
+import { reportError } from './monitoring.js'
 
 // A3-6 (28 Nov 2026): validate stored overrides before merging — a
 // tampered stored object must not smuggle unchecked fields into a
@@ -75,7 +76,7 @@ function writeJson(key, value) {
     localStorage.setItem(key, JSON.stringify(value))
   } catch (e) {
     // localStorage quota (e.g. large data-URL photos) — keep the app alive.
-    console.warn('[adminStore] localStorage write failed for', key, e)
+    reportError(e, { source: 'adminStore' })
   }
 }
 

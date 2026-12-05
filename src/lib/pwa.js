@@ -17,6 +17,7 @@
  * show "Expired — download again".
  */
 import { PIN_TTL_MS, isPinExpired, splitPins } from './offline.js'
+import { reportError } from './monitoring.js'
 
 const AUDIO_CACHE = 'nandha-audio-v2'
 const MAX_PINNED = 50
@@ -108,8 +109,6 @@ export async function registerServiceWorker() {
   }
   try {
     const registration = await navigator.serviceWorker.register('/sw.js')
-    // eslint-disable-next-line no-console
-    console.log('[pwa] Service worker registered:', registration.scope)
 
     // Item 19 — Background Sync: when the worker's `sync` event
     // fires for 'nandha-play-flush' it posts 'nandha-flush-plays'
@@ -146,16 +145,14 @@ export async function registerServiceWorker() {
         ) {
           // The new worker calls skipWaiting() on install, so it takes
           // over and the controllerchange handler above reloads once.
-          // eslint-disable-next-line no-console
-          console.log('[pwa] New service worker installed — updating')
+          // Zero-console gate: no production console output here.
         }
       })
     })
 
     return { ok: true, scope: registration.scope, registration }
   } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('[pwa] Service worker registration failed:', err)
+    reportError(err, { source: 'pwa' })
     return { ok: false, reason: String(err?.message || err) }
   }
 }

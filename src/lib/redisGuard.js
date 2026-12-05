@@ -130,18 +130,9 @@ function recordFailure(isQuota) {
 // ---------------------------------------------------------------------------
 // Guarded Redis GET (reads only; write proxy below does SET/DEL)
 // ---------------------------------------------------------------------------
-let tokenWarningShown = false;
-
-function warnReadOnlyTokenOnce() {
-  if (tokenWarningShown || typeof console === 'undefined') return;
-  tokenWarningShown = true;
-  console.warn(
-    '[redisGuard] VITE_UPSTASH_REDIS_REST_TOKEN is bundled into the client — '
-    + 'it MUST be a READ-ONLY token (Upstash console → Redis → REST API → '
-    + 'read-only token). NEVER put the full-access token here; writes go '
-    + 'through the redis-cache Edge Function, which holds it server-side.',
-  );
-}
+// Zero-console gate: the read-only-token requirement is documented in
+// docs/setup.md and enforced by review, not by a production console
+// warning on every listener's first Home load.
 
 function redisAllowedFor(priority) {
   if (!isRedisConfigured) return false;
@@ -160,7 +151,6 @@ async function guardedRedisGet(key) {
     if (halfOpenProbeInFlight) return { hit: false, skipped: 'half-open-probe' };
     halfOpenProbeInFlight = true;
   }
-  warnReadOnlyTokenOnce();
   countCommand();
   try {
     const res = await fetch(

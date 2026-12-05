@@ -7,7 +7,7 @@
 // its result as the isAdmin source of truth — the DB user_roles row
 // decides, not the email. If the RPC errors (e.g. migration 005 not
 // applied yet), the ADMIN_EMAILS allowlist is the fallback FOR UI
-// ROUTING ONLY (a console warning is logged), because RLS still
+// ROUTING ONLY (reported via reportError), because RLS still
 // enforces every write server-side. Blocked users
 // (migration 007: profiles.blocked, via the is_blocked() RPC) cannot
 // sign in and cannot restore a session — they are signed out at once
@@ -18,6 +18,7 @@
 // hook (react/only-export-components).
 import { createContext, useContext } from 'react'
 import { supabase } from './supabase.js'
+import { reportError } from './monitoring.js'
 
 // The pure auth helpers (ADMIN_EMAILS, roleFromSupabaseUser,
 // resolveRole, mapAuthError, checkBlockedStatus) live in
@@ -32,11 +33,7 @@ export async function checkAdminRpc(client) {
     if (error) throw error
     return typeof data === 'boolean' ? data : null
   } catch (err) {
-    console.warn(
-      '[auth] is_admin RPC failed — using the email allowlist for UI routing only '
-        + '(writes are still enforced by RLS):',
-      err?.message || err,
-    )
+    reportError(err, { source: 'auth' })
     return null
   }
 }
@@ -53,11 +50,7 @@ export async function checkArtistRpc(client) {
     if (error) throw error
     return typeof data === 'boolean' ? data : null
   } catch (err) {
-    console.warn(
-      '[auth] is_artist RPC failed — using the app_metadata role for UI routing only '
-        + '(writes are still enforced by RLS):',
-      err?.message || err,
-    )
+    reportError(err, { source: 'auth' })
     return null
   }
 }

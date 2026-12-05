@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
@@ -14,6 +15,20 @@ const sentryOrg = process.env.SENTRY_ORG
 const sentryProject = process.env.SENTRY_PROJECT
 const sentryUploadEnabled = Boolean(sentryAuthToken && sentryOrg && sentryProject)
 
+// Permanent gate: source maps must carry the exact runtime release
+// from version.json (`nandha-music@<commitSha>`), written by the
+// prebuild step. A direct `vite build` without prebuild degrades to
+// the plugin default instead of breaking the build.
+let sentryRelease = null
+try {
+  const version = JSON.parse(
+    readFileSync(new URL('./src/version.json', import.meta.url), 'utf8'),
+  )
+  sentryRelease = typeof version.release === 'string' ? version.release : null
+} catch {
+  sentryRelease = null
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -24,6 +39,7 @@ export default defineConfig({
             org: sentryOrg,
             project: sentryProject,
             authToken: sentryAuthToken,
+            ...(sentryRelease ? { release: { name: sentryRelease } } : {}),
             sourcemaps: { filesToDeleteAfterUpload: ['**/*.map'] },
           }),
         ]

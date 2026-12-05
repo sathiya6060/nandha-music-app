@@ -1,0 +1,125 @@
+// Static server for Playwright E2E: serves dist/ with the real
+// public/_headers rules applied (vite preview ignores _headers, so
+// CSP was never actually exercised in CI). Single source of truth:
+// headers are parsed from public/_headers, never copied here.
+// CSP report directives are stripped locally so CI never POSTs
+// violation reports to production; every other directive is exact.
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+
+const portArg = process.argv.indexOf('--port')
+const port = Number(portArg >= 0 ? process.argv[portArg + 1] : 4173)
+const distDir = new URL('../dist/', import.meta.url).pathname
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml',
+}
+
+function parseHeaders() {
+  const rules = []
+  let current = null
+  for (const line of readFileSync(new URL('../public/_headers', import.meta.url), 'utf8').split('\n')) {
+    if (!line.trim() || line.trim().startsWith('#')) continue
+    if (!/^\s/.test(line)) {
+      current = { pattern: line.trim(), headers: [] }
+      rules.push(current)
+    } else if (current) {
+      const index = line.indexOf(':')
+      if (index > 0) {
+        current.headers.push([line.slice(0, index).trim(), line.slice(index + 1).trim()])
+      }
+    }
+  }
+  return rules
+}
+
+const headerRules = parseHeaders()
+
+function patternMatches(pattern, path) {
+  if (pattern === '/*') return true
+  if (pattern.endsWith('/*')) return path.startsWith(pattern.slice(0, -1))
+  if (pattern.includes('*')) {
+    const [prefix, suffix] = pattern.split('*')
+    return path.startsWith(prefix) && path.endsWith(suffix)
+  }
+  return pattern === path
+}
+
+function headersFor(path) {
+  const headers = {}
+  for (const rule of headerRules) {
+    if (!patternMatches(rule.pattern, path)) continue
+    for (const [name, value] of rule.headers) {
+      if (name.toLowerCase() === 'reporting-endpoints') continue
+      headers[name] =
+        name.toLowerCase() === 'content-security-policy'
+          ? value
+              .split(';')
+              .map((directive) => directive.trim())
+              .filter(
+                (directive) =>
+                  directive &&
+                  !directive.startsWith('report-to') &&
+                  !directive.startsWith('report-uri'),
+              )
+              .join('; ')
+          : value
+    }
+  }
+  return headers
+}
+
+const server = createServer((request, response) => {
+  const url = new URL(request.url || '/', 'http://localhost')
+  let path = decodeURIComponent(url.pathname)
+  let filePath = join(distDir, normalize(path).replace(/^(\.\.[/\\])+/, ''))
+  if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
+    // SPA fallback, mirroring Cloudflare Pages.
+    path = '/index.html'
+    filePath = join(distDir, 'index.html')
+  }
+  if (!existsSync(filePath)) {
+    response.writeHead(503, { 'Content-Type': 'text/plain' })
+    response.end('dist/ missing — run npm run build first')
+    return
+  }
+  const size = statSync(filePath).size
+  const headers = {
+    ...headersFor(path),
+    'Content-Type': MIME[extname(filePath)] || 'application/octet-stream',
+    'Accept-Ranges': 'bytes',
+  }
+  const range = request.headers.range?.match(/^bytes=(\d*)-(\d*)$/)
+  if (range) {
+    const start = range[1] ? Number(range[1]) : 0
+    const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1
+    response.writeHead(206, {
+      ...headers,
+      'Content-Range': `bytes ${start}-${end}/${size}`,
+      'Content-Length': end - start + 1,
+    })
+    createReadStream(filePath, { start, end }).pipe(response)
+    return
+  }
+  response.writeHead(200, { ...headers, 'Content-Length': size })
+  if (request.method === 'HEAD') response.end()
+  else createReadStream(filePath).pipe(response)
+})
+
+server.listen(port, '127.0.0.1', () => {
+  process.stdout.write(`e2e-server listening on http://127.0.0.1:${port}\n`)
+})

@@ -18,6 +18,7 @@
 // 012_audit_log.sql exactly — a typo fails fast here (false + warn)
 // instead of as a DB check error. Keep the two in sync.
 import { supabase } from './supabase.js'
+import { reportError } from './monitoring.js'
 
 export const AUDIT_ACTIONS = [
   'track.create',
@@ -53,7 +54,7 @@ export const AUDIT_LOG_LIMIT = 100
  */
 export async function logAdminAction(action, entity, entityId, details) {
   if (!AUDIT_ACTIONS.includes(action) || !AUDIT_ENTITIES.includes(entity)) {
-    console.warn('[auditLog] unknown action/entity, not logged:', action, entity)
+    reportError(new Error('unknown audit action/entity'), { source: 'auditLog' })
     return false
   }
   if (!supabase) return false
@@ -65,12 +66,12 @@ export async function logAdminAction(action, entity, entityId, details) {
       p_details: details && typeof details === 'object' ? details : {},
     })
     if (error) {
-      console.warn('[auditLog] log_admin_action failed:', error.message || error)
+      reportError(error, { source: 'auditLog' })
       return false
     }
     return true
   } catch (err) {
-    console.warn('[auditLog] log_admin_action failed:', err?.message || err)
+    reportError(err, { source: 'auditLog' })
     return false
   }
 }

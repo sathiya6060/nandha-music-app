@@ -15,7 +15,7 @@
 // throw in strict-mode modules.
 //
 // The single logging point is ErrorBoundary.componentDidCatch, which
-// calls recordError() here (plus its existing console.error). Global
+// calls recordError() here. Global
 // window.onerror / unhandledrejection hooks are installed once from
 // main.jsx via installErrorHooks(). Nothing here phones home.
 const MAX_ENTRIES = 50

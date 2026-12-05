@@ -1,17 +1,36 @@
-// Writes a fresh build id on EVERY build so the running app can tell
-// whether the live site has a newer deployment (see src/App.jsx version
-// check). Runs as the `prebuild` script before `vite build`.
+// Writes a fresh build id + release provenance on EVERY build so the
+// running app can tell whether the live site has a newer deployment
+// (see src/App.jsx version check) and so live version.json / Sentry
+// can be tied to the exact commit. Runs as the `prebuild` script
+// before `vite build`.
 // Output: src/version.json (bundled into the app) + public/version.json
 // (served live, fetched with cache: 'no-store').
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
+import { buildVersionPayload, resolveCommitProvenance } from './releaseProvenance.mjs'
 
 const buildId = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`
-const payload = { buildId, builtAt: new Date().toISOString() }
+const provenance = resolveCommitProvenance({
+  env: process.env,
+  runGit: (args) =>
+    execFileSync('git', args, {
+      cwd: new URL('..', import.meta.url),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }),
+})
+const payload = buildVersionPayload({
+  buildId,
+  builtAt: new Date().toISOString(),
+  provenance,
+})
 const body = `${JSON.stringify(payload, null, 2)}\n`
 
 writeFileSync(new URL('../src/version.json', import.meta.url), body)
 writeFileSync(new URL('../public/version.json', import.meta.url), body)
 
 // eslint-disable-next-line no-console
-console.log(`[version] buildId=${buildId}`)
+console.log(
+  `[version] buildId=${buildId} commitSha=${payload.commitSha || 'unknown'} release=${payload.release}`,
+)
