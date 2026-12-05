@@ -53,6 +53,13 @@ describe('permanent gate spec discovery', () => {
     }
   })
 
+  it('e2e server serves only an indexed dist allowlist', () => {
+    const server = read('scripts/e2e-server.mjs')
+    expect(server).toContain('distFiles.get(path)')
+    expect(server).not.toMatch(/resolve\(distDir,\s*`\.\$\{path\}`\)/)
+    expect(server).not.toMatch(/join\(distDir,\s*path\)/)
+  })
+
   it('zero-error fixture has no allowlist', () => {
     const gate = read('e2e/gate.js')
     expect(gate).not.toMatch(/const (allowlist|ignored)|ALLOWLIST\s*=|IGNORED\s*=/)

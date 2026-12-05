@@ -4,9 +4,9 @@
 // headers are parsed from public/_headers, never copied here.
 // CSP report directives are stripped locally so CI never POSTs
 // violation reports to production; every other directive is exact.
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, resolve, sep } from 'node:path'
+import { extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const portArg = process.argv.indexOf('--port')
@@ -50,6 +50,28 @@ function parseHeaders() {
 
 const headerRules = parseHeaders()
 
+// Allowlist index built only from dist/ directory entries. Request
+// paths are lookup keys, never filesystem paths, so traversal input
+// cannot reach a file outside the built output.
+function indexDistFiles() {
+  const files = new Map()
+  if (!existsSync(distDir)) return files
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const filePath = join(dir, entry.name)
+      if (entry.isDirectory()) walk(filePath)
+      else if (entry.isFile()) {
+        const urlPath = `/${relative(distDir, filePath).split(sep).join('/')}`
+        files.set(urlPath, filePath)
+      }
+    }
+  }
+  walk(distDir)
+  return files
+}
+
+const distFiles = indexDistFiles()
+
 function patternMatches(pattern, path) {
   if (pattern === '/*') return true
   if (pattern.endsWith('/*')) return path.startsWith(pattern.slice(0, -1))
@@ -92,19 +114,13 @@ const server = createServer((request, response) => {
     response.end('forbidden')
     return
   }
-  // Containment check: the resolved file must stay inside dist/.
-  let filePath = resolve(distDir, `.${path}`)
-  if (filePath !== distDir && !filePath.startsWith(distDir + sep)) {
-    response.writeHead(403, { 'Content-Type': 'text/plain' })
-    response.end('forbidden')
-    return
-  }
-  if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
+  let filePath = distFiles.get(path)
+  if (!filePath) {
     // SPA fallback, mirroring Cloudflare Pages.
     path = '/index.html'
-    filePath = join(distDir, 'index.html')
+    filePath = distFiles.get(path)
   }
-  if (!existsSync(filePath)) {
+  if (!filePath) {
     response.writeHead(503, { 'Content-Type': 'text/plain' })
     response.end('dist/ missing — run npm run build first')
     return
