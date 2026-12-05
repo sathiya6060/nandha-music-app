@@ -87,6 +87,11 @@ function headersFor(path) {
 const server = createServer((request, response) => {
   const url = new URL(request.url || '/', 'http://localhost')
   let path = decodeURIComponent(url.pathname)
+  if (path.includes('..') || path.includes('\\') || path.includes('\0')) {
+    response.writeHead(403, { 'Content-Type': 'text/plain' })
+    response.end('forbidden')
+    return
+  }
   // Containment check: the resolved file must stay inside dist/.
   let filePath = resolve(distDir, `.${path}`)
   if (filePath !== distDir && !filePath.startsWith(distDir + sep)) {
