@@ -87,8 +87,14 @@ export default function ResetPassword() {
     }
     setBusy(true)
     setError('')
-    const { error: err } = await updatePassword(password)
-    setBusy(false)
+    let err
+    try {
+      ;({ error: err } = await updatePassword(password))
+    } catch {
+      err = { message: 'auth_recovery_failed' }
+    } finally {
+      setBusy(false)
+    }
     if (err) {
       setError(t(mapAuthError(err, 'signin') || 'auth.signInError'))
       // The recovery session died between load and submit (expired

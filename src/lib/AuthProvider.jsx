@@ -11,6 +11,7 @@ import {
   checkBlockedStatus,
   resolveRole,
 } from './authHelpers.js'
+import { reportError } from './monitoring.js'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -39,6 +40,13 @@ export function AuthProvider({ children }) {
   // from app_metadata, which is never set anywhere.
   const [artistRpc, setArtistRpc] = useState(null)
   const artistRpcForUserRef = useRef(null)
+  // P1-1 (5 Dec 2026 audit): session-expiry banner state. True only
+  // when a live session dies unexpectedly (dead refresh token) —
+  // never after an explicit sign-out or a blocked-account refusal,
+  // both of which sign out through this provider (suppress ref).
+  const [sessionExpired, setSessionExpired] = useState(false)
+  const hadSessionRef = useRef(false)
+  const suppressExpiryRef = useRef(false)
 
   // Resolve the role RPCs once for this session's user (guarded by
   // the refs, so re-renders and repeat auth events never re-call
@@ -63,6 +71,7 @@ export function AuthProvider({ children }) {
   // Apply a session user: enforce `blocked` first, then the role RPCs.
   const applySessionUser = async (sbUser) => {
     if (!sbUser) {
+      hadSessionRef.current = false
       setUser(null)
       setRole('listener')
       setAdminRpc(null)
@@ -73,12 +82,15 @@ export function AuthProvider({ children }) {
       return
     }
     if (await checkBlockedStatus(supabase, sbUser.id)) {
-      // Blocked: sign out at once and refuse the session.
+      // Blocked: sign out at once and refuse the session. This is a
+      // provider-initiated sign-out — no session-expiry banner.
+      suppressExpiryRef.current = true
       try {
         await supabase.auth.signOut()
       } catch {
         // Already signed out — the local state below is what matters.
       }
+      hadSessionRef.current = false
       setUser(null)
       setRole('listener')
       setAdminRpc(null)
@@ -89,6 +101,8 @@ export function AuthProvider({ children }) {
       return
     }
     setBlocked(false)
+    hadSessionRef.current = true
+    setSessionExpired(false)
     setUser(sbUser)
     setRole(resolveRole(sbUser, null))
     resolveRoleRpcsOnce(sbUser)
@@ -128,7 +142,18 @@ export function AuthProvider({ children }) {
           if (mounted) setLoading(false)
         })
 
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+        // P1-1: a SIGNED_OUT with no session while we held a live
+        // session — and did not initiate it (explicit sign-out /
+        // blocked refusal set the suppress flag) — means the refresh
+        // token died. Flag it so App shows the expiry banner instead
+        // of silently dropping the user to guest.
+        if (event === 'SIGNED_OUT' && !session?.user) {
+          if (hadSessionRef.current && !suppressExpiryRef.current) {
+            setSessionExpired(true)
+          }
+          suppressExpiryRef.current = false
+        }
         void settleSession(session?.user)
       })
       return () => {
@@ -155,17 +180,21 @@ export function AuthProvider({ children }) {
       return { user: null, error: error || { message: 'Invalid login credentials' } }
     }
     if (await checkBlockedStatus(supabase, data.user.id)) {
+      suppressExpiryRef.current = true
       try {
         await supabase.auth.signOut()
       } catch {
         // Ignore — the local state below refuses the sign-in.
       }
+      hadSessionRef.current = false
       setUser(null)
       setRole('listener')
       setBlocked(true)
       return { user: null, error: { message: 'account_blocked' } }
     }
     setBlocked(false)
+    hadSessionRef.current = true
+    setSessionExpired(false)
     setUser(data.user)
     setRole(resolveRole(data.user, null))
     resolveRoleRpcsOnce(data.user)
@@ -206,8 +235,12 @@ export function AuthProvider({ children }) {
       setRole('listener')
       return { error: null }
     }
+    // Explicit sign-out never triggers the expiry banner.
+    suppressExpiryRef.current = true
     const { error } = await supabase.auth.signOut()
     if (!error) {
+      hadSessionRef.current = false
+      setSessionExpired(false)
       setUser(null)
       setRole('listener')
       setAdminRpc(null)
@@ -218,6 +251,46 @@ export function AuthProvider({ children }) {
     }
     return { error }
   }
+
+  // P1-1 (5 Dec 2026 audit): recovery methods the pages already
+  // called but the provider never exposed. Each returns { error }
+  // and never throws — a network throw becomes a mapped error object
+  // (and a reportError), so page busy state always clears.
+  const recoveryCall = async (op, run) => {
+    if (!isSupabaseConfigured()) return { error: { message: 'config_error' } }
+    try {
+      const { error } = await run()
+      return { error: error || null }
+    } catch (err) {
+      reportError(err, { source: 'auth', op })
+      return { error: { message: err?.message || 'auth_recovery_failed' } }
+    }
+  }
+
+  const requestPasswordReset = (email, captchaToken) =>
+    recoveryCall('password_reset_request', () =>
+      supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+        ...(captchaToken ? { captchaToken } : {}),
+      }),
+    )
+
+  const updatePassword = (password) =>
+    recoveryCall('password_update', () => supabase.auth.updateUser({ password }))
+
+  const resendConfirmation = (email, captchaToken) =>
+    recoveryCall('confirmation_resend', () =>
+      supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/login`,
+          ...(captchaToken ? { captchaToken } : {}),
+        },
+      }),
+    )
+
+  const dismissSessionExpired = () => setSessionExpired(false)
 
   const value = useMemo(
     () => ({
@@ -240,11 +313,16 @@ export function AuthProvider({ children }) {
       signUpEmail,
       signInGoogle,
       signOut,
+      requestPasswordReset,
+      updatePassword,
+      resendConfirmation,
+      sessionExpired,
+      dismissSessionExpired,
       loading,
     }),
     // signIn*/signOut are stable closures over state setters
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, role, configError, loading, blocked, adminRpc, artistRpc],
+    [user, role, configError, loading, blocked, adminRpc, artistRpc, sessionExpired],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

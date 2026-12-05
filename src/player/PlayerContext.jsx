@@ -318,26 +318,6 @@ export function PlayerProvider({ children }) {
     }
   }, [radioOn])
 
-  // Sleep-timer countdown display: tick once a second while a
-  // minutes timer is armed. The firing itself is a setTimeout in
-  // setSleepTimer (below), not this interval. The remaining-seconds
-  // reset lives in clearSleepTimer/setSleepTimer (event handlers),
-  // not here — setState synchronously in an effect is the
-  // react(set-state-in-effect) pattern the lint baseline avoids.
-  useEffect(() => {
-    if (!sleepTimer || sleepTimer.mode !== 'minutes' || !sleepTimer.endsAt) {
-      return undefined
-    }
-    const tick = () => {
-      const left = sleepRemainingMs(sleepTimer.endsAt)
-      setSleepRemainingSec(Math.ceil(left / 1000))
-      if (left <= 0) clearInterval(id)
-    }
-    const id = setInterval(tick, 1000)
-    tick()
-    return () => clearInterval(id)
-  }, [sleepTimer])
-
   // Keep the preview-gate refs in sync (audio handlers read refs, not
   // stale closures, so the gate works without re-subscribing handlers).
   useEffect(() => {
