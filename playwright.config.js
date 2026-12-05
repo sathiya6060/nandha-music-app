@@ -5,27 +5,29 @@
 //    flows stayed unproven (permanent gate, 5 Dec 2026). The
 //    permanent-gate spec never skips and enforces zero console /
 //    network / CSP errors plus version.json commit provenance.
-//    Backend-only guest tests skip in unconfigured CI; the core guest
-//    flow does not. Runs in CI with no backend and no secrets.
+//    Every guest test runs against the mock backend.
 //  - listener: signed-in listener (sign up, sign in, like, playlists,
-//    offline). Needs E2E_LISTENER_EMAIL / E2E_LISTENER_PASSWORD (CI
-//    secrets); every test skips cleanly without them — see
-//    e2e/auth.js and docs/staging.md §5.
+//    offline) against the deterministic mock backend
+//    (e2e/mock-backend.js) — no secrets, no skips.
 //  - admin: signed-in admin (track/album/artist/playlist CRUD, user
-//    role change). Needs E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD (+ the
-//    listener pair for the role-change test); skips cleanly without.
-//  - signed-playback.spec.js is deliberately NOT in this config: it
-//    is the credentialed live synthetic (playwright.synthetic.config.js
-//    + .github/workflows/synthetic.yml), never a PR gate.
+//    role change) against the same mock backend.
+//  - Live-only specs are deliberately NOT in this config:
+//    signed-playback, delete-account and redis-cache-auth assert
+//    against the LIVE backend, so they live in
+//    playwright.synthetic.config.js (+ synthetic.yml), never a PR
+//    gate, and FAIL LOUDLY when their secrets/env are missing.
+// NO-SKIP RULE (owner order 5 Dec 2026): this core suite must run
+// 100% with 0 skipped. scripts/check-e2e-no-skips.mjs enforces it in
+// CI (npm run test:e2e chains it); a skip here is a build failure.
 // All three run on every PR (npm run test:e2e) and block merge on fail
 // (see .github/workflows/ci.yml and docs/staging.md §9).
-// Runs against `vite preview` (the production build) so CI tests what
-// actually ships. Set PLAYWRIGHT_BASE_URL to run against a deployed
-// preview instead (e.g. a staging preview) — the local server is then
-// not started. No secrets: when Supabase env vars are absent the
-// client is null and pages show their honest error state, never demo
-// data (PR #18 removed the local-catalog fallback) — see e2e/mode.js,
-// which detects the environment so backend-only tests skip in CI.
+// The webServer REBUILDS the app with a fake Supabase URL
+// (https://e2e.supabase.co — CSP allows *.supabase.co) and serves
+// dist/ with public/_headers. Every request to that host is
+// intercepted by e2e/mock-backend.js, so the full client flow runs
+// deterministically with no network and no secrets. Set
+// PLAYWRIGHT_BASE_URL only for a deployed preview whose backend is
+// the mock host (rare); live-site proof is the synthetic config.
 import { defineConfig } from '@playwright/test'
 
 // Local VM egress: Chromium cannot use the shell's hatch egress proxy
@@ -68,6 +70,10 @@ export default defineConfig({
   use: {
     baseURL: externalBaseURL || `http://localhost:${e2ePort}`,
     trace: 'on-first-retry',
+    // Service-worker registration is stubbed in e2e/mock-backend.js
+    // (a live worker re-issues API fetches where page.route cannot
+    // intercept them; Playwright's block mode logs a console warning
+    // that would trip the zero-console gate).
     ...(e2eProxy
       ? {
           proxy: { server: e2eProxy, bypass: 'localhost,127.0.0.1' },
@@ -79,9 +85,22 @@ export default defineConfig({
   webServer: externalBaseURL
     ? undefined
     : {
-        // Serves dist/ with public/_headers applied so CSP/security
-        // headers are really exercised (vite preview ignores them).
-        command: `node scripts/e2e-server.mjs --port ${e2ePort}`,
+        // Rebuild with the mock-backend env, then serve dist/ with
+        // public/_headers applied so CSP/security headers are really
+        // exercised (vite preview ignores them).
+        command: `npm run build && node scripts/e2e-server.mjs --port ${e2ePort}`,
+        env: {
+          VITE_SUPABASE_URL: 'https://e2e.supabase.co',
+          VITE_SUPABASE_ANON_KEY: 'e2e-mock-anon-key',
+          VITE_UPSTASH_REDIS_REST_URL: '',
+          VITE_UPSTASH_REDIS_REST_TOKEN: '',
+          VITE_TURNSTILE_SITE_KEY: '',
+          VITE_SENTRY_DSN: '',
+          VITE_ANALYTICS_PROVIDER: '',
+          VITE_ANALYTICS_KEY: '',
+          NANDHA_COMMIT_SHA:
+            process.env.EXPECTED_COMMIT_SHA || process.env.GITHUB_SHA || '',
+        },
         url: `http://localhost:${e2ePort}`,
         reuseExistingServer: !process.env.CI,
         timeout: 120 * 1000,
@@ -93,19 +112,16 @@ export default defineConfig({
         '**/permanent-gate.spec.js',
         '**/guest.spec.js',
         '**/no-demo-data.spec.js',
-        '**/redis-cache-auth.spec.js',
         '**/auth-hardening.spec.js',
-        '**/delete-account.spec.js',
         '**/monitoring.spec.js',
         '**/playlists.spec.js',
         '**/privacy.spec.js',
+        '**/security.spec.js',
         '**/release-scheduling.spec.js',
         '**/search-server.spec.js',
-        // Visual regression + axe a11y (backlog #9): guest flows, no
-        // auth — they run in CI too (visual.spec.js skips the baseline
-        // comparison for backend routes there and captures the error
-        // state instead; a11y audits whatever state the route settled
-        // in — see e2e/visual.spec.js and e2e/a11y.spec.js).
+        // Visual regression + axe a11y (backlog #9): loaded-state
+        // baselines from the deterministic mock catalog; every route
+        // compares, nothing skips.
         '**/visual.spec.js',
         '**/a11y.spec.js',
       ],

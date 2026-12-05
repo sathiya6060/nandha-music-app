@@ -13,7 +13,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/e2e-results.json playwright test --reporter=list,json && node scripts/check-e2e-no-skips.mjs test-results/e2e-results.json",
     "check:bundle-size": "node scripts/check-bundle-size.js",
     "lighthouse": "lhci autorun --config=lighthouserc.cjs",
     "predeploy": "bash scripts/pre-deploy-check.sh"

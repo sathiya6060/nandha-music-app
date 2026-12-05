@@ -11,7 +11,7 @@
 // locally and the honest error state in CI are both pages a user can
 // reach, so both must be accessible. No backend is needed for the
 // assertion itself — axe runs on whatever state the route settled in.
-import { test, expect } from '@playwright/test'
+import { test, expect } from './mock-backend.js'
 import AxeBuilder from '@axe-core/playwright'
 import { TRACK_TA, detectMode, dismissCookies, suppressAartiAlarm, waitForRouteSettled } from './mode.js'
 
@@ -77,8 +77,7 @@ for (const route of ROUTES) {
 // it needs a real track to play) and runs axe on the bar state.
 test('axe: home with the mini player bar open has zero serious/critical violations', async ({ page }) => {
   await suppressAartiAlarm(page)
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no track to play')
+  await detectMode(page)
   await dismissCookies(page)
   await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })
   await page.getByRole('button', { name: TRACK_TA }).first().click()

@@ -1,11 +1,8 @@
-// E2E — guest flows (no sign-in). Nandha Music, 28 Nov 2026.
-// These tests must pass in two environments (see e2e/mode.js):
-//  - local: real Supabase backend (.env present), 3 live tracks.
-//  - CI: no env vars — the Supabase client is null, fetchers throw,
-//    and pages show their honest error state, never demo data
-//    (PR #18 removed the local-catalog fallback entirely).
-// So backend-only tests skip in CI; UI/navigation tests run in both.
-import { test, expect } from '@playwright/test'
+// E2E — guest flows (no sign-in) against the deterministic mock
+// backend (e2e/mock-backend.js). No skips: the error-state tests
+// inject a backend failure (route abort in a fresh context) instead
+// of relying on an unconfigured CI build.
+import { test, expect } from './mock-backend.js'
 import { TRACK_TA, LOAD_ERROR, LOAD_FAILED, detectMode, dismissCookies } from './mode.js'
 
 test.beforeEach(async ({ page }) => {
@@ -14,8 +11,6 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('home loads with the real track', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — error state instead of tracks')
   // Track cards show the Tamil title; the English title is only on the
   // Song-of-the-Day card, whose pick changes daily — do not assert it.
   // Long timeout: the Home feed fetches the backend first, which is
@@ -23,30 +18,41 @@ test('home loads with the real track', async ({ page }) => {
   await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
 })
 
-test('home shows an honest error state when no backend is configured', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'backend', 'backend present — tracks load instead')
-  await expect(page.getByText(LOAD_ERROR).first()).toBeVisible({ timeout: 30000 })
-  await expect(page.getByText(TRACK_TA)).toHaveCount(0)
-  // PR #18's error/retry UI: the error state offers a retry and the
-  // page is settled — no skeletons left behind.
-  await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible()
-  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
+// Fresh context with every backend call aborted: the honest error
+// state must show (never demo data, PR #18), with retry and no
+// skeletons left behind.
+async function withBackendDown(browser, path, run) {
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  const down = await context.newPage()
+  await down.route('https://e2e.supabase.co/**', (route) => route.abort())
+  try {
+    await down.goto(path)
+    await dismissCookies(down)
+    await run(down)
+  } finally {
+    await context.close()
+  }
+}
+
+test('home shows an honest error state when the backend is down', async ({ browser }) => {
+  await withBackendDown(browser, '/', async (down) => {
+    await expect(down.getByText(LOAD_ERROR).first()).toBeVisible({ timeout: 30000 })
+    await expect(down.getByText(TRACK_TA)).toHaveCount(0)
+    await expect(down.getByRole('button', { name: 'Try again' }).first()).toBeVisible()
+    await expect(down.locator('.loading-skeleton')).toHaveCount(0)
+  })
 })
 
-test('track page shows an honest error with retry when no backend is configured', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'backend', 'backend present — track loads instead')
-  await page.goto('/track/vaazhvinil-orumurayenum')
-  await expect(page.getByText(LOAD_FAILED).first()).toBeVisible({ timeout: 30000 })
-  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
-  await expect(page.getByText(TRACK_TA)).toHaveCount(0)
-  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
+test('track page shows an honest error with retry when the backend is down', async ({ browser }) => {
+  await withBackendDown(browser, '/track/vaazhvinil-orumurayenum', async (down) => {
+    await expect(down.getByText(LOAD_FAILED).first()).toBeVisible({ timeout: 30000 })
+    await expect(down.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await expect(down.getByText(TRACK_TA)).toHaveCount(0)
+    await expect(down.locator('.loading-skeleton')).toHaveCount(0)
+  })
 })
 
 test('search finds the track', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — nothing to search')
   await page.goto('/search')
   // Two search inputs exist (header + main) — use the main one.
   await page.locator('#main input[type="search"]').fill('Vaazhvinil')
@@ -57,8 +63,6 @@ test('search finds the track', async ({ page }) => {
 })
 
 test('track page renders', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — error state instead')
   await page.goto('/track/vaazhvinil-orumurayenum')
   // fetchTrack is unguarded (no Redis path) and runs several
   // sequential REST calls — cold behind the dev egress proxy it can
@@ -67,8 +71,6 @@ test('track page renders', async ({ page }) => {
 })
 
 test('clicking a track title opens the track page (no false not-found)', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no track link to click')
   // M17 regression: the Track page used to render "No results found"
   // while its fetch was still in flight on client-side nav (live
   // repro 28 Nov 2026: the dead end persisted in the cloud browser).
@@ -118,8 +120,6 @@ test('deep admin routes redirect to login when signed out (URL changes, no admin
 })
 
 test('clicking a track opens the mini player', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no track to play')
   // The track card play button carries the Tamil title in its label.
   // The feed can take ~30s behind the dev egress proxy — wait for it.
   await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })
@@ -130,8 +130,6 @@ test('clicking a track opens the mini player', async ({ page }) => {
 })
 
 test('guest play uses the public preview clip and never mints a signed URL (PR #20)', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no track to play')
   // Guests must never call get-audio-url (the anon mint is closed);
   // they play the pre-cut 5 s clip from the public `previews`
   // bucket. Observe every request (a passive listener, not a route:

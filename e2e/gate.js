@@ -13,7 +13,7 @@
 // warning, the gate goes red and the source in the failure message is
 // the evidence needed to fix or remove that embed — the test is never
 // weakened to make CI green.
-import { test as base, expect } from '@playwright/test'
+import { test as base, expect } from './mock-backend.js'
 
 function stripQuery(url) {
   return String(url || '').split('?')[0].split('#')[0]

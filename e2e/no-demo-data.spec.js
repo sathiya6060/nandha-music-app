@@ -9,7 +9,7 @@
 // backend mode asserts real tracks; unconfigured mode (CI, no env)
 // asserts the honest error state — never demo data, never an
 // endless skeleton screen.
-import { test, expect } from '@playwright/test'
+import { test, expect, installMockBackend } from './mock-backend.js'
 import {
   TRACK_TA,
   LOAD_ERROR,
@@ -39,6 +39,7 @@ const PAGES = [
 // Redis path, but hanging it keeps the two tests' setup identical).
 async function withHungPage(browser, { url, hangUpstash }, run) {
   const context = await browser.newContext({ serviceWorkers: 'block' })
+  await installMockBackend(context)
   const hung = await context.newPage()
   await hung.route('**/rest/v1/*', () => {})
   await hung.route('**/auth/v1/*', () => {})
@@ -71,27 +72,27 @@ test('no demo/fallback wording on any main page', async ({ page }) => {
 })
 
 test('no track content while the catalog loads', async ({ browser, page }) => {
-  const mode = await detectMode(page)
+  await detectMode(page)
   // The service worker serves API calls from its own context, where
   // page.route cannot delay them — block it for this test so the
   // delay below actually stalls the catalog fetch.
   const context = await browser.newContext({ serviceWorkers: 'block' })
+  await installMockBackend(context)
   const delayed = await context.newPage()
   // Delay BOTH data paths: Supabase REST and the Redis cache host.
   // Home's feed is Redis-guarded — with a warm cache it would paint
   // tracks at once and the mid-load check below would fail.
   await delayed.route('**/rest/v1/*', async (route) => {
     await new Promise((r) => setTimeout(r, 2500))
-    await route.continue()
+    await route.fallback()
   })
   await delayed.route('**/easy-mallard-223080.upstash.io/**', async (route) => {
     await new Promise((r) => setTimeout(r, 2500))
-    await route.continue()
+    await route.fallback()
   })
   try {
     await delayed.goto('/')
     await dismissCookies(delayed)
-    if (mode === 'backend') {
       // Mid-load (~1s in, catalog still delayed): skeletons only, zero
       // track titles — the old static fallback used to paint Vaazhvinil
       // here instantly.
@@ -100,12 +101,6 @@ test('no track content while the catalog loads', async ({ browser, page }) => {
       await expect(delayed.locator('.loading-skeleton').first()).toBeVisible()
       // Settled: real tracks.
       await expect(delayed.getByText(TRACK_TA).first()).toBeVisible({ timeout: 15000 })
-    } else {
-      // Unconfigured: the client is null, so the catalog fails at once
-      // — there is no skeleton phase at all; the honest error shows.
-      await expect(delayed.getByText(LOAD_ERROR).first()).toBeVisible({ timeout: 15000 })
-      await expect(delayed.getByText(TRACK_TA)).toHaveCount(0)
-    }
     await expectNoDemoWords(delayed, '/ (after delayed load)')
   } finally {
     await context.close()
@@ -115,6 +110,7 @@ test('no track content while the catalog loads', async ({ browser, page }) => {
 test('DB unreachable shows an honest error, never the fallback track', async ({ browser, page }) => {
   await detectMode(page)
   const context = await browser.newContext({ serviceWorkers: 'block' })
+  await installMockBackend(context)
   const unreachable = await context.newPage()
   // Abort BOTH data paths: Supabase REST and the Redis cache host.
   // Without the Upstash abort, a warm cache would serve real tracks
@@ -164,7 +160,7 @@ test('hung DB on a track page shows an honest error, never endless skeletons', a
 })
 
 test('every main page shows real content within a bounded time', async ({ page }) => {
-  const mode = await detectMode(page)
+  await detectMode(page)
   const checks = [
     ['/', 'home track'],
     ['/search', 'search heading'],
@@ -175,11 +171,7 @@ test('every main page shows real content within a bounded time', async ({ page }
   for (const [url, label] of checks) {
     await page.goto(url)
     await dismissCookies(page)
-    if (mode === 'unconfigured' && url === '/') {
-      await expect(page.getByText(LOAD_ERROR).first()).toBeVisible({ timeout: 15000 })
-    } else if (mode === 'unconfigured' && url.startsWith('/track/')) {
-      await expect(page.getByText(LOAD_FAILED).first()).toBeVisible({ timeout: 15000 })
-    } else if (url === '/') {
+    if (url === '/') {
       await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 15000 })
     } else if (url === '/search') {
       await expect(page.getByRole('heading', { name: 'Search' })).toBeVisible({ timeout: 15000 })

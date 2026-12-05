@@ -3,11 +3,9 @@
 // no widget, forms work as today), session-expiry banner absence on
 // a plain signed-out state.
 //
-// Runs in BOTH environments (see e2e/mode.js): in CI (unconfigured)
-// the backend calls fail closed with the config error, so assertions
-// stick to rendered states that hold either way; in local/backend
-// mode the same states hold plus the real sign-in error path.
-import { test, expect } from '@playwright/test'
+// Runs against the mock backend (e2e/mock-backend.js), including
+// the wrong-credentials sign-in error path — no skips.
+import { test, expect } from './mock-backend.js'
 import { detectMode } from './mode.js'
 
 test.beforeEach(async ({ page }) => {
@@ -79,8 +77,6 @@ test('no session-expiry banner on a plain signed-out load', async ({ page }) => 
 })
 
 test('/login sign-in with wrong credentials shows the distinct invalid-credentials error (backend only)', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode !== 'backend', 'needs the real Supabase backend')
   await page.goto('/login')
   await page.getByLabel(/email/i).fill('nobody@example.com')
   await page.getByLabel(/^password/i).fill('wrongpassword1')

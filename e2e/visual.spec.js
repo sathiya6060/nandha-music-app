@@ -4,14 +4,9 @@
 // (see docs/visual-regression.md for the masking rules and how to
 // update baselines). First run establishes the baselines.
 //
-// Two environments (see e2e/mode.js):
-//  - local: real Supabase backend (.env present) — baselines are the
-//    LOADED state; comparison runs.
-//  - CI: no env vars — backend routes show their honest error state,
-//    which must NEVER be compared against the loaded-state baselines.
-//    Those tests capture the error state as an artifact
-//    (test-results/visual-capture/) and skip the comparison instead.
-//    Static routes (library, login) compare in both environments.
+// Baselines are the LOADED state from the deterministic mock
+// catalog (e2e/mock-backend.js) — same seed every run, so every
+// route compares in CI and locally. No skips.
 //
 // Masking (Playwright blanks the masked boxes before comparing):
 //  - Home only: Song of the Day (a different track every day),
@@ -25,7 +20,8 @@
 //    but a re-ordered row will fail and needs a baseline refresh.
 // Animations are disabled for every screenshot so spinners and
 // transitions cannot flake the comparison.
-import { test, expect } from '@playwright/test'
+import { test, expect, ADMIN } from './mock-backend.js'
+import { signIn } from './auth.js'
 import {
   detectMode,
   dismissCookies,
@@ -75,7 +71,7 @@ for (const route of ROUTES) {
     test(`visual: ${route.slug} @ ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await suppressAartiAlarm(page)
-      const mode = await detectMode(page)
+      await detectMode(page)
       await dismissCookies(page)
       await page.goto(route.path)
       await waitForRouteSettled(page, route.slug)
@@ -109,17 +105,6 @@ for (const route of ROUTES) {
       // Name with extension: playwright.config.js maps it to
       // e2e/visual-baselines/<name>.png via snapshotPathTemplate.
       const name = `${route.slug}-${width}`
-      if (mode === 'unconfigured' && route.needsBackend) {
-        // Error state, not the loaded state: capture it as a CI
-        // artifact and skip the comparison — never write it over the
-        // loaded-state baseline.
-        await page.screenshot({
-          path: `test-results/visual-capture/${name}.png`,
-          fullPage: true,
-          animations: 'disabled',
-        })
-        test.skip(true, 'no backend in CI — error state captured as artifact, not compared')
-      }
       await expect(page).toHaveScreenshot(`${name}.png`, {
         fullPage: true,
         animations: 'disabled',
@@ -133,27 +118,14 @@ for (const route of ROUTES) {
   }
 }
 
-// /admin has no signed-in session in E2E, so it redirects to /login
-// (guest.spec.js asserts the redirect). There is no admin baseline to
-// compare without a session — skip cleanly instead of screenshotting
-// the login page a second time under the admin name.
 test('visual: admin @ 1440px (signed-in only)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await suppressAartiAlarm(page)
   await detectMode(page)
   await dismissCookies(page)
-  await page.goto('/admin')
-  // Signed out, the admin shell redirects to /login once auth settles
-  // — waitForURL below must NOT match /admin (it already does at
-  // goto time, before the redirect can happen); wait for the /login
-  // landing instead, and only treat a still-/admin URL after the
-  // full window as a signed-in admin page.
-  await page.waitForURL(/\/login$/, { timeout: 30000 }).catch(() => {})
-  test.skip(
-    page.url().endsWith('/login'),
-    'no admin session — /admin redirects to /login; admin baselines need a signed-in run',
-  )
-  await waitForRouteSettled(page, 'login')
+  await signIn(page, ADMIN)
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
   await waitForImages(page)
   await expect(page).toHaveScreenshot('admin-1440.png', {
     fullPage: true,

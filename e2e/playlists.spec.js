@@ -1,14 +1,13 @@
 // E2E — user-playlist CRUD (backlog item #3, 29 Nov 2026).
-// Runs in both environments (see e2e/mode.js):
-//  - local (backend): full flows — add via TrackRow menu + Track
-//    page, remove, reorder, mocked signed-in sync.
-//  - CI (unconfigured): localStorage-only flows — create, rename,
-//    delete, empty-state scoping (no backend track rows exist there).
+// Full flows against the deterministic mock backend
+// (e2e/mock-backend.js): create, rename, delete, empty-state
+// scoping, add via TrackRow menu + Track page, remove, reorder,
+// mocked signed-in sync. No skips.
 // Guests persist in localStorage; the signed-in test uses a MOCKED
 // session (a locally-stored Supabase session with a UUID user id —
 // no real account exists on this VM) + intercepted PostgREST calls,
 // so it proves the write-through fires without any credentials.
-import { test, expect } from '@playwright/test'
+import { test, expect } from './mock-backend.js'
 import { TRACK_TA, detectMode, dismissCookies } from './mode.js'
 
 const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
@@ -110,8 +109,6 @@ test('delete asks for confirmation — cancel keeps it, confirm deletes it', asy
 })
 
 test('add a track via the TrackRow overflow menu picker', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no track rows to add from')
   await page.goto('/playlists')
   await seedPlaylist(page)
   await page.goto('/search')
@@ -134,8 +131,6 @@ test('add a track via the TrackRow overflow menu picker', async ({ page }) => {
 })
 
 test('add a track via a brand-new playlist from the picker', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no track rows to add from')
   await page.goto('/search')
   await page.locator('#main input[type="search"]').fill('Vaazhvinil')
   await expect(page.getByText(TRACK_TA).first()).toBeVisible({ timeout: 30000 })
@@ -157,8 +152,6 @@ test('add a track via a brand-new playlist from the picker', async ({ page }) =>
 })
 
 test('add a track from the Track page button', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no track page to add from')
   await page.goto('/playlists')
   await seedPlaylist(page)
   await page.goto(`/track/${TRACK_ID}`)
@@ -172,8 +165,6 @@ test('add a track from the Track page button', async ({ page }) => {
 })
 
 test('remove a track and reorder on a user playlist detail page', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — track rows need the catalog')
   await page.goto('/playlists')
   await seedPlaylist(page, PLAYLIST_TITLE, [
     'vaazhvinil-orumurayenum',
@@ -203,8 +194,6 @@ test.describe('mobile detail rows', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
   test('detail row title stays readable at 390px', async ({ page }) => {
-    const mode = await detectMode(page)
-    test.skip(mode === 'unconfigured', 'no backend in CI — track rows need the catalog')
     // Regression (29 Nov 2026): with the up/down/remove column next
     // to the TrackRow's like + queue + duration, the title was
     // squeezed to ~20px at 390px — unreadable while reordering.
@@ -238,8 +227,6 @@ test.describe('signed-in sync (mocked session)', () => {
   test('signed-in sync path (mocked session): adding a track fires the remote write', async ({
     page,
   }) => {
-    const mode = await detectMode(page)
-    test.skip(mode === 'unconfigured', 'no backend in CI — sync needs the configured client')
     // Mock the Supabase session + the sync-only PostgREST calls. The
     // session is stored locally (getSession reads it without a network
     // call); the blocked/admin RPCs and the library tables answer from
@@ -250,7 +237,7 @@ test.describe('signed-in sync (mocked session)', () => {
     const remotePlaylistId = '99999999-8888-7777-6666-555555555555'
     const syncRequests = []
     const playlistTracksPosts = []
-    const CANNED_TRACKS = [{"id":"02bf3f77-0b5c-4dfc-8d68-030ff076d47e","slug":"vaazhvinil-orumurayenum","title_en":"Vaazhvinil Orumurayenum","title_ta":"வாழ்வினில் ஒருமுறையேனும்","artist_id":"24f966e7-6182-4ee9-aab8-668b64ff96c0","album_id":"fbb9ed80-6e06-409d-a9a5-f0ced14a1c63","composer":"Siddha Guruji","lyricist":null,"genre":"Devotional","language":"Tamil","duration_sec":224,"audio_128_url":"audio/vaazhvinil-orumurayenum.mp3","audio_320_url":"audio/vaazhvinil-orumurayenum.mp3","cover_url":"https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/covers/vaazhvinil-orumurayenum-1795860725160.webp","status":"published","plays":1,"release_date":"2026-12-10","hook_start_sec":0,"hook_duration_sec":30,"description":null,"story":"திருவண்ணாமலை கிரிவலம் பற்றிய பாடல். வாழ்வில் ஒருமுறையேனும் அண்ணாமலை மலையைச் சுற்றி வர வேண்டும் என்ற பக்தியின் குரல்.","scheduled_at":null},{"id":"8e0efaed-0b28-4c12-b3bb-f7bffc9cd4ab","slug":"malaiyoram-veesiya-kaatre","title_en":"Malaiyoram Veesiya Kaatre","title_ta":"மலையோரம் வீசிய காற்றே","artist_id":"24f966e7-6182-4ee9-aab8-668b64ff96c0","album_id":"bc0a6b06-9aa2-48e5-a2e5-3cdd1737a462","composer":null,"lyricist":null,"genre":"Love","language":"Tamil","duration_sec":351,"audio_128_url":"audio/malaiyoram-veesiya-kaatre.mp3","audio_320_url":"audio/malaiyoram-veesiya-kaatre.mp3","cover_url":"https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/malaiyoram-veesiya-kaatre-cover-800.jpg","status":"published","plays":14,"release_date":null,"hook_start_sec":63,"hook_duration_sec":12,"description":null,"story":null,"scheduled_at":null},{"id":"8ec456e3-b32f-467f-a1e6-d91af9dc498e","slug":"marakka-mudiyuma","title_en":"Marakka Mudiyuma","title_ta":"மறக்க முடியுமா?","artist_id":"24f966e7-6182-4ee9-aab8-668b64ff96c0","album_id":"4c8c113e-69d9-402f-bc86-9c54f4d3830b","composer":"Siddha Guruji","lyricist":null,"genre":"Love","language":"Tamil","duration_sec":254,"audio_128_url":"audio/marakka-mudiyuma.mp3","audio_320_url":"audio/marakka-mudiyuma.mp3","cover_url":"https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/marakka-mudiyuma-cover-800.jpg","status":"published","plays":4,"release_date":null,"hook_start_sec":null,"hook_duration_sec":null,"description":null,"story":null,"scheduled_at":null},{"id":"8088c5c9-cefb-4a3d-80e7-7e65e057912f","slug":"test-song","title_en":"TEST Song","title_ta":"TEST பாடல்","artist_id":"24f966e7-6182-4ee9-aab8-668b64ff96c0","album_id":null,"composer":"Ghgg","lyricist":"Jhhh","genre":"Melody","language":"Tamil","duration_sec":218,"audio_128_url":"audio/test-song.mp3","audio_320_url":"audio/test-song.mp3","cover_url":"https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/covers/test-song-1795881312429.webp","status":"published","plays":1,"release_date":null,"hook_start_sec":0,"hook_duration_sec":30,"description":"Gggt","story":null,"scheduled_at":null}]
+    const CANNED_TRACKS = [{"id":"02bf3f77-0b5c-4dfc-8d68-030ff076d47e","slug":"vaazhvinil-orumurayenum","title_en":"Vaazhvinil Orumurayenum","title_ta":"வாழ்வினில் ஒருமுறையேனும்","artist_id":"24f966e7-6182-4ee9-aab8-668b64ff96c0","album_id":"fbb9ed80-6e06-409d-a9a5-f0ced14a1c63","composer":"Siddha Guruji","lyricist":null,"genre":"Devotional","language":"Tamil","duration_sec":224,"audio_128_url":"audio/vaazhvinil-orumurayenum.mp3","audio_320_url":"audio/vaazhvinil-orumurayenum.mp3","cover_url":"https://e2e.supabase.co/storage/v1/object/public/covers/covers/vaazhvinil-orumurayenum-1795860725160.webp","status":"published","plays":1,"release_date":"2026-12-10","hook_start_sec":0,"hook_duration_sec":30,"description":null,"story":"திருவண்ணாமலை கிரிவலம் பற்றிய பாடல். வாழ்வில் ஒருமுறையேனும் அண்ணாமலை மலையைச் சுற்றி வர வேண்டும் என்ற பக்தியின் குரல்.","scheduled_at":null},{"id":"8e0efaed-0b28-4c12-b3bb-f7bffc9cd4ab","slug":"malaiyoram-veesiya-kaatre","title_en":"Malaiyoram Veesiya Kaatre","title_ta":"மலையோரம் வீசிய காற்றே","artist_id":"24f966e7-6182-4ee9-aab8-668b64ff96c0","album_id":"bc0a6b06-9aa2-48e5-a2e5-3cdd1737a462","composer":null,"lyricist":null,"genre":"Love","language":"Tamil","duration_sec":351,"audio_128_url":"audio/malaiyoram-veesiya-kaatre.mp3","audio_320_url":"audio/malaiyoram-veesiya-kaatre.mp3","cover_url":"https://e2e.supabase.co/storage/v1/object/public/covers/malaiyoram-veesiya-kaatre-cover-800.jpg","status":"published","plays":14,"release_date":null,"hook_start_sec":63,"hook_duration_sec":12,"description":null,"story":null,"scheduled_at":null},{"id":"8ec456e3-b32f-467f-a1e6-d91af9dc498e","slug":"marakka-mudiyuma","title_en":"Marakka Mudiyuma","title_ta":"மறக்க முடியுமா?","artist_id":"24f966e7-6182-4ee9-aab8-668b64ff96c0","album_id":"4c8c113e-69d9-402f-bc86-9c54f4d3830b","composer":"Siddha Guruji","lyricist":null,"genre":"Love","language":"Tamil","duration_sec":254,"audio_128_url":"audio/marakka-mudiyuma.mp3","audio_320_url":"audio/marakka-mudiyuma.mp3","cover_url":"https://e2e.supabase.co/storage/v1/object/public/covers/marakka-mudiyuma-cover-800.jpg","status":"published","plays":4,"release_date":null,"hook_start_sec":null,"hook_duration_sec":null,"description":null,"story":null,"scheduled_at":null},{"id":"8088c5c9-cefb-4a3d-80e7-7e65e057912f","slug":"test-song","title_en":"TEST Song","title_ta":"TEST பாடல்","artist_id":"24f966e7-6182-4ee9-aab8-668b64ff96c0","album_id":null,"composer":"Ghgg","lyricist":"Jhhh","genre":"Melody","language":"Tamil","duration_sec":218,"audio_128_url":"audio/test-song.mp3","audio_320_url":"audio/test-song.mp3","cover_url":"https://e2e.supabase.co/storage/v1/object/public/covers/covers/test-song-1795881312429.webp","status":"published","plays":1,"release_date":null,"hook_start_sec":0,"hook_duration_sec":30,"description":"Gggt","story":null,"scheduled_at":null}]
     // Simple canned stubs for the sync-only reads: one table-driven
     // loop instead of seven identical page.route calls (the repeated
     // stubs tripped Sonar's new-code duplication gate on PR #25).
@@ -315,7 +302,7 @@ test.describe('signed-in sync (mocked session)', () => {
         syncRequests.push({ table: 'playlists', method: req.method() })
         return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
       }
-      return route.continue()
+      return route.fallback()
     })
     await page.route('**/rest/v1/playlist_tracks*', async (route) => {
       const req = route.request()

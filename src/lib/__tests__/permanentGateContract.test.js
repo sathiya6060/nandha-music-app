@@ -11,13 +11,12 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8')
 
 describe('permanent gate spec discovery', () => {
   it('maps every e2e spec to a project (synthetic excepted)', () => {
-    const config = read('playwright.config.js')
+    const config = read('playwright.config.js') + read('playwright.synthetic.config.js')
     const specs = readdirSync(new URL('e2e/', root)).filter((name) =>
       name.endsWith('.spec.js'),
     )
     expect(specs.length).toBeGreaterThan(0)
     for (const spec of specs) {
-      if (spec === 'signed-playback.spec.js') continue
       expect(config, `${spec} is not mapped to any Playwright project`).toContain(
         spec,
       )
