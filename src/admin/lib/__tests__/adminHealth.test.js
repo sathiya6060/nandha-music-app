@@ -121,13 +121,13 @@ describe('checkEdgeFunctionHealth', () => {
     expect(fetchFn).not.toHaveBeenCalled()
   })
 
-  it('is ok on ANY HTTP response — a GET is not a mint, 405 still proves reachability', async () => {
+  it('probes with OPTIONS — zero console error/warning rule: a GET probe 401s in the console', async () => {
     const fetchFn = vi.fn(async () => ({ status: 405 }))
     expect(await checkEdgeFunctionHealth({ fetchFn, url: EDGE_URL })).toBe('ok')
     expect(fetchFn).toHaveBeenCalledTimes(1)
     const [url, options] = fetchFn.mock.calls[0]
     expect(url).toBe(EDGE_URL)
-    expect(options.method).toBe('GET')
+    expect(options.method).toBe('OPTIONS')
   })
 
   it('is fail on a network failure', async () => {

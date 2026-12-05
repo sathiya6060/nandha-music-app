@@ -9,7 +9,7 @@
 // backend mode asserts real tracks; unconfigured mode (CI, no env)
 // asserts the honest error state — never demo data, never an
 // endless skeleton screen.
-import { test, expect, installMockBackend } from './mock-backend.js'
+import { test, expect, installMockBackend } from './gate.js'
 import {
   TRACK_TA,
   LOAD_ERROR,

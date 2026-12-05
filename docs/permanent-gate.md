@@ -32,6 +32,16 @@ must be green. It runs:
    error/warning (exact text + source location, so a cookie warning
    names its document/iframe), pageerror, failed request, HTTP
    >= 400, and CSP violations all fail the test. No allowlist.
+   **Rule (6 Dec 2026): console zero error, zero warning — always.**
+   Every core spec imports `test` from `./gate.js` (contract-tested
+   in `permanentGateContract.test.js`); importing `mock-backend.js`
+   directly bypasses the gate and fails that contract. The only
+   exception is the credentialed synthetic config (deliberate live
+   4xx probes). App code sets no cookies and calls no `console.*`;
+   Turnstile loads lazily only on auth pages and only when
+   `VITE_TURNSTILE_SITE_KEY` is set (unset in production today, so
+   no Turnstile script/iframe/cookie exists live). If a third-party
+   embed ever warns, fix or remove the embed — never allowlist it.
 4. **Release provenance**: `version.json` carries `buildId`,
    `commitSha`, `release` (`nandha-music@<commitSha>`), `dirty`,
    `commitSource`. CI passes the PR head / main SHA explicitly;

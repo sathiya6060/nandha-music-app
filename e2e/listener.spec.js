@@ -4,7 +4,7 @@
 // Runs in the `listener` Playwright project against the deterministic
 // mock backend (e2e/mock-backend.js) — no secrets, no skips. Live
 // signed-in proof is the synthetic config, fail-loud without secrets.
-import { test, expect, LISTENER } from './mock-backend.js'
+import { test, expect, LISTENER } from './gate.js'
 import { TRACK_TA, detectMode, dismissCookies } from './mode.js'
 import { signIn, signOut, expectSignedInAs } from './auth.js'
 

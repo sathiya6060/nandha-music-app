@@ -59,6 +59,30 @@ describe('permanent gate spec discovery', () => {
     expect(server).not.toMatch(/join\(distDir,\s*path\)/)
   })
 
+  it('every core spec runs under the zero console error/warning gate', () => {
+    // Rule (6 Dec 2026): console zero error, zero warning — always.
+    // A spec importing mock-backend directly bypasses the gate, so a
+    // warning on that route would never fail CI. Synthetic live specs
+    // (own config, deliberate 4xx probes) are the only exception.
+    const synthetic = read('playwright.synthetic.config.js')
+    const specs = readdirSync(new URL('e2e/', root)).filter((name) =>
+      name.endsWith('.spec.js'),
+    )
+    for (const spec of specs) {
+      if (synthetic.includes(spec)) continue
+      expect(
+        read(`e2e/${spec}`),
+        `${spec} must import test from './gate.js' (zero console gate)`,
+      ).toContain("from './gate.js'")
+    }
+    const gate = read('e2e/gate.js')
+    // Every console type is a violation, warnings included, with the
+    // exact source location so a cookie warning names its emitter.
+    expect(gate).toContain("page.on('console'")
+    expect(gate).toContain('message.type()')
+    expect(gate).toContain('location.url')
+  })
+
   it('zero-error fixture has no allowlist', () => {
     const gate = read('e2e/gate.js')
     expect(gate).not.toMatch(/const (allowlist|ignored)|ALLOWLIST\s*=|IGNORED\s*=/)

@@ -4,7 +4,7 @@
 //  - /admin/review and /admin/royalties redirect a guest to /login.
 // Track page copy-link button and expired preview link run against
 // the mock backend — no skips.
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import { detectMode, dismissCookies } from './mode.js'
 
 test.beforeEach(async ({ page }) => {

@@ -103,8 +103,9 @@ export function getAudioEdgeFunctionUrl() {
 /**
  * Probe the get-audio-url Edge Function's reachability.
  *
- * A GET is not a mint: the function answers 4xx/405 to a wrong
- * method, which still proves it is up — ANY HTTP response is 'ok'.
+ * An OPTIONS preflight is not a mint and answers 2xx (CORS), so
+ * the probe never logs a console error (zero error/warning rule;
+ * a GET probe 401'd in the console on every admin dashboard).
  * Only a network failure is 'fail', and a probe that does not
  * answer within timeoutMs is 'unknown' (same convention as the
  * storage probe). 'unknown' also when Supabase is unconfigured.
@@ -120,7 +121,7 @@ export async function checkEdgeFunctionHealth({
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
   const timer = setTimeout(() => controller?.abort(), timeout)
   try {
-    await fetchFn(url, { method: 'GET', signal: controller?.signal })
+    await fetchFn(url, { method: 'OPTIONS', signal: controller?.signal })
     return 'ok'
   } catch (err) {
     return err?.name === 'AbortError' ? 'unknown' : 'fail'

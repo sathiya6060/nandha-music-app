@@ -12,7 +12,7 @@
 // src/lib/__tests__/securitySourceScan.test.js; RLS/grant contract
 // in grantPolicyContract.test.js; live Edge Function gates in the
 // fail-loud synthetic config.
-import { test, expect, LISTENER, MOCK_SUPABASE_URL } from './mock-backend.js'
+import { test, expect, LISTENER, MOCK_SUPABASE_URL } from './gate.js'
 import { dismissCookies } from './mode.js'
 import { signIn } from './auth.js'
 
@@ -118,7 +118,16 @@ test('security: guest cannot reach admin routes', async ({ page }) => {
   }
 })
 
-test('security: anonymous mint and Redis write are rejected (contract)', async ({ page }) => {
+test.describe('provoked anon rejection', () => {
+  test.use({
+    expectedViolations: [
+      'console error: Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://e2e.supabase.co/functions/v1/get-audio-url:0:0',
+      'console error: Failed to load resource: the server responded with a status of 401 (Unauthorized) @ https://e2e.supabase.co/functions/v1/redis-cache:0:0',
+      'http 401: https://e2e.supabase.co/functions/v1/get-audio-url',
+      'http 401: https://e2e.supabase.co/functions/v1/redis-cache',
+    ],
+  })
+  test('security: anonymous mint and Redis write are rejected (contract)', async ({ page }) => {
   const statuses = await page.evaluate(async (base) => {
     const call = async (path, data) => {
       const res = await fetch(`${base}${path}`, {
@@ -133,7 +142,8 @@ test('security: anonymous mint and Redis write are rejected (contract)', async (
       await call('/functions/v1/redis-cache', { op: 'set', key: 'nandha:nandha-cache-v1:home', value: '[]', ttlSeconds: 60 }),
     ]
   }, MOCK_SUPABASE_URL)
-  expect(statuses).toEqual([401, 401])
+    expect(statuses).toEqual([401, 401])
+  })
 })
 
 test('security: no service_role secret in the served bundle', async ({ page }) => {

@@ -7,7 +7,7 @@
 // so create/edit/delete assertions are real, with no secrets and no
 // skips. Every test is still self-cleaning (deletes what it created,
 // reverts the role change).
-import { test, expect, ADMIN, LISTENER } from './mock-backend.js'
+import { test, expect, ADMIN, LISTENER } from './gate.js'
 import { detectMode, dismissCookies } from './mode.js'
 import { signIn } from './auth.js'
 

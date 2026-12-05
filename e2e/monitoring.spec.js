@@ -6,7 +6,7 @@
 // and asserts the SDK initialised instead. Either way the release
 // in window.nandhaMonitoring must be the running build id, never
 // empty. Runs against `vite preview` like the rest of the suite.
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import { detectMode, dismissCookies, expectNoDemoWords } from './mode.js'
 
 const expectSentry = process.env.E2E_EXPECT_SENTRY === '1'

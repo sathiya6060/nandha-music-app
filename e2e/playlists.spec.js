@@ -7,7 +7,7 @@
 // session (a locally-stored Supabase session with a UUID user id —
 // no real account exists on this VM) + intercepted PostgREST calls,
 // so it proves the write-through fires without any credentials.
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import { TRACK_TA, detectMode, dismissCookies } from './mode.js'
 
 const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
