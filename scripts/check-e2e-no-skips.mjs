@@ -8,16 +8,9 @@
 // config, which fails loudly without secrets — it is not part of
 // this gate and must never be used to hide a core skip.
 import { readFileSync } from 'node:fs'
-import { resolve, sep } from 'node:path'
-
-// Only the Playwright JSON report under test-results/ may be read —
-// a CLI argument must never turn this gate into a file reader.
-const allowedRoot = resolve(process.cwd(), 'test-results')
-const path = resolve(process.cwd(), process.argv[2] || 'test-results/e2e-results.json')
-if (!path.startsWith(allowedRoot + sep)) {
-  console.error('no-skip gate: report path must stay under test-results/')
-  process.exit(1)
-}
+// Fixed report path — no CLI argument, so this gate can never be
+// turned into an arbitrary file reader.
+const path = 'test-results/e2e-results.json'
 let report
 try {
   report = JSON.parse(readFileSync(path, 'utf8'))
