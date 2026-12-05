@@ -13,12 +13,20 @@ import { buildVersionPayload, resolveCommitProvenance } from './releaseProvenanc
 const buildId = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`
 const provenance = resolveCommitProvenance({
   env: process.env,
-  runGit: (args) =>
-    execFileSync('git', args, {
+  runGit: (args) => {
+    const options = {
       cwd: new URL('..', import.meta.url),
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
-    }),
+    }
+    if (args.length === 2 && args[0] === 'rev-parse' && args[1] === 'HEAD') {
+      return execFileSync('git', ['rev-parse', 'HEAD'], options)
+    }
+    if (args.length === 2 && args[0] === 'status' && args[1] === '--porcelain') {
+      return execFileSync('git', ['status', '--porcelain'], options)
+    }
+    throw new Error('unsupported git provenance command')
+  },
 })
 const payload = buildVersionPayload({
   buildId,
