@@ -1,0 +1,57 @@
+# Signed-in playback synthetic — permanent gate live proof.
+#
+# Signs in to the LIVE site with a dedicated listener test account and
+# proves a full song mints + plays past the 5s guest gate. This is
+# the check whose absence let the Nov/Dec 2026 profiles-grant outage
+# run unnoticed. Schedule + manual dispatch only: secrets and a
+# production dependency must never gate PR merges or reach forks.
+#
+# Required repo secrets (Settings -> Secrets and variables -> Actions):
+#   E2E_LISTENER_EMAIL / E2E_LISTENER_PASSWORD
+# Dedicated plain-listener account only — never the admin account.
+# Without the secrets the job fails loudly (missing synthetic proof),
+# it does not silently pass.
+name: Synthetic (signed-in playback)
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "Expected live commit SHA (optional, post-deploy proof)"
+        required: false
+        type: string
+  schedule:
+    # Every 6 hours — free for this public repo, catches a broken
+    # mint path the same day without hammering production.
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synthetic-signed-playback
+  cancel-in-progress: false
+
+jobs:
+  signed-playback:
+    name: signed-in playback (live)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # actions/checkout v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      # actions/setup-node v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Install Playwright browser
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Signed-in playback synthetic
+        env:
+          E2E_LISTENER_EMAIL: ${{ secrets.E2E_LISTENER_EMAIL }}
+          E2E_LISTENER_PASSWORD: ${{ secrets.E2E_LISTENER_PASSWORD }}
+          EXPECTED_COMMIT_SHA: ${{ inputs.expected_sha }}
+        run: ./node_modules/.bin/playwright test --config=playwright.synthetic.config.js

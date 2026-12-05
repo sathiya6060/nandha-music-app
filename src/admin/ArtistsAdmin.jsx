@@ -42,6 +42,7 @@ import {
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import FallbackBanner from './FallbackBanner.jsx'
+import { reportError } from '../lib/monitoring.js'
 
 const EMPTY_ARTIST = {
   name: '',
@@ -167,8 +168,8 @@ export default function ArtistsAdmin() {
         if (photoUrl) {
           try {
             saveAdminArtist({ id, photo: photoUrl })
-          } catch {
-            console.warn('[ArtistsAdmin] local photo override failed; artist row saved')
+          } catch (err) {
+            reportError(err, { source: 'ArtistsAdmin' })
           }
         }
       } catch (err) {

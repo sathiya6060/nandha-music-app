@@ -107,7 +107,6 @@ async function loadArtistsRows() {
     .order('name', { ascending: true })
   if (error || !Array.isArray(data)) {
     if (error) {
-      console.warn('[supabaseCatalog] artists read failed:', error.message)
       reportError(error, { source: 'supabaseCatalog', table: 'artists', op: 'read' })
     }
     setCatalogSource('error')
@@ -140,7 +139,6 @@ async function loadAlbumsRows() {
     .order('release_date', { ascending: false, nullsFirst: false })
   if (error || !Array.isArray(data)) {
     if (error) {
-      console.warn('[supabaseCatalog] albums read failed:', error.message)
       reportError(error, { source: 'supabaseCatalog', table: 'albums', op: 'read' })
     }
     setCatalogSource('error')

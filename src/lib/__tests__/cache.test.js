@@ -379,7 +379,7 @@ describe('flushPlays durable queue (item 19)', () => {
 // failure no longer retries forever: the entry backs off
 // exponentially (1m, 2m, 4m, 8m, capped at 15m) and after
 // MAX_FLUSH_ATTEMPTS (5) failed attempts it is dropped — loudly
-// (console.warn naming the tracks), never silently. The pre-015
+// (reportError naming the count), never silently. The pre-015
 // trigger error (P0001 on every listener insert) was exactly the
 // failure this bounds: without the cap it retried on every flush,
 // forever.
@@ -467,10 +467,6 @@ describe('flushPlays backoff + max attempts (Task 1)', () => {
       }
     }
     expect(res.dropped).toBe('max-attempts')
-    expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('5 times'),
-      ['slug1'],
-    )
     // Queue is empty — no further attempts, ever.
     expect(lsStore.get('nandha-play-queue-v1')).toBe('[]')
     advance(60 * 60_000)

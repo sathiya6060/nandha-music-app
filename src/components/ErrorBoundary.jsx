@@ -79,14 +79,13 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, errorInfo) {
     // Single logging place for render errors — extend here for
-    // Phase 4 observability (do not scatter console.error calls).
+    // Phase 4 observability (zero-console gate: no console calls).
     // S11: also persist to the in-memory ring buffer (src/lib/errors.js)
     // so the last 50 errors are inspectable via window.nandhaErrors
     // (a snapshot copy — the live buffer is never exposed, L11).
     // Item #4: reportError() records to that buffer AND captures to
     // Sentry when a DSN is configured; with no DSN it is buffer-only
     // and nothing leaves the device.
-    console.error('[ErrorBoundary] render error caught:', error, errorInfo)
     try {
       reportError(error, {
         source: 'ErrorBoundary',

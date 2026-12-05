@@ -27,7 +27,7 @@
 // NOT be retried). After a failed attempt the entry backs off
 // (playFlushBackoffMs: 1m, 2m, 4m, 8m, capped at 15m); after
 // MAX_FLUSH_ATTEMPTS failed attempts it is dropped — loudly
-// (console.warn in flushPlays), never silently. Entries written
+// (reportError in flushPlays), never silently. Entries written
 // by older app versions lack both fields and read as attempts 0,
 // nextRetryAt 0 (immediately due).
 export const PLAY_QUEUE_KEY = 'nandha-play-queue-v1'

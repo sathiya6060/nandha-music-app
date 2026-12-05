@@ -73,7 +73,6 @@ async function loadTracksRows({ publishedOnly = true } = {}) {
   })
   if (error || !Array.isArray(data)) {
     if (error) {
-      console.warn('[supabaseCatalog] tracks read failed:', error.message)
       reportError(error, { source: 'supabaseCatalog', table: 'tracks', op: 'read' })
     }
     setCatalogSource('error')
@@ -175,7 +174,6 @@ export async function fetchPlaylists({ admin = false } = {}) {
   const { data, error } = await query
   if (error || !Array.isArray(data)) {
     if (error) {
-      console.warn('[supabaseCatalog] playlists read failed:', error.message)
       reportError(error, { source: 'supabaseCatalog', table: 'playlists', op: 'read' })
     }
     setCatalogSource('error')
@@ -266,10 +264,6 @@ export async function fetchTrack(idOrSlug) {
   }
   if (!row && (firstError || secondError)) {
     const readError = firstError || secondError
-    console.warn(
-      '[supabaseCatalog] track read failed:',
-      readError.message,
-    )
     reportError(readError, { source: 'supabaseCatalog', table: 'tracks', op: 'read' })
     // M17: a query error is not a 404 — throw so React Query marks
     // the track query failed (one retry, then the error state) instead

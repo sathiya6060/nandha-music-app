@@ -1,7 +1,9 @@
 # Nandha Music — CI (28 Nov 2026; perf budget added 29 Nov 2026, item #12).
 # Runs the same gate as the local pre-deploy check (scripts/pre-deploy-check.sh):
 #   oxlint (max 40 warnings) + vitest + vite build + bundle size budget,
-# plus Playwright E2E (e2e/guest.spec.js) against the production build.
+# plus Playwright E2E (every mapped spec, incl. the permanent
+# zero-console/network gate) against the production build. A red
+# `check` job blocks merge when branch protection requires it.
 # The lighthouse job runs Lighthouse CI (lighthouserc.cjs: mobile, Slow 4G)
 # against the production build served locally — no secrets, no preview
 # deploy needed. NOTE: CI builds without .env, so the Lighthouse run
@@ -50,10 +52,16 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
       - name: Lint + tests + build
+        env:
+          # PR head SHA (github.sha is the synthetic merge commit on
+          # PRs) so version.json provenance names the real commit.
+          NANDHA_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash scripts/pre-deploy-check.sh
       - name: Install Playwright browser
         run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: E2E tests
+        env:
+          EXPECTED_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npm run test:e2e
   lighthouse:
     name: lighthouse (mobile, Slow 4G)
@@ -69,6 +77,8 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
       - name: Build
+        env:
+          NANDHA_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npm run build
       - name: Serve production build
         run: ./node_modules/.bin/vite preview --port 4173 --strictPort --host 127.0.0.1 > /tmp/vite-preview.log 2>&1 &

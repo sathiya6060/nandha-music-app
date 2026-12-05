@@ -201,7 +201,6 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
   } catch (err) {
     lyricsOk = false
     lyricsError = err?.message || String(err)
-    console.warn('[supabaseAdmin] lyrics save failed after track save:', lyricsError)
     reportError(err, { source: 'supabaseAdmin', table: 'lyrics', op: 'write' })
   }
 

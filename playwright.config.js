@@ -1,15 +1,22 @@
 // Playwright E2E config — Nandha Music (29 Nov 2026, backlog items #8 + #9).
 // Three projects, one per audience:
-//  - guest: no sign-in (home, search, track page, navigation, admin
-//    redirect, mini player, no-demo-data, redis-cache auth, visual
-//    regression + axe a11y). Runs in CI with no backend and no secrets.
-//  - listener: signed-in listener (sign up, sign in, like, playlists).
-//    Needs E2E_LISTENER_EMAIL / E2E_LISTENER_PASSWORD (CI secrets);
-//    every test skips cleanly without them — see e2e/auth.js and
-//    docs/staging.md §5.
+//  - guest: no sign-in. EVERY guest spec is mapped here — a spec file
+//    that matches no project silently never runs, which is how core
+//    flows stayed unproven (permanent gate, 5 Dec 2026). The
+//    permanent-gate spec never skips and enforces zero console /
+//    network / CSP errors plus version.json commit provenance.
+//    Backend-only guest tests skip in unconfigured CI; the core guest
+//    flow does not. Runs in CI with no backend and no secrets.
+//  - listener: signed-in listener (sign up, sign in, like, playlists,
+//    offline). Needs E2E_LISTENER_EMAIL / E2E_LISTENER_PASSWORD (CI
+//    secrets); every test skips cleanly without them — see
+//    e2e/auth.js and docs/staging.md §5.
 //  - admin: signed-in admin (track/album/artist/playlist CRUD, user
 //    role change). Needs E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD (+ the
 //    listener pair for the role-change test); skips cleanly without.
+//  - signed-playback.spec.js is deliberately NOT in this config: it
+//    is the credentialed live synthetic (playwright.synthetic.config.js
+//    + .github/workflows/synthetic.yml), never a PR gate.
 // All three run on every PR (npm run test:e2e) and block merge on fail
 // (see .github/workflows/ci.yml and docs/staging.md §9).
 // Runs against `vite preview` (the production build) so CI tests what
@@ -72,7 +79,9 @@ export default defineConfig({
   webServer: externalBaseURL
     ? undefined
     : {
-        command: `npm run preview -- --port ${e2ePort} --strictPort`,
+        // Serves dist/ with public/_headers applied so CSP/security
+        // headers are really exercised (vite preview ignores them).
+        command: `node scripts/e2e-server.mjs --port ${e2ePort}`,
         url: `http://localhost:${e2ePort}`,
         reuseExistingServer: !process.env.CI,
         timeout: 120 * 1000,
@@ -81,9 +90,17 @@ export default defineConfig({
     {
       name: 'guest',
       testMatch: [
+        '**/permanent-gate.spec.js',
         '**/guest.spec.js',
         '**/no-demo-data.spec.js',
         '**/redis-cache-auth.spec.js',
+        '**/auth-hardening.spec.js',
+        '**/delete-account.spec.js',
+        '**/monitoring.spec.js',
+        '**/playlists.spec.js',
+        '**/privacy.spec.js',
+        '**/release-scheduling.spec.js',
+        '**/search-server.spec.js',
         // Visual regression + axe a11y (backlog #9): guest flows, no
         // auth — they run in CI too (visual.spec.js skips the baseline
         // comparison for backend routes there and captures the error
@@ -96,7 +113,7 @@ export default defineConfig({
     },
     {
       name: 'listener',
-      testMatch: '**/listener.spec.js',
+      testMatch: ['**/listener.spec.js', '**/offline.spec.js'],
       use: { browserName: 'chromium' },
     },
     {

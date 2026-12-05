@@ -19,6 +19,7 @@
  */
 import { redisDelViaProxy, invalidateCachedFetch } from './redisGuard.js';
 import { supabase } from './supabase.js';
+import { reportError } from './monitoring.js';
 import {
   enqueuePlays,
   readPlayQueue,
@@ -321,7 +322,7 @@ function isAuthError(err) {
  * `{ flushed: 0, skipped: 'backoff' }`); each failed attempt
  * backs the entry off exponentially (1m → 15m cap, see
  * playSync.js); after MAX_FLUSH_ATTEMPTS (5) the entry is
- * DROPPED — loudly, with a console.warn naming the tracks and
+ * DROPPED — loudly, via reportError naming the count and
  * the attempt count, and `dropped: 'max-attempts'` in the
  * result — never silently. */
 export async function flushPlays() {
@@ -381,7 +382,7 @@ export async function flushPlays() {
     }));
     const dropped = entries.filter(([trackId]) => !dbIds.get(trackId));
     if (dropped.length > 0) {
-      console.warn('[cache] dropping play counts with no DB track id:', dropped.map(([id]) => id));
+      reportError(new Error(`dropping ${dropped.length} play counts with no DB track id`), { source: 'cache', table: 'play_events', op: 'write' });
     }
     if (rows.length === 0) {
       // Nothing resolvable: drop the attempted ids — they would
@@ -403,14 +404,14 @@ export async function flushPlays() {
         new Set(resolvableEntries.map(([trackId]) => trackId)),
         cutoff,
       );
-      console.warn('[cache] play flush rejected (auth), dropping:', err?.message ?? err);
+      reportError(err, { source: 'cache', table: 'play_events', op: 'write' });
       return { flushed: 0, error: err?.message ?? String(err), dropped: 'auth' };
     }
     // Transient failure: the attempted entries back off (their
     // nextRetryAt moves out and attempts rises by one), so the
     // next flush skips them until then; dropped (unresolvable)
     // rows stay dropped. After MAX_FLUSH_ATTEMPTS an entry is
-    // dropped — loudly: the warn below names the tracks, and the
+    // dropped — loudly: reportError below records it, and the
     // result carries dropped: 'max-attempts'. A failed play must
     // never disappear silently.
     // (The old code re-queued resolvable rows into an in-memory
@@ -421,12 +422,9 @@ export async function flushPlays() {
       Date.now(),
     );
     if (dropped.length > 0) {
-      console.warn(
-        `[cache] play flush failed ${MAX_FLUSH_ATTEMPTS} times, dropping plays (max attempts reached):`,
-        dropped,
-      );
+      reportError(new Error(`play flush failed ${MAX_FLUSH_ATTEMPTS} times, dropping ${dropped.length} plays`), { source: 'cache', table: 'play_events', op: 'write' });
     }
-    console.warn('[cache] play flush failed, will retry:', err?.message ?? err);
+    reportError(err, { source: 'cache', table: 'play_events', op: 'write' });
     return {
       flushed: 0,
       error: err?.message ?? String(err),
