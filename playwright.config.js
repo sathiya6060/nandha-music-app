@@ -51,6 +51,7 @@ const e2ePort = Number(process.env.E2E_PORT || 4173)
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './scripts/e2e-visual-baselines.mjs',
   fullyParallel: true,
   // 60s ceiling (Playwright default is 30s): local runs go through the
   // dev egress proxy, where a cold feed can take ~30s; CI is fast, so
