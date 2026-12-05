@@ -121,8 +121,14 @@ export default function Login() {
     setResendBusy(true)
     setError('')
     setNotice('')
-    const { error: err } = await resendConfirmation(email.trim(), captchaToken)
-    setResendBusy(false)
+    let err
+    try {
+      ;({ error: err } = await resendConfirmation(email.trim(), captchaToken))
+    } catch {
+      err = { message: 'auth_recovery_failed' }
+    } finally {
+      setResendBusy(false)
+    }
     if (err) {
       setErrorKind(authErrorKind(err, 'signin'))
       setError(t(mapAuthError(err, 'signin') || 'auth.signInError'))

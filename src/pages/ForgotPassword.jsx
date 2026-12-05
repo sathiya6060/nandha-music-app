@@ -34,8 +34,14 @@ export default function ForgotPassword() {
       return
     }
     setBusy(true)
-    const { error: err } = await requestPasswordReset(email.trim(), captchaToken)
-    setBusy(false)
+    let err
+    try {
+      ;({ error: err } = await requestPasswordReset(email.trim(), captchaToken))
+    } catch {
+      err = { message: 'auth_recovery_failed' }
+    } finally {
+      setBusy(false)
+    }
     if (err) {
       // A config error is honest here; a rate-limit / sender error
       // names the wait or the setup gap. Any other failure still shows
