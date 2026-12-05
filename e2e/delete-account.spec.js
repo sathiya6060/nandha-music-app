@@ -19,10 +19,12 @@ const FN = `${SUPABASE_URL}/functions/v1/delete-account`
 
 test.describe('delete-account anonymous calls are rejected', () => {
   test.beforeEach(async () => {
-    test.skip(
-      !SUPABASE_URL || !ANON_KEY,
-      'needs the anon key (skipped in CI, where there is no .env)',
-    )
+    // Fail loudly, never skip: this spec proves the LIVE function,
+    // so missing env is a setup failure, not a pass.
+    expect(
+      SUPABASE_URL && ANON_KEY,
+      'VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are required for the live synthetic',
+    ).toBeTruthy()
   })
 
   test('no Authorization header returns 401 unauthorized', async ({ request }) => {

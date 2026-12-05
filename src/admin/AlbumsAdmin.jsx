@@ -2,7 +2,7 @@
 // List scaffolding (search/sort/page/selection/delete) lives in the
 // shared useAdminList hook + AdminList components.
 import { useMemo, useState } from 'react'
-import { useTracks, useAlbums } from '../lib/supabaseCatalog.js'
+import { useTracks, useAlbums, useArtists } from '../lib/supabaseCatalog.js'
 import {
   supabaseWritesEnabled,
   saveAlbumToSupabase,
@@ -41,7 +41,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import FallbackBanner from './FallbackBanner.jsx'
 
-const EMPTY_ALBUM = { titleTa: '', titleEn: '', releaseDate: '', trackIds: [] }
+const EMPTY_ALBUM = { titleTa: '', titleEn: '', releaseDate: '', artistId: '', trackIds: [] }
 
 export default function AlbumsAdmin() {
   const { user, isAdmin } = useAuth()
@@ -50,6 +50,7 @@ export default function AlbumsAdmin() {
   // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const { data: sbAlbums, isLoading: albumsLoading, refetch: refetchAlbums } = useAlbums()
+  const { data: sbArtists } = useArtists()
   const adminTracks = useMemo(() => getMergedTracks(sbTracks ?? []), [sbTracks])
   // Item 10 (29 Nov 2026): the local overrides live in state, so
   // the merged-list memo below depends on data it actually reads
@@ -104,6 +105,7 @@ export default function AlbumsAdmin() {
       titleTa: album.titleTa || '',
       titleEn: album.titleEn || '',
       releaseDate: album.releaseDate || '',
+      artistId: album.artistId || '',
       trackIds: Array.isArray(album.trackIds)
         ? [...album.trackIds]
         : adminTracks.filter((tr) => tr.albumId === album.id).map((tr) => tr.id),
@@ -146,6 +148,7 @@ export default function AlbumsAdmin() {
               titleTa: form.titleTa.trim(),
               titleEn: form.titleEn.trim(),
               releaseDate: form.releaseDate || null,
+              artistId: form.artistId || base.artistId || undefined,
               cover: cover.preview && !cover.preview.startsWith('blob:') ? cover.preview : base.cover || null,
             },
             { coverFile: cover.file, trackIds: form.trackIds, trackIdsLoaded: !tracksLoading },
@@ -243,6 +246,20 @@ export default function AlbumsAdmin() {
             <label className="admin-field">
               <span>{t('admin.titleEn')}</span>
               <input className="admin-input" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} />
+            </label>
+            <label className="admin-field">
+              <span>{t('admin.artist')}</span>
+              <select
+                className="admin-input"
+                value={form.artistId}
+                onChange={(e) => setForm({ ...form, artistId: e.target.value })}
+                required
+              >
+                <option value="" disabled>{t('admin.artist')}</option>
+                {(sbArtists ?? []).map((a) => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
+                ))}
+              </select>
             </label>
             <label className="admin-field">
               <span>{t('admin.releaseDate')}</span>

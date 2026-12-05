@@ -56,7 +56,11 @@
      1024px media query below). NOTE for the integrator/player agent:
      PlayerBar's own CSS must set bottom: var(--bottomnav-h) on mobile
      (its current bottom: 0 would cover the nav). */
-  --playerbar-h: 60px;
+  /* Measured bar height is 65px mobile / 73px desktop (padding +
+     two-line titles); the old 60px reservation under-reserved every
+     bottom offset and the bar overlapped tap targets (3 reports).
+     Reserve with headroom; player.css locks min-height to this. */
+  --playerbar-h: 68px;
   --chrome-bottom: calc(var(--playerbar-h) + var(--bottomnav-h));
   --sidebar-w: 248px;
   /* Motion (Emil Design Engineering): one custom curve for UI motion
@@ -1212,7 +1216,13 @@ input[type="search"]::-webkit-search-decoration {
 
 /* ---------- Desktop: left sidebar layout ---------- */
 @media (min-width: 1024px) {
-  :root { --chrome-bottom: var(--playerbar-h); }
+  /* Desktop bar is taller than mobile (10px padding + two-line
+     titles ≈ 73px measured) — reserving the mobile 60px here
+     under-reserved every bottom offset by ~13px and the bar
+     overlapped tap targets (reported 3x). Reserve the real height;
+     player.css locks the bar's min-height to this variable and the
+     a11y e2e gate asserts bar height never exceeds it. */
+  :root { --playerbar-h: 76px; --chrome-bottom: var(--playerbar-h); }
   .app-layout.no-player { --chrome-bottom: 0px; }
   .sidebar {
     display: flex;

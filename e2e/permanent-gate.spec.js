@@ -19,6 +19,7 @@ test('core guest routes render with zero console/network errors', async ({ page 
   ).toBeVisible({ timeout: 30000 })
   await dismissCookies(page)
 
+  await page.waitForLoadState('networkidle')
   for (const route of [
     '/search',
     '/library',
@@ -39,6 +40,7 @@ test('core guest routes render with zero console/network errors', async ({ page 
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
     expect(overflow, `horizontal overflow on ${route}`).toBeLessThanOrEqual(1)
+    await page.waitForLoadState('networkidle')
   }
 
   await page.goto('/admin')

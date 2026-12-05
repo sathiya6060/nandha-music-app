@@ -5,8 +5,8 @@
 //  2. an expired pin shows "Download again" instead of playing;
 //  3. plays queued while offline flush to play_events on reconnect.
 //
-// Backend-only tests: they skip in CI (unconfigured mode, see
-// e2e/mode.js) — no backend, no catalog, nothing to pin.
+// Runs against the deterministic mock backend (e2e/mock-backend.js)
+// — no skips.
 //
 // Seams (documented, not hidden):
 //  - The signed-in user is a SEEDED Supabase session in localStorage
@@ -25,7 +25,7 @@
 //    rows to the real database. The service worker is unregistered
 //    for the flush test so the interception sees the page's fetches
 //    directly (a controlling worker's own fetch() is not routable).
-import { test, expect } from '@playwright/test'
+import { test, expect } from './mock-backend.js'
 import { TRACK_TA, detectMode, dismissCookies } from './mode.js'
 
 const TRACK_ID = 'vaazhvinil-orumurayenum'
@@ -167,8 +167,6 @@ test('pinned track plays while offline (signed-in)', async ({ page, context }) =
   // race (up to 30 s behind the dev egress proxy) plus a session
   // restore and a reload before the click even happens.
   test.setTimeout(120 * 1000)
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no catalog track to pin')
   await seedSignedIn(page)
   await seedPin(page)
 
@@ -205,8 +203,6 @@ test('pinned track plays while offline (signed-in)', async ({ page, context }) =
 })
 
 test('expired pin shows Download again instead of playing', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no catalog track to pin')
   // 8 days ago: past the 7-day pin TTL, so Library must move it to
   // the expired list (bytes deleted) instead of offering playback.
   await seedPin(page, { pinnedAt: Date.now() - 8 * 24 * 60 * 60 * 1000 })
@@ -225,8 +221,6 @@ test('expired pin shows Download again instead of playing', async ({ page }) => 
 })
 
 test('queued plays flush on reconnect', async ({ page }) => {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no Supabase client to flush through')
   // Unregister the service worker first: a controlling worker's own
   // fetch() is not visible to page.route, and the flush must be
   // observed at the REST boundary below. Stub future registration
@@ -258,7 +252,7 @@ test('queued plays flush on reconnect', async ({ page }) => {
       })
       return
     }
-    await route.continue()
+    await route.fallback()
   })
   await page.route('**/rest/v1/play_events*', async (route) => {
     insertSeen = true

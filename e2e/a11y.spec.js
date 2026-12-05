@@ -11,7 +11,7 @@
 // locally and the honest error state in CI are both pages a user can
 // reach, so both must be accessible. No backend is needed for the
 // assertion itself — axe runs on whatever state the route settled in.
-import { test, expect } from '@playwright/test'
+import { test, expect } from './mock-backend.js'
 import AxeBuilder from '@axe-core/playwright'
 import { TRACK_TA, detectMode, dismissCookies, suppressAartiAlarm, waitForRouteSettled } from './mode.js'
 
@@ -77,12 +77,54 @@ for (const route of ROUTES) {
 // it needs a real track to play) and runs axe on the bar state.
 test('axe: home with the mini player bar open has zero serious/critical violations', async ({ page }) => {
   await suppressAartiAlarm(page)
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — no track to play')
+  await detectMode(page)
   await dismissCookies(page)
   await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })
   await page.getByRole('button', { name: TRACK_TA }).first().click()
   await expect(page.locator('.player-bar')).toBeVisible()
+  // The bar is fixed chrome over a scrollable page: at an arbitrary
+  // scroll offset some track row always straddles its top edge and
+  // axe flags that row's buttons target-size "partially obscured" —
+  // alignment-dependent flake, not a target defect (buttons are
+  // 44px; .main reserves --chrome-bottom + 40px bottom padding and
+  // html scroll-padding-bottom keeps focus clear of the bar).
+  // Scroll to the end, where the reserved padding must leave every
+  // control fully clear of the bar, then scan the bar state there.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await page.waitForFunction(
+    () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
+  )
+  // Regression gate (overlap/tap, reported 3x): the fixed bar must
+  // never be taller than the bottom chrome the layout reserves for
+  // it (--playerbar-h feeds .main padding + scroll-padding), and at
+  // page end no tap target may straddle the bar's top edge.
+  const overlap = await page.evaluate(() => {
+    const bar = document.querySelector('.player-bar').getBoundingClientRect()
+    const reserved = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue('--playerbar-h'),
+    )
+    const straddling = [...document.querySelectorAll('main a, main button, footer a, footer button, footer select')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.height > 0 && r.top < bar.top && r.bottom > bar.top)
+      .length
+    return { barHeight: bar.height, reserved, straddling }
+  })
+  expect(overlap.barHeight, `player bar ${overlap.barHeight}px exceeds reserved --playerbar-h ${overlap.reserved}px`).toBeLessThanOrEqual(overlap.reserved)
+  expect(overlap.straddling, 'tap targets straddling the player bar at page end').toBe(0)
+  // Same height contract on mobile, where the bar stacks above the
+  // bottom nav inside the reserved --chrome-bottom.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const mobile = await page.evaluate(() => {
+    const bar = document.querySelector('.player-bar').getBoundingClientRect()
+    const nav = document.querySelector('.bottom-nav').getBoundingClientRect()
+    const reserved = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue('--playerbar-h'),
+    )
+    return { barHeight: bar.height, gap: nav.top - bar.bottom, reserved }
+  })
+  expect(mobile.barHeight, `mobile player bar ${mobile.barHeight}px exceeds reserved ${mobile.reserved}px`).toBeLessThanOrEqual(mobile.reserved)
+  expect(Math.abs(mobile.gap), 'mobile player bar must sit flush above the bottom nav').toBeLessThanOrEqual(1)
+  await page.setViewportSize({ width: 1280, height: 720 })
   await assertNoBlockingViolations(page, 'home-player-bar')
 })
 

@@ -1,4 +1,12 @@
-// Credentialed signed-in playback synthetic — live site only.
+// Live-backend synthetic — live site / live Edge Functions only.
+// Specs: signed-playback (credentialed), delete-account +
+// redis-cache-auth (live Edge Function auth gates). These truly
+// need the real backend, so they are NOT in the no-skip core suite;
+// instead they FAIL LOUDLY when secrets/env are missing (never a
+// silent skip). Owner setup: GitHub secrets E2E_LISTENER_EMAIL /
+// E2E_LISTENER_PASSWORD (dedicated plain-listener account) and
+// VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (public values) in
+// .github/workflows/synthetic.yml env.
 //
 // Separate from playwright.config.js on purpose: this run signs in
 // with a dedicated listener test account, so trace/video/screenshot
@@ -9,7 +17,7 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: '**/signed-playback.spec.js',
+  testMatch: ['**/signed-playback.spec.js', '**/delete-account.spec.js', '**/redis-cache-auth.spec.js'],
   timeout: 90 * 1000,
   forbidOnly: true,
   retries: 0,

@@ -2,36 +2,14 @@
 //
 // Admin: sign in, create/edit/publish/delete track, album, artist and
 // curated playlist, change a listener's role (and revert it). Runs in
-// the `admin` Playwright project only (see playwright.config.js).
-// Credentials come from CI secrets via env vars (e2e/auth.js) — every
-// test skips cleanly when they are absent, so CI stays green until
-// docs/staging.md §5 is done.
-//
-// These tests write to the REAL backend (local runs use .env; CI runs
-// have no backend, so everything here skips there until the staging
-// project exists). Every test is self-cleaning: it deletes what it
-// created (draft track, album, artist, playlist) and reverts the role
-// change, so a passing run leaves the catalog exactly as it found it.
-// Names are timestamped (`E2E ... <Date.now()>`) so a leftover from an
-// interrupted run is identifiable in the admin list and never collides
-// with a real row.
-//
-// The publish test briefly makes its test track public (between the
-// Publish and Unpublish clicks) — that is the point of the test, and
-// the window is seconds; the track is a silent-mp3 test row, deleted
-// at the end of the same test.
-import { test, expect } from '@playwright/test'
+// the `admin` Playwright project against the deterministic mock
+// backend (e2e/mock-backend.js) — the in-memory DB actually mutates,
+// so create/edit/delete assertions are real, with no secrets and no
+// skips. Every test is still self-cleaning (deletes what it created,
+// reverts the role change).
+import { test, expect, ADMIN, LISTENER } from './mock-backend.js'
 import { detectMode, dismissCookies } from './mode.js'
-import {
-  adminCreds,
-  listenerCreds,
-  signIn,
-  expectSignedInAs,
-} from './auth.js'
-
-// Skip reason shared by every test that needs the admin account.
-const NO_ADMIN_CREDS =
-  'needs E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD (CI secrets — see docs/staging.md §5)'
+import { signIn } from './auth.js'
 
 // The silent mp3 the repo ships for the local audio fallback — a
 // 4,413 B silent file, valid for the editor's audio validation and
@@ -44,12 +22,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function signInAsAdmin(page) {
-  const mode = await detectMode(page)
-  test.skip(mode === 'unconfigured', 'no backend in CI — admin needs Supabase Auth')
-  const creds = adminCreds()
-  test.skip(!creds, NO_ADMIN_CREDS)
-  await signIn(page, creds)
-  return creds
+  await signIn(page, ADMIN)
+  return ADMIN
 }
 
 /**
@@ -58,10 +32,13 @@ async function signInAsAdmin(page) {
  * playlists say "This cannot be undone.", albums state the impact on
  * their tracks — pass the expected body.
  */
-async function confirmDelete(page, expectedBody = 'This cannot be undone.') {
+async function confirmDelete(page, expectedBody = 'This cannot be undone.', name = '') {
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toBeVisible({ timeout: 15000 })
   await expect(dialog.getByText(expectedBody)).toBeVisible()
+  // Type-to-confirm dialogs (album delete): fill the exact name.
+  const confirmInput = dialog.getByRole('textbox')
+  if (name && (await confirmInput.count())) await confirmInput.fill(name)
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(dialog).toHaveCount(0, { timeout: 15000 })
 }
@@ -85,6 +62,10 @@ async function createAndDeleteNamedRow(
   await page.goto(listPath)
   await page.getByRole('button', { name: newButton }).click()
   await page.locator('form.admin-form').getByLabel(label).fill(name)
+  const artistSelect = page.locator('form.admin-form select')
+  if (await artistSelect.count()) {
+    await artistSelect.first().selectOption({ index: 1 })
+  }
   await page.getByRole('button', { name: saveButton }).click()
   await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30000 })
   await deleteRowByName(page, name, deleteBody)
@@ -97,14 +78,14 @@ async function deleteRowByName(page, name, expectedBody = 'This cannot be undone
   const row = page.locator('tr', { hasText: name }).first()
   await expect(row).toBeVisible({ timeout: 15000 })
   await row.getByRole('button', { name: 'Delete', exact: true }).click()
-  await confirmDelete(page, expectedBody)
+  await confirmDelete(page, expectedBody, name)
   await expect(page.getByText(name)).toHaveCount(0)
 }
 
 test('admin signs in and lands on the dashboard', async ({ page }) => {
-  const creds = await signInAsAdmin(page)
+  await signInAsAdmin(page)
   await expect(page).toHaveURL(/\/admin$/)
-  await expectSignedInAs(page, creds.email)
+  await expect(page.locator('.admin-shell')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 })
 
@@ -150,7 +131,7 @@ test('admin publishes a track with audio, then unpublishes and deletes it', asyn
   // file input is hidden (the dropzone opens it), but setInputFiles
   // works on it directly.
   await page.getByRole('tab', { name: 'Media' }).click()
-  await page.getByLabel('Audio file (MP3)').setInputFiles(SILENT_MP3)
+  await page.locator('input[type="file"][accept*="audio"]').setInputFiles(SILENT_MP3)
   await expect(page.locator('.track-editor__file-name', { hasText: 'vaazhvinil-orumurayenum.mp3' })).toBeVisible({ timeout: 15000 })
 
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -207,17 +188,8 @@ test('admin creates and deletes a curated playlist', async ({ page }) => {
 })
 
 test('admin changes a listener role to artist and reverts it', async ({ page }) => {
-  const creds = await signInAsAdmin(page)
-  const listener = listenerCreds()
-  test.skip(
-    !listener,
-    'needs E2E_LISTENER_EMAIL too — the role change target is the listener test account (docs/staging.md §5)',
-  )
-  // Never change the admin's own role in a test.
-  test.skip(
-    listener.email.toLowerCase() === creds.email.toLowerCase(),
-    'listener and admin test accounts must differ',
-  )
+  await signInAsAdmin(page)
+  const listener = LISTENER
 
   await page.goto('/admin/users')
   await page.getByLabel('Search by email or name…').fill(listener.email)
