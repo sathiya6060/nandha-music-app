@@ -30,6 +30,20 @@ import {
   waitForRouteSettled,
 } from './mode.js'
 
+// Home is time-of-day dependent (Daylist window + daypart section
+// appear only when the window's genres match the catalog, changing
+// page height by a whole section) and mixes are date-seeded, so an
+// unfrozen clock makes baselines pass only in the capture window —
+// CI (UTC evening) and a late-night local run both failed home by
+// +255px vs the afternoon baseline. Freeze every visual test at the
+// baseline's moment, in the app's home timezone, so local and CI
+// render the identical page. Timers still run; only Date is fixed.
+test.use({ timezoneId: 'Asia/Kolkata' })
+const FROZEN_TIME = new Date('2026-12-05T15:00:00+05:30')
+async function freezeClock(page) {
+  await page.clock.setFixedTime(FROZEN_TIME)
+}
+
 const VIEWPORTS = [
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
@@ -69,6 +83,7 @@ function masksFor(page, slug) {
 for (const route of ROUTES) {
   for (const { width, height } of VIEWPORTS) {
     test(`visual: ${route.slug} @ ${width}px`, async ({ page }) => {
+      await freezeClock(page)
       await page.setViewportSize({ width, height })
       await suppressAartiAlarm(page)
       await detectMode(page)
@@ -119,6 +134,7 @@ for (const route of ROUTES) {
 }
 
 test('visual: admin @ 1440px (signed-in only)', async ({ page }) => {
+  await freezeClock(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await suppressAartiAlarm(page)
   await detectMode(page)

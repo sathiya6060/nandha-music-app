@@ -179,6 +179,19 @@ describe('mobile UI defects (30 Nov 2026)', () => {
     expect(link).toMatch(/text-overflow:\s*ellipsis/)
   })
 
+  it('player-bar height contract: reservation covers the measured bar (65px mobile / 73px desktop), bar locked to it', () => {
+    // Overlap/tap reported 3x: --playerbar-h was 60px while the bar
+    // measures 65/73px, so main padding + scroll-padding + banner
+    // offsets all under-reserved and the bar covered tap targets.
+    const base = themeCss.match(/--playerbar-h:\s*(\d+)px/)
+    expect(Number(base[1])).toBeGreaterThanOrEqual(68)
+    const desktop = mediaBlocks(themeCss, '@media (min-width: 1024px)')
+    expect(
+      desktop.some((b) => /--playerbar-h:\s*(7[6-9]|[8-9]\d)px/.test(b)),
+    ).toBe(true)
+    expect(playerCss).toMatch(/\.player-bar\s*\{[^}]*min-height:\s*var\(--playerbar-h/)
+  })
+
   it('A-M1: the viewport reserves the fixed bottom chrome so focused elements never land under it (WCAG 2.4.11)', () => {
     // scroll-padding-bottom on html, built from the same variables
     // the layout already publishes: --chrome-bottom (player + nav)

@@ -197,12 +197,12 @@ function applyOrder(rows, orderParam) {
 function project(db, table, row, selectParam) {
   if (!selectParam || selectParam === '*') return { ...row }
   const out = {}
-  const open = selectParam.indexOf('(')
-  const close = selectParam.indexOf(')', open)
-  const embed =
-    open > 0 && close > open
-      ? [selectParam.slice(0, close + 1), selectParam.slice(0, open).split(',').pop(), selectParam.slice(open + 1, close)]
-      : null
+  // Embed is `relation(col, col)` as ONE select item among plain
+  // columns — match just that item, never the whole select string
+  // (slicing to the closing paren swallowed every plain column
+  // before it, so e.g. a playlist's title_en came back missing).
+  const embedMatch = selectParam.match(/([A-Za-z_][\w]*)\(([^)]*)\)/)
+  const embed = embedMatch ? [embedMatch[0], embedMatch[1], embedMatch[2]] : null
   const plain = (embed ? selectParam.replace(embed[0], '') : selectParam).split(',').map((s) => s.trim()).filter(Boolean)
   for (const col of plain) {
     const name = col.includes(':') ? col.split(':')[1] : col
