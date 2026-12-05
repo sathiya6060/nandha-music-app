@@ -53,6 +53,7 @@ test('version.json carries commit provenance tied to the Sentry release', async 
   const response = await page.request.get('/version.json')
   expect(response.status()).toBe(200)
   const version = await response.json()
+  expect(version.version).toMatch(/^\d+\.\d+\.\d+$/)
   expect(version.buildId).toBeTruthy()
   expect(version.commitSha).toMatch(/^[0-9a-f]{40}$/)
   expect(version.release).toBe(`nandha-music@${version.commitSha}`)
@@ -70,6 +71,26 @@ test('home layout boxes fit 390px and 1280px without clipping the shell', async 
     await page.goto('/')
     await expect(page.locator('main')).toBeVisible()
     const box = await page.locator('main').boundingBox()
+    expect(box).not.toBeNull()
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 1)
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(1)
+  }
+})
+
+test('settings shows the human app version without horizontal overflow', async ({
+  page,
+}) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('/settings')
+    const version = page.getByTestId('app-version')
+    await expect(version).toBeVisible()
+    await expect(version).toContainText(/Version \d+\.\d+\.\d+/)
+    const box = await version.boundingBox()
     expect(box).not.toBeNull()
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1)

@@ -5,6 +5,8 @@ Spotify-style streaming, rebuilt from scratch as a **monolith** (one Vite SPA +
 Supabase backend-as-a-service). Free tier only. Tamil + English + Hindi UI.
 Mobile-first — the mobile player and bottom navigation are the top priority.
 
+Current app version and what each version fixed: [CHANGELOG.md](CHANGELOG.md).
+
 ## What is built (v1)
 
 - **Auth** — email + Google login (Supabase Auth); roles admin / artist /

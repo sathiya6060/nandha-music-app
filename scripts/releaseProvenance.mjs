@@ -8,6 +8,13 @@
 // build: wrong provenance is worse than no provenance.
 
 const SHA_RE = /^[0-9a-f]{40}$/i
+const VERSION_RE = /^\d+\.\d+\.\d+$/
+
+export function normaliseVersion(value) {
+  if (typeof value !== 'string') return null
+  const version = value.trim()
+  return VERSION_RE.test(version) ? version : null
+}
 
 export function normaliseCommitSha(value) {
   if (typeof value !== 'string') return null
@@ -57,8 +64,13 @@ export function releaseNameFor({ buildId, commitSha }) {
   return commitSha ? `nandha-music@${commitSha}` : `nandha-music@unknown-${buildId}`
 }
 
-export function buildVersionPayload({ buildId, builtAt, provenance }) {
+export function buildVersionPayload({ version, buildId, builtAt, provenance }) {
+  const semanticVersion = normaliseVersion(version)
+  if (!semanticVersion) {
+    throw new Error('package.json version must be a semantic version (x.y.z)')
+  }
   return {
+    version: semanticVersion,
     buildId,
     commitSha: provenance.commitSha,
     release: releaseNameFor({ buildId, commitSha: provenance.commitSha }),
