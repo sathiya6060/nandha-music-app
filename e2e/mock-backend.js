@@ -197,8 +197,13 @@ function applyOrder(rows, orderParam) {
 function project(db, table, row, selectParam) {
   if (!selectParam || selectParam === '*') return { ...row }
   const out = {}
-  const embed = selectParam.match(/([a-z_]+)\(([^)]*)\)/)
-  const plain = selectParam.replace(/([a-z_]+)\([^)]*\)/, '').split(',').map((s) => s.trim()).filter(Boolean)
+  const open = selectParam.indexOf('(')
+  const close = selectParam.indexOf(')', open)
+  const embed =
+    open > 0 && close > open
+      ? [selectParam.slice(0, close + 1), selectParam.slice(0, open).split(',').pop(), selectParam.slice(open + 1, close)]
+      : null
+  const plain = (embed ? selectParam.replace(embed[0], '') : selectParam).split(',').map((s) => s.trim()).filter(Boolean)
   for (const col of plain) {
     const name = col.includes(':') ? col.split(':')[1] : col
     out[name] = row[name] ?? null
