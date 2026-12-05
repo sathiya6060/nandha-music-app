@@ -20,10 +20,10 @@ const provenance = resolveCommitProvenance({
       stdio: ['ignore', 'pipe', 'ignore'],
     }
     if (args.length === 2 && args[0] === 'rev-parse' && args[1] === 'HEAD') {
-      return execFileSync('git', ['rev-parse', 'HEAD'], options)
+      return execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { ...options, shell: false })
     }
     if (args.length === 2 && args[0] === 'status' && args[1] === '--porcelain') {
-      return execFileSync('git', ['status', '--porcelain'], options)
+      return execFileSync('/usr/bin/git', ['status', '--porcelain'], { ...options, shell: false })
     }
     throw new Error('unsupported git provenance command')
   },

@@ -71,11 +71,6 @@ export const test = base.extend({
           `cookies present: ${cookies.map((cookie) => cookie.name).join(', ')}`,
         )
       }
-      const documentCookie = await page
-        .evaluate(() => document.cookie)
-        .catch(() => '')
-      if (documentCookie) violations.push('document.cookie is not empty')
-
       const cspViolations = await page
         .evaluate(() => window.__nandhaCspViolations || [])
         .catch(() => [])

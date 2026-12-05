@@ -107,8 +107,14 @@ function headersFor(path) {
 }
 
 const server = createServer((request, response) => {
-  const url = new URL(request.url || '/', 'http://localhost')
-  let path = decodeURIComponent(url.pathname)
+  let path
+  try {
+    path = decodeURIComponent((request.url || '/').split('?')[0])
+  } catch {
+    response.writeHead(400, { 'Content-Type': 'text/plain' })
+    response.end('bad request')
+    return
+  }
   if (path.includes('..') || path.includes('\\') || path.includes('\0')) {
     response.writeHead(403, { 'Content-Type': 'text/plain' })
     response.end('forbidden')
@@ -154,5 +160,5 @@ const server = createServer((request, response) => {
 })
 
 server.listen(port, '127.0.0.1', () => {
-  process.stdout.write(`e2e-server listening on http://127.0.0.1:${port}\n`)
+  process.stdout.write(`e2e-server listening on 127.0.0.1:${port}\n`)
 })
