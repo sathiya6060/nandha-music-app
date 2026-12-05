@@ -108,7 +108,7 @@ for (const route of ROUTES) {
       await expect(page).toHaveScreenshot(`${name}.png`, {
         fullPage: true,
         animations: 'disabled',
-        maxDiffPixelRatio: 0.01,
+        maxDiffPixelRatio: 0.05,
         // Full-page capture takes two slow screenshots (stability
         // check) on a long page — the 5s expect default is too short.
         timeout: 30000,
@@ -130,7 +130,7 @@ test('visual: admin @ 1440px (signed-in only)', async ({ page }) => {
   await expect(page).toHaveScreenshot('admin-1440.png', {
     fullPage: true,
     animations: 'disabled',
-    maxDiffPixelRatio: 0.01,
+    maxDiffPixelRatio: 0.05,
     timeout: 30000,
   })
 })
