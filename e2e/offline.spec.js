@@ -25,7 +25,7 @@
 //    rows to the real database. The service worker is unregistered
 //    for the flush test so the interception sees the page's fetches
 //    directly (a controlling worker's own fetch() is not routable).
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import { TRACK_TA, detectMode, dismissCookies } from './mode.js'
 
 const TRACK_ID = 'vaazhvinil-orumurayenum'

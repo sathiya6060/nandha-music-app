@@ -5,7 +5,7 @@
 //
 // Runs against the mock backend (e2e/mock-backend.js), including
 // the wrong-credentials sign-in error path — no skips.
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import { detectMode } from './mode.js'
 
 test.beforeEach(async ({ page }) => {
@@ -76,7 +76,16 @@ test('no session-expiry banner on a plain signed-out load', async ({ page }) => 
   await expect(page.getByText(/your session expired/i)).toHaveCount(0)
 })
 
-test('/login sign-in with wrong credentials shows the distinct invalid-credentials error (backend only)', async ({ page }) => {
+test.describe('provoked auth failure', () => {
+  // Deliberate wrong-password 400: declared exactly, gate still
+  // fails on anything else (zero console error/warning rule).
+  test.use({
+    expectedViolations: [
+      'console error: Failed to load resource: the server responded with a status of 400 (Bad Request) @ https://e2e.supabase.co/auth/v1/token:0:0',
+      'http 400: https://e2e.supabase.co/auth/v1/token',
+    ],
+  })
+  test('/login sign-in with wrong credentials shows the distinct invalid-credentials error (backend only)', async ({ page }) => {
   await page.goto('/login')
   await page.getByLabel(/email/i).fill('nobody@example.com')
   await page.getByLabel(/^password/i).fill('wrongpassword1')
@@ -87,5 +96,6 @@ test('/login sign-in with wrong credentials shows the distinct invalid-credentia
   await expect(page.getByText(/wrong email or password/i)).toBeVisible({ timeout: 15000 })
   // …and no resend button: resend is offered ONLY for the
   // unconfirmed-email failure, never as a blind probe.
-  await expect(page.getByRole('button', { name: /resend confirmation/i })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /resend confirmation/i })).toHaveCount(0)
+  })
 })

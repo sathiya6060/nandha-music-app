@@ -15,13 +15,26 @@
 // weakened to make CI green.
 import { test as base, expect } from './mock-backend.js'
 
+export {
+  ADMIN,
+  LISTENER,
+  MOCK_SUPABASE_URL,
+  installMockBackend,
+} from './mock-backend.js'
+
 function stripQuery(url) {
   return String(url || '').split('?')[0].split('#')[0]
 }
 
 export const test = base.extend({
+  // Exact violations a test deliberately provokes (e.g. wrong-password
+  // 400). Declared per test via test.use({ expectedViolations: [...] })
+  // and matched exactly — anything undeclared still fails, and a
+  // declared violation that stops occurring also fails. This is an
+  // assertion, not an allowlist: normal flows declare nothing.
+  expectedViolations: [[], { option: true }],
   zeroErrorGate: [
-    async ({ page }, use) => {
+    async ({ page, expectedViolations }, use) => {
       const violations = []
 
       await page.addInitScript(() => {
@@ -48,6 +61,10 @@ export const test = base.extend({
         violations.push(`pageerror: ${error.message}`)
       })
       page.on('requestfailed', (request) => {
+        // ERR_ABORTED is the browser cancelling in-flight requests on
+        // navigation — not an error, no console output. Every other
+        // failure (DNS, refused, reset) still fails the gate.
+        if (request.failure()?.errorText === 'net::ERR_ABORTED') return
         violations.push(
           `requestfailed: ${request.method()} ${stripQuery(request.url())} ` +
             `${request.failure()?.errorText || ''}`.trim(),
@@ -83,9 +100,9 @@ export const test = base.extend({
       }
 
       expect(
-        violations,
+        violations.sort(),
         `zero-console/network gate violations:\n${violations.join('\n')}`,
-      ).toEqual([])
+      ).toEqual([...expectedViolations].sort())
     },
     { auto: true },
   ],

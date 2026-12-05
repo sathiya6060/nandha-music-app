@@ -2,7 +2,7 @@
 // the /cookies audited list, the consent record lifecycle (banner →
 // record → no re-ask → change from Settings → banner again), and the
 // Settings data export download (guest: device-local data).
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import { readFile } from 'node:fs/promises'
 
 async function consentRecord(page) {

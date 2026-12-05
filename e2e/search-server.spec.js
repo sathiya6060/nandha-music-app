@@ -4,7 +4,7 @@
 //
 // The mock backend answers search_tracks/search_suggestions RPCs
 // over the seeded catalog (e2e/mock-backend.js) — no skips.
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import { TRACK_TA, detectMode, dismissCookies } from './mode.js'
 
 test.beforeEach(async ({ page }) => {

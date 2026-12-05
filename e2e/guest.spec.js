@@ -2,7 +2,7 @@
 // backend (e2e/mock-backend.js). No skips: the error-state tests
 // inject a backend failure (route abort in a fresh context) instead
 // of relying on an unconfigured CI build.
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import { TRACK_TA, LOAD_ERROR, LOAD_FAILED, detectMode, dismissCookies } from './mode.js'
 
 test.beforeEach(async ({ page }) => {

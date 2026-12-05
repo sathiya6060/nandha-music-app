@@ -20,7 +20,7 @@
 //    but a re-ordered row will fail and needs a baseline refresh.
 // Animations are disabled for every screenshot so spinners and
 // transitions cannot flake the comparison.
-import { test, expect, ADMIN } from './mock-backend.js'
+import { test, expect, ADMIN } from './gate.js'
 import { signIn } from './auth.js'
 import {
   detectMode,

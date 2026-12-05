@@ -11,7 +11,7 @@
 // locally and the honest error state in CI are both pages a user can
 // reach, so both must be accessible. No backend is needed for the
 // assertion itself — axe runs on whatever state the route settled in.
-import { test, expect } from './mock-backend.js'
+import { test, expect } from './gate.js'
 import AxeBuilder from '@axe-core/playwright'
 import { TRACK_TA, detectMode, dismissCookies, suppressAartiAlarm, waitForRouteSettled } from './mode.js'
 
