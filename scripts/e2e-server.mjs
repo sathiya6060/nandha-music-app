@@ -6,11 +6,12 @@
 // violation reports to production; every other directive is exact.
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, normalize } from 'node:path'
+import { extname, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const portArg = process.argv.indexOf('--port')
 const port = Number(portArg >= 0 ? process.argv[portArg + 1] : 4173)
-const distDir = new URL('../dist/', import.meta.url).pathname
+const distDir = resolve(fileURLToPath(new URL('../dist/', import.meta.url)))
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -86,7 +87,13 @@ function headersFor(path) {
 const server = createServer((request, response) => {
   const url = new URL(request.url || '/', 'http://localhost')
   let path = decodeURIComponent(url.pathname)
-  let filePath = join(distDir, normalize(path).replace(/^(\.\.[/\\])+/, ''))
+  // Containment check: the resolved file must stay inside dist/.
+  let filePath = resolve(distDir, `.${path}`)
+  if (filePath !== distDir && !filePath.startsWith(distDir + sep)) {
+    response.writeHead(403, { 'Content-Type': 'text/plain' })
+    response.end('forbidden')
+    return
+  }
   if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
     // SPA fallback, mirroring Cloudflare Pages.
     path = '/index.html'
@@ -107,6 +114,11 @@ const server = createServer((request, response) => {
   if (range) {
     const start = range[1] ? Number(range[1]) : 0
     const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1
+    if (start > end || start >= size) {
+      response.writeHead(416, { 'Content-Range': `bytes */${size}` })
+      response.end()
+      return
+    }
     response.writeHead(206, {
       ...headers,
       'Content-Range': `bytes ${start}-${end}/${size}`,
