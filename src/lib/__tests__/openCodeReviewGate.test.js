@@ -23,7 +23,7 @@ describe('OpenCodeReview senior-developer gate', () => {
     expect(workflow).toContain('pull-requests: write')
     expect(workflow).toMatch(/alibaba\/open-code-review@[0-9a-f]{40}/)
     expect(workflow).toContain("ocr_version: '1.14.9'")
-    expect(workflow).toContain("max_tokens_budget: '60000'")
+    expect(workflow).toContain("max_tokens_budget: '150000'")
     expect(workflow).toContain("upload_artifacts: 'false'")
   })
 
