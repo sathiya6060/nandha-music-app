@@ -52,7 +52,7 @@ Verify that run before claiming auto review is active.
 - Least permissions: `contents: read`, `pull-requests: write`.
 - Official Alibaba action pinned to a full commit SHA; OCR CLI pinned
   to `1.14.9`.
-- Medium effort, 60,000-token budget, 20-minute timeout, no raw
+- Medium effort, 150,000-token budget, 20-minute timeout, no raw
   artifacts.
 - Project rules in `.opencodereview/rule.json` require stale-cache,
   auth, playback, RLS/GRANT, false-success, and workflow-security
