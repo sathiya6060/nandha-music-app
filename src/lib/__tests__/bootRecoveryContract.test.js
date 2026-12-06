@@ -119,6 +119,18 @@ async function dispatchFetch(handlers, request) {
   return responsePromise
 }
 
+const sentinelCss = () => new Response(':root{--nandha-css-ready:1}', {
+  headers: { 'content-type': 'text/css' },
+})
+
+async function dispatchCss(cached, fetchImpl) {
+  const { cache, handlers } = loadServiceWorker({ cached, fetchImpl })
+  const request = new Request('https://nandhamusic.pages.dev/assets/index-abc.css')
+  Object.defineProperty(request, 'destination', { value: 'style' })
+  const response = await dispatchFetch(handlers, request)
+  return { cache, response }
+}
+
 describe('permanent boot recovery gate', () => {
   it('self-recovers once from a stale service-worker cache without deleting pinned audio', async () => {
     const result = await runBootGuard()
@@ -193,26 +205,14 @@ describe('permanent boot recovery gate', () => {
 
   it('rejects empty cached CSS and fetches fresh sentinel CSS', async () => {
     const cached = new Response('', { headers: { 'content-type': 'text/css' } })
-    const fetchImpl = vi.fn(async () => new Response(':root{--nandha-css-ready:1}', {
-      headers: { 'content-type': 'text/css' },
-    }))
-    const { cache, handlers } = loadServiceWorker({ cached, fetchImpl })
-    const request = new Request('https://nandhamusic.pages.dev/assets/index-abc.css')
-    Object.defineProperty(request, 'destination', { value: 'style' })
-    const response = await dispatchFetch(handlers, request)
+    const { cache, response } = await dispatchCss(cached, vi.fn(async () => sentinelCss()))
     expect(await response.text()).toContain('--nandha-css-ready')
     expect(cache.delete).toHaveBeenCalled()
   })
 
   it('rejects sentinel-less cached app CSS (truncated/stale body)', async () => {
     const cached = new Response('body{margin:0}', { headers: { 'content-type': 'text/css' } })
-    const fetchImpl = vi.fn(async () => new Response(':root{--nandha-css-ready:1}', {
-      headers: { 'content-type': 'text/css' },
-    }))
-    const { cache, handlers } = loadServiceWorker({ cached, fetchImpl })
-    const request = new Request('https://nandhamusic.pages.dev/assets/index-abc.css')
-    Object.defineProperty(request, 'destination', { value: 'style' })
-    const response = await dispatchFetch(handlers, request)
+    const { cache, response } = await dispatchCss(cached, vi.fn(async () => sentinelCss()))
     expect(await response.text()).toContain('--nandha-css-ready')
     expect(cache.delete).toHaveBeenCalled()
   })
@@ -220,13 +220,8 @@ describe('permanent boot recovery gate', () => {
   it('retries once bypassing cache when network CSS body is invalid', async () => {
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(new Response('', { headers: { 'content-type': 'text/css' } }))
-      .mockResolvedValueOnce(new Response(':root{--nandha-css-ready:1}', {
-        headers: { 'content-type': 'text/css' },
-      }))
-    const { handlers } = loadServiceWorker({ cached: undefined, fetchImpl })
-    const request = new Request('https://nandhamusic.pages.dev/assets/index-abc.css')
-    Object.defineProperty(request, 'destination', { value: 'style' })
-    const response = await dispatchFetch(handlers, request)
+      .mockResolvedValueOnce(sentinelCss())
+    const { response } = await dispatchCss(undefined, fetchImpl)
     expect(await response.text()).toContain('--nandha-css-ready')
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(fetchImpl.mock.calls[1][0].cache).toBe('reload')
