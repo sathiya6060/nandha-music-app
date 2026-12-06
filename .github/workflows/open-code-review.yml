@@ -1,0 +1,71 @@
+name: OpenCodeReview senior review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: open-code-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: OCR senior-developer review
+    # Never expose the provider key to fork code or Dependabot. Fork PRs
+    # are reviewed after a maintainer pushes the change to this repo.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
+      OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+      OCR_LLM_MODEL: ${{ vars.OCR_LLM_MODEL }}
+      OCR_LLM_USE_ANTHROPIC: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
+    steps:
+      - name: Require free provider configuration
+        shell: bash
+        run: |
+          missing=()
+          [ -n "$OCR_LLM_URL" ] || missing+=("secret OCR_LLM_URL")
+          [ -n "$OCR_LLM_AUTH_TOKEN" ] || missing+=("secret OCR_LLM_AUTH_TOKEN")
+          [ -n "$OCR_LLM_MODEL" ] || missing+=("variable OCR_LLM_MODEL")
+          [ -n "$OCR_LLM_USE_ANTHROPIC" ] || missing+=("variable OCR_LLM_USE_ANTHROPIC")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            {
+              echo "## OpenCodeReview not configured"
+              echo
+              echo "Missing: ${missing[*]}"
+              echo
+              echo "Add a free provider key in GitHub Actions secrets/variables."
+              echo "See docs/open-code-review.md. This gate fails closed; it does not fake a review."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=OpenCodeReview not configured::Missing ${missing[*]}. See docs/open-code-review.md"
+            exit 1
+          fi
+          case "$OCR_LLM_URL" in
+            https://*) ;;
+            *) echo "::error::OCR_LLM_URL must use https"; exit 1 ;;
+          esac
+
+      - name: Review pull request
+        uses: alibaba/open-code-review@22cfc246eec3436e19716c3f2af8a3d7a4bbbf38 # main 2026-12-06
+        with:
+          ocr_version: '1.14.9'
+          llm_url: ${{ secrets.OCR_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          llm_model: ${{ vars.OCR_LLM_MODEL }}
+          llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
+          effort: medium
+          max_tokens_budget: '60000'
+          upload_artifacts: 'false'
+          sticky_summary: 'true'
+          incremental: 'true'
+          route_severity_below: low
