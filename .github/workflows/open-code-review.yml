@@ -62,11 +62,12 @@ jobs:
           llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
           llm_model: ${{ vars.OCR_LLM_MODEL }}
           llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
-          effort: medium
+          effort: low
           max_tokens_budget: '150000'
           upload_artifacts: 'false'
           sticky_summary: 'true'
           incremental: 'true'
           route_severity_below: low
           llm_extra_body: '{}'
-          llm_reasoning_effort: 'low'
+          llm_reasoning_effort: 'minimal'
+          stream_progress: 'true'
