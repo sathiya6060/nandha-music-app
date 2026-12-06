@@ -34,16 +34,35 @@ export function parseInventoryItems(inventoryText) {
   const items = []
   let category = null
   for (const line of (inventoryText || '').split('\n')) {
-    const heading = line.match(/^## (.+?) \([^)]*\) \((\d+)\)$/)
-    if (heading) { category = heading[1]; continue }
-    const item = line.match(/^- \[ \] `([^`]+)`/)
-    if (item && category) items.push({ category, id: item[1] })
+    if (line.startsWith('## ') && line.endsWith(')')) {
+      const open = line.lastIndexOf(' (')
+      const count = Number(line.slice(open + 2, -1))
+      if (Number.isInteger(count)) {
+        const beforeCount = line.slice(3, open)
+        const sourceOpen = beforeCount.lastIndexOf(' (')
+        category = sourceOpen >= 0 ? beforeCount.slice(0, sourceOpen) : beforeCount
+        continue
+      }
+    }
+    if (category && line.startsWith('- [ ] `')) {
+      const end = line.indexOf('`', 7)
+      if (end > 7) items.push({ category, id: line.slice(7, end) })
+    }
   }
   return items
 }
 
 export function parseLazyChunks(appText) {
-  return [...(appText || '').matchAll(/lazy\(\(\) => import\('([^']+)'\)\)/g)].map((m) => m[1])
+  const chunks = []
+  const marker = "lazy(() => import('"
+  let index = (appText || '').indexOf(marker)
+  while (index >= 0) {
+    const start = index + marker.length
+    const end = appText.indexOf("'", start)
+    if (end > start) chunks.push(appText.slice(start, end))
+    index = appText.indexOf(marker, start)
+  }
+  return chunks
 }
 
 function validateCoverageRows(errors, label, rows, expectedIds) {
