@@ -14,7 +14,7 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
-## [1.1.3] - 2026-12-06
+## [1.1.5] - 2026-12-06
 
 ### Added
 
@@ -23,6 +23,19 @@ Simple maintenance history: which version fixed which issue.
   fail-closed setup check. Native review activates after the owner
   adds a free provider key; GitHub Models is retired and cannot power
   it with `GITHUB_TOKEN`.
+## [1.1.4] - 2026-12-06
+
+### Fixed
+
+- Returning phone could load the app completely unstyled when a
+  stale cache served empty/truncated CSS: React mounted, so the
+  boot guard never fired. Boot now also verifies the stylesheet
+  actually applied (CSS sentinel) and self-recovers once without
+  clearing login or pinned audio; the service worker validates
+  script/style bodies (app CSS must carry the sentinel), discards
+  invalid cached assets, retries once bypassing cache, and shell
+  caches moved to v4. Regression gate covers unstyled mount,
+  empty/sentinel-less cached CSS and invalid-asset retry.
 
 ## [1.1.2] - 2026-12-06
 
