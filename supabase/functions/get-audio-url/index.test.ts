@@ -113,6 +113,11 @@ let stubRateError = false;
 // 018 (S1): profiles lookup — the stub user is unblocked by default.
 let stubBlocked = false;
 let stubProfilesError = false;
+let stubRoles: string[] = ["admin"];
+let tigrisCalls: Array<{ method: string; url: string; headers: unknown; body: unknown }> = [];
+let stubTigrisHeadOk = true;
+let stubTigrisSize = 1234;
+let stubTigrisMagic = true;
 
 function stubResponse(body: unknown, status = 200): Response {
   const text = JSON.stringify(body);
@@ -123,6 +128,7 @@ function stubResponse(body: unknown, status = 200): Response {
     headers: new Headers({ "Content-Type": "application/json" }),
     json: async () => body,
     text: async () => text,
+    arrayBuffer: async () => new TextEncoder().encode(text).buffer,
   } as unknown as Response;
 }
 
@@ -138,11 +144,47 @@ function stubFetch() {
   stubRateError = false;
   stubBlocked = false;
   stubProfilesError = false;
-  globalThis.fetch = (async (input: string | URL | Request) => {
+  stubRoles = ["admin"];
+  tigrisCalls = [];
+  stubTigrisHeadOk = true;
+  stubTigrisSize = 1234;
+  stubTigrisMagic = true;
+  globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = String(
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
     );
     fetchCalls.push(url);
+    if (url.includes("nandha-music-audio.t3.storage.dev")) {
+      const method = init.method || "GET";
+      tigrisCalls.push({ method, url, headers: init.headers, body: init.body });
+      if (method === "HEAD") {
+        return {
+          ok: stubTigrisHeadOk,
+          status: stubTigrisHeadOk ? 200 : 404,
+          headers: new Headers({
+            "content-length": String(stubTigrisSize),
+            "content-type": "audio/mpeg",
+          }),
+          json: async () => ({}),
+          text: async () => "",
+          arrayBuffer: async () => new ArrayBuffer(0),
+        } as unknown as Response;
+      }
+      if (method === "GET") {
+        const bytes = stubTigrisMagic
+          ? new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0])
+          : new Uint8Array([0x3c, 0x68, 0x74, 0x6d, 0x6c, 0x3e]);
+        return {
+          ok: true,
+          status: 206,
+          headers: new Headers({ "content-type": "audio/mpeg" }),
+          json: async () => ({}),
+          text: async () => "",
+          arrayBuffer: async () => bytes.buffer,
+        } as unknown as Response;
+      }
+      return stubResponse({}, method === "DELETE" ? 204 : 200);
+    }
     if (url.includes("/auth/v1/admin/users/")) {
       if (stubUserCheckFails) return stubResponse({ msg: "not found" }, 404);
       return stubResponse({
@@ -165,7 +207,20 @@ function stubFetch() {
       // maybeSingle() expects a single object, not an array.
       return stubResponse(stubBlocked ? { blocked: true } : { blocked: false });
     }
+    if (url.includes("/rest/v1/user_roles")) {
+      return stubResponse(stubRoles.map((role) => ({ role })));
+    }
     if (url.includes("/rest/v1/tracks")) {
+      if (url.includes("slug")) {
+        return stubResponse({
+          id: "22222222-3333-4444-8555-666666666666",
+          slug: "artist-song",
+          audio_128_url:
+            "audio/submissions/11111111-1111-4111-8111-111111111111/artist-song.mp3",
+          audio_320_url:
+            "audio/submissions/11111111-1111-4111-8111-111111111111/artist-song.mp3",
+        });
+      }
       return stubResponse(trackExists ? [{ id: "track-id" }] : []);
     }
     if (url.includes("/rest/v1/security_events")) {
@@ -184,6 +239,24 @@ function stubFetch() {
 function setupEnv() {
   Deno.env.set("SUPABASE_URL", "https://example.supabase.co");
   Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
+  for (
+    const name of [
+      "TIGRIS_AUDIO_MODE",
+      "TIGRIS_ACCESS_KEY_ID",
+      "TIGRIS_SECRET_ACCESS_KEY",
+      "TIGRIS_READ_ACCESS_KEY_ID",
+      "TIGRIS_READ_SECRET_ACCESS_KEY",
+      "TIGRIS_WRITE_ACCESS_KEY_ID",
+      "TIGRIS_WRITE_SECRET_ACCESS_KEY",
+    ]
+  ) Deno.env.delete(name);
+}
+
+function setupTigrisEnv() {
+  Deno.env.set("TIGRIS_READ_ACCESS_KEY_ID", "test-read-key");
+  Deno.env.set("TIGRIS_READ_SECRET_ACCESS_KEY", "test-read-secret");
+  Deno.env.set("TIGRIS_WRITE_ACCESS_KEY_ID", "test-write-key");
+  Deno.env.set("TIGRIS_WRITE_SECRET_ACCESS_KEY", "test-write-secret");
 }
 
 Deno.test("anon mint (no Authorization) is rejected with 401 and never touches the DB", async () => {
@@ -216,14 +289,14 @@ Deno.test("malformed Authorization token mint is rejected with 401", async () =>
   assertEquals(fetchCalls.length, 0);
 });
 
-Deno.test("authenticated mint for a published track succeeds with a 90s URL", async () => {
+Deno.test("authenticated mint for a published track succeeds with a 60s URL", async () => {
   setupEnv();
   stubFetch();
   const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
   assertEquals(res.status, 200);
   const body = await res.json() as { url: string; expiresIn: number };
   assertEquals(body.url, SIGNED_URL);
-  assertEquals(body.expiresIn, 90);
+  assertEquals(body.expiresIn, 60);
   assert(fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
   assert(fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
   // Task 3: the mint checks the per-user rate limit and logs the mint.
@@ -269,7 +342,7 @@ Deno.test("unconfirmed OLD account (created before the cutoff) is grandfathered 
   stubUserCreatedAt = "2026-11-01T00:00:00Z";
   const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
   assertEquals(res.status, 200);
-  assertEquals((await res.json() as { expiresIn: number }).expiresIn, 90);
+  assertEquals((await res.json() as { expiresIn: number }).expiresIn, 60);
 });
 
 Deno.test("user lookup failure fails closed with 500", async () => {
@@ -342,4 +415,204 @@ Deno.test("rate-check failure fails closed with 500", async () => {
   const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
   assertEquals(res.status, 500);
   assertEquals((await res.json() as { error: string }).error, "rate_check_failed");
+});
+
+// --- Tigris private audio -------------------------------------------------
+Deno.test("guest preview signs only the preview object for 30s", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const res = await handleRequest(
+    post({ action: "preview", track: TRACK }, anonHeaders()),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json() as {
+    url: string;
+    expiresIn: number;
+    provider: string;
+  };
+  assertEquals(body.provider, "tigris");
+  assertEquals(body.expiresIn, 30);
+  assert(body.url.startsWith(
+    "https://nandha-music-audio.t3.storage.dev/previews/malaiyoram-veesiya-kaatre-preview.mp3?",
+  ));
+  assert(body.url.includes("X-Amz-Expires=30"));
+  assert(body.url.includes("response-cache-control=private%2C%20no-store"));
+  assert(!body.url.includes("/audio/malaiyoram-veesiya-kaatre.mp3"));
+  assertEquals(tigrisCalls[0].method, "HEAD");
+  assert(tigrisCalls[0].url.includes("/previews/"));
+});
+
+Deno.test("guest preview for missing/draft track is rejected", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  trackExists = false;
+  const res = await handleRequest(
+    post({ action: "preview", track: TRACK }, anonHeaders()),
+  );
+  assertEquals(res.status, 403);
+  assertEquals(tigrisCalls.length, 0);
+});
+
+Deno.test("authenticated full mint signs Tigris audio for 60s, not Supabase", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const res = await handleRequest(
+    post({ action: "full", track: TRACK }, authedHeaders()),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json() as {
+    url: string;
+    expiresIn: number;
+    provider: string;
+  };
+  assertEquals(body.provider, "tigris");
+  assertEquals(body.expiresIn, 60);
+  assert(body.url.startsWith(
+    "https://nandha-music-audio.t3.storage.dev/audio/malaiyoram-veesiya-kaatre.mp3?",
+  ));
+  assert(body.url.includes("X-Amz-Expires=60"));
+  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/audio_mint_log")));
+});
+
+Deno.test("required Tigris mode fails closed instead of Supabase fallback", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  Deno.env.set("TIGRIS_AUDIO_MODE", "required");
+  stubFetch();
+  stubTigrisHeadOk = false;
+  const res = await handleRequest(
+    post({ action: "full", track: TRACK }, authedHeaders()),
+  );
+  assertEquals(res.status, 503);
+  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+});
+
+Deno.test("admin upload-url signs exact key, size and content type", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const res = await handleRequest(post({
+    action: "upload-url",
+    kind: "admin",
+    slug: "new-song",
+    size: 1234,
+    contentType: "audio/mpeg",
+  }, authedHeaders()));
+  assertEquals(res.status, 200);
+  const body = await res.json() as {
+    provider: string;
+    path: string;
+    url: string;
+    expiresIn: number;
+  };
+  assertEquals(body.provider, "tigris");
+  assertEquals(body.path, "audio/new-song.mp3");
+  assertEquals(body.expiresIn, 180);
+  assert(body.url.includes("X-Amz-Expires=180"));
+  assert(body.url.includes("content-length%3Bcontent-type%3Bhost"));
+});
+
+Deno.test("non-admin cannot mint an admin upload URL", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubRoles = ["listener"];
+  const res = await handleRequest(post({
+    action: "upload-url",
+    kind: "admin",
+    slug: "new-song",
+    size: 1234,
+    contentType: "audio/mpeg",
+  }, authedHeaders()));
+  assertEquals(res.status, 403);
+});
+
+Deno.test("artist submission upload key is derived from JWT user id", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubRoles = ["artist"];
+  const res = await handleRequest(post({
+    action: "upload-url",
+    kind: "submission",
+    slug: "artist-song",
+    size: 1234,
+    contentType: "audio/mpeg",
+  }, authedHeaders()));
+  assertEquals(res.status, 200);
+  const body = await res.json() as { path: string };
+  assertEquals(
+    body.path,
+    "audio/submissions/11111111-1111-4111-8111-111111111111/artist-song.mp3",
+  );
+});
+
+Deno.test("upload-url rejects oversize, bad type and bad slug", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  for (
+    const payload of [
+      { size: 26 * 1024 * 1024, slug: "new-song", contentType: "audio/mpeg" },
+      { size: 1234, slug: "../new-song", contentType: "audio/mpeg" },
+      { size: 1234, slug: "new-song", contentType: "text/html" },
+    ]
+  ) {
+    const res = await handleRequest(post({
+      action: "upload-url",
+      kind: "admin",
+      ...payload,
+    }, authedHeaders()));
+    assertEquals(res.status, 403);
+  }
+});
+
+Deno.test("verify-upload checks size and MP3 magic", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const res = await handleRequest(post({
+    action: "verify-upload",
+    kind: "admin",
+    slug: "new-song",
+    size: 1234,
+    contentType: "audio/mpeg",
+  }, authedHeaders()));
+  assertEquals(res.status, 200);
+  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "GET"]);
+});
+
+Deno.test("verify-upload deletes invalid MP3 content", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubTigrisMagic = false;
+  const res = await handleRequest(post({
+    action: "verify-upload",
+    kind: "admin",
+    slug: "new-song",
+    size: 1234,
+    contentType: "audio/mpeg",
+  }, authedHeaders()));
+  assertEquals(res.status, 422);
+  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "GET", "DELETE"]);
+});
+
+Deno.test("admin move-submission copies then deletes inside Tigris", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const res = await handleRequest(post({
+    action: "move-submission",
+    trackId: "22222222-3333-4444-8555-666666666666",
+  }, authedHeaders()));
+  assertEquals(res.status, 200);
+  const body = await res.json() as { provider: string; path: string };
+  assertEquals(body.provider, "tigris");
+  assertEquals(body.path, "audio/artist-song.mp3");
+  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "PUT", "DELETE"]);
 });

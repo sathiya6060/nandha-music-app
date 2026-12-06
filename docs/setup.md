@@ -18,7 +18,7 @@ Required env vars: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 `VITE_UPSTASH_REDIS_REST_URL` / `VITE_UPSTASH_REDIS_REST_TOKEN`
 (**read-only** token only — see §5), `VITE_REDIS_MONTHLY_BUDGET`
 (default 450000). `VITE_AUDIO_BASE_URL` stays unset (no R2 bucket;
-audio is signed Supabase Storage URLs). Error + performance
+audio uses private Tigris signed URLs with Supabase fallback). Error + performance
 monitoring (Sentry, free tier) is off unless `VITE_SENTRY_DSN` is
 set — see `docs/monitoring.md` for the signup + DSN + token steps.
 
@@ -70,22 +70,30 @@ supabase functions deploy redis-cache
 supabase functions deploy delete-account
 ```
 
-Leave **Verify JWT ON** for all three. Secrets:
-`SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`
-are **auto-injected** — no manual secret is needed any more
-(`delete-account` previously needed a manually-set `SERVICE_ROLE_KEY`;
-that name is retired — do not re-add it). `redis-cache` needs the two
-`UPSTASH_REDIS_REST_*` secrets set in the dashboard (full-access
-token, server-side only). `ALLOW_LOCAL_DEV=true` is the only way to
-allowlist `http://localhost:5173` for CORS; it is off by default in
-production.
+Leave **Verify JWT ON** for all three. `SUPABASE_URL` /
+`SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` are auto-injected.
+`redis-cache` needs the two `UPSTASH_REDIS_REST_*` secrets.
+`get-audio-url` needs server-only Tigris secrets (names only):
+`TIGRIS_READ_ACCESS_KEY_ID`, `TIGRIS_READ_SECRET_ACCESS_KEY`,
+`TIGRIS_WRITE_ACCESS_KEY_ID`, `TIGRIS_WRITE_SECRET_ACCESS_KEY`, and
+`TIGRIS_AUDIO_MODE` (`fallback` during migration, `required` after
+live proof, `off` for rollback). Create bucket-scoped least-privilege
+keys in the Tigris console and paste each once-shown secret directly
+into Supabase Edge Function secrets; never put values in chat, client
+env, source, logs or this repo. Disable default allowed operations
+and narrow policies: read key GetObject only; write key PutObject
+plus copy/delete only where submission move/invalid-upload cleanup
+requires it. Configure/test bucket CORS for exact origin
+`https://nandhamusic.pages.dev`, methods GET/PUT/HEAD, headers
+Content-Type/Range, exposed ETag/Content-Length/Content-Range/
+Accept-Ranges. `ALLOW_LOCAL_DEV=true` is the only way to allowlist
+localhost for Edge CORS and is off in production.
 
-What changed 28 Nov 2026 (code fixed, deploy pending): `get-audio-url`
-checks the DB (track exists AND `status='published'`) instead of a
-hardcoded 3-file allowlist, with tiered expiry (300 s authenticated,
-60 s anonymous — the guest 5 s preview still works, but anonymous
-minting of full songs is time-boxed, not eliminated; see the file
-header). `redis-cache` accepts only the exact home key
+What changed 7 Dec 2026 (v1.2.0): `get-audio-url` checks the DB
+(track exists AND `status='published'`); guests sign only the derived
+preview object for 30 s, signed-in users sign the full song for 60 s,
+and Admin/artist upload actions are role/size/type checked server
+side. `redis-cache` accepts only the exact home key
 `nandha:nandha-cache-v1:home` and schema-validates SET values.
 
 ## 5. Upstash token scope — dashboard check (H25, needs-dashboard)

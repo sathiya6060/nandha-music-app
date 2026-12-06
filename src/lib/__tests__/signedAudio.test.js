@@ -113,67 +113,65 @@ describe('resolvePlayableUrl', () => {
   })
 
   it('mints a signed URL for a brand-new track file (no allowlist)', async () => {
-    const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/a-brand-new-song.mp3?token=<redacted>'
+    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/a-brand-new-song.mp3?token=<redacted>'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     const NEW = { id: 't5', audio128: 'audio/a-brand-new-song.mp3', audio320: 'audio/a-brand-new-song.mp3' }
     await expect(signedAudio.resolvePlayableUrl(NEW)).resolves.toBe(signedUrl)
     expect(fetchMock).toHaveBeenCalledOnce()
     const [, opts] = fetchMock.mock.calls[0]
-    expect(JSON.parse(opts.body).track).toBe('a-brand-new-song.mp3')
+    expect(JSON.parse(opts.body)).toEqual({ action: 'full', track: 'a-brand-new-song.mp3' })
   })
 
   it('mints a signed URL for the signed track via the Edge Function', async () => {
-    const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/vaazhvinil-orumurayenum.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/vaazhvinil-orumurayenum.mp3?token=abc'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe(signedUrl)
     expect(fetchMock).toHaveBeenCalledOnce()
     const [calledUrl, opts] = fetchMock.mock.calls[0]
     expect(calledUrl).toContain('/functions/v1/get-audio-url')
-    expect(JSON.parse(opts.body).track).toBe('vaazhvinil-orumurayenum.mp3')
+    expect(JSON.parse(opts.body)).toEqual({ action: 'full', track: 'vaazhvinil-orumurayenum.mp3' })
   })
 
   it('mints a signed URL for Malaiyoram, sending the bare file name', async () => {
-    const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/malaiyoram-veesiya-kaatre.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/malaiyoram-veesiya-kaatre.mp3?token=abc'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(MALAIYORAM)).resolves.toBe(signedUrl)
     expect(fetchMock).toHaveBeenCalledOnce()
     const [, opts] = fetchMock.mock.calls[0]
-    expect(JSON.parse(opts.body).track).toBe('malaiyoram-veesiya-kaatre.mp3')
+    expect(JSON.parse(opts.body)).toEqual({ action: 'full', track: 'malaiyoram-veesiya-kaatre.mp3' })
   })
 
   it('mints a signed URL for Marakka, sending the bare file name', async () => {
-    const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/marakka-mudiyuma.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/marakka-mudiyuma.mp3?token=abc'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(MARAKKA)).resolves.toBe(signedUrl)
     expect(fetchMock).toHaveBeenCalledOnce()
     const [, opts] = fetchMock.mock.calls[0]
-    expect(JSON.parse(opts.body).track).toBe('marakka-mudiyuma.mp3')
+    expect(JSON.parse(opts.body)).toEqual({ action: 'full', track: 'marakka-mudiyuma.mp3' })
   })
 
   it('reuses a still-fresh signed URL without a second fetch', async () => {
-    const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/x.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/x.mp3?token=abc'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await signedAudio.resolvePlayableUrl(SIGNED)
     await signedAudio.resolvePlayableUrl(SIGNED)
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
-  it('reuses a minted URL until 30s before the server expiry, then re-mints (Task 3: 90s expiry)', async () => {
-    // The mint returns expiresIn: 90 — the cache must reuse the URL
-    // for the first 60s and re-mint after that. On the old hardcoded
-    // 300s TTL this test's second mint would never happen.
+  it('reuses a minted URL until 10s before the server expiry, then re-mints (60s expiry)', async () => {
+    // The mint returns expiresIn: 60 — reuse for 50s, then re-mint.
     vi.useFakeTimers()
     try {
-      const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/x.mp3?token=abc'
-      const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl, expiresIn: 90 }) })
+      const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/x.mp3?token=abc'
+      const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl, expiresIn: 60 }) })
       await signedAudio.resolvePlayableUrl(SIGNED)
       await signedAudio.resolvePlayableUrl(SIGNED)
       expect(fetchMock).toHaveBeenCalledOnce()
-      // 59s in: still inside the reuse window (90 - 30 = 60s).
-      await vi.advanceTimersByTimeAsync(59_000)
+      // 49s in: still inside the reuse window (60 - 10 = 50s).
+      await vi.advanceTimersByTimeAsync(49_000)
       await signedAudio.resolvePlayableUrl(SIGNED)
       expect(fetchMock).toHaveBeenCalledOnce()
-      // 61s in: past the window — a fresh mint is required.
+      // 51s in: past the window — a fresh mint is required.
       await vi.advanceTimersByTimeAsync(2_000)
       await signedAudio.resolvePlayableUrl(SIGNED)
       expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -182,13 +180,13 @@ describe('resolvePlayableUrl', () => {
     }
   })
 
-  it('falls back to the 90s default when a mint response has no expiresIn', async () => {
+  it('falls back to the 60s default when a mint response has no expiresIn', async () => {
     vi.useFakeTimers()
     try {
-      const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/x.mp3?token=abc'
+      const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/x.mp3?token=abc'
       const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
       await signedAudio.resolvePlayableUrl(SIGNED)
-      await vi.advanceTimersByTimeAsync(61_000)
+      await vi.advanceTimersByTimeAsync(51_000)
       await signedAudio.resolvePlayableUrl(SIGNED)
       expect(fetchMock).toHaveBeenCalledTimes(2)
     } finally {
@@ -227,23 +225,28 @@ describe('resolvePlayableUrl', () => {
   })
 })
 
-describe('resolvePlayableUrl — guest preview (PR #20)', () => {
-  it('a guest playing a signed track gets the public preview clip and never calls the mint', async () => {
+describe('resolvePlayableUrl — guest preview (private Tigris)', () => {
+  it('a guest gets only a signed preview action, never a full-song mint', async () => {
     setGuest()
-    const fetchMock = mockFetch()
-    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe(
-      'https://example.supabase.co/storage/v1/object/public/previews/vaazhvinil-orumurayenum-preview.mp3',
-    )
-    expect(fetchMock).not.toHaveBeenCalled()
+    const previewUrl = 'https://nandha-music-audio.t3.storage.dev/previews/vaazhvinil-orumurayenum-preview.mp3?X-Amz-Signature=test'
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: previewUrl, expiresIn: 30, provider: 'tigris' }) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe(previewUrl)
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const [, opts] = fetchMock.mock.calls[0]
+    expect(JSON.parse(opts.body)).toEqual({
+      action: 'preview',
+      track: 'vaazhvinil-orumurayenum.mp3',
+    })
+    expect(opts.headers.Authorization).toBe('Bearer test-anon-key')
+    expect(previewUrl).not.toContain('/audio/vaazhvinil-orumurayenum.mp3')
   })
 
-  it('a guest playing Malaiyoram gets its preview clip, never a mint', async () => {
+  it('a guest playing Malaiyoram requests its preview only', async () => {
     setGuest()
-    const fetchMock = mockFetch()
-    await expect(signedAudio.resolvePlayableUrl(MALAIYORAM)).resolves.toBe(
-      'https://example.supabase.co/storage/v1/object/public/previews/malaiyoram-veesiya-kaatre-preview.mp3',
-    )
-    expect(fetchMock).not.toHaveBeenCalled()
+    const previewUrl = 'https://nandha-music-audio.t3.storage.dev/previews/malaiyoram-veesiya-kaatre-preview.mp3?X-Amz-Signature=test'
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: previewUrl, expiresIn: 30 }) })
+    await expect(signedAudio.resolvePlayableUrl(MALAIYORAM)).resolves.toBe(previewUrl)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).action).toBe('preview')
   })
 
   it('a guest playing a local-asset track still plays it directly, with no fetch', async () => {
@@ -255,7 +258,7 @@ describe('resolvePlayableUrl — guest preview (PR #20)', () => {
   })
 
   it('a signed-in mint sends the user JWT, not the anon key', async () => {
-    const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/audio/vaazhvinil-orumurayenum.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/vaazhvinil-orumurayenum.mp3?X-Amz-Signature=test'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe(signedUrl)
     const [, opts] = fetchMock.mock.calls[0]
@@ -263,17 +266,9 @@ describe('resolvePlayableUrl — guest preview (PR #20)', () => {
     expect(opts.headers.Authorization).not.toContain('test-anon-key')
   })
 
-  it('previewFileNameOf appends -preview before .mp3', () => {
-    expect(signedAudio.previewFileNameOf(SIGNED)).toBe('vaazhvinil-orumurayenum-preview.mp3')
-    expect(signedAudio.previewFileNameOf(MALAIYORAM)).toBe('malaiyoram-veesiya-kaatre-preview.mp3')
-    expect(signedAudio.previewFileNameOf({})).toBe('')
-  })
-
-  it('previewUrl builds the public previews-bucket URL, or null without a file', () => {
-    expect(signedAudio.previewUrl(MARAKKA)).toBe(
-      'https://example.supabase.co/storage/v1/object/public/previews/marakka-mudiyuma-preview.mp3',
-    )
-    expect(signedAudio.previewUrl({})).toBeNull()
+  it('does not expose a permanent/public preview URL builder', () => {
+    expect(signedAudio.previewUrl).toBeUndefined()
+    expect(signedAudio.previewFileNameOf).toBeUndefined()
   })
 })
 

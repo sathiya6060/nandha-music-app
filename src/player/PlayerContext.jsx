@@ -776,7 +776,7 @@ export function PlayerProvider({ children }) {
       // remaining time is under ~60 s; for a longer remainder the
       // cached URL is stale by then and the attach path re-mints —
       // the prefetch mint is wasted, never a broken play. A guest
-      // prefetches only the public preview clip (no mint at all).
+      // prefetches only the signed private preview clip.
       // Non-signed tracks keep the 64KB Range fetch below: it warms
       // the HTTP cache without downloading the file.
       if (current && total > 0) {

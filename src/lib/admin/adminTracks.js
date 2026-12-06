@@ -6,7 +6,7 @@ import { supabase } from '../supabase.js'
 import { reportError } from '../monitoring.js'
 import { isUuid } from '../catalog/catalogIds.js'
 import { slugify, dbStatus, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
-import { uploadAudio, uploadCover, getAudioDurationSec, uploadSubmissionAudio, uploadSubmissionCover } from './adminUploads.js'
+import { uploadAudio, uploadCover, getAudioDurationSec, uploadSubmissionAudio, uploadSubmissionCover, moveSubmissionAudio } from './adminUploads.js'
 import { resolveArtistId, resolveAlbumId } from './adminResolve.js'
 import { invalidateAfterWrite } from './adminErrors.js'
 import { logAdminAction } from '../auditLog.js'
@@ -330,9 +330,16 @@ export async function reviewTrack(dbId, decision, { note = '', reviewerId = null
   let newAudio = null
   if (audioPath && String(audioPath).startsWith('audio/submissions/')) {
     const dest = `audio/${row.slug}.mp3`
-    const { error } = await supabase.storage.from('audio').move(audioPath, dest)
-    if (error) throw error
-    newAudio = dest
+    const moved = await moveSubmissionAudio(dbId)
+    if (moved?.provider === 'tigris') {
+      newAudio = moved.path || dest
+    } else if (moved?.provider === 'supabase') {
+      const { error } = await supabase.storage.from('audio').move(audioPath, dest)
+      if (error) throw error
+      newAudio = dest
+    } else {
+      throw new Error('Audio move failed')
+    }
   }
   const patch = {
     review_status: 'approved',

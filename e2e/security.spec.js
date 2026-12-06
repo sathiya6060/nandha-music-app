@@ -91,6 +91,8 @@ test('security: CSP and security headers are served', async ({ page }) => {
   expect(csp).toContain("frame-ancestors 'none'")
   expect(csp).toContain("object-src 'none'")
   expect(csp).not.toContain("'unsafe-eval'")
+  expect(csp).toContain('https://nandha-music-audio.t3.storage.dev')
+  expect(csp).not.toContain('https://*.t3.storage.dev')
   const scriptSrc = csp.split(';').find((d) => d.trim().startsWith('script-src')) || ''
   expect(scriptSrc).not.toContain("'unsafe-inline'")
   expect(headers['x-frame-options']).toBe('DENY')
@@ -127,7 +129,7 @@ test.describe('provoked anon rejection', () => {
       'http 401: https://e2e.supabase.co/functions/v1/redis-cache',
     ],
   })
-  test('security: anonymous mint and Redis write are rejected (contract)', async ({ page }) => {
+  test('security: anonymous full mint and Redis write are rejected; preview is preview-only (contract)', async ({ page }) => {
   const statuses = await page.evaluate(async (base) => {
     const call = async (path, data) => {
       const res = await fetch(`${base}${path}`, {
@@ -137,16 +139,27 @@ test.describe('provoked anon rejection', () => {
       })
       return res.status
     }
+    const preview = await fetch(`${base}/functions/v1/get-audio-url`, {
+      method: 'POST',
+      headers: { apikey: 'e2e-mock-anon-key', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'preview', track: 'vaazhvinil-orumurayenum.mp3' }),
+    })
+    const previewBody = await preview.json()
     return [
-      await call('/functions/v1/get-audio-url', { file: 'vaazhvinil-orumurayenum.mp3' }),
+      await call('/functions/v1/get-audio-url', { action: 'full', track: 'vaazhvinil-orumurayenum.mp3' }),
       await call('/functions/v1/redis-cache', { op: 'set', key: 'nandha:nandha-cache-v1:home', value: '[]', ttlSeconds: 60 }),
+      preview.status,
+      String(previewBody.url || '').includes('/previews/') &&
+        !String(previewBody.url || '').includes('/audio/vaazhvinil-orumurayenum.mp3')
+        ? 200
+        : 500,
     ]
   }, MOCK_SUPABASE_URL)
-    expect(statuses).toEqual([401, 401])
+    expect(statuses).toEqual([401, 401, 200, 200])
   })
 })
 
-test('security: no service_role secret in the served bundle', async ({ page }) => {
+test('security: no service_role or Tigris secret/permanent audio URL in the served bundle', async ({ page }) => {
   const resources = await page.evaluate(() =>
     performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.endsWith('.js')),
   )
@@ -156,6 +169,9 @@ test('security: no service_role secret in the served bundle', async ({ page }) =
     expect(text, url).not.toMatch(/service_role["']?\s*[:=]\s*["'][A-Za-z0-9._-]{20,}/)
     expect(text, url).not.toContain('BEGIN PRIVATE KEY')
     expect(text, url).not.toContain('SUPABASE_SERVICE_ROLE_KEY=')
+    expect(text, url).not.toMatch(/TIGRIS_[A-Z_]*SECRET/)
+    expect(text, url).not.toContain('nandha-music-audio.t3.storage.dev')
+    expect(text, url).not.toContain('/storage/v1/object/public/previews/')
   }
 })
 

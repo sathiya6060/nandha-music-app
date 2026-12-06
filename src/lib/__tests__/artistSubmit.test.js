@@ -54,7 +54,10 @@ const { tableResults, fakeSupabase, queryLog, storageCalls } = vi.hoisted(() => 
         getPublicUrl: (path) => ({ data: { publicUrl: `https://cdn.example/${path}` } }),
       }),
     },
-    auth: { getUser: async () => ({ data: { user: null } }) },
+    auth: {
+      getUser: async () => ({ data: { user: null } }),
+      getSession: async () => ({ data: { session: { access_token: 'test-user-jwt' } } }),
+    },
   }
   return { tableResults, fakeSupabase, queryLog, storageCalls }
 })
@@ -100,6 +103,15 @@ beforeEach(() => {
   tableResults.clear()
   queryLog.length = 0
   storageCalls.length = 0
+  // Tigris migration fallback: Edge explicitly returns Supabase, so
+  // these legacy submission/move assertions remain the fallback proof.
+  vi.stubGlobal('fetch', vi.fn(async (_url, opts) => {
+    const body = JSON.parse(opts.body)
+    const path = body.action === 'move-submission'
+      ? 'audio/new-song.mp3'
+      : `audio/submissions/${USER_UUID}/${body.slug}.mp3`
+    return { ok: true, status: 200, json: async () => ({ ok: true, provider: 'supabase', path }) }
+  }))
 })
 
 describe('submitTrackForReview', () => {

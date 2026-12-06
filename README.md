@@ -78,13 +78,14 @@ tracks; the 199 placeholders were deleted 26 Nov 2026).
    `VITE_SUPABASE_ANON_KEY`). Free limits: 500 MB DB, 1 GB storage,
    5 GB egress, 50K monthly users. Note: free projects pause after
    7 days idle — keep a tiny scheduled ping or expect a cold start.
-2. **Audio — signed Supabase Storage URLs (no R2):** the real mp3
-   lives in Supabase Storage; the `get-audio-url` Edge Function mints
-   a short-lived signed URL per play (see `src/lib/signedAudio.js`).
-   Cloudflare R2 was the original plan but is NOT used — the R2
-   account needs a card, which is blocked, so `VITE_AUDIO_BASE_URL`
-   stays unset. The one real mp3 also ships in `public/assets` as the
-   local fallback.
+2. **Audio — private Tigris signed URLs (v1.2.0 migration):** full
+   songs and pre-cut guest previews belong in private bucket
+   `nandha-music-audio`; `get-audio-url` signs preview-only access for
+   guests (30 s) and full songs for signed-in users (60 s). Supabase
+   remains database/login/covers and a migration fallback until
+   required-mode live proof. Cloudflare R2 is not used and
+   `VITE_AUDIO_BASE_URL` stays unset. The silent mp3 in
+   `public/assets` must stay in every build.
 3. **Cloudflare Pages (live host):** the app is deployed on
    Cloudflare Pages at `https://nandha-music.pages.dev` (see
    `docs/rollback.md` for redeploy/rollback). `public/sitemap.xml`
@@ -105,9 +106,9 @@ User (mobile PWA / desktop)
        ├─ Metadata path: Supabase Postgres (+ RLS) ──► React Query SWR
        │     └─ Upstash Redis (server cache: home 10 min, search 5 min,
        │        play-count flush every 5 min, rate limiting)
-       ├─ Audio path: Supabase Storage ──► signed URL per play
-       │     (Edge Function `get-audio-url`, 300 s; audio NEVER touches
-       │     the API servers, and never plays from a public URL)
+       ├─ Audio path: private Tigris ──► signed URL per play
+       │     (Edge Function `get-audio-url`; guest preview 30 s,
+       │     signed-in full song 60 s; no permanent/public audio URL)
        ├─ Covers/app shell: Cloudflare CDN + service-worker cache-first
        └─ Client cache: React Query stale-while-revalidate + Cache API
           (pinned audio only, max 50, LRU, 7-day TTL)
