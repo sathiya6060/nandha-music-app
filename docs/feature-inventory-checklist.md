@@ -225,3 +225,23 @@ Ordered, applied live, grant/policy contract.
 ## Coverage count
 
 Inventoried code items: 176 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 2, migrations 22), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
+
+## Test-mapping gaps (gapless audit, 6 Dec 2026)
+Before this audit: 176 code items had no inventory row and the
+returning stale-SW journey had no test. After: 0 inventory gaps
+(CI contract gate). Items below have no direct test-file mention;
+they are covered only indirectly (PlayerContext/App/admin suites)
+or NOT TESTED — listed here and in enterprise-audit-todo.md, not PASS:
+- lib: `libraryData.js`, `ToastProvider.jsx`
+- player: `useSleepTimer.js`, `usePlayerQueue.js`, `useMediaSession.js`, `useGuestPreview.js`, `useAudioEngine.js`, `playerContext.js`, `playerConstants.js`, `SleepTimerSheet.jsx`, `QueuePanel.jsx`, `PreviewBanner.jsx`, `MobilePlayer.jsx`, `LyricsPanel.jsx`
+- pages: `SubmitTrack.jsx`, `ResetPassword.jsx`, `Profile.jsx`, `NotFound.jsx`, `MixPage.jsx`, `ForgotPassword.jsx`
+- admin: `UsersAdmin.jsx`, `SiteSettings.jsx`, `RoyaltiesAdmin.jsx`, `ReviewQueue.jsx`, `LyricsAdmin.jsx`, `FallbackBanner.jsx`
+
+## Adopted release practices (company-grade, free tier)
+- Traceability: code inventory <-> checklist <-> regression test <-> live proof; new feature updates all four in one PR (CI gate above).
+- Returning-user journey: stale/corrupt SW cache, deployment update reload-once, login/queue/position preservation are permanent tests.
+- Preview proof: local e2e-server with real _headers + 390/1280 screenshots before deploy; CI Playwright no-skip + Lighthouse + Sonar.
+- Identity: semantic version + unique buildId + commit SHA + changelog + git tag per deploy.
+- Monitoring: Sentry, PostHog, Better Stack/status, Redis guard; synthetic signed-in playback pending owner setup (gap, not PASS).
+- Rollback readiness: previous Pages deployment + git tag retained; rollback = redeploy previous build, verify version.json. Restore/rollback drill still NOT TESTED (gap).
+Remaining company-grade gaps: staging environment with production-like data, synthetic signed-in monitor live, admin MFA, backup-restore drill, signed-in/admin live E2E proof for broken core rows. Listed in enterprise-audit-todo.md; app is not claimed production-ready until core rows pass.
