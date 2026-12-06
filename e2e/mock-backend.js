@@ -329,7 +329,7 @@ async function handleRpc(db, route, url) {
     // signature is search_suggestions(p_query, p_limit). Any extra
     // key (the v1.1.6 p_folded bug) is a real 404 PGRST202 — the
     // mock must reject it too, or e2e stays green while live fails.
-    const keys = Object.keys(args).sort()
+    const keys = Object.keys(args).sort((a, b) => a.localeCompare(b))
     if (keys.join(',') !== 'p_limit,p_query') {
       return json(route, 404, {
         code: 'PGRST202',

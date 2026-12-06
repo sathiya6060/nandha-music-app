@@ -1,44 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { buildSuggestionParams } from '../serverSearch.js'
+import { jsxFiles, scanTags } from './jsxScanHelpers.js'
 
 // Permanent gate for the two Chrome DevTools MCP findings on v1.1.6
 // (6 Dec 2026): Press Kit lazy images without explicit dimensions,
 // and search_suggestions 404 from a client/server param mismatch.
 // If either class returns, CI must fail before merge.
 
-function jsxFiles(dir) {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : jsxFiles(path)
-    return path.endsWith('.jsx') ? [path] : []
-  })
-}
-
-function imgTags(source) {
-  const tags = []
-  const pattern = /<img(?=[\s/>])/g
-  let match
-  while ((match = pattern.exec(source))) {
-    let i = pattern.lastIndex
-    let depth = 0
-    let quote = null
-    while (i < source.length) {
-      const char = source[i]
-      if (quote) {
-        if (char === '\\') i += 1
-        else if (char === quote) quote = null
-      } else if (char === '"' || char === "'" || char === '`') quote = char
-      else if (char === '{') depth += 1
-      else if (char === '}') depth = Math.max(0, depth - 1)
-      else if (char === '>' && depth === 0) break
-      i += 1
-    }
-    tags.push(source.slice(match.index, i + 1))
-  }
-  return tags
-}
+const imgTags = (source) => scanTags(source, /<img(?=[\s/>])/g)
 
 describe('DevTools issue regressions (v1.1.7)', () => {
   it('every lazy-loaded image has explicit width and height', () => {
@@ -74,8 +44,8 @@ describe('DevTools issue regressions (v1.1.7)', () => {
       .split(',')
       .map((part) => part.trim().split(/\s+/)[0])
       .filter(Boolean)
-      .sort()
-    const clientParams = Object.keys(buildSuggestionParams('vaazhvinl')).sort()
+      .sort((a, b) => a.localeCompare(b))
+    const clientParams = Object.keys(buildSuggestionParams('vaazhvinl')).sort((a, b) => a.localeCompare(b))
     // PostgREST resolves RPCs by named-argument set: any extra or
     // missing key is a live 404 (PGRST202), as on v1.1.6.
     expect(clientParams).toEqual(sqlParams)

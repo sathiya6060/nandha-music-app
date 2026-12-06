@@ -1,38 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { jsxFiles, scanTags } from './jsxScanHelpers.js'
 
-function jsxFiles(dir) {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : jsxFiles(path)
-    return path.endsWith('.jsx') ? [path] : []
-  })
-}
-
-function formTags(source) {
-  const tags = []
-  const pattern = /<(input|select|textarea)(?=[\s/>])/g
-  let match
-  while ((match = pattern.exec(source))) {
-    let i = pattern.lastIndex
-    let depth = 0
-    let quote = null
-    while (i < source.length) {
-      const char = source[i]
-      if (quote) {
-        if (char === '\\') i += 1
-        else if (char === quote) quote = null
-      } else if (char === '"' || char === "'" || char === '`') quote = char
-      else if (char === '{') depth += 1
-      else if (char === '}') depth = Math.max(0, depth - 1)
-      else if (char === '>' && depth === 0) break
-      i += 1
-    }
-    tags.push(source.slice(match.index, i + 1))
-  }
-  return tags
-}
+const formTags = (source) => scanTags(source, /<(input|select|textarea)(?=[\s/>])/g)
 
 describe('console issue regressions', () => {
   it('every form field has an id or name (Chrome DevTools issue)', () => {
