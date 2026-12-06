@@ -14,6 +14,16 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.1.2] - 2026-12-06
+
+### Fixed
+
+- Deployment updates now reach an already-open tab: the app checks
+  for a new service worker every 5 minutes and when the tab becomes
+  visible, reloads exactly once when the new worker takes control
+  (loop-guarded), and restores the same track at the saved position
+  on next play. Login and queue are preserved.
+
 ## [1.1.1] - 2026-12-06
 
 ### Fixed
