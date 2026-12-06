@@ -62,6 +62,17 @@ const { tableResults, fakeSupabase, queryLog, storageCalls } = vi.hoisted(() => 
   return { tableResults, fakeSupabase, queryLog, storageCalls }
 })
 
+vi.mock('../config.js', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    config: {
+      ...actual.config,
+      supabaseUrl: 'https://example.supabase.co',
+      supabasePublishableKey: 'test-publishable-key',
+    },
+  }
+})
 vi.mock('../supabase.js', () => ({ supabase: fakeSupabase, isSupabaseConfigured: true }))
 vi.mock('../cache.js', () => ({ invalidateCatalog: async () => {} }))
 vi.mock('../supabaseCatalog.js', () => ({
