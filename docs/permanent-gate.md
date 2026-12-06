@@ -62,33 +62,14 @@ merge; if that required-check setting is absent, a red gate is only
 advisory — the repo owner must enable it in GitHub Settings →
 Branches. The gate code cannot set that itself.
 
-## Live synthetic (signed-in playback)
+## Live synthetic (declined)
 
-`.github/workflows/synthetic.yml` runs every 6 hours + on manual
-dispatch against https://nandhamusic.pages.dev with
-`playwright.synthetic.config.js` (trace/video/screenshot off,
-retries 0). It signs in with a dedicated listener test account,
-asserts live version provenance, proves `get-audio-url` mints 200,
-no guest preview clip is used, duration is the full song, and
-playback passes the 5-second guest gate with zero console/page
-errors. Credentials/signed URLs are never logged.
-
-Owner setup required once:
-
-1. Create a dedicated plain-listener test account in production
-   Supabase Auth (auto-confirm; no `user_roles` row; never the
-   admin account).
-2. Add GitHub repo secrets `E2E_LISTENER_EMAIL` and
-   `E2E_LISTENER_PASSWORD`. Values go only into Supabase/GitHub
-   dashboards — never chat, repo, or a committed `.env`.
-3. Confirm Supabase Auth CAPTCHA/Turnstile status: if CAPTCHA is
-   on, headless UI sign-in may be challenged. Do not disable
-   production CAPTCHA for the synthetic and do not put a
-   service-role key in GitHub secrets; use staging with test keys
-   or accept best-effort alerting instead.
-
-Until those secrets exist the synthetic job fails loudly — missing
-proof is never reported as passing.
+Owner declined synthetic setup on 6 Dec 2026 ("Athu vadam vidu"):
+no dedicated listener account or GitHub secrets are required, and
+synthetic must not block deployment or be reported as PASS. The
+deployment cross-check manifest pins this decision; focus stays on
+closing test gaps correctly. The scheduled synthetic workflow was removed; the harness config
+remains only as dormant test code, not an active requirement.
 
 ## Database migrations
 
@@ -112,6 +93,6 @@ package-lock.json and the latest CHANGELOG.md entry must match it
 ## Rule for every future fix
 
 RCA → root-cause fix → regression test in this gate → CI green →
-merge → deploy → live proof (buildId/commit changed, synthetic or
+merge → deploy → live proof (buildId/commit changed and the
 feature check passes). Never weaken, skip, or allowlist a gate test
 to make CI green; a red gate is a blocker to report, not to hide.
