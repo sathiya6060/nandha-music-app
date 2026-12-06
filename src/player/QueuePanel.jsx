@@ -83,7 +83,7 @@ export default function QueuePanel({ onClose }) {
                     >
                       <span className="queue-item-cover">
                         {item.cover ? (
-                          <img src={item.cover} alt="" loading="lazy" />
+                          <img src={item.cover} alt="" loading="lazy" width={800} height={800} />
                         ) : (
                           <span className="queue-item-cover-fallback" aria-hidden="true">N</span>
                         )}
@@ -118,7 +118,7 @@ export default function QueuePanel({ onClose }) {
                   <span className="queue-item-main queue-item-main--static" aria-current="true">
                     <span className="queue-item-cover">
                       {currentTrack.cover ? (
-                        <img src={currentTrack.cover} alt="" loading="lazy" />
+                        <img src={currentTrack.cover} alt="" loading="lazy" width={800} height={800} />
                       ) : (
                         <span className="queue-item-cover-fallback" aria-hidden="true">N</span>
                       )}
@@ -166,7 +166,7 @@ export default function QueuePanel({ onClose }) {
                       >
                         <span className="queue-item-cover">
                           {item.cover ? (
-                            <img src={item.cover} alt="" loading="lazy" />
+                            <img src={item.cover} alt="" loading="lazy" width={800} height={800} />
                           ) : (
                             <span className="queue-item-cover-fallback" aria-hidden="true">N</span>
                           )}

@@ -77,6 +77,23 @@ export function buildSearchParams(query, { limit = SERVER_SEARCH_LIMIT } = {}) {
 }
 
 /**
+ * RPC params for search_suggestions. The SQL signature is
+ * search_suggestions(p_query, p_limit) — NO p_folded. PostgREST
+ * resolves RPCs by named-argument set, so reusing the
+ * search_tracks params here (the v1.1.6 bug) is a live 404
+ * (PGRST202) on every no-result search. Keep this set exact;
+ * devtoolsIssuesContract.test.js pins it to migration 014.
+ */
+export function buildSuggestionParams(query, { limit = SUGGESTION_CAP } = {}) {
+  const q = String(query || '').trim()
+  const n = Number(limit)
+  const clamped = Number.isFinite(n) && n > 0
+    ? Math.min(SUGGESTION_CAP, Math.floor(n))
+    : SUGGESTION_CAP
+  return { p_query: q, p_limit: clamped }
+}
+
+/**
  * One search_tracks / search_suggestions row -> the UI track shape
  * (same fields mapTrack in supabaseCatalog.js produces). The RPC
  * returns the artist/album NAMES (joined server-side), so there is
@@ -163,7 +180,7 @@ export async function searchTracksServer(query, { limit } = {}) {
 export async function fetchSearchSuggestions(query, catalogTracks) {
   try {
     if (!isSupabaseConfigured || !supabase) return pickSuggestions([], catalogTracks)
-    const params = buildSearchParams(query, { limit: SUGGESTION_CAP })
+    const params = buildSuggestionParams(query)
     if (!params.p_query) return pickSuggestions([], catalogTracks)
     const { data, error } = await supabase.rpc('search_suggestions', params)
     if (error) return pickSuggestions([], catalogTracks)

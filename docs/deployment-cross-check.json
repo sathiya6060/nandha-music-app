@@ -40,7 +40,7 @@
       },
       {
         "evidence": "P1-11: gate clears, source not re-minted",
-        "feature": "Guest\u2192signed-in resume full song",
+        "feature": "Guest→signed-in resume full song",
         "id": 6,
         "knownGap": "See core checklist evidence/next batch; not PASS",
         "status": "broken"
@@ -115,7 +115,7 @@
         "status": "verified"
       },
       {
-        "evidence": "P2-2: wrong RPC params, stale results, no typing suggestions",
+        "evidence": "RPC param mismatch fixed v1.1.7 (p_folded removed, contract-pinned to migration 014); typing autocomplete/stale-result proof still pending",
         "feature": "Search suggestions/autocomplete",
         "id": 17,
         "knownGap": "See core checklist evidence/next batch; not PASS",
@@ -2350,5 +2350,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.1.6"
+  "updatedForVersion": "1.1.7"
 }

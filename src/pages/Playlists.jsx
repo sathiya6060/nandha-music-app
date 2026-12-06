@@ -58,7 +58,7 @@ export default function Playlists() {
       <article className="track-card" key={p.id}>
         <Link to={`/playlist/${p.id}`} className="card-link">
           {p.cover ? (
-            <img className="track-card__cover" src={p.cover} alt="" loading="lazy" />
+            <img className="track-card__cover" src={p.cover} alt="" loading="lazy" width={800} height={800} />
           ) : (
             <span className="cover-placeholder track-card__cover" aria-hidden="true" style={{ fontSize: '3rem', aspectRatio: '1', width: '100%', height: 'auto' }}>N</span>
           )}
