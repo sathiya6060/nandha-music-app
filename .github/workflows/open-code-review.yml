@@ -23,11 +23,10 @@ jobs:
       github.event.pull_request.draft == false &&
       github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
       OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
-      OCR_LLM_MODEL: ${{ vars.OCR_LLM_MODEL }}
       OCR_LLM_USE_ANTHROPIC: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
     steps:
       - name: Require free provider configuration
@@ -36,7 +35,6 @@ jobs:
           missing=()
           [ -n "$OCR_LLM_URL" ] || missing+=("secret OCR_LLM_URL")
           [ -n "$OCR_LLM_AUTH_TOKEN" ] || missing+=("secret OCR_LLM_AUTH_TOKEN")
-          [ -n "$OCR_LLM_MODEL" ] || missing+=("variable OCR_LLM_MODEL")
           [ -n "$OCR_LLM_USE_ANTHROPIC" ] || missing+=("variable OCR_LLM_USE_ANTHROPIC")
           if [ "${#missing[@]}" -gt 0 ]; then
             {
@@ -54,13 +52,15 @@ jobs:
             https://*) ;;
             *) echo "::error::OCR_LLM_URL must use https"; exit 1 ;;
           esac
-      - name: Review pull request
+      - name: Review pull request (gemini-3.5-flash-lite)
+        id: ocr_flash_lite_35
+        continue-on-error: true
         uses: alibaba/open-code-review@22cfc246eec3436e19716c3f2af8a3d7a4bbbf38 # main 2026-12-06
         with:
           ocr_version: '1.14.9'
           llm_url: ${{ secrets.OCR_LLM_URL }}
           llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
-          llm_model: ${{ vars.OCR_LLM_MODEL }}
+          llm_model: gemini-3.5-flash-lite
           llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
           effort: low
           max_tokens_budget: '150000'
@@ -69,5 +69,41 @@ jobs:
           incremental: 'true'
           route_severity_below: low
           llm_extra_body: '{}'
-          llm_reasoning_effort: 'low'
+          stream_progress: 'true'
+      - name: Review pull request (gemini-3.1-flash-lite)
+        id: ocr_flash_lite_31
+        if: steps.ocr_flash_lite_35.outcome == 'failure'
+        continue-on-error: true
+        uses: alibaba/open-code-review@22cfc246eec3436e19716c3f2af8a3d7a4bbbf38 # main 2026-12-06
+        with:
+          ocr_version: '1.14.9'
+          llm_url: ${{ secrets.OCR_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          llm_model: gemini-3.1-flash-lite
+          llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
+          effort: low
+          max_tokens_budget: '150000'
+          upload_artifacts: 'false'
+          sticky_summary: 'true'
+          incremental: 'true'
+          route_severity_below: low
+          llm_extra_body: '{}'
+          stream_progress: 'true'
+      - name: Review pull request (gemini-3.8-flash)
+        id: ocr_flash_38
+        if: steps.ocr_flash_lite_31.outcome == 'failure'
+        uses: alibaba/open-code-review@22cfc246eec3436e19716c3f2af8a3d7a4bbbf38 # main 2026-12-06
+        with:
+          ocr_version: '1.14.9'
+          llm_url: ${{ secrets.OCR_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          llm_model: gemini-3.8-flash
+          llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
+          effort: low
+          max_tokens_budget: '150000'
+          upload_artifacts: 'false'
+          sticky_summary: 'true'
+          incremental: 'true'
+          route_severity_below: low
+          llm_extra_body: '{}'
           stream_progress: 'true'
