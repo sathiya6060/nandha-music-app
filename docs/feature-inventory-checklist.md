@@ -192,10 +192,11 @@ Identity, role, input, rate limit, error handling.
 - [ ] `publish-scheduled` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `redis-cache` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-## Workflows (.github/workflows) (2)
-CI, Lighthouse, Sonar, synthetic schedule.
+## Workflows (.github/workflows) (3)
+CI, Lighthouse, Sonar, synthetic schedule, OpenCodeReview senior review.
 - [ ] `ci.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `synthetic.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `open-code-review.yml` — mapped; native review pending free provider key, fail-closed until configured
 
 ## Migrations (supabase/migrations) (22)
 Ordered, applied live, grant/policy contract.
@@ -224,7 +225,7 @@ Ordered, applied live, grant/policy contract.
 
 ## Coverage count
 
-Inventoried code items: 176 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 2, migrations 22), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
+Inventoried code items: 177 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 3, migrations 22), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
 
 ## Test-mapping gaps (gapless audit, 6 Dec 2026)
 Before this audit: 176 code items had no inventory row and the

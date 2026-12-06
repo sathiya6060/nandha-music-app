@@ -14,6 +14,16 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.1.3] - 2026-12-06
+
+### Added
+
+- OpenCodeReview senior-developer PR gate: same-repository PRs only,
+  pinned official action/CLI, project journey rules, token cap, and
+  fail-closed setup check. Native review activates after the owner
+  adds a free provider key; GitHub Models is retired and cannot power
+  it with `GITHUB_TOKEN`.
+
 ## [1.1.2] - 2026-12-06
 
 ### Fixed

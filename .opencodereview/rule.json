@@ -1,0 +1,24 @@
+{
+  "rules": [
+    {
+      "path": "src/**/*",
+      "merge_system_rule": true,
+      "rule": "Senior-developer review: trace the real user journey, not only syntax. Check returning users with stale service-worker/cache state, deployment update/reload, guest vs signed-in transitions, auth/session preservation, playback queue/position, false-success UI, error/empty/loading states, accessibility, and regression tests for every fixed failure class. Flag logic that passes clean-browser tests but fails existing users."
+    },
+    {
+      "path": "supabase/**/*",
+      "merge_system_rule": true,
+      "rule": "Check RLS plus table GRANT privileges together, service-role access, blocked-user enforcement, rate limits, atomicity, false-success handling, migration order, and SQL privilege tests. RLS bypass does not remove table-privilege requirements."
+    },
+    {
+      "path": ".github/workflows/**/*",
+      "merge_system_rule": true,
+      "rule": "Check GitHub Actions exploitation paths: pull_request_target with fork checkout, expression injection in run blocks, least-privilege permissions, secret exposure to untrusted code, unpinned third-party actions, cache/artifact poisoning, and fail-closed behavior."
+    },
+    {
+      "path": "public/sw.js",
+      "merge_system_rule": true,
+      "rule": "Check stale/corrupt cache recovery, cached asset content-type validation, fetch timeouts, one-time loop-guarded reload, deployment update detection, and preservation of auth storage, queue, track position, and pinned audio."
+    }
+  ]
+}

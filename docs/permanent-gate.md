@@ -57,6 +57,14 @@ must be green. It runs:
    Post-deploy proof: live `/version.json` commitSha equals the
    merged main head and buildId changed.
 
+5. **OpenCodeReview senior review**
+   (`.github/workflows/open-code-review.yml`): same-repository PRs
+   only, pinned official Alibaba action/CLI, project rules in
+   `.opencodereview/rule.json`, token cap, and fail-closed missing
+   provider configuration. Setup and free-provider limits are in
+   `docs/open-code-review.md`. Sonar quality rules do not replace
+   this logic/journey review.
+
 Branch protection must require the CI `check` job (and Sonar) for
 merge; if that required-check setting is absent, a red gate is only
 advisory — the repo owner must enable it in GitHub Settings →
