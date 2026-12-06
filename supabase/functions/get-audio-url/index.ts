@@ -226,6 +226,12 @@ function encodeRfc3986(value: string): string {
   );
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
 function canonicalUri(key: string): string {
   return `/${key.split("/").map(encodeRfc3986).join("/")}`;
 }
@@ -296,7 +302,7 @@ async function presignTigrisUrl(options: {
   };
   const signedHeaders = Object.keys(signedHeaderValues)
     .map((name) => name.toLowerCase())
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(";");
   const canonicalHeaders = signedHeaders
     .split(";")
@@ -314,7 +320,7 @@ async function presignTigrisUrl(options: {
     "X-Amz-SignedHeaders": signedHeaders,
   };
   const canonicalQuery = Object.keys(query)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .map((name) => `${encodeRfc3986(name)}=${encodeRfc3986(query[name])}`)
     .join("&");
   const canonicalRequest = [
@@ -361,7 +367,7 @@ async function tigrisRequest(options: {
   };
   const signedHeaders = Object.keys(headerValues)
     .map((name) => name.toLowerCase())
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(";");
   const canonicalHeaders = signedHeaders
     .split(";")
@@ -719,7 +725,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     // in Supabase. Once Tigris is proven, mode=required removes this.
     return json({
       url:
-        `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/public/previews/${previewFile}`,
+        `${stripTrailingSlashes(supabaseUrl)}/storage/v1/object/public/previews/${previewFile}`,
       expiresIn: PREVIEW_URL_EXPIRY_SECONDS,
       provider: "supabase",
     }, 200, headers);
