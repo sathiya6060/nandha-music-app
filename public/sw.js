@@ -15,15 +15,21 @@
  * - Audio: ONLY user-pinned tracks are served from / stored in the
  *   'nandha-audio-v2' cache. Unpinned audio is fetched from the network
  *   and NEVER cached here (pinning is done by src/lib/pwa.js).
- * - Versioned cache names (v2); activation deletes every v1 cache, so
- *   the poisoned v1 entries are gone for good. skipWaiting + clients.claim.
+ * - Versioned cache names (v4); activation deletes every older cache
+ *   (except pinned audio), so poisoned entries are gone for good.
+ *   skipWaiting + clients.claim.
+ * - Script/style bodies are validated, not just Content-Type: an
+ *   empty/truncated CSS-typed cache entry once left React mounted
+ *   completely unstyled. /assets/*.css must contain the
+ *   --nandha-css-ready sentinel from theme.css; invalid cached or
+ *   network assets are discarded and refetched once bypassing cache.
  */
 
-const SHELL_CACHE = 'nandha-shell-v3'
-const API_CACHE = 'nandha-api-v3'
+const SHELL_CACHE = 'nandha-shell-v4'
+const API_CACHE = 'nandha-api-v4'
 const AUDIO_CACHE = 'nandha-audio-v2'
-const COVER_CACHE = 'nandha-covers-v3'
-const FONT_CACHE = 'nandha-fonts-v3'
+const COVER_CACHE = 'nandha-covers-v4'
+const FONT_CACHE = 'nandha-fonts-v4'
 
 const MAX_COVERS = 200
 const MAX_FONTS = 30
@@ -133,10 +139,56 @@ async function fetchWithTimeout(request) {
   }
 }
 
+/**
+ * Body integrity for scripts/styles. Content-Type alone is not
+ * enough: an empty or truncated CSS-typed response passes the type
+ * check yet leaves the app unstyled. App CSS (/assets/*.css) must
+ * also carry the theme sentinel; other scripts/styles must at
+ * least be non-empty. Non-script/style assets skip the body read.
+ */
+async function hasValidAssetBody(request, response) {
+  const expected = expectedAssetType(request)
+  if (expected !== 'javascript' && expected !== 'css') return true
+  try {
+    const body = await response.clone().text()
+    if (!body.trim()) return false
+    const path = new URL(request.url).pathname.toLowerCase()
+    if (expected === 'css' && path.startsWith('/assets/')) {
+      return body.includes('--nandha-css-ready')
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function isValidAssetResponse(request, response) {
+  return (
+    isCacheableAssetResponse(request, response) &&
+    (await hasValidAssetBody(request, response))
+  )
+}
+
+/**
+ * Fetch a script/style, validating the body. An invalid first
+ * response (empty/truncated/wrong) is retried once bypassing the
+ * HTTP cache; a still-invalid asset throws so the boot guard can
+ * self-recover instead of mounting an unstyled/broken app.
+ */
+async function fetchValidAsset(request) {
+  const expected = expectedAssetType(request)
+  const response = await fetchWithTimeout(request)
+  if (expected !== 'javascript' && expected !== 'css') return response
+  if (await isValidAssetResponse(request, response)) return response
+  const retry = await fetchWithTimeout(new Request(request, { cache: 'reload' }))
+  if (await isValidAssetResponse(request, retry)) return retry
+  throw new Error('invalid asset')
+}
+
 async function validCachedAsset(cache, request, options) {
   const cached = await cache.match(request, options)
   if (!cached) return null
-  if (isCacheableAssetResponse(request, cached)) return cached
+  if (await isValidAssetResponse(request, cached)) return cached
   await cache.delete(request, options).catch(() => {})
   return null
 }
@@ -397,11 +449,11 @@ self.addEventListener('fetch', (event) => {
       const cached = await validCachedAsset(cache, request)
       if (cached) return cached
       try {
-        const response = await fetchWithTimeout(request)
+        const response = await fetchValidAsset(request)
         if (
           response.ok &&
           url.origin === self.location.origin &&
-          isCacheableAssetResponse(request, response)
+          (await isValidAssetResponse(request, response))
         ) {
           cache.put(request, response.clone()).catch(() => {})
         }

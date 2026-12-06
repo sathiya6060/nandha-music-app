@@ -12,6 +12,10 @@
    (item #13) — no Google Fonts @import here any more. */
 
 :root {
+  /* Boot-recovery sentinel: index.html checks this computed value to
+     prove the app stylesheet actually applied (not just downloaded).
+     The service worker also requires it in cached /assets/*.css. */
+  --nandha-css-ready: 1;
   /* Primitive — approved brand palette, exact hex (do not change) */
   --gold: #F59E0B;
   /* Text-safe shade of brand gold (Amber 800) — Amber Gold #F59E0B on
