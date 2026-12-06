@@ -19,17 +19,18 @@
  *   the poisoned v1 entries are gone for good. skipWaiting + clients.claim.
  */
 
-const SHELL_CACHE = 'nandha-shell-v2'
-const API_CACHE = 'nandha-api-v2'
+const SHELL_CACHE = 'nandha-shell-v3'
+const API_CACHE = 'nandha-api-v3'
 const AUDIO_CACHE = 'nandha-audio-v2'
-const COVER_CACHE = 'nandha-covers-v2'
-const FONT_CACHE = 'nandha-fonts-v2'
+const COVER_CACHE = 'nandha-covers-v3'
+const FONT_CACHE = 'nandha-fonts-v3'
 
 const MAX_COVERS = 200
 const MAX_FONTS = 30
 const MAX_API = 50
 const COVER_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 const API_TTL_MS = 5 * 60 * 1000 // 5 minutes
+const FETCH_TIMEOUT_MS = 5000
 
 // Google Fonts origins (L26): the only cross-origin hosts the worker
 // touches. Fonts are static, credential-less assets — caching them
@@ -120,6 +121,24 @@ function isCacheableAssetResponse(request, response) {
     return contentType.includes('image') || contentType.includes('svg')
   }
   return false
+}
+
+async function fetchWithTimeout(request) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+  try {
+    return await fetch(request, { signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function validCachedAsset(cache, request, options) {
+  const cached = await cache.match(request, options)
+  if (!cached) return null
+  if (isCacheableAssetResponse(request, cached)) return cached
+  await cache.delete(request, options).catch(() => {})
+  return null
 }
 
 async function trimCache(cacheName, maxEntries) {
@@ -231,7 +250,7 @@ self.addEventListener('fetch', (event) => {
 
   // 0. Freshness files — always network, never cached.
   if (isFreshnessRequest(request)) {
-    event.respondWith(fetch(request))
+    event.respondWith(fetchWithTimeout(request))
     return
   }
 
@@ -244,9 +263,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(FONT_CACHE)
-        const cached = await cache.match(request)
+        const cached = await validCachedAsset(cache, request)
         if (cached) return cached
-        const response = await fetch(request)
+        const response = await fetchWithTimeout(request)
         if (response.ok && isCacheableAssetResponse(request, response)) {
           cache.put(request, response.clone()).catch(() => {})
           trimCache(FONT_CACHE, MAX_FONTS).catch(() => {})
@@ -286,7 +305,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         try {
-          const response = await fetch(request)
+          const response = await fetchWithTimeout(request)
           if (response.ok && !request.headers.has('authorization')) {
             const cache = await caches.open(API_CACHE)
             cache.put(request, response.clone()).catch(() => {})
@@ -315,10 +334,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(COVER_CACHE)
-        const cached = await cache.match(request, { ignoreSearch: true })
+        const cached = await validCachedAsset(cache, request, { ignoreSearch: true })
         if (cached) return cached
         try {
-          const response = await fetch(request)
+          const response = await fetchWithTimeout(request)
           if (isCacheableAssetResponse(request, response)) {
             cache.put(request, response.clone()).catch(() => {})
             // S9383: trimCache() is async — a rejection must not float.
@@ -349,7 +368,7 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         const cache = await caches.open(SHELL_CACHE)
         try {
-          const response = await fetch(request)
+          const response = await fetchWithTimeout(request)
           if (response.ok && url.origin === self.location.origin) {
             const contentType = (response.headers.get('content-type') || '').toLowerCase()
             if (contentType.includes('text/html')) {
@@ -375,10 +394,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(SHELL_CACHE)
-      const cached = await cache.match(request)
+      const cached = await validCachedAsset(cache, request)
       if (cached) return cached
       try {
-        const response = await fetch(request)
+        const response = await fetchWithTimeout(request)
         if (
           response.ok &&
           url.origin === self.location.origin &&

@@ -81,28 +81,71 @@
          hash-only script-src with no 'unsafe-inline'. -->
     <script>
       (function () {
+        var RECOVERY_KEY = 'nandha-boot-recovery'
+        var PINNED_AUDIO_CACHE = 'nandha-audio-v2'
+        function showFallback(root) {
+          var wrap = document.createElement('div')
+          wrap.className = 'boot-guard'
+          var title = document.createElement('div')
+          title.className = 'boot-guard-title'
+          title.textContent = 'Nandha Music is taking too long to load'
+          var text = document.createElement('div')
+          text.className = 'boot-guard-text'
+          text.textContent = 'Please check your connection and try again.'
+          var button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'boot-guard-reload'
+          button.textContent = 'Reload'
+          button.addEventListener('click', function () { window.location.reload() })
+          wrap.appendChild(title)
+          wrap.appendChild(text)
+          wrap.appendChild(button)
+          root.appendChild(wrap)
+        }
+        function recover(root) {
+          var alreadyRecovered = false
+          try {
+            alreadyRecovered = window.sessionStorage.getItem(RECOVERY_KEY) === '1'
+            if (!alreadyRecovered) window.sessionStorage.setItem(RECOVERY_KEY, '1')
+          } catch (error) {
+            alreadyRecovered = true
+          }
+          if (alreadyRecovered) {
+            showFallback(root)
+            return
+          }
+          var jobs = []
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            jobs.push(
+              navigator.serviceWorker.getRegistrations().then(function (registrations) {
+                return Promise.all(registrations.map(function (registration) {
+                  return registration.unregister()
+                }))
+              })
+            )
+          }
+          if (window.caches && window.caches.keys) {
+            jobs.push(
+              window.caches.keys().then(function (names) {
+                return Promise.all(names
+                  .filter(function (name) { return name !== PINNED_AUDIO_CACHE })
+                  .map(function (name) { return window.caches.delete(name) }))
+              })
+            )
+          }
+          var finished = false
+          function reloadOnce() {
+            if (finished) return
+            finished = true
+            window.location.reload()
+          }
+          setTimeout(reloadOnce, 3000)
+          Promise.allSettled(jobs).then(reloadOnce, reloadOnce)
+        }
         function bootCheck() {
           setTimeout(function () {
             var root = document.getElementById('root')
-            if (root && !root.hasChildNodes()) {
-              var wrap = document.createElement('div')
-              wrap.className = 'boot-guard'
-              var title = document.createElement('div')
-              title.className = 'boot-guard-title'
-              title.textContent = 'Nandha Music is taking too long to load'
-              var text = document.createElement('div')
-              text.className = 'boot-guard-text'
-              text.textContent = 'Please check your connection and try again.'
-              var button = document.createElement('button')
-              button.type = 'button'
-              button.className = 'boot-guard-reload'
-              button.textContent = 'Reload'
-              button.addEventListener('click', function () { window.location.reload() })
-              wrap.appendChild(title)
-              wrap.appendChild(text)
-              wrap.appendChild(button)
-              root.appendChild(wrap)
-            }
+            if (root && !root.hasChildNodes()) recover(root)
           }, 8000)
         }
         if (document.readyState === 'loading') {

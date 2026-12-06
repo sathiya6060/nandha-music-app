@@ -14,6 +14,17 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.1.1] - 2026-12-06
+
+### Fixed
+
+- Stale service-worker cache could leave returning phones on the
+  “taking too long to load” screen after Reload. Boot now
+  self-recovers once without clearing login or pinned audio;
+  cached assets are revalidated and asset/navigation fetches time
+  out instead of stalling forever. Regression gate covers corrupt
+  cached JavaScript, stalled fetches and recovery-loop prevention.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added
