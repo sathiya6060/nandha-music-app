@@ -69,5 +69,5 @@ jobs:
           incremental: 'true'
           route_severity_below: low
           llm_extra_body: '{}'
-          llm_reasoning_effort: 'minimal'
+          llm_reasoning_effort: 'low'
           stream_progress: 'true'
