@@ -27,6 +27,22 @@ describe('OpenCodeReview senior-developer gate', () => {
     expect(workflow).toContain("upload_artifacts: 'false'")
   })
 
+  it('falls back across free Gemini models in order', () => {
+    const first = workflow.indexOf('llm_model: gemini-3.5-flash-lite')
+    const second = workflow.indexOf('llm_model: gemini-3.1-flash-lite')
+    const third = workflow.indexOf('llm_model: gemini-3.8-flash')
+    expect(first).toBeGreaterThan(-1)
+    expect(second).toBeGreaterThan(first)
+    expect(third).toBeGreaterThan(second)
+    expect(workflow).toContain('id: ocr_flash_lite_35')
+    expect(workflow).toContain("if: steps.ocr_flash_lite_35.outcome == 'failure'")
+    expect(workflow).toContain("if: steps.ocr_flash_lite_31.outcome == 'failure'")
+    expect(workflow).not.toContain('llm_reasoning_effort')
+    expect(workflow).toContain('effort: low')
+    expect(workflow).toContain("sticky_summary: 'true'")
+    expect(workflow).toContain("incremental: 'true'")
+  })
+
   it('fails closed when free provider configuration is missing', () => {
     expect(workflow).toContain('OpenCodeReview not configured')
     expect(workflow).toContain('does not fake a review')
