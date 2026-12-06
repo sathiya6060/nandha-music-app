@@ -1251,7 +1251,7 @@ input[type="search"]::-webkit-search-decoration {
     border-right: 1px solid var(--border);
   }
   .bottom-nav { display: none; }
-  .main { padding-bottom: calc(var(--chrome-bottom) + 40px); }
+  .main { padding-bottom: calc(var(--chrome-bottom) + 40px + var(--consent-banner-h, 0px)); }
   .section-row {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

@@ -133,7 +133,7 @@ export default function Settings() {
         <h2>{t('settings.playback')}</h2>
         <div className="settings-row">
           <label className="settings-check">
-            <input
+            <input name="settings-input-1"
               type="checkbox"
               checked={Boolean(player?.radioOn)}
               onChange={() => player?.toggleRadio?.()}

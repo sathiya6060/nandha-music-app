@@ -243,17 +243,17 @@ export default function PlaylistsAdmin() {
           <div className="admin-form-grid">
             <label className="admin-field">
               <span>{t('admin.title')}</span>
-              <input className="admin-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-required="true" aria-invalid={Boolean(list.error)} />
+              <input name="playlistsadmin-input-1" className="admin-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-required="true" aria-invalid={Boolean(list.error)} />
             </label>
             <label className="admin-field">
               <span>{t('admin.coverFile')}</span>
-              <input type="file" accept="image/*" className="admin-input" onChange={cover.onChange} />
+              <input name="playlistsadmin-input-2" type="file" accept="image/*" className="admin-input" onChange={cover.onChange} />
               {cover.preview && <img src={cover.preview} alt="" className="admin-cover-preview" />}
             </label>
           </div>
           <label className="admin-field">
             <span>{t('admin.description')}</span>
-            <textarea className="admin-input admin-textarea" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            <textarea name="playlistsadmin-textarea-3" className="admin-input admin-textarea" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </label>
 
           <AdminTrackOrderForm
@@ -298,7 +298,7 @@ export default function PlaylistsAdmin() {
           {list.pageRows.map((p) => (
             <tr key={p.id}>
               <td>
-                <input type="checkbox" checked={list.selected.has(p.id)} onChange={() => list.toggleSelect(p.id)} aria-label={playlistName(p) || p.id} />
+                <input name="playlistsadmin-input-4" type="checkbox" checked={list.selected.has(p.id)} onChange={() => list.toggleSelect(p.id)} aria-label={playlistName(p) || p.id} />
               </td>
               <td>{p.cover ? <img src={p.cover} alt="" className="admin-thumb" /> : <img src="/assets/nandha-logo.png" alt="" className="admin-thumb admin-thumb-logo" />}</td>
               <td><span className="admin-cell-main">{p.name || p.titleTa || p.titleEn || '—'}</span></td>

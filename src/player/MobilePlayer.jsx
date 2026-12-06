@@ -506,7 +506,7 @@ export default function MobilePlayer() {
           </div>
 
           <div className="mobile-player-seek">
-            <input
+            <input name="mobileplayer-input-1"
               type="range"
               className="player-seek"
               min="0"
@@ -605,7 +605,7 @@ export default function MobilePlayer() {
 
           <div className="mobile-player-volume">
             <IconVolumeLow />
-            <input
+            <input name="mobileplayer-input-2"
               type="range"
               min="0"
               max="1"

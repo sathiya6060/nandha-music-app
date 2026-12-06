@@ -92,7 +92,7 @@ export function AdminTableSkeleton({ columns, rows = 3, label }) {
 export function AdminToolbar({ t, list, searchPlaceholder, searchLabel, children }) {
   return (
     <div className="admin-toolbar">
-      <input
+      <input name="adminlist-input-1"
         type="search"
         className="admin-input admin-search"
         placeholder={searchPlaceholder}
@@ -106,7 +106,7 @@ export function AdminToolbar({ t, list, searchPlaceholder, searchLabel, children
       {children}
       <label className="list-page-size">
         {t('admin.rowsPerPage')}
-        <select
+        <select name="adminlist-select-2"
           className="admin-input"
           value={list.pageSize}
           onChange={(e) => {
@@ -296,7 +296,7 @@ export function AdminTrackOrderEditor({ t, orderedTracks, unselectedTracks, onMo
       <div className="admin-checkbox-grid">
         {unselectedTracks.map((tr) => (
           <label key={tr.id} className="admin-check-label">
-            <input type="checkbox" checked={false} onChange={() => onToggle(tr.id)} />
+            <input name="adminlist-input-3" type="checkbox" checked={false} onChange={() => onToggle(tr.id)} />
             {tr.titleTa || tr.titleEn} <span className="admin-muted">({tr.artist || '—'})</span>
           </label>
         ))}
@@ -334,7 +334,7 @@ export function AdminTable({ list, selectAllLabel, columns, children }) {
         <thead>
           <tr>
             <th scope="col">
-              <input
+              <input name="adminlist-input-4"
                 type="checkbox"
                 checked={list.pageRows.length > 0 && list.pageRows.every((row) => list.selected.has(row.id))}
                 onChange={list.toggleSelectPage}

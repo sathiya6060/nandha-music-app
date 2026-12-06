@@ -20,6 +20,9 @@ npm test
 echo "== build (vite) =="
 npm run build
 
+echo "== built CSS service-worker contract =="
+node scripts/check-built-css-sw.mjs
+
 echo "== bundle size budget (item #12 — see docs/perf-budget.md) =="
 node scripts/check-bundle-size.js
 

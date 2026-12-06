@@ -17,15 +17,15 @@ export default function EditorStoryStep({ form, set, errors, fieldError, t }) {
     <div className="admin-form-grid">
       <label className="admin-field">
         <span>{t('admin.lyricist')}</span>
-        <input className="admin-input" value={form.lyricist} onChange={(e) => set('lyricist', e.target.value)} />
+        <input name="editorstorystep-input-1" className="admin-input" value={form.lyricist} onChange={(e) => set('lyricist', e.target.value)} />
       </label>
       <label className="admin-field">
         <span>{t('admin.composer')}</span>
-        <input className="admin-input" value={form.composer} onChange={(e) => set('composer', e.target.value)} />
+        <input name="editorstorystep-input-2" className="admin-input" value={form.composer} onChange={(e) => set('composer', e.target.value)} />
       </label>
       <label className="admin-field">
         <span>{t('admin.featuredArtists')}</span>
-        <input className="admin-input" value={form.featuredArtists} onChange={(e) => set('featuredArtists', e.target.value)} />
+        <input name="editorstorystep-input-3" className="admin-input" value={form.featuredArtists} onChange={(e) => set('featuredArtists', e.target.value)} />
         {supabaseWritesEnabled() && (
           <span className="admin-field-hint">{t('admin.featuredArtistsNotStored')}</span>
         )}
@@ -33,7 +33,7 @@ export default function EditorStoryStep({ form, set, errors, fieldError, t }) {
     </div>
     <label className="admin-field">
       <span>{t('admin.description')}</span>
-      <textarea
+      <textarea name="editorstorystep-textarea-4"
         className="admin-input admin-textarea"
         rows={3}
         value={form.description}
@@ -48,7 +48,7 @@ export default function EditorStoryStep({ form, set, errors, fieldError, t }) {
     </label>
     <label className="admin-field">
       <span>{t('admin.story')}</span>
-      <textarea
+      <textarea name="editorstorystep-textarea-5"
         className="admin-input admin-textarea"
         rows={3}
         value={form.story}

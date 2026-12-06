@@ -223,7 +223,7 @@ export default function LyricsAdmin() {
       />
 
       <div className="admin-toolbar">
-        <select className="admin-input" value={trackId} onChange={(e) => pickTrack(e.target.value)} aria-label={t('admin.pickTrack')}>
+        <select name="lyricsadmin-select-1" className="admin-input" value={trackId} onChange={(e) => pickTrack(e.target.value)} aria-label={t('admin.pickTrack')}>
           <option value="">{t('admin.pickTrack')}</option>
           {adminTracks.map((tr) => (
             <option key={tr.id} value={tr.id}>
@@ -254,21 +254,21 @@ export default function LyricsAdmin() {
           <div className="admin-lyrics-list">
             {lines.map((line, i) => (
               <div key={i} className="admin-lyric-row list-lyric-row">
-                <input
+                <input name="lyricsadmin-input-2"
                   className="admin-input admin-lyric-time"
                   value={line.time}
                   onChange={(e) => updateLine(i, 'time', e.target.value)}
                   placeholder="mm:ss"
                   aria-label={`mm:ss ${i + 1}`}
                 />
-                <input
+                <input name="lyricsadmin-input-3"
                   className="admin-input"
                   value={line.ta}
                   onChange={(e) => updateLine(i, 'ta', e.target.value)}
                   placeholder={t('admin.lyricsTa')}
                   aria-label={`${t('admin.lyricsTa')} ${i + 1}`}
                 />
-                <input
+                <input name="lyricsadmin-input-4"
                   className="admin-input"
                   value={line.en}
                   onChange={(e) => updateLine(i, 'en', e.target.value)}

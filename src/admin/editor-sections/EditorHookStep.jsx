@@ -26,7 +26,7 @@ export default function EditorHookStep({ form, set, errors, fieldError, t, audio
     <div className="admin-form-grid">
       <label className="admin-field">
         <span>{t('admin.hookStart')}</span>
-        <input
+        <input name="editorhookstep-input-1"
           type="number"
           min="0"
           step="1"
@@ -40,7 +40,7 @@ export default function EditorHookStep({ form, set, errors, fieldError, t, audio
       </label>
       <label className="admin-field">
         <span>{t('admin.hookDuration')}</span>
-        <input
+        <input name="editorhookstep-input-2"
           type="number"
           min="1"
           step="1"

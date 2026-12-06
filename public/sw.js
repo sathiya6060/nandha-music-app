@@ -15,21 +15,22 @@
  * - Audio: ONLY user-pinned tracks are served from / stored in the
  *   'nandha-audio-v2' cache. Unpinned audio is fetched from the network
  *   and NEVER cached here (pinning is done by src/lib/pwa.js).
- * - Versioned cache names (v4); activation deletes every older cache
+ * - Versioned cache names (v5); activation deletes every older cache
  *   (except pinned audio), so poisoned entries are gone for good.
  *   skipWaiting + clients.claim.
  * - Script/style bodies are validated, not just Content-Type: an
  *   empty/truncated CSS-typed cache entry once left React mounted
- *   completely unstyled. /assets/*.css must contain the
- *   --nandha-css-ready sentinel from theme.css; invalid cached or
+ *   completely unstyled. entry /assets/index-*.css must contain the
+ *   --nandha-css-ready sentinel from theme.css; lazy route CSS only
+ *   needs a non-empty text/css body. Invalid cached or
  *   network assets are discarded and refetched once bypassing cache.
  */
 
-const SHELL_CACHE = 'nandha-shell-v4'
-const API_CACHE = 'nandha-api-v4'
+const SHELL_CACHE = 'nandha-shell-v5'
+const API_CACHE = 'nandha-api-v5'
 const AUDIO_CACHE = 'nandha-audio-v2'
-const COVER_CACHE = 'nandha-covers-v4'
-const FONT_CACHE = 'nandha-fonts-v4'
+const COVER_CACHE = 'nandha-covers-v5'
+const FONT_CACHE = 'nandha-fonts-v5'
 
 const MAX_COVERS = 200
 const MAX_FONTS = 30
@@ -143,8 +144,11 @@ async function fetchWithTimeout(request) {
  * Body integrity for scripts/styles. Content-Type alone is not
  * enough: an empty or truncated CSS-typed response passes the type
  * check yet leaves the app unstyled. App CSS (/assets/*.css) must
- * also carry the theme sentinel; other scripts/styles must at
- * least be non-empty. Non-script/style assets skip the body read.
+ * also carry the theme sentinel. Lazy CSS chunks (AdminLayout,
+ * dashboard, lists, ...) do not import theme.css, so requiring the
+ * sentinel there rejects valid Admin CSS and crashes the route;
+ * they only need a non-empty body. Other scripts/styles likewise.
+ * Non-script/style assets skip the body read.
  */
 async function hasValidAssetBody(request, response) {
   const expected = expectedAssetType(request)
@@ -153,7 +157,7 @@ async function hasValidAssetBody(request, response) {
     const body = await response.clone().text()
     if (!body.trim()) return false
     const path = new URL(request.url).pathname.toLowerCase()
-    if (expected === 'css' && path.startsWith('/assets/')) {
+    if (expected === 'css' && /^\/assets\/index-[^/]+\.css$/.test(path)) {
       return body.includes('--nandha-css-ready')
     }
     return true

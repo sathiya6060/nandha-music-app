@@ -57,7 +57,7 @@ export default function EditorMediaStep({ t, fieldError, audioDragOver, setAudio
         <span className="track-editor__dropzone-hint">{t('admin.editorAudioHint')}</span>
         <span className="track-editor__dropzone-hint">{t('admin.editorBrowse')}</span>
       </div>
-      <input
+      <input name="editormediastep-input-1"
         ref={audioInputRef}
         type="file"
         accept=".mp3,.m4a,.wav,.ogg,.flac,audio/*"
@@ -119,7 +119,7 @@ export default function EditorMediaStep({ t, fieldError, audioDragOver, setAudio
           <span className="track-editor__dropzone-hint">{t('admin.editorBrowse')}</span>
         </div>
       </div>
-      <input
+      <input name="editormediastep-input-2"
         ref={coverInputRef}
         type="file"
         accept="image/*"

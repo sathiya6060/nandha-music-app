@@ -345,7 +345,7 @@ export default function TracksAdmin() {
       />
 
       <AdminToolbar t={t} list={list} searchPlaceholder={t('admin.searchTracks')} searchLabel={t('admin.searchTracks')}>
-        <select className="admin-input" value={albumFilter} onChange={(e) => { setAlbumFilter(e.target.value); list.setPage(1) }} aria-label={t('admin.allAlbums')}>
+        <select name="tracksadmin-select-1" className="admin-input" value={albumFilter} onChange={(e) => { setAlbumFilter(e.target.value); list.setPage(1) }} aria-label={t('admin.allAlbums')}>
           <option value="all">{t('admin.allAlbums')}</option>
           {albumOptions.map((a) => (
             <option key={a.id} value={a.id}>
@@ -353,20 +353,20 @@ export default function TracksAdmin() {
             </option>
           ))}
         </select>
-        <select className="admin-input" value={genreFilter} onChange={(e) => { setGenreFilter(e.target.value); list.setPage(1) }} aria-label={t('admin.allGenres')}>
+        <select name="tracksadmin-select-2" className="admin-input" value={genreFilter} onChange={(e) => { setGenreFilter(e.target.value); list.setPage(1) }} aria-label={t('admin.allGenres')}>
           <option value="all">{t('admin.allGenres')}</option>
           {GENRES.map((g) => (
             <option key={g} value={g}>{genreLabel(g)}</option>
           ))}
         </select>
-        <select className="admin-input" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); list.setPage(1) }} aria-label={t('admin.allStatuses')}>
+        <select name="tracksadmin-select-3" className="admin-input" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); list.setPage(1) }} aria-label={t('admin.allStatuses')}>
           <option value="all">{t('admin.allStatuses')}</option>
           {STATUS_VALUES.map((s) => (
             <option key={s} value={s}>{statusLabel(s)}</option>
           ))}
         </select>
         <label className="admin-check-label">
-          <input type="checkbox" checked={showDeleted} onChange={(e) => { setShowDeleted(e.target.checked); list.setPage(1) }} />
+          <input name="tracksadmin-input-4" type="checkbox" checked={showDeleted} onChange={(e) => { setShowDeleted(e.target.checked); list.setPage(1) }} />
           {t('admin.statusDeleted')}
         </label>
         <button type="button" className="admin-btn admin-btn-small" onClick={handlePublishDue} disabled={Boolean(publishDueState)}>
@@ -418,7 +418,7 @@ export default function TracksAdmin() {
             {list.pageRows.map((tr) => (
               <tr key={tr.id}>
                 <td>
-                  <input type="checkbox" checked={list.selected.has(tr.id)} onChange={() => list.toggleSelect(tr.id)} aria-label={tr.titleTa || tr.titleEn || tr.id} />
+                  <input name="tracksadmin-input-5" type="checkbox" checked={list.selected.has(tr.id)} onChange={() => list.toggleSelect(tr.id)} aria-label={tr.titleTa || tr.titleEn || tr.id} />
                 </td>
                 <td>
                   {tr.cover ? (

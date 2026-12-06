@@ -22,7 +22,7 @@ export default function EditorBasicsStep({ form, set, errors, fieldError, artist
     <div className="admin-form-grid">
       <label className="admin-field">
         <span>{t('admin.titleTa')} *</span>
-        <input
+        <input name="editorbasicsstep-input-1"
           className="admin-input"
           value={form.titleTa}
           onChange={(e) => set('titleTa', e.target.value)}
@@ -37,7 +37,7 @@ export default function EditorBasicsStep({ form, set, errors, fieldError, artist
       </label>
       <label className="admin-field">
         <span>{t('admin.titleEn')}</span>
-        <input
+        <input name="editorbasicsstep-input-2"
           className="admin-input"
           value={form.titleEn}
           onChange={(e) => set('titleEn', e.target.value)}
@@ -51,7 +51,7 @@ export default function EditorBasicsStep({ form, set, errors, fieldError, artist
       </label>
       <label className="admin-field">
         <span>{t('admin.artist')} *</span>
-        <select
+        <select name="editorbasicsstep-select-3"
           className="admin-input"
           value={form.artistId}
           onChange={(e) => onArtistChange(e.target.value)}
@@ -65,7 +65,7 @@ export default function EditorBasicsStep({ form, set, errors, fieldError, artist
             </option>
           ))}
         </select>
-        <input
+        <input name="editorbasicsstep-input-4"
           className="admin-input admin-input-inline"
           value={form.artist}
           onChange={(e) => set('artist', e.target.value)}
@@ -76,7 +76,7 @@ export default function EditorBasicsStep({ form, set, errors, fieldError, artist
       </label>
       <label className="admin-field">
         <span>{t('admin.album')}</span>
-        <select className="admin-input" value={form.albumId} onChange={(e) => onAlbumChange(e.target.value)}>
+        <select name="editorbasicsstep-select-5" className="admin-input" value={form.albumId} onChange={(e) => onAlbumChange(e.target.value)}>
           <option value="">{t('admin.noAlbum')}</option>
           {albums.map((a) => (
             <option key={a.id} value={a.id}>
@@ -87,7 +87,7 @@ export default function EditorBasicsStep({ form, set, errors, fieldError, artist
       </label>
       <label className="admin-field">
         <span>{t('admin.genre')}</span>
-        <select className="admin-input" value={form.genre} onChange={(e) => set('genre', e.target.value)}>
+        <select name="editorbasicsstep-select-6" className="admin-input" value={form.genre} onChange={(e) => set('genre', e.target.value)}>
           {GENRES.map((g) => (
             <option key={g} value={g}>{GENRE_LABEL_KEYS[g] ? t(GENRE_LABEL_KEYS[g]) : g}</option>
           ))}
@@ -95,7 +95,7 @@ export default function EditorBasicsStep({ form, set, errors, fieldError, artist
       </label>
       <label className="admin-field">
         <span>{t('admin.language')}</span>
-        <select className="admin-input" value={form.language} onChange={(e) => set('language', e.target.value)}>
+        <select name="editorbasicsstep-select-7" className="admin-input" value={form.language} onChange={(e) => set('language', e.target.value)}>
           <option value="Tamil">Tamil</option>
           <option value="English">English</option>
           <option value="Instrumental">Instrumental</option>
@@ -103,7 +103,7 @@ export default function EditorBasicsStep({ form, set, errors, fieldError, artist
       </label>
       <label className="admin-field">
         <span>{t('admin.releaseDate')}</span>
-        <input
+        <input name="editorbasicsstep-input-8"
           type="date"
           className="admin-input"
           value={form.releaseDate || ''}

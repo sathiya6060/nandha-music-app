@@ -2,8 +2,2225 @@
   "counts": {
     "broken": 1,
     "declined": 1,
-    "unverified": 4,
-    "verified": 5
+    "unverified": 3,
+    "verified": 6
+  },
+  "coverage": {
+    "coreRows": [
+      {
+        "evidence": "Guest E2E live; anon catalog 200",
+        "feature": "Home catalog load + covers",
+        "id": 1,
+        "status": "verified"
+      },
+      {
+        "evidence": "Guest E2E live, gated 0:05",
+        "feature": "Discover hook cards + preview gate",
+        "id": 2,
+        "status": "verified"
+      },
+      {
+        "evidence": "All 4 previews gated 0:05 live",
+        "feature": "Guest preview play (existing tracks)",
+        "id": 3,
+        "status": "verified"
+      },
+      {
+        "evidence": "P1-3: no generation/upload code",
+        "feature": "Guest preview generation (new publish)",
+        "id": 4,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "User-confirmed after live grants; PR #52 codified",
+        "feature": "Signed-in full-song play (mint)",
+        "id": 5,
+        "status": "verified"
+      },
+      {
+        "evidence": "P1-11: gate clears, source not re-minted",
+        "feature": "Guest\u2192signed-in resume full song",
+        "id": 6,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "Forms rendered; submission/confirm-email toggle unproved",
+        "feature": "Signup (email/password)",
+        "id": 7,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Form rendered guest; signed-in live flow not re-proved this audit",
+        "feature": "Login",
+        "id": 8,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-1 fixed PR #55 merged+deployed, live proof pending",
+        "feature": "Forgot password",
+        "id": 9,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-1 fixed PR #55 merged+deployed, live proof pending",
+        "feature": "Reset password",
+        "id": 10,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-1 fixed PR #55 merged+deployed, live proof pending",
+        "feature": "Resend confirmation",
+        "id": 11,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-1 fixed PR #55 merged+deployed, live proof pending",
+        "feature": "Session-expiry banner",
+        "id": 12,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P2-1: token collected, not sent to Supabase Auth (reset/resend now forward via PR #55; login/signup check pending)",
+        "feature": "Turnstile captcha forwarding",
+        "id": 13,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "Code/RLS present; fail-open risks P2-25, blocked-admin P2-13",
+        "feature": "Blocked-user enforcement",
+        "id": 14,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "RPCs present; live role proof missing",
+        "feature": "Roles (listener/artist/admin)",
+        "id": 15,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Guest E2E found Marakka; empty state ok",
+        "feature": "Search basic + no-result",
+        "id": 16,
+        "status": "verified"
+      },
+      {
+        "evidence": "P2-2: wrong RPC params, stale results, no typing suggestions",
+        "feature": "Search suggestions/autocomplete",
+        "id": 17,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "P2-3: clear/remove local-only, resurrects",
+        "feature": "Recent searches sync/delete",
+        "id": 18,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "Guest E2E live",
+        "feature": "Library guest empty states",
+        "id": 19,
+        "status": "verified"
+      },
+      {
+        "evidence": "Guest empty live; signed-in sync unproved, unlike can resurrect P2-3",
+        "feature": "Liked tracks sync/unlike",
+        "id": 20,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-10: non-atomic sync, false success",
+        "feature": "Playlists create/edit/sync",
+        "id": 21,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "P1-9: local delete only, resurrects cross-device",
+        "feature": "Playlist remote delete",
+        "id": 22,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "Code present; signed-in sync unproved, resurrect risk",
+        "feature": "Follow/unfollow artists",
+        "id": 23,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Guest pages render; share action not live-proved; preview-token share risk P2-11",
+        "feature": "Share (track/artist/album)",
+        "id": 24,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Guest E2E live",
+        "feature": "Player pause/resume/seek",
+        "id": 25,
+        "status": "verified"
+      },
+      {
+        "evidence": "Guest E2E live",
+        "feature": "Queue next/previous (multi-track)",
+        "id": 26,
+        "status": "verified"
+      },
+      {
+        "evidence": "P2-24: restarts same track, not disabled",
+        "feature": "Single-song queue next/prev",
+        "id": 27,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "Guest E2E: did not bypass 5s gate",
+        "feature": "Shuffle + repeat (gate-safe)",
+        "id": 28,
+        "status": "verified"
+      },
+      {
+        "evidence": "P1-2 crash fixed PR #55 merged+deployed, live proof pending",
+        "feature": "Sleep timer (minutes)",
+        "id": 29,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Marakka lyrics rendered guest; error-looks-empty P2-6",
+        "feature": "Lyrics panel",
+        "id": 30,
+        "status": "verified"
+      },
+      {
+        "evidence": "Guest deep link live",
+        "feature": "Artist page",
+        "id": 31,
+        "status": "verified"
+      },
+      {
+        "evidence": "Guest deep link live; future-release P2-21 row 63",
+        "feature": "Album page",
+        "id": 32,
+        "status": "verified"
+      },
+      {
+        "evidence": "Guest deep link live",
+        "feature": "Track page",
+        "id": 33,
+        "status": "verified"
+      },
+      {
+        "evidence": "Code present, not guest-live proved",
+        "feature": "Mix page",
+        "id": 34,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Guest E2E rendered",
+        "feature": "Press kit / EPK",
+        "id": 35,
+        "status": "verified"
+      },
+      {
+        "evidence": "P1-5 grant fixed migration 022 applied; live redirect unproved",
+        "feature": "Slug redirects (old URLs)",
+        "id": 36,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-5 grant fixed migration 022 applied; live create/open unproved; P2-11 dead actions",
+        "feature": "Preview tokens (create/open)",
+        "id": 37,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-4 owner SELECT policies added migration 022 applied; live submit unproved; orphan risks P2-5",
+        "feature": "Artist submit / draft surface",
+        "id": 38,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Guest redirect live; admin live unproved; silent failures P2-8",
+        "feature": "Admin dashboard counts",
+        "id": 39,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-3 preview clip missing; P2-4 non-atomic save",
+        "feature": "Admin upload/publish track",
+        "id": 40,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "Code present; admin live unproved; local overrides P2-9",
+        "feature": "Admin albums/artists/lyrics/playlists CRUD",
+        "id": 41,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Code present; live admin proof missing",
+        "feature": "Admin users / roles / block",
+        "id": 42,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Code present; move-before-update risk P2-5",
+        "feature": "Admin review submissions",
+        "id": 43,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Grants fixed migration 022; live write/read unproved; blocked-admin P2-13",
+        "feature": "Admin audit log",
+        "id": 44,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P2-10: guest-blind, seek-inflatable, forgeable",
+        "feature": "Admin royalties / play counting",
+        "id": 45,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "P1-13 no-result data local-browser only; P2-8 silent failures",
+        "feature": "Admin analytics",
+        "id": 46,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "P1-13 localStorage only, not global publishing",
+        "feature": "Admin site settings / Song of Day",
+        "id": 47,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "P1-6: no scheduler, validation/timezone gaps (UPDATE grant fixed 022)",
+        "feature": "Scheduled publishing",
+        "id": 48,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "Anon SET 403 live; guard/budget/circuit in code; CI redis spec",
+        "feature": "Redis Home cache read/guard",
+        "id": 49,
+        "status": "verified"
+      },
+      {
+        "evidence": "P1-7 grant fixed migration 022 applied; admin DEL live unproved",
+        "feature": "Redis admin invalidation (DEL)",
+        "id": 50,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-8 any signed-in SET poison up to 24h; P2-7 TTL reset on hit",
+        "feature": "Redis cache poisoning / TTL",
+        "id": 51,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "P1-12 grants fixed 022 but error-check/sole-admin/orphan fixes pending; P2-26 apikey unverified",
+        "feature": "Delete account",
+        "id": 52,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "SW/manifest 200 live; pin false-success P2-12, icons P2-20",
+        "feature": "Offline pin / PWA install",
+        "id": 53,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "P1-18 copy contradicts live PostHog/Sentry/Turnstile",
+        "feature": "Privacy/Cookies copy accuracy",
+        "id": 54,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "P1-17 review_note/submitted_by etc. anon-readable",
+        "feature": "Anon internal-column exposure",
+        "id": 55,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "Rule set 6 Dec 2026: every core spec under `e2e/gate.js` (contract-tested), any console output incl. cookie warning fails CI with exact source, no allowlist; admin health-probe 401 console error fixed (OPTIONS probe). App sets no cookies, no console.*; Turnstile lazy auth-only, site key unset live so no Turnstile cookie exists. Live exact console text still uncaptured",
+        "feature": "Console zero error + zero warning",
+        "id": 56,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Capture verified live (incident issues); alert fix not re-proved",
+        "feature": "Sentry capture + alert routing",
+        "id": 57,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Owner declined setup 6 Dec 2026; scheduled workflow removed in PR #63; not required, not PASS",
+        "feature": "Synthetic signed-in playback monitor",
+        "id": 58,
+        "status": "declined"
+      },
+      {
+        "evidence": "Site/API checks up; no signed-in mint probe (row 58 covers)",
+        "feature": "Better Stack / status checks",
+        "id": 59,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Live `mxanjuoe-384e06c3`, commitSha/release `ed0515a`",
+        "feature": "Deploy provenance (version/Sentry release)",
+        "id": 60,
+        "status": "verified"
+      },
+      {
+        "evidence": "Enabled 5 Dec 2026: CI+Lighthouse+Sonar required (owner bypass remains)",
+        "feature": "Branch protection / required checks",
+        "id": 61,
+        "status": "verified"
+      },
+      {
+        "evidence": "Live-verified on deploy `8244401e`; CSP report endpoint dead P2-18",
+        "feature": "Headers/CSP/HSTS live",
+        "id": 62,
+        "status": "verified"
+      },
+      {
+        "evidence": "P2-21 future album playable as released; sitemap stale. TEST Song intentional, keep",
+        "feature": "Future release / sitemap",
+        "id": 63,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      },
+      {
+        "evidence": "P2-22/P2-23 guest E2E observed",
+        "feature": "Guest UX: titles/stale nav/banner overlap/clipping",
+        "id": 64,
+        "knownGap": "See core checklist evidence/next batch; not PASS",
+        "status": "broken"
+      }
+    ],
+    "cssAssets": {
+      "checker": "scripts/check-built-css-sw.mjs",
+      "evidence": "Built-asset contract runs after build in pre-deploy/CI",
+      "knownGap": "Live CSS asset proof pending after v1.1.6 deploy",
+      "rule": "Every dist/assets/*.css dispatched through public/sw.js in pre-deploy",
+      "status": "unverified"
+    },
+    "inventoryItems": [
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "*",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/admin",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/album/:id",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/artist/:id",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/cookies",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/discover",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/epk",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/forgot-password",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/library",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/liked",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/login",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/mix/:id",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/playlist/:id",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/playlists",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/privacy",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/profile",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/refund",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/reset-password",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/search",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/settings",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/submit",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/terms",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/track/:id",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "albums",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "analytics",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "artists",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "audit-log",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "lyrics",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "playlists",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "review",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "royalties",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "settings",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "tracks",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "tracks/:id/edit",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "tracks/new",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "users",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Album.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Artist.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Discover.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "EPK.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "ForgotPassword.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Home.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Library.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Liked.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Login.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "MixPage.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "NotFound.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "PlaylistDetail.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Playlists.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Profile.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "ResetPassword.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Search.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Settings.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "SubmitTrack.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Track.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "legal/Cookies.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "legal/LegalPage.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "legal/Privacy.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "legal/Refund.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Pages",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "legal/Terms.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "AdminLayout.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "AlbumsAdmin.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Analytics.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "ArtistsAdmin.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "AuditLog.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "Dashboard.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "FallbackBanner.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "LyricsAdmin.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "PlaylistsAdmin.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "ReviewQueue.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "RoyaltiesAdmin.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "SiteSettings.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "TrackEditor.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "TracksAdmin.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Admin screens",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "UsersAdmin.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "AuthProvider.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "ToastProvider.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "adminGate.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "adminStore.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "analytics.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "auditLog.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "auth.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "authHelpers.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "backupStorage.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "cache.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "config.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "consent.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "cookieInventory.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "coverUrl.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "dataExport.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "deleteAccount.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "errors.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "guestGate.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "hiddenTracks.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "i18n.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "libraryData.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "localData.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "mixes.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "monitoring.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "offline.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "pageMeta.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "playSync.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "playlistOrder.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "previewToken.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "pwa.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "recentSearches.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "redisGuard.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "releaseScheduling.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "royalties.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "scheduledPublish.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "searchMatch.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "serverSearch.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "share.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "shareCard.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "signedAudio.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "sleepTimer.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "streak.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "supabase.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "supabaseAdmin.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "supabaseCatalog.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "toast.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "toastId.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "toastOptions.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "trackUtils.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "turnstile.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "userLibrary.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "userPlaylists.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "validateStored.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "LyricsPanel.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "MobilePlayer.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "PlayerBar.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "PlayerContext.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "PreviewBanner.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "QueuePanel.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "SleepTimerSheet.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "StoryCard.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "playerConstants.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "playerContext.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "playerHelpers.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "playerUtils.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "queueUtils.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "useAudioEngine.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "useGuestPreview.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "useMediaSession.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "usePlayer.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "usePlayerQueue.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Player modules",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "useSleepTimer.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Edge Functions",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "delete-account",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Edge Functions",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "get-audio-url",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Edge Functions",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "publish-scheduled",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Edge Functions",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "redis-cache",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Workflows",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "ci.yml",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "001_schema.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "002_gapfix_columns.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "003_user_library.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "004_play_counts_trigger.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "005_rls_hardening.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "006_storage_policies.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "007_admin_users_rpc.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "008_admin_analytics_reads.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "009_service_role_tracks_read.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "010_tighten_play_events_user_id.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "011_previews_bucket.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "012_audit_log.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "013_release_scheduling.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "014_search_fts.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "015_fix_plays_trigger.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "016_fix_admin_self_protection.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "017_audio_mint_limits.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "018_audit_batch1_artist_surface.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "019_fix_anon_is_blocked_grant.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "020_audit_batch2_logging.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "021_service_role_audio_grants.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "022_permanent_gate_grants.sql",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      }
+    ],
+    "journeyMatrix": [
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "guest/mobile-390/console",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "guest/mobile-390/network",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Boot/CSS recovery contract + phone styled confirmation",
+        "id": "guest/mobile-390/returning-sw-cache",
+        "status": "verified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "guest/desktop-1280/console",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "guest/desktop-1280/network",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Boot/CSS recovery contract + phone styled confirmation",
+        "id": "guest/desktop-1280/returning-sw-cache",
+        "status": "verified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "signed-in/mobile-390/console",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "signed-in/mobile-390/network",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "signed-in/mobile-390/returning-sw-cache",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "signed-in/desktop-1280/console",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "signed-in/desktop-1280/network",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "signed-in/desktop-1280/returning-sw-cache",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "admin/mobile-390/console",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "admin/mobile-390/network",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "admin/mobile-390/returning-sw-cache",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "admin/desktop-1280/console",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "admin/desktop-1280/network",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Mapped journey check; live recheck pending after v1.1.6 deploy",
+        "id": "admin/desktop-1280/returning-sw-cache",
+        "knownGap": "Live proof pending after deploy",
+        "status": "unverified"
+      }
+    ],
+    "lazyChunks": [
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Home.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Discover.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Library.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Liked.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Playlists.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/PlaylistDetail.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Artist.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Album.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Track.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/MixPage.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/EPK.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Profile.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Settings.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/Login.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/ForgotPassword.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/ResetPassword.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/SubmitTrack.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/legal/Privacy.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/legal/Terms.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/legal/Cookies.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/legal/Refund.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./pages/NotFound.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/AdminLayout.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/Dashboard.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/TracksAdmin.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/TrackEditor.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/AlbumsAdmin.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/ArtistsAdmin.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/LyricsAdmin.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/PlaylistsAdmin.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/UsersAdmin.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/AuditLog.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/ReviewQueue.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/RoyaltiesAdmin.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/Analytics.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Lazy import mapped; built chunk/CSS checked in pre-deploy, live route proof pending after v1.1.6",
+        "id": "./admin/SiteSettings.jsx",
+        "knownGap": "Live lazy chunk proof pending after deploy",
+        "status": "unverified"
+      }
+    ],
+    "routes": [
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "*",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/admin",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/album/:id",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/artist/:id",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/cookies",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/discover",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/epk",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/forgot-password",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/library",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/liked",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/login",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/mix/:id",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/playlist/:id",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/playlists",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/privacy",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/profile",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/refund",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/reset-password",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/search",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/settings",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/submit",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/terms",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/track/:id",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "albums",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "analytics",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "artists",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "audit-log",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "lyrics",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "playlists",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "review",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "royalties",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "settings",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "tracks",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "tracks/:id/edit",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "tracks/new",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "users",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      }
+    ]
   },
   "inventory": {
     "categories": {
@@ -29,11 +2246,12 @@
       "status": "verified"
     },
     {
-      "evidence": "v1.1.4 CSS sentinel; Sathiya phone confirmed correct styled page 6 Dec 2026",
+      "evidence": "v1.1.4 sentinel phone-confirmed; v1.1.6 scopes sentinel to entry CSS and pre-deploy checks every built CSS chunk through SW",
       "id": "css-applied",
       "journey": "Stylesheet actually applied; empty/truncated cached CSS recovers",
       "regressionTests": [
-        "src/lib/__tests__/bootRecoveryContract.test.js"
+        "src/lib/__tests__/bootRecoveryContract.test.js",
+        "scripts/check-built-css-sw.mjs"
       ],
       "status": "verified"
     },
@@ -48,35 +2266,38 @@
       "status": "verified"
     },
     {
-      "evidence": "Code and CI specs exist; final live signed-in E2E proof pending",
+      "evidence": "Signed-in live check 6 Dec 2026: full Marakka playback beyond 5s, Library and Profile pass",
       "id": "signed-in-journey",
       "journey": "Signed-in full-song playback and library",
-      "knownGap": "Live signed-in playback/library proof not yet recorded for the current release line",
       "regressionTests": [
         "e2e/signed-playback.spec.js",
         "e2e/listener.spec.js"
       ],
-      "status": "unverified"
+      "status": "verified"
     },
     {
-      "evidence": "Admin gate tests and Playwright admin spec exist; live admin E2E pending",
+      "evidence": "Admin crash root-caused to lazy CSS SW rejection and fixed in v1.1.6; signed-in live Admin proof pending after deploy",
       "id": "admin-journey",
       "journey": "Admin allowlist access and admin screens",
-      "knownGap": "Admin MFA missing and live admin E2E proof pending",
+      "knownGap": "Admin MFA missing and live admin E2E proof pending after v1.1.6 deploy",
       "regressionTests": [
         "src/lib/__tests__/adminGate.test.js",
-        "e2e/admin.spec.js"
+        "e2e/admin.spec.js",
+        "src/lib/__tests__/bootRecoveryContract.test.js",
+        "scripts/check-built-css-sw.mjs"
       ],
       "status": "unverified"
     },
     {
-      "evidence": "CI zero-console gate exists; live guest/signed-in/admin console proof pending",
+      "evidence": "Chrome DevTools MCP found form-field, guest Redis 401 and PWA install-info issues; fixed in v1.1.6 with contract tests, live recheck pending after deploy",
       "id": "console-zero",
       "journey": "Zero console errors and zero console warnings",
-      "knownGap": "Exact live cookie-warning text and live zero-console proof not yet captured",
+      "knownGap": "Live zero-console recheck pending after v1.1.6 deploy; Sentry cert failure in VM was proxy-only",
       "regressionTests": [
         "e2e/permanent-gate.spec.js",
-        "src/lib/__tests__/permanentGateContract.test.js"
+        "src/lib/__tests__/permanentGateContract.test.js",
+        "src/lib/__tests__/consoleIssuesContract.test.js",
+        "src/lib/__tests__/redisGuard.test.js"
       ],
       "status": "unverified"
     },
@@ -128,6 +2349,6 @@
     }
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
-  "schemaVersion": 1,
-  "updatedForVersion": "1.1.5"
+  "schemaVersion": 2,
+  "updatedForVersion": "1.1.6"
 }
