@@ -68,9 +68,9 @@ export const STORAGE_INVENTORY = [
   ls('nandha-activity-log', 'Admin-only: log of admin actions on this device.', 'src/lib/adminStore.js'),
   ls('nandha-no-result-searches', 'Admin-only: searches that returned no results, so the admin can see what listeners could not find.', 'src/lib/adminStore.js'),
   ls('nandha-admin-track-draft-<id>', 'Admin-only: unsaved draft of the track being edited, so work is not lost on reload.', 'src/admin/TrackEditor.jsx, src/admin/hooks/useUnsavedGuard.jsx', { pattern: true, codeRef: 'src/lib/trackEditorSteps.js draftKey(trackId) — one draft per track id ("new" for creates).' }),
-  cache('nandha-shell-v3', 'Offline copy of the app shell (HTML/CSS/JS) so the app opens without a network.', 'Service worker (public/sw.js)'),
-  cache('nandha-api-v3', 'Offline copy of recent catalogue responses (track lists).', 'Service worker (public/sw.js)'),
+  cache('nandha-shell-v4', 'Offline copy of the app shell (HTML/CSS/JS) so the app opens without a network.', 'Service worker (public/sw.js)'),
+  cache('nandha-api-v4', 'Offline copy of recent catalogue responses (track lists).', 'Service worker (public/sw.js)'),
   cache('nandha-audio-v2', 'Audio of tracks you pinned for offline listening (max 50).', 'Service worker (public/sw.js), src/lib/pwa.js'),
-  cache('nandha-covers-v3', 'Offline copy of album/track cover images.', 'Service worker (public/sw.js)'),
-  cache('nandha-fonts-v3', 'Offline copy of the app fonts.', 'Service worker (public/sw.js)'),
+  cache('nandha-covers-v4', 'Offline copy of album/track cover images.', 'Service worker (public/sw.js)'),
+  cache('nandha-fonts-v4', 'Offline copy of the app fonts.', 'Service worker (public/sw.js)'),
 ]

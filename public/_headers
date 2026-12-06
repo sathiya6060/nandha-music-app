@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-giaPEU4hhMRp2JSZoWTr9cg2A69QmHMg4+Ynb0PSLa8=' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: https:; media-src 'self' https://*.supabase.co blob:; connect-src 'self' https://*.supabase.co https://*.upstash.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://challenges.cloudflare.com https://eu.i.posthog.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to csp-endpoint; report-uri https://nandhamusic.pages.dev/api/csp-report
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-qjHIHyajgEJSo4FxvynPfU/sEusOW3qwaN0m3H+uGGc=' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: https:; media-src 'self' https://*.supabase.co blob:; connect-src 'self' https://*.supabase.co https://*.upstash.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://challenges.cloudflare.com https://eu.i.posthog.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to csp-endpoint; report-uri https://nandhamusic.pages.dev/api/csp-report
   Reporting-Endpoints: csp-endpoint="https://nandhamusic.pages.dev/api/csp-report"
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   X-Frame-Options: DENY
@@ -9,7 +9,7 @@
 # CSP notes (item #13, 29 Nov 2026):
 # - script-src has NO 'unsafe-inline'. The only inline script is the
 #   boot-guard in index.html, allowlisted by sha256 hash
-#   (sha256-giaPEU4hhMRp2JSZoWTr9cg2A69QmHMg4+Ynb0PSLa8=). It builds its
+#   (sha256-qjHIHyajgEJSo4FxvynPfU/sEusOW3qwaN0m3H+uGGc=). It builds its
 #   markup with the DOM API — no innerHTML, no inline style attributes,
 #   no onclick — so nothing else needs an inline allowance. React's
 #   style={} props set styles through the CSSOM, which CSP does not

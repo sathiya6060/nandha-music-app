@@ -82,6 +82,7 @@
     <script>
       (function () {
         var RECOVERY_KEY = 'nandha-boot-recovery'
+        var CSS_RECOVERY_KEY = 'nandha-css-recovery'
         var PINNED_AUDIO_CACHE = 'nandha-audio-v2'
         function showFallback(root) {
           var wrap = document.createElement('div')
@@ -102,16 +103,18 @@
           wrap.appendChild(button)
           root.appendChild(wrap)
         }
-        function recover(root) {
+        function recover(root, recoveryKey, fallbackIfAlready) {
           var alreadyRecovered = false
           try {
-            alreadyRecovered = window.sessionStorage.getItem(RECOVERY_KEY) === '1'
-            if (!alreadyRecovered) window.sessionStorage.setItem(RECOVERY_KEY, '1')
+            alreadyRecovered = window.sessionStorage.getItem(recoveryKey) === '1'
+            if (!alreadyRecovered) window.sessionStorage.setItem(recoveryKey, '1')
           } catch (error) {
             alreadyRecovered = true
           }
           if (alreadyRecovered) {
-            showFallback(root)
+            // CSS recovery already ran: leave the (unstyled but usable)
+            // app alone instead of covering it with the fallback.
+            if (fallbackIfAlready) showFallback(root)
             return
           }
           var jobs = []
@@ -145,7 +148,23 @@
         function bootCheck() {
           setTimeout(function () {
             var root = document.getElementById('root')
-            if (root && !root.hasChildNodes()) recover(root)
+            if (!root) return
+            if (!root.hasChildNodes()) {
+              recover(root, RECOVERY_KEY, true)
+              return
+            }
+            // React mounted but the app stylesheet did not apply
+            // (empty/truncated/timed-out CSS from a stale cache):
+            // the page renders completely unstyled. The sentinel
+            // custom property only exists when theme.css applied.
+            var cssReady = ''
+            try {
+              cssReady = window.getComputedStyle(document.documentElement)
+                .getPropertyValue('--nandha-css-ready').trim()
+            } catch (error) {
+              cssReady = '1'
+            }
+            if (cssReady !== '1') recover(root, CSS_RECOVERY_KEY, false)
           }, 8000)
         }
         if (document.readyState === 'loading') {
