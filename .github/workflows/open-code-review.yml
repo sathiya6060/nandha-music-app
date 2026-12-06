@@ -69,3 +69,5 @@ jobs:
           sticky_summary: 'true'
           incremental: 'true'
           route_severity_below: low
+
+llm_extra_body: '{}'
