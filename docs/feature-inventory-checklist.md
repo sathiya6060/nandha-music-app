@@ -22,6 +22,15 @@ and blocks on a missing/stale row, inventory drift, a verified row
 without evidence/regression test, or synthetic becoming required.
 Broken/unverified rows are known gaps, never PASS.
 
+Gapless E2E coverage (6 Dec 2026): the manifest enumerates every
+inventory item, route, lazy chunk, journey check
+(guest/signed-in/admin × mobile/desktop × console/network/returning
+SW cache) and all 64 core rows with status/evidence/known gap.
+Pre-deploy/CI mechanically compares those sets with this inventory
+and `src/App.jsx`; any unmapped or stale item blocks. Every built
+`dist/assets/*.css` is dispatched through the service worker after
+build. Coverage is not PASS.
+
 ## Returning-user / deployment journeys (added 6 Dec 2026 incident)
 - [ ] Returning phone with stale/corrupt service-worker cache boots or self-recovers once (bootRecoveryContract.test.js)
 - [ ] Corrupt cached JavaScript is rejected and refetched (bootRecoveryContract.test.js)

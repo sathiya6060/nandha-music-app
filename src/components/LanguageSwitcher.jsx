@@ -6,7 +6,7 @@ export default function LanguageSwitcher() {
   return (
     <label className="lang-switcher">
       <span className="sr-only">{t('common.language')}</span>
-      <select
+      <select name="languageswitcher-select-1"
         className="lang-select"
         value={lang}
         onChange={(e) => setLang(e.target.value)}

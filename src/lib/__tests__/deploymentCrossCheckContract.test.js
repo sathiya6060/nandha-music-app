@@ -10,11 +10,13 @@ import { validateDeploymentCrossCheck } from '../../../scripts/check-deployment-
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const manifest = JSON.parse(readFileSync(path.join(root, 'docs/deployment-cross-check.json'), 'utf8'))
 const inventoryText = readFileSync(path.join(root, 'docs/feature-inventory-checklist.md'), 'utf8')
+const appText = readFileSync(path.join(root, 'src/App.jsx'), 'utf8')
 const packageVersion = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version
 const validate = (overrides = {}) =>
   validateDeploymentCrossCheck({
     manifest,
     inventoryText,
+    appText,
     packageVersion,
     fileExists: (p) => existsSync(path.join(root, p)),
     ...overrides,
@@ -48,6 +50,14 @@ describe('deployment cross-check gate (permanent)', () => {
     expect(errors).toContain('stale checklist')
     expect(errors).toContain('counts.verified')
     expect(errors).toContain('inventory total')
+  })
+
+  it('fails when any route, lazy chunk, journey or core row is unmapped', () => {
+    for (const key of ['inventoryItems', 'routes', 'lazyChunks', 'journeyMatrix', 'coreRows']) {
+      const broken = clone()
+      broken.coverage[key] = broken.coverage[key].slice(1)
+      expect(validate({ manifest: broken }).join('\n')).toContain('unmapped item')
+    }
   })
 
   it('keeps synthetic declined and never required', () => {

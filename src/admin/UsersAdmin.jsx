@@ -232,7 +232,7 @@ export default function UsersAdmin() {
               <td data-label={t('admin.userName')}><span className="admin-cell-main">{u.display_name || '—'}</span></td>
               <td data-label={t('auth.email')}>{u.email}</td>
               <td data-label={t('auth.role')}>
-                <select
+                <select name="usersadmin-select-1"
                   className="admin-input admin-input-inline"
                   value={u.role}
                   disabled={!isAdmin}

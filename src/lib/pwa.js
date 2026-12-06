@@ -2,7 +2,7 @@
  * PWA helpers for Nandha Music.
  *
  * - registerServiceWorker(): registers /sw.js
- * - isInstallable / onInstallPrompt(): beforeinstallprompt capture
+ * - Native browser install prompt (not deferred: no custom Install UI)
  * - cachePinnedTrack(track) / getPinnedTracks() / clearAudioCache():
  *   user-pinned audio only, Cache API ('nandha-audio'), max 50 entries
  *   LRU, 7-day TTL, never evicts the currently playing track.
@@ -226,59 +226,23 @@ export async function registerServiceWorker() {
 /* Installability                                                      */
 /* ------------------------------------------------------------------ */
 
-let deferredPrompt = null
-let installListeners = []
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('beforeinstallprompt', (event) => {
-    // Keep the prompt so the app can show its own Install button later.
-    event.preventDefault()
-    deferredPrompt = event
-    installListeners.forEach((fn) => {
-      try {
-        fn(true)
-      } catch {
-        /* ignore listener errors */
-      }
-    })
-  })
-  window.addEventListener('appinstalled', () => {
-    deferredPrompt = null
-    installListeners.forEach((fn) => {
-      try {
-        fn(false)
-      } catch {
-        /* ignore */
-      }
-    })
-  })
-}
-
-/** True once the browser has fired beforeinstallprompt (and not installed). */
+// There is no custom Install button in the UI. Do not call
+// preventDefault() on beforeinstallprompt and then never prompt():
+// Chrome logs a console info message and the native install banner
+// is suppressed. Leaving the event alone preserves the browser's
+// own install UX and keeps the console clean. These exports remain
+// as a stable no-op API for any future custom install UI, which must
+// only defer the event when it can actually show that UI.
 export function isInstallable() {
-  return deferredPrompt != null
+  return false
 }
 
-/** Subscribe to installability changes. Returns an unsubscribe fn. */
-export function onInstallPrompt(fn) {
-  installListeners.push(fn)
-  return () => {
-    installListeners = installListeners.filter((f) => f !== fn)
-  }
+export function onInstallPrompt() {
+  return () => {}
 }
 
-/** Show the deferred install prompt. Resolves true if the user accepted. */
 export async function promptInstall() {
-  if (!deferredPrompt) return false
-  try {
-    deferredPrompt.prompt()
-    const choice = await deferredPrompt.userChoice
-    const accepted = choice?.outcome === 'accepted'
-    if (accepted) deferredPrompt = null
-    return accepted
-  } catch {
-    return false
-  }
+  return false
 }
 
 /* ------------------------------------------------------------------ */

@@ -241,15 +241,15 @@ export default function AlbumsAdmin() {
           <div className="admin-form-grid">
             <label className="admin-field">
               <span>{t('admin.titleTa')}</span>
-              <input className="admin-input" value={form.titleTa} onChange={(e) => setForm({ ...form, titleTa: e.target.value })} />
+              <input name="albumsadmin-input-1" className="admin-input" value={form.titleTa} onChange={(e) => setForm({ ...form, titleTa: e.target.value })} />
             </label>
             <label className="admin-field">
               <span>{t('admin.titleEn')}</span>
-              <input className="admin-input" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} />
+              <input name="albumsadmin-input-2" className="admin-input" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} />
             </label>
             <label className="admin-field">
               <span>{t('admin.artist')}</span>
-              <select
+              <select name="albumsadmin-select-3"
                 className="admin-input"
                 value={form.artistId}
                 onChange={(e) => setForm({ ...form, artistId: e.target.value })}
@@ -263,11 +263,11 @@ export default function AlbumsAdmin() {
             </label>
             <label className="admin-field">
               <span>{t('admin.releaseDate')}</span>
-              <input type="date" className="admin-input" value={form.releaseDate} onChange={(e) => setForm({ ...form, releaseDate: e.target.value })} />
+              <input name="albumsadmin-input-4" type="date" className="admin-input" value={form.releaseDate} onChange={(e) => setForm({ ...form, releaseDate: e.target.value })} />
             </label>
             <label className="admin-field">
               <span>{t('admin.coverFile')}</span>
-              <input type="file" accept="image/*" className="admin-input" onChange={cover.onChange} />
+              <input name="albumsadmin-input-5" type="file" accept="image/*" className="admin-input" onChange={cover.onChange} />
               {cover.preview && <img src={cover.preview} alt="" className="admin-cover-preview" />}
             </label>
           </div>
@@ -316,7 +316,7 @@ export default function AlbumsAdmin() {
             return (
               <tr key={a.id}>
                 <td>
-                  <input type="checkbox" checked={list.selected.has(a.id)} onChange={() => list.toggleSelect(a.id)} aria-label={a.titleTa || a.titleEn || a.id} />
+                  <input name="albumsadmin-input-6" type="checkbox" checked={list.selected.has(a.id)} onChange={() => list.toggleSelect(a.id)} aria-label={a.titleTa || a.titleEn || a.id} />
                 </td>
                 <td>{a.cover ? <img src={a.cover} alt="" className="admin-thumb" /> : <img src="/assets/nandha-logo.png" alt="" className="admin-thumb admin-thumb-logo" />}</td>
                 <td>

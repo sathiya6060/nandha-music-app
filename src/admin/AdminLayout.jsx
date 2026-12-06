@@ -285,7 +285,7 @@ function AdminLayoutInner() {
               </div>
               <label className="admin-topbar-field">
                 {t('common.language')}:
-                <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t('common.language')}>
+                <select name="adminlayout-select-1" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t('common.language')}>
                   {locales.map((code) => (
                     <option key={code} value={code}>
                       {LOCALES[code]?.label || code}

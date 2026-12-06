@@ -123,9 +123,9 @@ const sentinelCss = () => new Response(':root{--nandha-css-ready:1}', {
   headers: { 'content-type': 'text/css' },
 })
 
-async function dispatchCss(cached, fetchImpl) {
+async function dispatchCss(cached, fetchImpl, path = '/assets/index-abc.css') {
   const { cache, handlers } = loadServiceWorker({ cached, fetchImpl })
-  const request = new Request('https://nandhamusic.pages.dev/assets/index-abc.css')
+  const request = new Request(`https://nandhamusic.pages.dev${path}`)
   Object.defineProperty(request, 'destination', { value: 'style' })
   const response = await dispatchFetch(handlers, request)
   return { cache, response }
@@ -210,11 +210,38 @@ describe('permanent boot recovery gate', () => {
     expect(cache.delete).toHaveBeenCalled()
   })
 
-  it('rejects sentinel-less cached app CSS (truncated/stale body)', async () => {
+  it('rejects sentinel-less cached entry CSS (truncated/stale body)', async () => {
     const cached = new Response('body{margin:0}', { headers: { 'content-type': 'text/css' } })
     const { cache, response } = await dispatchCss(cached, vi.fn(async () => sentinelCss()))
     expect(await response.text()).toContain('--nandha-css-ready')
     expect(cache.delete).toHaveBeenCalled()
+  })
+
+  it('accepts valid sentinel-less lazy Admin CSS chunks', async () => {
+    for (const path of [
+      '/assets/AdminLayout-abc.css',
+      '/assets/dashboard-abc.css',
+      '/assets/lists-abc.css',
+      '/assets/TrackEditor-abc.css',
+    ]) {
+      const fetchImpl = vi.fn(async () => new Response('.admin{color:red}', {
+        headers: { 'content-type': 'text/css' },
+      }))
+      const { response } = await dispatchCss(undefined, fetchImpl, path)
+      expect(await response.text()).toContain('.admin')
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('still rejects empty lazy CSS and retries once', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(new Response('', { headers: { 'content-type': 'text/css' } }))
+      .mockResolvedValueOnce(new Response('.admin{color:red}', {
+        headers: { 'content-type': 'text/css' },
+      }))
+    const { response } = await dispatchCss(undefined, fetchImpl, '/assets/dashboard-abc.css')
+    expect(await response.text()).toContain('.admin')
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 
   it('retries once bypassing cache when network CSS body is invalid', async () => {
@@ -227,10 +254,10 @@ describe('permanent boot recovery gate', () => {
     expect(fetchImpl.mock.calls[1][0].cache).toBe('reload')
   })
 
-  it('shell caches are v4 so poisoned v3 entries are dropped on activate', () => {
+  it('shell caches are v5 so poisoned v4 entries are dropped on activate', () => {
     const sw = read('public/sw.js')
-    expect(sw).toContain('nandha-shell-v4')
-    expect(sw).not.toContain('nandha-shell-v3')
+    expect(sw).toContain('nandha-shell-v5')
+    expect(sw).not.toContain('nandha-shell-v4')
     expect(read('src/styles/theme.css')).toContain('--nandha-css-ready: 1')
   })
 })

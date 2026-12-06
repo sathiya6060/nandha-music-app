@@ -111,7 +111,7 @@ export default function TopBar() {
 
       <form className="topbar__search search-box" role="search" onSubmit={handleSearchSubmit}>
         <span className="search-box__icon" aria-hidden="true"><Icon name="search" size={18} /></span>
-        <input
+        <input name="topbar-input-1"
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

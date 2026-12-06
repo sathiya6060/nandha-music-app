@@ -268,15 +268,15 @@ export default function ArtistsAdmin() {
           <div className="admin-form-grid">
             <label className="admin-field">
               <span>{t('admin.nameEn')}</span>
-              <input className="admin-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-required="true" aria-invalid={Boolean(list.error)} />
+              <input name="artistsadmin-input-1" className="admin-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-required="true" aria-invalid={Boolean(list.error)} />
             </label>
             <label className="admin-field">
               <span>{t('admin.nameTa')}</span>
-              <input className="admin-input" value={form.nameTa} onChange={(e) => setForm({ ...form, nameTa: e.target.value })} />
+              <input name="artistsadmin-input-2" className="admin-input" value={form.nameTa} onChange={(e) => setForm({ ...form, nameTa: e.target.value })} />
             </label>
             <label className="admin-field">
               <span>{t('admin.photo')}</span>
-              <input type="file" accept="image/*" className="admin-input" onChange={photo.onChange} />
+              <input name="artistsadmin-input-3" type="file" accept="image/*" className="admin-input" onChange={photo.onChange} />
               {photo.preview && <img src={photo.preview} alt="" className="admin-cover-preview" />}
               {/* M31: the artists table has no photo column, so the
                   photo is stored in this browser only (localStorage
@@ -287,21 +287,21 @@ export default function ArtistsAdmin() {
           <div className="admin-form-grid">
             <label className="admin-field">
               <span>{t('admin.bioTa')}</span>
-              <textarea className="admin-input admin-textarea" rows={5} value={form.bioTa} onChange={(e) => setForm({ ...form, bioTa: e.target.value })} />
+              <textarea name="artistsadmin-textarea-4" className="admin-input admin-textarea" rows={5} value={form.bioTa} onChange={(e) => setForm({ ...form, bioTa: e.target.value })} />
             </label>
             <label className="admin-field">
               <span>{t('admin.bioEn')}</span>
-              <textarea className="admin-input admin-textarea" rows={5} value={form.bioEn} onChange={(e) => setForm({ ...form, bioEn: e.target.value })} />
+              <textarea name="artistsadmin-textarea-5" className="admin-input admin-textarea" rows={5} value={form.bioEn} onChange={(e) => setForm({ ...form, bioEn: e.target.value })} />
             </label>
           </div>
           <div className="admin-form-grid">
             <label className="admin-field">
               <span>Instagram URL</span>
-              <input className="admin-input" value={form.instagram} onChange={(e) => setForm({ ...form, instagram: e.target.value })} placeholder="https://www.instagram.com/nandhamusic.official/" />
+              <input name="artistsadmin-input-6" className="admin-input" value={form.instagram} onChange={(e) => setForm({ ...form, instagram: e.target.value })} placeholder="https://www.instagram.com/nandhamusic.official/" />
             </label>
             <label className="admin-field">
               <span>YouTube URL</span>
-              <input className="admin-input" value={form.youtube} onChange={(e) => setForm({ ...form, youtube: e.target.value })} placeholder="https://youtube.com/@officialnandhamusic" />
+              <input name="artistsadmin-input-7" className="admin-input" value={form.youtube} onChange={(e) => setForm({ ...form, youtube: e.target.value })} placeholder="https://youtube.com/@officialnandhamusic" />
             </label>
             <label className="admin-field">
               <span>Facebook URL</span>
@@ -309,15 +309,15 @@ export default function ArtistsAdmin() {
             </label>
             <label className="admin-field">
               <span>Threads URL</span>
-              <input className="admin-input" value={form.threads} onChange={(e) => setForm({ ...form, threads: e.target.value })} placeholder="https://www.threads.com/@officialnandhamusic" />
+              <input name="artistsadmin-input-8" className="admin-input" value={form.threads} onChange={(e) => setForm({ ...form, threads: e.target.value })} placeholder="https://www.threads.com/@officialnandhamusic" />
             </label>
             <label className="admin-field">
               <span>Spotify URL</span>
-              <input className="admin-input" value={form.spotify} onChange={(e) => setForm({ ...form, spotify: e.target.value })} placeholder="https://open.spotify.com/artist/…" />
+              <input name="artistsadmin-input-9" className="admin-input" value={form.spotify} onChange={(e) => setForm({ ...form, spotify: e.target.value })} placeholder="https://open.spotify.com/artist/…" />
             </label>
             <label className="admin-field">
               <span>Website URL</span>
-              <input className="admin-input" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://…" />
+              <input name="artistsadmin-input-10" className="admin-input" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://…" />
             </label>
           </div>
           <AdminFormActions t={t} saveLabel={t('admin.saveArtist')} onCancel={() => setEditing(null)} />
@@ -353,7 +353,7 @@ export default function ArtistsAdmin() {
           {list.pageRows.map((a) => (
             <tr key={a.id}>
               <td>
-                <input type="checkbox" checked={list.selected.has(a.id)} onChange={() => list.toggleSelect(a.id)} aria-label={a.nameTa || a.name || a.id} />
+                <input name="artistsadmin-input-11" type="checkbox" checked={list.selected.has(a.id)} onChange={() => list.toggleSelect(a.id)} aria-label={a.nameTa || a.name || a.id} />
               </td>
               <td>
                 {a.photo || a.image ? (

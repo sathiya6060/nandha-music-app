@@ -14,7 +14,7 @@ export default function EditorLyricsStep({ form, set, t, taLines, enLines }) {
     <div className="track-editor__step-panel">
       <label className="admin-field">
         <span>{t('admin.lyricsTa')}</span>
-        <textarea
+        <textarea name="editorlyricsstep-textarea-1"
           className="admin-input admin-textarea"
           rows={10}
           value={form.lyricsTa}
@@ -23,7 +23,7 @@ export default function EditorLyricsStep({ form, set, t, taLines, enLines }) {
       </label>
       <label className="admin-field">
         <span>{t('admin.lyricsEn')}</span>
-        <textarea
+        <textarea name="editorlyricsstep-textarea-2"
           className="admin-input admin-textarea"
           rows={10}
           value={form.lyricsEn}

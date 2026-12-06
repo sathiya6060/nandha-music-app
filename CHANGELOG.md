@@ -14,6 +14,22 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.1.6] - 2026-12-06
+
+### Fixed
+
+- Admin no longer crashes with “Something went wrong”: the service
+  worker required the entry-CSS sentinel in every CSS chunk and
+  rejected valid lazy Admin CSS. The sentinel is now scoped to
+  `index-*.css`; lazy CSS needs a non-empty `text/css` body, caches
+  moved to v5, and pre-deploy dispatches every built CSS asset
+  through the service worker.
+- Console issues found by Chrome DevTools MCP: every form field now
+  has an id or name; guests no longer call the Redis write proxy and
+  trigger an expected 401; the PWA install event is no longer
+  deferred without a custom install UI; desktop content reserves
+  cookie-banner height.
+
 ## [1.1.5] - 2026-12-06
 
 ### Added

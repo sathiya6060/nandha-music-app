@@ -200,27 +200,25 @@ async function guardedRedisGet(key) {
 async function invokeWriteProxy(body) {
   if (!isRedisConfigured) return false;
   if (!supabase) return false;
-  countCommand(); // conservative: the proxy spends 1 Upstash command
   try {
-    // PR #19: send the signed-in user's JWT explicitly. The
-    // redis-cache function rejects anonymous writes (401); the
-    // supabase-js client would send the session token by itself, but
-    // passing it here makes the contract explicit and testable.
-    // Guests have no session, so no user header is sent and the
-    // function rejects the write — a failed write is never fatal:
-    // invokeWriteProxy returns false and the caller falls back to
-    // memory / localStorage / source.
-    let headers;
+    // Send the signed-in user's JWT explicitly. Guests must not call
+    // the write proxy at all: the function correctly rejects anon
+    // writes with 401, and the browser logs that expected rejection
+    // as a console error on every guest Home load. Skipping the call
+    // preserves the server-side security boundary and the caller's
+    // memory/localStorage fallback.
+    let token;
     try {
       const { data } = await supabase.auth.getSession();
-      const token = data?.session?.access_token;
-      if (token) headers = { Authorization: `Bearer ${token}` };
+      token = data?.session?.access_token;
     } catch {
-      // Session read failed — fall through with no user header.
+      return false;
     }
+    if (!token) return false;
+    countCommand(); // conservative: the proxy spends 1 Upstash command
     const { data, error } = await supabase.functions.invoke(
       'redis-cache',
-      headers ? { body, headers } : { body },
+      { body, headers: { Authorization: `Bearer ${token}` } },
     );
     if (error || !data?.ok) return false;
     return true;

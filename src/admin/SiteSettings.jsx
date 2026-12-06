@@ -229,7 +229,7 @@ export default function SiteSettings() {
           </ul>
           <label className="admin-field">
             <span>{t('admin.previewImage')}</span>
-            <select className="admin-input" value={form.previewImage || '/assets/nandha-og.jpg'} onChange={(e) => set('previewImage', e.target.value)}>
+            <select name="sitesettings-select-1" className="admin-input" value={form.previewImage || '/assets/nandha-og.jpg'} onChange={(e) => set('previewImage', e.target.value)}>
               <option value="/assets/nandha-og.jpg">Nandha Music — brand card (default)</option>
               <option value="/assets/vaazhvinil-cover.jpg">Vaazhvinil Orumurayenum — song cover</option>
               <option value="https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/malaiyoram-veesiya-kaatre-cover-800.jpg">Malaiyoram Veesiya Kaatre — song cover</option>
@@ -247,11 +247,11 @@ export default function SiteSettings() {
           <div className="admin-form-grid">
             <label className="admin-field">
               <span>{t('admin.siteBioTa')}</span>
-              <textarea className="admin-input admin-textarea" rows={5} value={form.bioTa || ''} onChange={(e) => set('bioTa', e.target.value)} />
+              <textarea name="sitesettings-textarea-2" className="admin-input admin-textarea" rows={5} value={form.bioTa || ''} onChange={(e) => set('bioTa', e.target.value)} />
             </label>
             <label className="admin-field">
               <span>{t('admin.siteBioEn')}</span>
-              <textarea className="admin-input admin-textarea" rows={5} value={form.bioEn || ''} onChange={(e) => set('bioEn', e.target.value)} />
+              <textarea name="sitesettings-textarea-3" className="admin-input admin-textarea" rows={5} value={form.bioEn || ''} onChange={(e) => set('bioEn', e.target.value)} />
             </label>
           </div>
         </section>
@@ -260,7 +260,7 @@ export default function SiteSettings() {
           <h2 className="dash-section-title" id="admin-settings-announcement">{t('admin.sectionAnnouncement')}</h2>
           <label className="admin-field">
             <span>{t('admin.announcement')}</span>
-            <input className="admin-input" value={form.announcement || ''} onChange={(e) => set('announcement', e.target.value)} />
+            <input name="sitesettings-input-4" className="admin-input" value={form.announcement || ''} onChange={(e) => set('announcement', e.target.value)} />
           </label>
         </section>
 
@@ -268,7 +268,7 @@ export default function SiteSettings() {
           <h2 className="dash-section-title" id="admin-settings-artist-pick">{t('admin.sectionArtistPick')}</h2>
           <label className="admin-field">
             <span>{t('admin.artistPick')}</span>
-            <select className="admin-input" value={form.artistPickTrackId || ''} onChange={(e) => set('artistPickTrackId', e.target.value)}>
+            <select name="sitesettings-select-5" className="admin-input" value={form.artistPickTrackId || ''} onChange={(e) => set('artistPickTrackId', e.target.value)}>
               <option value="">{t('common.none')}</option>
               {adminTracks.map((tr) => (
                 <option key={tr.id} value={tr.id}>
@@ -305,7 +305,7 @@ export default function SiteSettings() {
               </ul>
             )}
             <div className="admin-inline-row">
-              <input
+              <input name="sitesettings-input-6"
                 className="admin-input"
                 value={pressPhotoInput}
                 onChange={(e) => setPressPhotoInput(e.target.value)}
@@ -317,7 +317,7 @@ export default function SiteSettings() {
               </button>
               <label className="admin-btn">
                 {pressPhotoUploading ? t('admin.pressPhotoUploading') : t('admin.uploadFile')}
-                <input type="file" accept="image/*" className="admin-file-hidden" onChange={onPressPhotoFile} disabled={pressPhotoUploading} />
+                <input name="sitesettings-input-7" type="file" accept="image/*" className="admin-file-hidden" onChange={onPressPhotoFile} disabled={pressPhotoUploading} />
               </label>
             </div>
             {pressPhotoError && <p className="admin-field-error" role="alert">{pressPhotoError}</p>}
@@ -328,7 +328,7 @@ export default function SiteSettings() {
           <h2 className="dash-section-title" id="admin-settings-contact">{t('admin.sectionContact')}</h2>
           <label className="admin-field">
             <span>{t('admin.contactEmail')}</span>
-            <input type="email" className="admin-input" value={form.contactEmail || ''} onChange={(e) => set('contactEmail', e.target.value)} />
+            <input name="sitesettings-input-8" type="email" className="admin-input" value={form.contactEmail || ''} onChange={(e) => set('contactEmail', e.target.value)} />
           </label>
         </section>
 
@@ -367,7 +367,7 @@ export default function SiteSettings() {
         <p className="admin-muted">{t('admin.songOfDayHint')}</p>
         <label className="admin-field">
           <span>{t('home.songOfTheDay')}</span>
-          <select className="admin-input" value={sotdTrackId} onChange={(e) => setSotdTrackId(e.target.value)}>
+          <select name="sitesettings-select-9" className="admin-input" value={sotdTrackId} onChange={(e) => setSotdTrackId(e.target.value)}>
             {sotdOptions.map((tr) => (
               <option key={tr.id} value={tr.id}>
                 {tr.titleTa || tr.titleEn} — {tr.artist || ''}

@@ -299,15 +299,13 @@ describe('write proxy auth (PR #19)', () => {
     })
   })
 
-  it('guest (no session) sends no user Authorization header', async () => {
+  it('guest (no session) never calls the write proxy (no expected 401 console error)', async () => {
     mockState.session = null
     await loadGuard()
     const ok = await guard.redisDelViaProxy('home')
-    expect(ok).toBe(true)
-    expect(invokeCalls).toHaveLength(1)
-    // No headers key at all: the client sends the anon key, and the
-    // function rejects the write with 401 (fail closed server-side).
-    expect(invokeCalls[0][1].headers).toBeUndefined()
+    expect(ok).toBe(false)
+    expect(invokeCalls).toHaveLength(0)
+    expect(readUsed()).toBe(0)
   })
 
   it('a 401 from the function fails closed and Home still loads from the loader', async () => {
@@ -323,12 +321,11 @@ describe('write proxy auth (PR #19)', () => {
     expect(v).toBe('from-loader')
   })
 
-  it('a session-read failure still invokes (without user header) instead of throwing', async () => {
+  it('a session-read failure fails closed without invoking or throwing', async () => {
     mockState.sessionError = true
     await loadGuard()
     const ok = await guard.redisDelViaProxy('home')
-    expect(ok).toBe(true)
-    expect(invokeCalls).toHaveLength(1)
-    expect(invokeCalls[0][1].headers).toBeUndefined()
+    expect(ok).toBe(false)
+    expect(invokeCalls).toHaveLength(0)
   })
 })

@@ -19,7 +19,7 @@ export default function EditorPublishStep({ form, set, fieldError, t, cover, pre
     <div className="admin-form-grid">
       <label className="admin-field">
         <span>{t('admin.status')}</span>
-        <select className="admin-input" value={form.status} onChange={(e) => set('status', e.target.value)}>
+        <select name="editorpublishstep-select-1" className="admin-input" value={form.status} onChange={(e) => set('status', e.target.value)}>
           {STATUS_VALUES.map((s) => (
             <option key={s} value={s}>{t(STATUS_LABEL_KEYS[s])}</option>
           ))}
@@ -27,7 +27,7 @@ export default function EditorPublishStep({ form, set, fieldError, t, cover, pre
       </label>
       <label className="admin-field">
         <span>{t('admin.scheduledPublish')}</span>
-        <input
+        <input name="editorpublishstep-input-2"
           type="datetime-local"
           className="admin-input"
           value={form.scheduledAt || ''}

@@ -30,15 +30,63 @@ export function parseInventoryCategories(inventoryText) {
   return categories
 }
 
+export function parseInventoryItems(inventoryText) {
+  const items = []
+  let category = null
+  for (const line of (inventoryText || '').split('\n')) {
+    if (line.startsWith('## ') && line.endsWith(')')) {
+      const open = line.lastIndexOf(' (')
+      const count = Number(line.slice(open + 2, -1))
+      if (Number.isInteger(count)) {
+        const beforeCount = line.slice(3, open)
+        const sourceOpen = beforeCount.lastIndexOf(' (')
+        category = sourceOpen >= 0 ? beforeCount.slice(0, sourceOpen) : beforeCount
+        continue
+      }
+    }
+    if (category && line.startsWith('- [ ] `')) {
+      const end = line.indexOf('`', 7)
+      if (end > 7) items.push({ category, id: line.slice(7, end) })
+    }
+  }
+  return items
+}
+
+export function parseLazyChunks(appText) {
+  const chunks = []
+  const marker = "lazy(() => import('"
+  let index = (appText || '').indexOf(marker)
+  while (index >= 0) {
+    const start = index + marker.length
+    const end = appText.indexOf("'", start)
+    if (end > start) chunks.push(appText.slice(start, end))
+    index = appText.indexOf(marker, start)
+  }
+  return chunks
+}
+
+function validateCoverageRows(errors, label, rows, expectedIds) {
+  const ids = (rows || []).map((row) => String(row.id))
+  if (new Set(ids).size !== ids.length) errors.push(`${label}: duplicate ids`)
+  for (const id of expectedIds) if (!ids.includes(String(id))) errors.push(`${label}: unmapped item ${id}`)
+  for (const id of ids) if (!expectedIds.map(String).includes(id)) errors.push(`${label}: stale item ${id}`)
+  for (const row of rows || []) {
+    if (!STATUSES.includes(row.status)) errors.push(`${label}/${row.id}: invalid status ${row.status}`)
+    if (!row.evidence) errors.push(`${label}/${row.id}: evidence required`)
+    if ((row.status === 'broken' || row.status === 'unverified') && !row.knownGap) errors.push(`${label}/${row.id}: explicit knownGap required`)
+  }
+}
+
 export function validateDeploymentCrossCheck({
   manifest,
   inventoryText,
+  appText = '',
   packageVersion,
   fileExists = () => true,
 }) {
   const errors = []
   if (!manifest || typeof manifest !== 'object') return ['manifest is missing']
-  if (manifest.schemaVersion !== 1) errors.push('schemaVersion must be 1')
+  if (manifest.schemaVersion !== 2) errors.push('schemaVersion must be 2')
   if (manifest.updatedForVersion !== packageVersion) {
     errors.push(
       `manifest updatedForVersion ${manifest.updatedForVersion} != package version ${packageVersion} (stale checklist)`,
@@ -80,6 +128,48 @@ export function validateDeploymentCrossCheck({
     }
   }
 
+
+  const coverage = manifest.coverage || {}
+  const inventoryItems = parseInventoryItems(inventoryText || '')
+  validateCoverageRows(
+    errors,
+    'inventoryItems',
+    coverage.inventoryItems,
+    inventoryItems.map((item) => item.id),
+  )
+  for (const item of inventoryItems) {
+    const row = (coverage.inventoryItems || []).find((r) => r.id === item.id)
+    if (row && row.category !== item.category) errors.push(`inventoryItems/${item.id}: category drift`)
+  }
+  validateCoverageRows(
+    errors,
+    'routes',
+    coverage.routes,
+    inventoryItems.filter((item) => item.category === 'Routes').map((item) => item.id),
+  )
+  validateCoverageRows(errors, 'lazyChunks', coverage.lazyChunks, parseLazyChunks(appText))
+  const journeyIds = []
+  for (const role of ['guest', 'signed-in', 'admin']) {
+    for (const viewport of ['mobile-390', 'desktop-1280']) {
+      for (const check of ['console', 'network', 'returning-sw-cache']) {
+        journeyIds.push(`${role}/${viewport}/${check}`)
+      }
+    }
+  }
+  validateCoverageRows(errors, 'journeyMatrix', coverage.journeyMatrix, journeyIds)
+  validateCoverageRows(
+    errors,
+    'coreRows',
+    coverage.coreRows,
+    Array.from({ length: 64 }, (_, i) => i + 1),
+  )
+  if (!coverage.cssAssets?.checker || !fileExists(coverage.cssAssets.checker)) {
+    errors.push('cssAssets: built CSS checker missing')
+  }
+  if (!coverage.cssAssets?.rule || !coverage.cssAssets?.evidence) {
+    errors.push('cssAssets: rule and evidence required')
+  }
+
   const categories = parseInventoryCategories(inventoryText || '')
   const total = Object.values(categories).reduce((sum, n) => sum + n, 0)
   if (manifest.inventory?.total !== total) {
@@ -107,6 +197,7 @@ export function summarizeDeploymentCrossCheck(manifest) {
   const c = manifest.counts
   lines.push(
     `deployment cross-check: ${c.verified} verified, ${c.broken} broken, ${c.unverified} unverified, ${c.declined} declined; inventory ${manifest.inventory.total} items mapped (coverage != PASS)`,
+    `gapless coverage: ${manifest.coverage.inventoryItems.length} inventory, ${manifest.coverage.routes.length} routes, ${manifest.coverage.lazyChunks.length} lazy chunks, every built CSS asset, ${manifest.coverage.journeyMatrix.length} journey checks, ${manifest.coverage.coreRows.length} core rows; unmapped 0`,
   )
   return lines
 }
@@ -116,11 +207,13 @@ if (isMain) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const manifest = JSON.parse(readFileSync(path.join(root, 'docs/deployment-cross-check.json'), 'utf8'))
   const inventoryText = readFileSync(path.join(root, 'docs/feature-inventory-checklist.md'), 'utf8')
+  const appText = readFileSync(path.join(root, 'src/App.jsx'), 'utf8')
   const packageVersion = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version
   for (const line of summarizeDeploymentCrossCheck(manifest)) console.log(line)
   const errors = validateDeploymentCrossCheck({
     manifest,
     inventoryText,
+    appText,
     packageVersion,
     fileExists: (p) => existsSync(path.join(root, p)),
   })

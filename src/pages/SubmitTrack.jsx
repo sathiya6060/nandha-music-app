@@ -158,7 +158,7 @@ export default function SubmitTrack() {
       <form onSubmit={handleSubmit} className="inline-form" style={{ flexDirection: 'column', alignItems: 'stretch', maxWidth: 560 }}>
         <label>
           <span>{t('admin.artist')}</span>
-          <select className="input" value={effectiveArtistId} onChange={(e) => setArtistId(e.target.value)} disabled={!artists || artists.length === 0}>
+          <select name="submittrack-select-1" className="input" value={effectiveArtistId} onChange={(e) => setArtistId(e.target.value)} disabled={!artists || artists.length === 0}>
             {(artists ?? []).map((a) => (
               <option key={a.id} value={a.id}>{a.name}</option>
             ))}
@@ -166,15 +166,15 @@ export default function SubmitTrack() {
         </label>
         <label>
           <span>{t('admin.titleEn')}</span>
-          <input className="input" value={titleEn} onChange={(e) => setTitleEn(e.target.value)} placeholder={t('admin.titleEn')} />
+          <input name="submittrack-input-2" className="input" value={titleEn} onChange={(e) => setTitleEn(e.target.value)} placeholder={t('admin.titleEn')} />
         </label>
         <label>
           <span>{t('admin.titleTa')}</span>
-          <input className="input" value={titleTa} onChange={(e) => setTitleTa(e.target.value)} placeholder={t('admin.titleTa')} />
+          <input name="submittrack-input-3" className="input" value={titleTa} onChange={(e) => setTitleTa(e.target.value)} placeholder={t('admin.titleTa')} />
         </label>
         <label>
           <span>{t('admin.genre')}</span>
-          <select className="input" value={genre} onChange={(e) => setGenre(e.target.value)}>
+          <select name="submittrack-select-4" className="input" value={genre} onChange={(e) => setGenre(e.target.value)}>
             {GENRES.map((g) => (
               <option key={g} value={g}>{g}</option>
             ))}
@@ -182,11 +182,11 @@ export default function SubmitTrack() {
         </label>
         <label>
           <span>{t('admin.releaseDate')}</span>
-          <input type="date" className="input" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} />
+          <input name="submittrack-input-5" type="date" className="input" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} />
         </label>
         <label>
           <span>{t('admin.audioFile')}</span>
-          <input
+          <input name="submittrack-input-6"
             type="file"
             accept="audio/mpeg,audio/mp3,.mp3"
             className="input"
@@ -195,7 +195,7 @@ export default function SubmitTrack() {
         </label>
         <label>
           <span>{t('admin.coverFile')}</span>
-          <input
+          <input name="submittrack-input-7"
             type="file"
             accept="image/*"
             className="input"

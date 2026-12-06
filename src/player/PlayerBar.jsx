@@ -326,7 +326,7 @@ export default function PlayerBar() {
 
       <div className="player-bar-seek">
         <span className="player-time">{formatTime(currentTime)}</span>
-        <input
+        <input name="playerbar-input-1"
           type="range"
           className="player-seek"
           min="0"
@@ -342,7 +342,7 @@ export default function PlayerBar() {
       <div className="player-bar-side">
         <label className="player-volume">
           <span className="sr-only">{t('common.volume')}</span>
-          <input
+          <input name="playerbar-input-2"
             type="range"
             min="0"
             max="1"
