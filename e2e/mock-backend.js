@@ -324,7 +324,20 @@ async function handleRpc(db, route, url) {
   if (name === 'is_artist') return json(route, 200, caller?.role === 'artist')
   if (name === 'is_blocked') return json(route, 200, caller?.blocked === true)
   if (name === 'search_tracks') return json(route, 200, searchRows(db, args.p_query, args.p_folded))
-  if (name === 'search_suggestions') return json(route, 200, searchRows(db, args.p_query, args.p_query))
+  if (name === 'search_suggestions') {
+    // PostgREST resolves RPCs by named-argument set: the live
+    // signature is search_suggestions(p_query, p_limit). Any extra
+    // key (the v1.1.6 p_folded bug) is a real 404 PGRST202 — the
+    // mock must reject it too, or e2e stays green while live fails.
+    const keys = Object.keys(args).sort()
+    if (keys.join(',') !== 'p_limit,p_query') {
+      return json(route, 404, {
+        code: 'PGRST202',
+        message: `Could not find the function public.search_suggestions(${keys.join(', ')}) in the schema cache`,
+      })
+    }
+    return json(route, 200, searchRows(db, args.p_query, args.p_query))
+  }
   if (name === 'validate_preview_token') return json(route, 200, [])
   if (name === 'log_admin_action') return json(route, 200, null)
   if (name === 'admin_list_users') {

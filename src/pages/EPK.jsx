@@ -207,15 +207,15 @@ export default function EPK() {
         </div>
         <div className="grid-cards">
           <figure style={{ margin: 0 }}>
-            <img className="epk-photo" src={VAAZHVINIL_COVER} alt="Vaazhvinil Orumurayenum cover art" loading="lazy" width={800} height={800} />
+            <img className="epk-photo" src={VAAZHVINIL_COVER} alt="Vaazhvinil Orumurayenum cover art" loading="lazy" width={800} height={800} style={{ width: '100%', aspectRatio: '1 / 1' }} />
             <figcaption style={{ color: 'var(--muted)', fontSize: '0.85rem', marginTop: 6 }}>Vaazhvinil Orumurayenum — cover art</figcaption>
           </figure>
           <figure style={{ margin: 0 }}>
-            <img className="epk-photo" src={LOGO} alt="Nandha Music logo" loading="lazy" width={1080} height={1080} style={{ background: 'var(--surface)', padding: 24 }} />
+            <img className="epk-photo" src={LOGO} alt="Nandha Music logo" loading="lazy" width={1080} height={1080} style={{ background: 'var(--surface)', padding: 24, width: '100%', aspectRatio: '1 / 1' }} />
             <figcaption style={{ color: 'var(--muted)', fontSize: '0.85rem', marginTop: 6 }}>Nandha Music — logo</figcaption>
           </figure>
           <figure style={{ margin: 0 }}>
-            <img className="epk-photo" src={LOCKUP} alt="Nandha Music lockup — N logo followed by NANDHA MUSIC" loading="lazy" width={2048} height={1024} style={{ background: 'var(--white)', padding: 16 }} />
+            <img className="epk-photo" src={LOCKUP} alt="Nandha Music lockup — N logo followed by NANDHA MUSIC" loading="lazy" width={2048} height={1024} style={{ background: 'var(--white)', padding: 16, width: '100%', aspectRatio: '2 / 1' }} />
             <figcaption style={{ color: 'var(--muted)', fontSize: '0.85rem', marginTop: 6 }}>Nandha Music — official lockup</figcaption>
           </figure>
         </div>

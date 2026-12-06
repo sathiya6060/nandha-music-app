@@ -14,6 +14,23 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.1.7] - 2026-12-06
+
+### Fixed
+
+- Search suggestions no longer 404 on no-result searches: the
+  client reused the `search_tracks` params (including `p_folded`)
+  for `search_suggestions(p_query, p_limit)`, and PostgREST
+  resolves RPCs by named-argument set. Suggestions now send the
+  exact signature, pinned to migration 014 by a contract test;
+  the e2e mock rejects wrong params like PostgREST, so the
+  console/network gate fails if this returns.
+- Press Kit lazy images reserve explicit dimensions: the cover,
+  logo and lockup now carry width + aspect-ratio (1:1, 1:1, 2:1),
+  and every lazy-loaded image in the app must have width/height
+  (contract-tested), so Chrome DevTools reports no lazy-image
+  dimension issue and pages do not jump while images load.
+
 ## [1.1.6] - 2026-12-06
 
 ### Fixed
