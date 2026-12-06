@@ -259,3 +259,87 @@ describe('pinned sizes + storage estimate (item 19)', () => {
     })
   })
 })
+
+// Deployment update: an active tab must detect a new service worker,
+// reload exactly once (loop-guarded across the reload), and snapshot
+// playback position so the queue/track resume where they left off.
+// Auth and queue already persist in localStorage and are untouched.
+describe('deployment update reload (permanent gate)', () => {
+  function stubUpdateEnv({ lastReloadAt = null } = {}) {
+    const session = new Map(
+      lastReloadAt == null ? [] : [['nandha-sw-update-reload-at', String(lastReloadAt)]],
+    )
+    const handlers = {}
+    const registration = {
+      scope: 'https://nandhamusic.pages.dev/',
+      installing: null,
+      addEventListener: vi.fn(),
+      update: vi.fn(async () => {}),
+    }
+    const reload = vi.fn()
+    metaStore.set('nandha-now-playing-id', track.id)
+    vi.stubGlobal('sessionStorage', {
+      getItem: (k) => (session.has(k) ? session.get(k) : null),
+      setItem: (k, v) => session.set(k, String(v)),
+      removeItem: (k) => session.delete(k),
+    })
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        controller: { scriptURL: 'https://nandhamusic.pages.dev/sw.js' },
+        register: vi.fn(async () => registration),
+        addEventListener: (name, fn) => { handlers[name] = fn },
+      },
+    })
+    vi.stubGlobal('window', {
+      dispatchEvent: () => {},
+      addEventListener: () => {},
+      location: { reload },
+      caches: globalThis.caches,
+    })
+    vi.stubGlobal('document', {
+      visibilityState: 'visible',
+      addEventListener: (name, fn) => { handlers[`document:${name}`] = fn },
+      querySelector: () => ({ currentTime: 42, paused: false }),
+    })
+    return { handlers, registration, reload, session }
+  }
+
+  it('reloads once on controllerchange and snapshots playback position', async () => {
+    const env = stubUpdateEnv()
+    const pwa = await loadPwa()
+    await pwa.registerServiceWorker()
+    env.handlers.controllerchange()
+    env.handlers.controllerchange()
+    expect(env.reload).toHaveBeenCalledTimes(1)
+    const resume = JSON.parse(env.session.get('nandha-update-resume'))
+    expect(resume.trackId).toBe(track.id)
+    expect(resume.position).toBe(42)
+    expect(resume.wasPlaying).toBe(true)
+    expect(pwa.readUpdateResume(track.id)).toBe(42)
+    // One-shot: the snapshot is consumed, never replayed.
+    expect(pwa.readUpdateResume(track.id)).toBe(0)
+  })
+
+  it('does not reload again within the loop-guard window after an update reload', async () => {
+    const env = stubUpdateEnv({ lastReloadAt: Date.now() })
+    const pwa = await loadPwa()
+    await pwa.registerServiceWorker()
+    env.handlers.controllerchange()
+    expect(env.reload).not.toHaveBeenCalled()
+  })
+
+  it('checks for a new worker periodically and when the tab becomes visible', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = stubUpdateEnv()
+      const pwa = await loadPwa()
+      await pwa.registerServiceWorker()
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      expect(env.registration.update).toHaveBeenCalledTimes(1)
+      env.handlers['document:visibilitychange']()
+      expect(env.registration.update).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

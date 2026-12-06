@@ -39,7 +39,7 @@ import { useMediaSession } from './useMediaSession.js'
 import { useAuth } from '../lib/auth.jsx'
 import { recordPlay, flushPlays } from '../lib/cache.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
-import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
+import { getPinnedAudioBlobUrl, readUpdateResume } from '../lib/pwa.js'
 import { clampGuestSeek, clampGuestResume } from '../lib/guestGate.js'
 import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import {
@@ -162,6 +162,7 @@ export function PlayerProvider({ children }) {
   const smartInterleaveRef = useRef(false) // alternates normal / similar pick
   const pinnedFallbackRef = useRef(null) // track id already played from its pin
   const pinnedBlobRef = useRef(null) // blob URL created for pinned playback
+  const pendingResumeRef = useRef(null) // deployment-update position to resume on next play
 
   const initialQueue = useMemo(() => readQueue(), [])
   const [queue, setQueue] = useState(initialQueue.queue)
@@ -470,11 +471,20 @@ export function PlayerProvider({ children }) {
       // (Re)attach src if it was cleared (e.g. after a skip or an
       // unplayable stop). The signed URL is minted async; attachSrc
       // starts playback itself. Show loading from this instant.
+      const pending = pendingResumeRef.current
+      pendingResumeRef.current = null
+      const resumeAt = pending && String(pending.trackId) === String(current.id)
+        ? clampGuestResume(pending.position, guestRef.current)
+        : 0
       if (!audio.src) {
         loadSeqRef.current += 1
         setIsLoading(true)
-        attachSrc(audio, current, { autoplay: true })
+        attachSrc(audio, current, { autoplay: true, startAt: resumeAt })
         return
+      }
+      if (resumeAt > 0) {
+        try { audio.currentTime = resumeAt } catch { /* metadata not ready */ }
+        setCurrentTime(resumeAt)
       }
       audio
         .play()
@@ -496,6 +506,7 @@ export function PlayerProvider({ children }) {
   }, [showNotice, skipToNextPlayable, attachSrc, guestRef, previewEndedRef, setPreviewEnded])
 
   const seekTo = useCallback((seconds) => {
+    pendingResumeRef.current = null
     const audio = audioRef.current
     if (!audio) return
     const dur = Number.isFinite(audio.duration)
@@ -1000,6 +1011,13 @@ export function PlayerProvider({ children }) {
     const saved = list[idx]
     if (!saved) return
     setDuration(Number.isFinite(saved.durationSec) ? saved.durationSec : 0)
+    // Deployment-update reload: restore the saved position (paused —
+    // no autoplay without a gesture); playPause seeks there on play.
+    const resumePosition = readUpdateResume(saved.id)
+    if (resumePosition > 0) {
+      pendingResumeRef.current = { trackId: saved.id, position: resumePosition }
+      setCurrentTime(resumePosition)
+    }
     if (isPlayable(saved)) {
       // Silent: no notice on failure (no user gesture yet — the function
       // may not be deployed, or the listener is offline).

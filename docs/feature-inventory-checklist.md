@@ -1,0 +1,247 @@
+# Nandha Music — Feature Inventory Checklist (permanent)
+
+Rule (Sathiya, 6 Dec 2026): inventory everything in current code into
+this checklist; cross-verify every deployment so nothing is missed;
+proceed only when checklist coverage is 100%. Whenever a new feature
+is added, add it to this checklist and verify it in the same PR.
+Coverage 100% means every code item is listed/mapped — it does NOT
+mean every item PASSes. PASS needs named evidence in the core /
+enterprise checklists.
+
+Permanent gate: `src/lib/__tests__/featureInventoryContract.test.js`
+fails CI if any route, page, admin screen, lib service, player
+module, Edge Function, workflow or migration exists in code but is
+not listed here. Removing a feature must remove its row here.
+
+## Returning-user / deployment journeys (added 6 Dec 2026 incident)
+- [ ] Returning phone with stale/corrupt service-worker cache boots or self-recovers once (bootRecoveryContract.test.js)
+- [ ] Corrupt cached JavaScript is rejected and refetched (bootRecoveryContract.test.js)
+- [ ] Stalled asset/navigation fetch times out instead of hanging (bootRecoveryContract.test.js)
+- [ ] Active tab detects new deployment (5-min + visibility SW update check) and reloads exactly once, loop-guarded (pwa.test.js deployment update gate)
+- [ ] Deployment reload preserves login, queue and track position on next play (pwa.test.js + PlayerContext pending resume)
+- [ ] Version banner fallback when SW update cannot apply (App.jsx useVersionCheck)
+- [ ] Boot guard fallback shown only after one failed recovery, never a reload loop (bootRecoveryContract.test.js)
+
+## Routes (src/App.jsx) (37)
+Every route must be exercised guest + signed-in + admin where applicable.
+- [ ] `*` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/admin` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/album/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/artist/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/cookies` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/discover` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/epk` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/forgot-password` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/library` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/liked` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/login` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/mix/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/playlist/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/playlists` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/privacy` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/profile` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/refund` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/reset-password` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/search` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/settings` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/submit` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/terms` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/track/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `albums` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `analytics` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `artists` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `audit-log` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `lyrics` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `playlists` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `review` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `royalties` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `settings` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `tracks` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `tracks/:id/edit` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `tracks/new` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `users` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+## Pages (src/pages) (24)
+Page-level journey, empty/error/loading states.
+- [ ] `Album.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Artist.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Discover.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `EPK.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `ForgotPassword.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Home.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Library.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Liked.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Login.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `MixPage.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `NotFound.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `PlaylistDetail.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Playlists.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Profile.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `ResetPassword.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Search.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Settings.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `SubmitTrack.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Track.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `legal/Cookies.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `legal/LegalPage.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `legal/Privacy.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `legal/Refund.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `legal/Terms.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+## Admin screens (src/admin) (15)
+Allowlist-only; atomic writes; audit log.
+- [ ] `AdminLayout.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `AlbumsAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Analytics.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `ArtistsAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `AuditLog.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `Dashboard.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `FallbackBanner.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `LyricsAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `PlaylistsAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `ReviewQueue.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `RoyaltiesAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `SiteSettings.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `TrackEditor.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `TracksAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `UsersAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+## Lib services (src/lib) (53)
+Unit/contract test or explicit NOT TESTED row in enterprise checklist.
+- [ ] `AuthProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `ToastProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `adminGate.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `adminStore.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `analytics.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `auditLog.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `auth.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `authHelpers.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `backupStorage.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `cache.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `config.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `consent.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `cookieInventory.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `coverUrl.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `dataExport.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `deleteAccount.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `errors.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `guestGate.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `hiddenTracks.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `i18n.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `libraryData.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `localData.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `mixes.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `monitoring.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `offline.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `pageMeta.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `playSync.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `playlistOrder.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `previewToken.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `pwa.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `recentSearches.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `redisGuard.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `releaseScheduling.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `royalties.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `scheduledPublish.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `searchMatch.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `serverSearch.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `share.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `shareCard.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `signedAudio.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `sleepTimer.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `streak.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `supabase.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `supabaseAdmin.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `supabaseCatalog.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `toast.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `toastId.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `toastOptions.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `trackUtils.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `turnstile.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `userLibrary.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `userPlaylists.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `validateStored.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+## Player modules (src/player) (19)
+Guest gate, queue, signed audio, resume.
+- [ ] `LyricsPanel.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `MobilePlayer.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `PlayerBar.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `PlayerContext.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `PreviewBanner.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `QueuePanel.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `SleepTimerSheet.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `StoryCard.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `playerConstants.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `playerContext.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `playerHelpers.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `playerUtils.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `queueUtils.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `useAudioEngine.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `useGuestPreview.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `useMediaSession.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `usePlayer.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `usePlayerQueue.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `useSleepTimer.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+## Edge Functions (supabase/functions) (4)
+Identity, role, input, rate limit, error handling.
+- [ ] `delete-account` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `get-audio-url` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `publish-scheduled` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `redis-cache` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+## Workflows (.github/workflows) (2)
+CI, Lighthouse, Sonar, synthetic schedule.
+- [ ] `ci.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `synthetic.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+## Migrations (supabase/migrations) (22)
+Ordered, applied live, grant/policy contract.
+- [ ] `001_schema.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `002_gapfix_columns.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `003_user_library.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `004_play_counts_trigger.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `005_rls_hardening.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `006_storage_policies.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `007_admin_users_rpc.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `008_admin_analytics_reads.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `009_service_role_tracks_read.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `010_tighten_play_events_user_id.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `011_previews_bucket.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `012_audit_log.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `013_release_scheduling.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `014_search_fts.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `015_fix_plays_trigger.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `016_fix_admin_self_protection.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `017_audio_mint_limits.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `018_audit_batch1_artist_surface.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `019_fix_anon_is_blocked_grant.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `020_audit_batch2_logging.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `021_service_role_audio_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `022_permanent_gate_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+## Coverage count
+
+Inventoried code items: 176 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 2, migrations 22), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
+
+## Test-mapping gaps (gapless audit, 6 Dec 2026)
+Before this audit: 176 code items had no inventory row and the
+returning stale-SW journey had no test. After: 0 inventory gaps
+(CI contract gate). Items below have no direct test-file mention;
+they are covered only indirectly (PlayerContext/App/admin suites)
+or NOT TESTED — listed here and in enterprise-audit-todo.md, not PASS:
+- lib: `libraryData.js`, `ToastProvider.jsx`
+- player: `useSleepTimer.js`, `usePlayerQueue.js`, `useMediaSession.js`, `useGuestPreview.js`, `useAudioEngine.js`, `playerContext.js`, `playerConstants.js`, `SleepTimerSheet.jsx`, `QueuePanel.jsx`, `PreviewBanner.jsx`, `MobilePlayer.jsx`, `LyricsPanel.jsx`
+- pages: `SubmitTrack.jsx`, `ResetPassword.jsx`, `Profile.jsx`, `NotFound.jsx`, `MixPage.jsx`, `ForgotPassword.jsx`
+- admin: `UsersAdmin.jsx`, `SiteSettings.jsx`, `RoyaltiesAdmin.jsx`, `ReviewQueue.jsx`, `LyricsAdmin.jsx`, `FallbackBanner.jsx`
+
+## Adopted release practices (company-grade, free tier)
+- Traceability: code inventory <-> checklist <-> regression test <-> live proof; new feature updates all four in one PR (CI gate above).
+- Returning-user journey: stale/corrupt SW cache, deployment update reload-once, login/queue/position preservation are permanent tests.
+- Preview proof: local e2e-server with real _headers + 390/1280 screenshots before deploy; CI Playwright no-skip + Lighthouse + Sonar.
+- Identity: semantic version + unique buildId + commit SHA + changelog + git tag per deploy.
+- Monitoring: Sentry, PostHog, Better Stack/status, Redis guard; synthetic signed-in playback pending owner setup (gap, not PASS).
+- Rollback readiness: previous Pages deployment + git tag retained; rollback = redeploy previous build, verify version.json. Restore/rollback drill still NOT TESTED (gap).
+Remaining company-grade gaps: staging environment with production-like data, synthetic signed-in monitor live, admin MFA, backup-restore drill, signed-in/admin live E2E proof for broken core rows. Listed in enterprise-audit-todo.md; app is not claimed production-ready until core rows pass.

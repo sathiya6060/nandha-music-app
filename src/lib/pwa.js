@@ -25,6 +25,51 @@ const META_KEY = 'nandha-pinned-meta'
 const EXPIRED_META_KEY = 'nandha-pinned-expired'
 const MAX_EXPIRED = 50
 const NOW_PLAYING_KEY = 'nandha-now-playing-id'
+// Deployment update (permanent gate): an active tab checks for a new
+// worker every 5 minutes and on becoming visible; when the new worker
+// takes control the tab reloads exactly once. The sessionStorage
+// timestamp guards against a reload loop across that reload, and the
+// playback snapshot lets PlayerContext resume the same track/position.
+// Auth and queue persist in localStorage and are never touched here.
+const UPDATE_RELOAD_KEY = 'nandha-sw-update-reload-at'
+const UPDATE_RESUME_KEY = 'nandha-update-resume'
+const UPDATE_CHECK_MS = 5 * 60 * 1000
+const UPDATE_RELOAD_GUARD_MS = 60 * 1000
+const UPDATE_RESUME_MAX_AGE_MS = 10 * 60 * 1000
+
+function snapshotPlaybackForUpdate() {
+  try {
+    const audio = document.querySelector('audio')
+    const trackId = localStorage.getItem(NOW_PLAYING_KEY)
+    if (!audio || !trackId) return
+    sessionStorage.setItem(UPDATE_RESUME_KEY, JSON.stringify({
+      trackId,
+      position: Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
+      wasPlaying: !audio.paused,
+      savedAt: Date.now(),
+    }))
+  } catch {
+    /* storage unavailable — queue/auth still persist in localStorage */
+  }
+}
+
+/**
+ * One-shot read of the deployment-update playback snapshot.
+ * Returns the saved position in seconds for `trackId`, or 0.
+ */
+export function readUpdateResume(trackId) {
+  try {
+    const raw = sessionStorage.getItem(UPDATE_RESUME_KEY)
+    sessionStorage.removeItem(UPDATE_RESUME_KEY)
+    if (!raw) return 0
+    const saved = JSON.parse(raw)
+    if (String(saved?.trackId) !== String(trackId)) return 0
+    if (!Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > UPDATE_RESUME_MAX_AGE_MS) return 0
+    return Number.isFinite(saved.position) && saved.position > 0 ? saved.position : 0
+  } catch {
+    return 0
+  }
+}
 
 function readMeta() {
   try {
@@ -132,9 +177,29 @@ export async function registerServiceWorker() {
     const hadController = Boolean(navigator.serviceWorker.controller)
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || reloading) return
+      try {
+        const last = Number(sessionStorage.getItem(UPDATE_RELOAD_KEY))
+        if (Number.isFinite(last) && Date.now() - last < UPDATE_RELOAD_GUARD_MS) return
+        sessionStorage.setItem(UPDATE_RELOAD_KEY, String(Date.now()))
+      } catch {
+        /* sessionStorage unavailable — in-memory flag still guards */
+      }
       reloading = true
+      snapshotPlaybackForUpdate()
       window.location.reload()
     })
+    // Detect deployments in a long-lived tab: browsers only check for
+    // a new worker on navigation (and ~daily), so poll + check on
+    // becoming visible. update() is a no-op when nothing changed.
+    const checkForUpdate = () => {
+      registration.update().catch(() => {})
+    }
+    setInterval(checkForUpdate, UPDATE_CHECK_MS)
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForUpdate()
+      })
+    }
     registration.addEventListener('updatefound', () => {
       const newWorker = registration.installing
       if (!newWorker) return
