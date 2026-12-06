@@ -13,6 +13,15 @@ fails CI if any route, page, admin screen, lib service, player
 module, Edge Function, workflow or migration exists in code but is
 not listed here. Removing a feature must remove its row here.
 
+Deployment cross-check: `docs/deployment-cross-check.json` is the
+machine-readable journey manifest (returning phone, CSS applied,
+guest, signed-in, admin, console, version/build, headers,
+rollback/version record, known core gaps, synthetic declined).
+`scripts/check-deployment-cross-check.mjs` runs in pre-deploy/CI
+and blocks on a missing/stale row, inventory drift, a verified row
+without evidence/regression test, or synthetic becoming required.
+Broken/unverified rows are known gaps, never PASS.
+
 ## Returning-user / deployment journeys (added 6 Dec 2026 incident)
 - [ ] Returning phone with stale/corrupt service-worker cache boots or self-recovers once (bootRecoveryContract.test.js)
 - [ ] Corrupt cached JavaScript is rejected and refetched (bootRecoveryContract.test.js)
@@ -192,10 +201,9 @@ Identity, role, input, rate limit, error handling.
 - [ ] `publish-scheduled` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `redis-cache` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-## Workflows (.github/workflows) (2)
-CI, Lighthouse, Sonar, synthetic schedule.
+## Workflows (.github/workflows) (1)
+CI, Lighthouse, Sonar. Synthetic workflow removed after owner decline.
 - [ ] `ci.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
-- [ ] `synthetic.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
 ## Migrations (supabase/migrations) (22)
 Ordered, applied live, grant/policy contract.
@@ -224,10 +232,10 @@ Ordered, applied live, grant/policy contract.
 
 ## Coverage count
 
-Inventoried code items: 176 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 2, migrations 22), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
+Inventoried code items: 175 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 1, migrations 22), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
 
 ## Test-mapping gaps (gapless audit, 6 Dec 2026)
-Before this audit: 176 code items had no inventory row and the
+Before this audit: 175 code items had no inventory row and the
 returning stale-SW journey had no test. After: 0 inventory gaps
 (CI contract gate). Items below have no direct test-file mention;
 they are covered only indirectly (PlayerContext/App/admin suites)
@@ -242,6 +250,6 @@ or NOT TESTED — listed here and in enterprise-audit-todo.md, not PASS:
 - Returning-user journey: stale/corrupt SW cache, deployment update reload-once, login/queue/position preservation are permanent tests.
 - Preview proof: local e2e-server with real _headers + 390/1280 screenshots before deploy; CI Playwright no-skip + Lighthouse + Sonar.
 - Identity: semantic version + unique buildId + commit SHA + changelog + git tag per deploy.
-- Monitoring: Sentry, PostHog, Better Stack/status, Redis guard; synthetic signed-in playback pending owner setup (gap, not PASS).
+- Monitoring: Sentry, PostHog, Better Stack/status, Redis guard; synthetic signed-in playback declined by owner 6 Dec 2026 (not required, not PASS).
 - Rollback readiness: previous Pages deployment + git tag retained; rollback = redeploy previous build, verify version.json. Restore/rollback drill still NOT TESTED (gap).
-Remaining company-grade gaps: staging environment with production-like data, synthetic signed-in monitor live, admin MFA, backup-restore drill, signed-in/admin live E2E proof for broken core rows. Listed in enterprise-audit-todo.md; app is not claimed production-ready until core rows pass.
+Remaining company-grade gaps: staging environment with production-like data, admin MFA, backup-restore drill, signed-in/admin live E2E proof for broken core rows. Synthetic monitor declined by owner. Listed in enterprise-audit-todo.md; app is not claimed production-ready until core rows pass.

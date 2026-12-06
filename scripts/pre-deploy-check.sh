@@ -5,6 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "== deployment cross-check (old problems must not repeat) =="
+node scripts/check-deployment-cross-check.mjs
+
 echo "== lint (oxlint, max 0 warnings — see docs/lint-baseline.md) =="
 # S6505: never invoke via the package runner (it can install packages
 # on-demand and run their lifecycle scripts) — use the locally

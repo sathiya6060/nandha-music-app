@@ -1,0 +1,133 @@
+{
+  "counts": {
+    "broken": 1,
+    "declined": 1,
+    "unverified": 4,
+    "verified": 5
+  },
+  "inventory": {
+    "categories": {
+      "Admin screens": 15,
+      "Edge Functions": 4,
+      "Lib services": 53,
+      "Migrations": 22,
+      "Pages": 24,
+      "Player modules": 19,
+      "Routes": 37,
+      "Workflows": 1
+    },
+    "total": 175
+  },
+  "rows": [
+    {
+      "evidence": "v1.1.2 boot recovery; phone then loaded the app shell on 6 Dec 2026",
+      "id": "returning-stale-cache-phone",
+      "journey": "Returning phone with stale/corrupt service-worker cache boots or self-recovers once",
+      "regressionTests": [
+        "src/lib/__tests__/bootRecoveryContract.test.js"
+      ],
+      "status": "verified"
+    },
+    {
+      "evidence": "v1.1.4 CSS sentinel; Sathiya phone confirmed correct styled page 6 Dec 2026",
+      "id": "css-applied",
+      "journey": "Stylesheet actually applied; empty/truncated cached CSS recovers",
+      "regressionTests": [
+        "src/lib/__tests__/bootRecoveryContract.test.js"
+      ],
+      "status": "verified"
+    },
+    {
+      "evidence": "Playwright guest/permanent-gate specs in CI",
+      "id": "guest-journey",
+      "journey": "Guest home, preview gate and navigation",
+      "regressionTests": [
+        "e2e/guest.spec.js",
+        "e2e/permanent-gate.spec.js"
+      ],
+      "status": "verified"
+    },
+    {
+      "evidence": "Code and CI specs exist; final live signed-in E2E proof pending",
+      "id": "signed-in-journey",
+      "journey": "Signed-in full-song playback and library",
+      "knownGap": "Live signed-in playback/library proof not yet recorded for the current release line",
+      "regressionTests": [
+        "e2e/signed-playback.spec.js",
+        "e2e/listener.spec.js"
+      ],
+      "status": "unverified"
+    },
+    {
+      "evidence": "Admin gate tests and Playwright admin spec exist; live admin E2E pending",
+      "id": "admin-journey",
+      "journey": "Admin allowlist access and admin screens",
+      "knownGap": "Admin MFA missing and live admin E2E proof pending",
+      "regressionTests": [
+        "src/lib/__tests__/adminGate.test.js",
+        "e2e/admin.spec.js"
+      ],
+      "status": "unverified"
+    },
+    {
+      "evidence": "CI zero-console gate exists; live guest/signed-in/admin console proof pending",
+      "id": "console-zero",
+      "journey": "Zero console errors and zero console warnings",
+      "knownGap": "Exact live cookie-warning text and live zero-console proof not yet captured",
+      "regressionTests": [
+        "e2e/permanent-gate.spec.js",
+        "src/lib/__tests__/permanentGateContract.test.js"
+      ],
+      "status": "unverified"
+    },
+    {
+      "evidence": "versionHistoryContract and releaseProvenance tests; live version.json checked after deploy",
+      "id": "version-build-identity",
+      "journey": "Version, buildId and commit identity match the release",
+      "regressionTests": [
+        "src/lib/__tests__/versionHistoryContract.test.js",
+        "src/lib/__tests__/releaseProvenance.test.js"
+      ],
+      "status": "verified"
+    },
+    {
+      "evidence": "Live header checks after v1.1.2 and v1.1.4 deploys",
+      "id": "security-headers",
+      "journey": "CSP, HSTS and framing headers live",
+      "regressionTests": [
+        "e2e/security.spec.js"
+      ],
+      "status": "verified"
+    },
+    {
+      "evidence": "CHANGELOG, tags and docs/rollback.md exist; rollback drill not run",
+      "id": "rollback-version-record",
+      "journey": "Rollback path and version record",
+      "knownGap": "Backup-restore and rollback drills not yet tested",
+      "regressionTests": [
+        "src/lib/__tests__/versionHistoryContract.test.js"
+      ],
+      "status": "unverified"
+    },
+    {
+      "evidence": "Core checklist: 19 active broken and 26 unverified rows on 6 Dec 2026, synthetic excluded after owner decline",
+      "id": "known-core-gaps",
+      "journey": "Known core-feature gaps remain listed, not hidden",
+      "knownGap": "Preview generation, guest-to-signed resume, playlists, search, admin settings/analytics, Redis poisoning, delete account, privacy copy and other core rows still need fixes/proof",
+      "regressionTests": [],
+      "status": "broken"
+    },
+    {
+      "evidence": "Owner declined synthetic setup on 6 Dec 2026; focus on closing test gaps",
+      "id": "synthetic-monitor",
+      "journey": "Synthetic signed-in monitor",
+      "knownGap": "Declined by owner; must not block deployment or be reported as PASS",
+      "regressionTests": [],
+      "required": false,
+      "status": "declined"
+    }
+  ],
+  "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
+  "schemaVersion": 1,
+  "updatedForVersion": "1.1.5"
+}

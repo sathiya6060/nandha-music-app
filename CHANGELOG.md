@@ -14,6 +14,21 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.1.5] - 2026-12-06
+
+### Added
+
+- Deployment cross-check gate: every deployment now cross-checks
+  the machine-readable `docs/deployment-cross-check.json` manifest
+  (returning stale-cache phone, CSS applied, guest, signed-in,
+  admin, console, version/build identity, headers,
+  rollback/version record and known core gaps) in pre-deploy/CI.
+  A missing/stale row, inventory drift, or a verified row without
+  evidence and a regression test blocks the deploy, so old
+  problems cannot repeat silently. Broken/unverified rows stay
+  listed as known gaps, never PASS. Synthetic monitoring stays
+  declined by owner decision and is not required.
+
 ## [1.1.4] - 2026-12-06
 
 ### Fixed
