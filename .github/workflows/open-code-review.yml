@@ -47,14 +47,13 @@ jobs:
               echo "Add a free provider key in GitHub Actions secrets/variables."
               echo "See docs/open-code-review.md. This gate fails closed; it does not fake a review."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error title=OpenCodeReview not configured::Missing ${missing[*]}. See docs/open-code-review.md"
+            echo "::error title=OpenCodeReview not configured::Missing ${missing[*]}. See docs/open-code-review.md."
             exit 1
           fi
           case "$OCR_LLM_URL" in
             https://*) ;;
             *) echo "::error::OCR_LLM_URL must use https"; exit 1 ;;
           esac
-
       - name: Review pull request
         uses: alibaba/open-code-review@22cfc246eec3436e19716c3f2af8a3d7a4bbbf38 # main 2026-12-06
         with:
@@ -69,5 +68,4 @@ jobs:
           sticky_summary: 'true'
           incremental: 'true'
           route_severity_below: low
-
-llm_extra_body: '{}'
+          llm_extra_body: '{}'
