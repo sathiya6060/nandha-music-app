@@ -64,7 +64,7 @@ jobs:
           llm_model: ${{ vars.OCR_LLM_MODEL }}
           llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC }}
           effort: medium
-          max_tokens_budget: '150000
+          max_tokens_budget: '150000'
           upload_artifacts: 'false'
           sticky_summary: 'true'
           incremental: 'true'
