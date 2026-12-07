@@ -329,6 +329,35 @@ describe('flushPlays durable queue (item 19)', () => {
     expect(lsStore.get('nandha-play-queue-v1')).toBe('[]')
   })
 
+  it('guest auth rejection is expected and not error-reported', async () => {
+    await loadCache()
+    const { getErrors } = await import('../errors.js')
+    resolveState.map = { slug1: UUID1 }
+    insertState.error = { message: 'permission denied', code: '42501', status: 403 }
+    cache.recordPlay('slug1')
+    expect((await cache.flushPlays()).dropped).toBe('auth')
+    expect(getErrors()).toEqual([])
+  })
+
+  it('signed-in auth rejection is preserved and error-reported', async () => {
+    await loadCache()
+    const { getErrors } = await import('../errors.js')
+    supabaseState.sessionUserId = 'user-1'
+    resolveState.map = { slug1: UUID1 }
+    insertState.error = { message: 'permission denied', code: '42501', status: 403 }
+    cache.recordPlay('slug1')
+    expect((await cache.flushPlays()).dropped).toBe('auth')
+    expect(getErrors()).toHaveLength(1)
+    expect(getErrors()[0]).toMatchObject({
+      source: 'cache',
+      table: 'play_events',
+      op: 'write',
+      message: 'permission denied',
+      code: '42501',
+      status: 403,
+    })
+  })
+
   it('an auth rejection by HTTP status (403) also drops', async () => {
     await loadCache()
     resolveState.map = { slug1: UUID1 }

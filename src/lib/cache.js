@@ -347,6 +347,7 @@ export async function flushPlays() {
   // unresolvable — so a dropped row cycled through resolveTrackDbIds
   // on every flush forever.
   let resolvableEntries = [];
+  let flushUserId = null;
   try {
     // NOTE (S9, 27 Nov 2026): this dynamic import() is INTENTIONALLY
     // kept, even though Vite flags it INEFFECTIVE_DYNAMIC_IMPORT.
@@ -371,6 +372,7 @@ export async function flushPlays() {
     try {
       const { data } = await supabase.auth.getSession()
       userId = data?.session?.user?.id ?? null
+      flushUserId = userId
     } catch {
       userId = null
     }
@@ -404,7 +406,12 @@ export async function flushPlays() {
         new Set(resolvableEntries.map(([trackId]) => trackId)),
         cutoff,
       );
-      reportError(err, { source: 'cache', table: 'play_events', op: 'write' });
+      // Guest auth rejection is expected (no INSERT grant) and must
+      // not create Sentry noise. A signed-in auth rejection is a
+      // real RLS/grant failure, so preserve and report it.
+      if (flushUserId) {
+        reportError(err, { source: 'cache', table: 'play_events', op: 'write' });
+      }
       return { flushed: 0, error: err?.message ?? String(err), dropped: 'auth' };
     }
     // Transient failure: the attempted entries back off (their

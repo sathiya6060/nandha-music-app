@@ -24,7 +24,7 @@
 //   records to the local ring buffer (existing behaviour) and, when
 //   Sentry is initialised, captures to Sentry with source/table/op
 //   tags. Callers never call Sentry directly.
-import { recordError } from './errors.js'
+import { describeError, recordError } from './errors.js'
 
 /** Fraction of transactions sent to Sentry performance monitoring. */
 export const SENTRY_TRACES_SAMPLE_RATE = 0.1
@@ -357,8 +357,14 @@ export function reportError(error, context = {}) {
   }
   if (!monitoringEnabled || !sentryModule) return
   try {
-    const err = error instanceof Error ? error : new Error(String(error))
-    sentryModule.captureException(err, { tags, extra })
+    const described = describeError(error)
+    const err = error instanceof Error ? error : new Error(described.message)
+    const safeExtra = { ...extra }
+    if (described.code) safeExtra.errorCode = described.code
+    if (described.status) safeExtra.errorStatus = described.status
+    if (described.details) safeExtra.errorDetails = scrubString(described.details)
+    if (described.hint) safeExtra.errorHint = scrubString(described.hint)
+    sentryModule.captureException(err, { tags, extra: safeExtra })
   } catch {
     /* reporting must never throw */
   }

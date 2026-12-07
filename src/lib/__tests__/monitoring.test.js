@@ -285,4 +285,35 @@ describe('reportError', () => {
     expect(() => reportError('plain string', { source: 'app' })).not.toThrow()
     expect(getErrors()[0].message).toBe('plain string')
   })
+
+  it('normalises plain Supabase objects instead of [object Object]', async () => {
+    const fake = fakeSentry()
+    await initMonitoring({ dsn: DSN, release: 'build-test', sentryModule: fake })
+    reportError(
+      {
+        message: 'permission denied for table tracks',
+        code: '42501',
+        status: 403,
+        details: 'Failing row contains someone@example.com',
+        hint: 'Check the row-level security policy',
+      },
+      { source: 'supabaseCatalog', table: 'tracks', op: 'read' },
+    )
+    const [captured, context] = fake.captureException.mock.calls[0]
+    expect(captured).toBeInstanceOf(Error)
+    expect(captured.message).toBe('permission denied for table tracks')
+    expect(captured.message).not.toContain('[object Object]')
+    expect(context.extra).toEqual({
+      errorCode: '42501',
+      errorStatus: 403,
+      errorDetails: 'Failing row contains [email]',
+      errorHint: 'Check the row-level security policy',
+    })
+    expect(JSON.stringify(context)).not.toContain('someone@example.com')
+    expect(getErrors()[0]).toMatchObject({
+      message: 'permission denied for table tracks',
+      code: '42501',
+      status: 403,
+    })
+  })
 })

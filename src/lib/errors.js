@@ -44,13 +44,76 @@ function exposeErrorsSnapshot() {
   }
 }
 
-function describe(error) {
-  if (error instanceof Error) return { message: error.message, stack: error.stack }
-  if (typeof error === 'string') return { message: error }
+function safeErrorCode(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return undefined
+  const code = String(value).trim()
+  return /^[A-Za-z0-9_-]{1,64}$/.test(code) ? code : undefined
+}
+
+function safeErrorStatus(value) {
+  const status = typeof value === 'number' ? value : Number(value)
+  return Number.isInteger(status) && status >= 100 && status <= 599
+    ? status
+    : undefined
+}
+
+/**
+ * Normalise Error / string / plain-object errors (e.g. Supabase
+ * PostgrestError) without ever producing "[object Object]".
+ * Message + validated code/status + truncated details/hint are
+ * kept (monitoring scrubs details/hint before Sentry); arbitrary
+ * object fields are dropped because they can contain PII.
+ */
+export function describeError(error) {
   try {
+    if (error instanceof Error) {
+      return {
+        message: error.message || error.name || 'Error',
+        stack: error.stack,
+        code: safeErrorCode(error.code),
+        status: safeErrorStatus(error.status ?? error.statusCode),
+      }
+    }
+    if (typeof error === 'string') return { message: error }
+    if (error && typeof error === 'object') {
+      const code = safeErrorCode(error.code)
+      const status = safeErrorStatus(error.status ?? error.statusCode)
+      const rawMessage =
+        typeof error.message === 'string' && error.message.trim()
+          ? error.message.trim().slice(0, 500)
+          : ''
+      const message =
+        rawMessage ||
+        [code && `code ${code}`, status && `status ${status}`]
+          .filter(Boolean)
+          .join(', ') ||
+        'Unknown error'
+      const details =
+        typeof error.details === 'string' && error.details.trim()
+          ? error.details.trim().slice(0, 500)
+          : undefined
+      const hint =
+        typeof error.hint === 'string' && error.hint.trim()
+          ? error.hint.trim().slice(0, 500)
+          : undefined
+      return { message, code, status, details, hint }
+    }
+    if (error == null) return { message: 'Unknown error' }
     return { message: String(error) }
   } catch {
     return { message: '[unprintable error]' }
+  }
+}
+
+function describe(error) {
+  const { message, stack, code, status, details, hint } = describeError(error)
+  return {
+    message,
+    ...(stack ? { stack } : {}),
+    ...(code ? { code } : {}),
+    ...(status ? { status } : {}),
+    ...(details ? { details } : {}),
+    ...(hint ? { hint } : {}),
   }
 }
 
