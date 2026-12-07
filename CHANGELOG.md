@@ -14,6 +14,23 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.0] - 2026-12-07
+
+### Added
+
+- Private Tigris audio path for full songs and pre-cut guest previews:
+  guests can sign only the 5-second preview object (30-second URL),
+  signed-in users sign the full song for 60 seconds after the existing
+  email/blocked/rate-limit/mint-log checks, and Admin/artist uploads
+  use exact-key signed PUTs with server role/size/type verification.
+  Supabase remains database/login/covers and is only a migration
+  fallback until `TIGRIS_AUDIO_MODE=required` is proven live. No
+  permanent audio URL or Tigris secret is exposed to the client.
+  Honest limit: a browser-visible signed URL can be copied until it
+  expires and playable audio can be captured; download is not claimed
+  impossible. Live object sync/secret/CORS/deploy proof remains a
+  release gate, so this entry does not claim Tigris is live yet.
+
 ## [1.1.7] - 2026-12-06
 
 ### Fixed

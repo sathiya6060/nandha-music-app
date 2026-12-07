@@ -1,9 +1,11 @@
 // Nandha Music — get-audio-url Edge Function (Deno, Supabase).
 //
-// Mints a SHORT-LIVED signed URL for the real tracks stored in
-// the PRIVATE Supabase Storage bucket "audio". The browser never sees a
-// permanent audio URL: the player asks this function when playback starts,
-// and the URL dies soon after, so a shared/copied link stops working.
+// Mints a SHORT-LIVED signed URL for real tracks and pre-cut guest
+// previews stored in the PRIVATE Tigris bucket "nandha-music-audio".
+// During migration only, a missing/unavailable Tigris object falls back
+// to the existing Supabase Storage path; TIGRIS_AUDIO_MODE=required
+// disables that fallback and =off is the rollback switch. The browser
+// never receives a permanent Tigris URL or any Tigris secret.
 //
 // Security notes (see security-and-hardening skill):
 // - The service_role key comes from the auto-injected env vars
@@ -16,16 +18,11 @@
 //   therefore revokes its audio, and a new track plays with no code
 //   change — the old hardcoded 3-file allowlist is gone (C1/H26/M7).
 // - FULL MINTS REQUIRE A VERIFIED USER JWT (PR #20, 29 Nov 2026):
-//   an anonymous caller gets 401 — the old tiered expiry (anon 60 s /
-//   authed 300 s) is gone, because an anonymous caller could re-mint a
-//   fresh 60 s URL every 60 s and harvest the full song (C2). Guests
-//   never call this function at all: they play a pre-cut 5 s preview
-//   clip from the public `previews` storage bucket (migration 011),
-//   served with no mint. The anon key the player sends as `apikey` /
-//   Authorization is the public publishable key (safe in the client
-//   by design); it only passes the Edge Function's JWT check, it
-//   grants no storage access — and it is NOT a user JWT, so it now
-//   fails the mint gate with 401.
+//   an anonymous caller gets 401 for a full song. Guests may call only
+//   action="preview"; the server derives the pre-cut 5 s preview key
+//   from a published track and can never sign the full object on that
+//   path. The anon key is only the public publishable key and grants
+//   no storage access by itself.
 // - isAuthenticatedCaller() decodes the JWT payload and reads `role`
 //   WITHOUT verifying the signature — safe only because the Supabase
 //   gateway's "Verify JWT" is ON (N3). If that toggle were ever
@@ -37,12 +34,10 @@
 //   soon after.
 //
 // Task 3 (30 Nov 2026) — what changed and why:
-// - Expiry 300 s → 90 s (SIGNED_URL_EXPIRY_AUTH_SECONDS). A 5:51
-//   track still plays end to end: the player mints on demand, the
-//   signed-URL cache reuses a URL until 30 s before expiry, the
-//   next track's URL is prefetched at ~80% of the current track,
-//   and the existing onError handler re-mints + resumes on a 403
-//   (PlayerContext.jsx — not rebuilt here).
+// - Full-song expiry is now 60 s and guest-preview expiry 30 s. The
+//   player mints on demand, reuses only briefly, prefetches the next
+//   track, and re-mints on a media error. Signed responses also ask
+//   for inline disposition and Cache-Control: private, no-store.
 // - The per-IP in-memory rate limit is GONE (30/min per IP, keyed
 //   on spoofable x-forwarded-for, reset on every cold start — it
 //   never actually limited anyone). The limit is now per-USER in
@@ -66,21 +61,24 @@
 //   swallowed — an admin who sees a mint without a log row knows the
 //   log write failed. The burst view audio_mint_burst_alert lists
 //   users with >30 distinct tracks in 10 minutes (harvesting).
-// - No download: the function returns a signed URL for the <audio>
-//   element only. There is no download button or download link in
-//   the player UI, and the URL dies 90 s after minting. (Honest
-//   limit, unchanged: any URL the browser can play, the browser's
-//   owner can save — nothing on a web player stops that. This
-//   stops casual/tool-based ripping, not system-audio recording.)
+// - No download affordance: the function returns a signed URL for the
+//   <audio> element only. Honest limit: a signed URL visible in the
+//   browser can be copied and used until it expires, and audio the
+//   browser can play can be captured/recorded. This design prevents
+//   permanent/public access and casual harvesting; it does not make
+//   download impossible. Signal-style E2EE cannot be copied blindly
+//   here because the listener's browser must receive/decrypt audio to
+//   play it, so the practical controls are private objects, server
+//   authorization, least-privilege keys, short expiry and audit logs.
 //
-// Deploy (no CLI needed): Supabase dashboard → Edge Functions →
-// `get-audio-url` → paste this file, Deploy. Leave "Verify JWT" ON
-// (default) — the player sends the signed-in user's session token,
-// which passes the JWT check; the anon key does not.
-// CODE FIXED, NEEDS DEPLOY — run after this file lands:
-//   supabase functions deploy get-audio-url
-// And apply migration 017 first (the function calls
-// check_audio_mint_rate and writes audio_mint_log).
+// Deploy: Supabase dashboard → Edge Functions → `get-audio-url` →
+// paste this file, Deploy, or use the Supabase CLI. Leave "Verify JWT"
+// ON. Required server-only secrets for Tigris are
+// TIGRIS_READ_ACCESS_KEY_ID / TIGRIS_READ_SECRET_ACCESS_KEY and
+// TIGRIS_WRITE_ACCESS_KEY_ID / TIGRIS_WRITE_SECRET_ACCESS_KEY (or one
+// bucket-scoped pair named TIGRIS_ACCESS_KEY_ID /
+// TIGRIS_SECRET_ACCESS_KEY). Never put their values in client env,
+// source, logs or chat.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
@@ -95,15 +93,18 @@ const ALLOWED_ORIGINS = new Set(
     : ["https://nandhamusic.pages.dev"],
 );
 
-// Candidate object paths inside bucket "audio", in order. The dashboard
-// upload stored the file under an "audio/" folder ("audio/<file>"); if a
-// future upload stores it flat, the bare filename is tried second.
+// Candidate object paths inside the legacy Supabase bucket "audio".
 const BUCKET = "audio";
-// Full-play URL for a verified user JWT (Task 3: 300 s → 90 s).
-// The client reuses a minted URL until 30 s before expiry and
-// re-mints on demand (plus the onError auto-refresh), so a 90 s
-// window covers long tracks without handing out a harvestable URL.
-const SIGNED_URL_EXPIRY_AUTH_SECONDS = 90;
+const SIGNED_URL_EXPIRY_AUTH_SECONDS = 60;
+const PREVIEW_URL_EXPIRY_SECONDS = 30;
+const UPLOAD_URL_EXPIRY_SECONDS = 180;
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+
+// Fixed Tigris target: no request or environment value may redirect
+// signing to another bucket/host (SSRF / credential misuse guard).
+const TIGRIS_BUCKET = "nandha-music-audio";
+const TIGRIS_HOST = "nandha-music-audio.t3.storage.dev";
+const TIGRIS_REGION = "auto";
 
 // Email-confirmation gate (Task 3): accounts created on/after this
 // date must have a confirmed email before they can mint. Accounts
@@ -118,6 +119,21 @@ const EMAIL_CONFIRMATION_CUTOFF = "2026-11-30T00:00:00Z";
 // keeps malformed input out of the storage call and the PostgREST filter.
 const TRACK_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.mp3$/;
 const MAX_TRACK_LEN = 128;
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const AUDIO_CONTENT_TYPES = new Map([
+  ["audio/mpeg", "audio/mpeg"],
+  ["audio/mp3", "audio/mpeg"],
+  ["audio/x-mp3", "audio/mpeg"],
+  ["audio/mp4", "audio/mp4"],
+  ["audio/x-m4a", "audio/x-m4a"],
+  ["audio/wav", "audio/wav"],
+  ["audio/x-wav", "audio/wav"],
+  ["audio/ogg", "audio/ogg"],
+  ["audio/flac", "audio/flac"],
+  ["audio/x-flac", "audio/flac"],
+]);
 
 // A4-2: unknown or missing origins get NO Access-Control-Allow-Origin
 // header at all (fail closed) instead of defaulting to the production
@@ -126,7 +142,7 @@ const MAX_TRACK_LEN = 128;
 function corsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type",
+      "authorization, x-client-info, apikey, content-type, x-nandha-upload-kind, x-nandha-upload-slug, x-nandha-upload-size",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     Vary: "Origin",
   };
@@ -176,14 +192,322 @@ function callerIdentity(req: Request): {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Tigris SigV4 helpers. Secrets are read only from Edge Function secrets,
+// used only to derive signatures, and never returned or logged. The bucket
+// and host are fixed constants above.
+// ---------------------------------------------------------------------------
+type TigrisCredentials = { accessKeyId: string; secretAccessKey: string };
+type TigrisMode = "fallback" | "required" | "off";
+
+function tigrisMode(): TigrisMode {
+  const mode = Deno.env.get("TIGRIS_AUDIO_MODE");
+  return mode === "required" || mode === "off" ? mode : "fallback";
+}
+
+function tigrisCredentials(kind: "read" | "write"): TigrisCredentials | null {
+  const prefix = kind === "read" ? "TIGRIS_READ" : "TIGRIS_WRITE";
+  const accessKeyId =
+    Deno.env.get(`${prefix}_ACCESS_KEY_ID`) ||
+    Deno.env.get("TIGRIS_ACCESS_KEY_ID") ||
+    "";
+  const secretAccessKey =
+    Deno.env.get(`${prefix}_SECRET_ACCESS_KEY`) ||
+    Deno.env.get("TIGRIS_SECRET_ACCESS_KEY") ||
+    "";
+  if (!accessKeyId || !secretAccessKey) return null;
+  return { accessKeyId, secretAccessKey };
+}
+
+function encodeRfc3986(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
+function canonicalUri(key: string): string {
+  return `/${key.split("/").map(encodeRfc3986).join("/")}`;
+}
+
+function hex(bytes: ArrayBuffer): string {
+  return [...new Uint8Array(bytes)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function sha256Hex(value: string | ArrayBuffer): Promise<string> {
+  const bytes = typeof value === "string"
+    ? new TextEncoder().encode(value)
+    : new Uint8Array(value);
+  return hex(await crypto.subtle.digest("SHA-256", bytes));
+}
+
+async function hmac(
+  key: ArrayBuffer | Uint8Array<ArrayBuffer>,
+  value: string,
+): Promise<ArrayBuffer> {
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    key,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return crypto.subtle.sign(
+    "HMAC",
+    cryptoKey,
+    new TextEncoder().encode(value),
+  );
+}
+
+async function signingKey(
+  secretAccessKey: string,
+  dateStamp: string,
+): Promise<ArrayBuffer> {
+  const kDate = await hmac(
+    new TextEncoder().encode(`AWS4${secretAccessKey}`),
+    dateStamp,
+  );
+  const kRegion = await hmac(kDate, TIGRIS_REGION);
+  const kService = await hmac(kRegion, "s3");
+  return hmac(kService, "aws4_request");
+}
+
+function amzDates(now = new Date()): { amzDate: string; dateStamp: string } {
+  const iso = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  return { amzDate: iso, dateStamp: iso.slice(0, 8) };
+}
+
+async function presignTigrisUrl(options: {
+  method: "GET" | "PUT";
+  key: string;
+  expiresIn: number;
+  credentials: TigrisCredentials;
+  headers?: Record<string, string>;
+  query?: Record<string, string>;
+}): Promise<string> {
+  const { amzDate, dateStamp } = amzDates();
+  const credentialScope =
+    `${dateStamp}/${TIGRIS_REGION}/s3/aws4_request`;
+  const signedHeaderValues: Record<string, string> = {
+    host: TIGRIS_HOST,
+    ...(options.headers || {}),
+  };
+  const signedHeaders = Object.keys(signedHeaderValues)
+    .map((name) => name.toLowerCase())
+    .sort((a, b) => a.localeCompare(b))
+    .join(";");
+  const canonicalHeaders = signedHeaders
+    .split(";")
+    .map((name) =>
+      `${name}:${String(signedHeaderValues[name]).trim().replace(/\s+/g, " ")}\n`
+    )
+    .join("");
+  const query: Record<string, string> = {
+    ...(options.query || {}),
+    "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+    "X-Amz-Credential":
+      `${options.credentials.accessKeyId}/${credentialScope}`,
+    "X-Amz-Date": amzDate,
+    "X-Amz-Expires": String(options.expiresIn),
+    "X-Amz-SignedHeaders": signedHeaders,
+  };
+  const canonicalQuery = Object.keys(query)
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => `${encodeRfc3986(name)}=${encodeRfc3986(query[name])}`)
+    .join("&");
+  const canonicalRequest = [
+    options.method,
+    canonicalUri(options.key),
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeaders,
+    "UNSIGNED-PAYLOAD",
+  ].join("\n");
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    await sha256Hex(canonicalRequest),
+  ].join("\n");
+  const signature = hex(
+    await hmac(
+      await signingKey(options.credentials.secretAccessKey, dateStamp),
+      stringToSign,
+    ),
+  );
+  return `https://${TIGRIS_HOST}${canonicalUri(options.key)}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+async function tigrisRequest(options: {
+  method: "GET" | "HEAD" | "PUT" | "DELETE";
+  key: string;
+  credentials: TigrisCredentials;
+  headers?: Record<string, string>;
+  body?: ArrayBuffer;
+}): Promise<Response> {
+  const { amzDate, dateStamp } = amzDates();
+  const credentialScope =
+    `${dateStamp}/${TIGRIS_REGION}/s3/aws4_request`;
+  const payloadHash = options.body
+    ? await sha256Hex(options.body)
+    : "UNSIGNED-PAYLOAD";
+  const headerValues: Record<string, string> = {
+    host: TIGRIS_HOST,
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate,
+    ...(options.headers || {}),
+  };
+  const signedHeaders = Object.keys(headerValues)
+    .map((name) => name.toLowerCase())
+    .sort((a, b) => a.localeCompare(b))
+    .join(";");
+  const canonicalHeaders = signedHeaders
+    .split(";")
+    .map((name) =>
+      `${name}:${String(headerValues[name]).trim().replace(/\s+/g, " ")}\n`
+    )
+    .join("");
+  const canonicalRequest = [
+    options.method,
+    canonicalUri(options.key),
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    await sha256Hex(canonicalRequest),
+  ].join("\n");
+  const signature = hex(
+    await hmac(
+      await signingKey(options.credentials.secretAccessKey, dateStamp),
+      stringToSign,
+    ),
+  );
+  const headers = new Headers(options.headers || {});
+  headers.set("x-amz-content-sha256", payloadHash);
+  headers.set("x-amz-date", amzDate);
+  headers.set(
+    "Authorization",
+    `AWS4-HMAC-SHA256 Credential=${options.credentials.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+  );
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    return await fetch(`https://${TIGRIS_HOST}${canonicalUri(options.key)}`, {
+      method: options.method,
+      headers,
+      body: options.body,
+      signal: controller.signal,
+      redirect: "manual",
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+type TigrisHead = {
+  ok: boolean;
+  status: number;
+  size: number | null;
+  contentType: string | null;
+};
+
+const tigrisExistsCache = new Map<string, number>();
+
+async function headTigrisObject(
+  key: string,
+  credentials: TigrisCredentials,
+  useCache = false,
+): Promise<TigrisHead> {
+  if (useCache && (tigrisExistsCache.get(key) || 0) > Date.now()) {
+    return { ok: true, status: 200, size: null, contentType: null };
+  }
+  try {
+    const response = await tigrisRequest({
+      method: "HEAD",
+      key,
+      credentials,
+    });
+    const sizeHeader = response.headers.get("content-length");
+    const size = sizeHeader ? Number(sizeHeader) : null;
+    if (response.ok) tigrisExistsCache.set(key, Date.now() + 60_000);
+    return {
+      ok: response.ok,
+      status: response.status,
+      size: Number.isFinite(size) ? size : null,
+      contentType: response.headers.get("content-type"),
+    };
+  } catch {
+    return { ok: false, status: 0, size: null, contentType: null };
+  }
+}
+
+async function signedPlaybackUrl(
+  key: string,
+  expiresIn: number,
+  credentials: TigrisCredentials,
+): Promise<string> {
+  return presignTigrisUrl({
+    method: "GET",
+    key,
+    expiresIn,
+    credentials,
+    query: {
+      "response-cache-control": "private, no-store",
+      "response-content-disposition": "inline",
+      "response-content-type": "audio/mpeg",
+    },
+  });
+}
+
+// Small in-memory abuse guard for preview/upload actions. Full-song
+// minting keeps the durable per-user Postgres limit below; this guard
+// is defence in depth only and resets on cold start.
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+function consumeRate(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (bucket.count >= limit) return false;
+  bucket.count += 1;
+  return true;
+}
+
+function normalizedAudioContentType(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  return AUDIO_CONTENT_TYPES.get(value.toLowerCase().split(";")[0].trim()) ||
+    null;
+}
+
+function hasMp3Magic(bytes: Uint8Array): boolean {
+  if (bytes.length < 3) return false;
+  if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    return true; // ID3
+  }
+  return bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+}
+
 // Exported for tests (supabase/functions/get-audio-url/index.test.ts):
 // importing this module must NOT start a server — serve() only runs
 // when the file is the Deno entrypoint.
 export async function handleRequest(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
   const headers = corsHeaders(origin);
-  // M2 (full audit, batch 2): the caller's IP, recorded on the
-  // rate-limit log row (and only there — mints log the user, not the IP).
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
@@ -194,78 +518,417 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ error: "method_not_allowed" }, 405, headers);
   }
 
-  let track: unknown;
-  try {
-    ({ track } = await req.json());
-  } catch {
-    return json({ error: "invalid_json" }, 400, headers);
-  }
-  if (
-    typeof track !== "string" ||
-    track.length > MAX_TRACK_LEN ||
-    !TRACK_FILE_RE.test(track)
-  ) {
-    return json({ error: "track_not_allowed" }, 403, headers);
-  }
-
-  // PR #20 (C2): full mints require a verified user JWT. Anonymous
-  // callers — including the public anon key, which is role 'anon' —
-  // get 401 here, before any DB or storage work. Guests never reach
-  // this function: they play the public pre-cut 5 s preview clip.
-  const { authenticated, userId } = callerIdentity(req);
-  if (!authenticated || !userId) {
-    return json({ error: "unauthorized" }, 401, headers);
-  }
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
     return json({ error: "server_misconfigured" }, 500, headers);
   }
-
   const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const { authenticated, userId } = callerIdentity(req);
 
-  // Task 3 — email-confirmation gate for NEW accounts. The admin API
-  // is the only reliable source: email_confirmed_at is not in the JWT
-  // claims. Grandfathered accounts (created before the cutoff, when
-  // "Confirm email" was OFF) pass regardless of confirmation state.
-  // A lookup failure fails CLOSED: an unverifiable user does not mint.
-  const { data: userData, error: userError } = await supabase.auth.admin
-    .getUserById(userId);
-  if (userError || !userData?.user) {
-    return json({ error: "user_check_failed" }, 500, headers);
-  }
-  const mintUser = userData.user;
-  const createdAt = mintUser.created_at
-    ? new Date(mintUser.created_at).getTime()
-    : NaN;
-  const isNewAccount = Number.isFinite(createdAt) &&
-    createdAt >= new Date(EMAIL_CONFIRMATION_CUTOFF).getTime();
-  if (isNewAccount && !mintUser.email_confirmed_at) {
-    return json({ error: "email_not_confirmed" }, 403, headers);
-  }
-
-  // 018 (S1): blocked users must not mint audio. A blocked account's
-  // JWT stays valid until it expires, so the client-side sign-in
-  // refusal alone does not stop minting. No profiles row = not blocked
-  // (legacy accounts predate the row); a lookup error fails closed.
-  const { data: profileRow, error: profileError } = await supabase
-    .from("profiles")
-    .select("blocked")
-    .eq("id", userId)
-    .maybeSingle();
-  if (profileError) {
-    console.error("get-audio-url profiles lookup failed:", profileError.message);
-    return json({ error: "server_error" }, 500, headers);
-  }
-  if (profileRow?.blocked === true) {
-    return json({ error: "user_blocked" }, 403, headers);
+  async function verifyUser(): Promise<Response | null> {
+    if (!authenticated || !userId) {
+      return json({ error: "unauthorized" }, 401, headers);
+    }
+    const { data: userData, error: userError } = await supabase.auth.admin
+      .getUserById(userId);
+    if (userError || !userData?.user) {
+      return json({ error: "user_check_failed" }, 500, headers);
+    }
+    const mintUser = userData.user;
+    const createdAt = mintUser.created_at
+      ? new Date(mintUser.created_at).getTime()
+      : NaN;
+    const isNewAccount = Number.isFinite(createdAt) &&
+      createdAt >= new Date(EMAIL_CONFIRMATION_CUTOFF).getTime();
+    if (isNewAccount && !mintUser.email_confirmed_at) {
+      return json({ error: "email_not_confirmed" }, 403, headers);
+    }
+    const { data: profileRow, error: profileError } = await supabase
+      .from("profiles")
+      .select("blocked")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profileError) {
+      return json({ error: "server_error" }, 500, headers);
+    }
+    if (profileRow?.blocked === true) {
+      return json({ error: "user_blocked" }, 403, headers);
+    }
+    return null;
   }
 
-  // Task 3 — per-USER rate limit (migration 017), checked BEFORE the
-  // track gate so probing random file names burns the caller's budget
-  // too. 60 mints/rolling hour (61st → 429); above 200/hr the user
-  // is auto-flagged in audio_mint_flags and still 429.
+  async function rolesForUser(): Promise<string[] | null> {
+    const { data, error } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
+    if (error || !Array.isArray(data)) return null;
+    return data
+      .map((row: { role?: unknown }) => row.role)
+      .filter((role: unknown): role is string => typeof role === "string");
+  }
+
+  async function publishedTrack(track: string) {
+    return supabase
+      .from("tracks")
+      .select("id")
+      .eq("status", "published")
+      .or(
+        `audio_128_url.eq.audio/${track},audio_320_url.eq.audio/${track},audio_128_url.eq.${track},audio_320_url.eq.${track}`,
+      )
+      .limit(1);
+  }
+
+  function validTrack(value: unknown): value is string {
+    return typeof value === "string" &&
+      value.length <= MAX_TRACK_LEN &&
+      TRACK_FILE_RE.test(value) &&
+      !value.includes("..");
+  }
+
+  async function logRateLimited(user: string | null): Promise<void> {
+    try {
+      await supabase.from("security_events").insert({
+        event_type: "rate_limited",
+        function_name: "get-audio-url",
+        user_id: user,
+        ip_address: ip,
+        details: {},
+      });
+    } catch {
+      /* best-effort */
+    }
+  }
+
+  // Binary upload proxy fallback. Direct browser -> Tigris PUT is the
+  // primary path; this authenticated proxy exists only so a missing
+  // bucket CORS rule cannot force future audio back to Supabase.
+  if (req.headers.has("x-nandha-upload-kind")) {
+    const kind = req.headers.get("x-nandha-upload-kind");
+    const slug = req.headers.get("x-nandha-upload-slug") || "";
+    const declaredSize = Number(req.headers.get("x-nandha-upload-size"));
+    const contentType = normalizedAudioContentType(
+      req.headers.get("content-type"),
+    );
+    if (
+      (kind !== "admin" && kind !== "submission") ||
+      !SLUG_RE.test(slug) ||
+      !Number.isInteger(declaredSize) ||
+      declaredSize < 1 ||
+      declaredSize > MAX_AUDIO_BYTES ||
+      !contentType
+    ) {
+      return json({ error: "upload_not_allowed" }, 403, headers);
+    }
+    const userError = await verifyUser();
+    if (userError) return userError;
+    const roles = await rolesForUser();
+    if (!roles) return json({ error: "server_error" }, 500, headers);
+    const isAdmin = roles.includes("admin");
+    const isArtist = isAdmin || roles.includes("artist");
+    if ((kind === "admin" && !isAdmin) || (kind === "submission" && !isArtist)) {
+      return json({ error: "forbidden" }, 403, headers);
+    }
+    if (!consumeRate(`upload-proxy:${userId}`, 120, 60 * 60 * 1000)) {
+      await logRateLimited(userId);
+      return json({ error: "rate_limited" }, 429, headers);
+    }
+    const credentials = tigrisCredentials("write");
+    if (!credentials || tigrisMode() === "off") {
+      return json({ error: "tigris_not_configured" }, 503, headers);
+    }
+    const body = await req.arrayBuffer();
+    if (body.byteLength !== declaredSize) {
+      return json({ error: "upload_size_mismatch" }, 400, headers);
+    }
+    if (
+      contentType === "audio/mpeg" &&
+      !hasMp3Magic(new Uint8Array(body.slice(0, 16)))
+    ) {
+      return json({ error: "invalid_audio" }, 422, headers);
+    }
+    const path = kind === "admin"
+      ? `audio/${slug}.mp3`
+      : `audio/submissions/${userId}/${slug}.mp3`;
+    try {
+      const response = await tigrisRequest({
+        method: "PUT",
+        key: path,
+        credentials,
+        headers: {
+          "content-length": String(body.byteLength),
+          "content-type": contentType,
+        },
+        body,
+      });
+      if (!response.ok) {
+        return json({ error: "upload_failed" }, 502, headers);
+      }
+    } catch {
+      return json({ error: "upload_failed" }, 502, headers);
+    }
+    tigrisExistsCache.set(path, Date.now() + 60_000);
+    return json({ ok: true, provider: "tigris", path }, 200, headers);
+  }
+
+  let payload: Record<string, unknown>;
+  try {
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "invalid_json" }, 400, headers);
+    }
+    payload = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: "invalid_json" }, 400, headers);
+  }
+  const action = typeof payload.action === "string" ? payload.action : "full";
+
+  if (action === "preview") {
+    const track = payload.track;
+    if (!validTrack(track)) {
+      return json({ error: "track_not_allowed" }, 403, headers);
+    }
+    if (!consumeRate(`preview:${ip}`, 120, 60 * 1000)) {
+      await logRateLimited(null);
+      return json({ error: "rate_limited" }, 429, headers);
+    }
+    const { data: rows, error: dbError } = await publishedTrack(track);
+    if (dbError) return json({ error: "db_check_failed" }, 500, headers);
+    if (!rows || rows.length === 0) {
+      return json({ error: "track_not_allowed" }, 403, headers);
+    }
+    const previewFile = track.replace(/\.mp3$/i, "-preview.mp3");
+    const key = `previews/${previewFile}`;
+    const mode = tigrisMode();
+    const credentials = tigrisCredentials("read");
+    if (mode !== "off" && credentials) {
+      const head = await headTigrisObject(key, credentials, mode === "fallback");
+      if (head.ok) {
+        return json({
+          url: await signedPlaybackUrl(
+            key,
+            PREVIEW_URL_EXPIRY_SECONDS,
+            credentials,
+          ),
+          expiresIn: PREVIEW_URL_EXPIRY_SECONDS,
+          provider: "tigris",
+        }, 200, headers);
+      }
+      if (mode === "required") {
+        return json({ error: "preview_unavailable" }, 503, headers);
+      }
+    } else if (mode === "required") {
+      return json({ error: "tigris_not_configured" }, 503, headers);
+    }
+    // Migration fallback only: the pre-cut preview is already public
+    // in Supabase. Once Tigris is proven, mode=required removes this.
+    return json({
+      url:
+        `${stripTrailingSlashes(supabaseUrl)}/storage/v1/object/public/previews/${previewFile}`,
+      expiresIn: PREVIEW_URL_EXPIRY_SECONDS,
+      provider: "supabase",
+    }, 200, headers);
+  }
+
+  if (
+    action === "upload-url" || action === "verify-upload" ||
+    action === "move-submission"
+  ) {
+    const userError = await verifyUser();
+    if (userError) return userError;
+    const roles = await rolesForUser();
+    if (!roles) return json({ error: "server_error" }, 500, headers);
+    const isAdmin = roles.includes("admin");
+    const isArtist = isAdmin || roles.includes("artist");
+    const mode = tigrisMode();
+
+    if (action === "move-submission") {
+      if (!isAdmin) return json({ error: "forbidden" }, 403, headers);
+      if (!consumeRate(`move:${userId}`, 120, 60 * 60 * 1000)) {
+        await logRateLimited(userId);
+        return json({ error: "rate_limited" }, 429, headers);
+      }
+      const trackId = payload.trackId;
+      if (typeof trackId !== "string" || !UUID_RE.test(trackId)) {
+        return json({ error: "track_not_allowed" }, 403, headers);
+      }
+      const { data: row, error } = await supabase
+        .from("tracks")
+        .select("id, slug, audio_128_url, audio_320_url")
+        .eq("id", trackId)
+        .maybeSingle();
+      if (error) return json({ error: "db_check_failed" }, 500, headers);
+      if (!row || typeof row.slug !== "string" || !SLUG_RE.test(row.slug)) {
+        return json({ error: "track_not_allowed" }, 403, headers);
+      }
+      const source = row.audio_128_url || row.audio_320_url;
+      if (
+        typeof source !== "string" ||
+        !/^audio\/submissions\/[0-9a-f-]{36}\/[a-z0-9][a-z0-9-]*\.mp3$/i
+          .test(source)
+      ) {
+        return json({ error: "track_not_allowed" }, 403, headers);
+      }
+      const dest = `audio/${row.slug}.mp3`;
+      const writeCredentials = tigrisCredentials("write");
+      const readCredentials = tigrisCredentials("read");
+      if (mode === "off" || !writeCredentials || !readCredentials) {
+        if (mode === "required") {
+          return json({ error: "tigris_not_configured" }, 503, headers);
+        }
+        return json({ ok: true, provider: "supabase", path: dest }, 200, headers);
+      }
+      const sourceHead = await headTigrisObject(source, readCredentials);
+      if (!sourceHead.ok) {
+        const destHead = await headTigrisObject(dest, readCredentials);
+        if (destHead.ok) {
+          return json({ ok: true, provider: "tigris", path: dest }, 200, headers);
+        }
+        if (mode === "required") {
+          return json({ error: "submission_unavailable" }, 503, headers);
+        }
+        return json({ ok: true, provider: "supabase", path: dest }, 200, headers);
+      }
+      try {
+        const copy = await tigrisRequest({
+          method: "PUT",
+          key: dest,
+          credentials: writeCredentials,
+          headers: {
+            "x-amz-copy-source":
+              `/${TIGRIS_BUCKET}/${source.split("/").map(encodeRfc3986).join("/")}`,
+            "x-amz-metadata-directive": "COPY",
+          },
+        });
+        if (!copy.ok) return json({ error: "move_failed" }, 502, headers);
+        const remove = await tigrisRequest({
+          method: "DELETE",
+          key: source,
+          credentials: writeCredentials,
+        });
+        if (!remove.ok && remove.status !== 404) {
+          return json({ error: "move_failed" }, 502, headers);
+        }
+      } catch {
+        return json({ error: "move_failed" }, 502, headers);
+      }
+      tigrisExistsCache.delete(source);
+      tigrisExistsCache.set(dest, Date.now() + 60_000);
+      return json({ ok: true, provider: "tigris", path: dest }, 200, headers);
+    }
+
+    const kind = payload.kind;
+    const slug = payload.slug;
+    const size = payload.size;
+    const contentType = normalizedAudioContentType(payload.contentType);
+    if (
+      (kind !== "admin" && kind !== "submission") ||
+      typeof slug !== "string" ||
+      !SLUG_RE.test(slug) ||
+      typeof size !== "number" ||
+      !Number.isInteger(size) ||
+      size < 1 ||
+      size > MAX_AUDIO_BYTES ||
+      !contentType
+    ) {
+      return json({ error: "upload_not_allowed" }, 403, headers);
+    }
+    if ((kind === "admin" && !isAdmin) || (kind === "submission" && !isArtist)) {
+      return json({ error: "forbidden" }, 403, headers);
+    }
+    if (!consumeRate(`${action}:${userId}`, 300, 60 * 60 * 1000)) {
+      await logRateLimited(userId);
+      return json({ error: "rate_limited" }, 429, headers);
+    }
+    const path = kind === "admin"
+      ? `audio/${slug}.mp3`
+      : `audio/submissions/${userId}/${slug}.mp3`;
+
+    if (action === "upload-url") {
+      const credentials = tigrisCredentials("write");
+      if (mode === "off" || !credentials) {
+        if (mode === "required") {
+          return json({ error: "tigris_not_configured" }, 503, headers);
+        }
+        return json({ provider: "supabase", path }, 200, headers);
+      }
+      const url = await presignTigrisUrl({
+        method: "PUT",
+        key: path,
+        expiresIn: UPLOAD_URL_EXPIRY_SECONDS,
+        credentials,
+        headers: {
+          "content-length": String(size),
+          "content-type": contentType,
+        },
+      });
+      return json({
+        provider: "tigris",
+        path,
+        url,
+        expiresIn: UPLOAD_URL_EXPIRY_SECONDS,
+        contentType,
+        size,
+      }, 200, headers);
+    }
+
+    const readCredentials = tigrisCredentials("read");
+    if (!readCredentials || mode === "off") {
+      return json({ error: "tigris_not_configured" }, 503, headers);
+    }
+    const head = await headTigrisObject(path, readCredentials);
+    if (!head.ok || head.size !== size) {
+      return json({ error: "upload_verify_failed" }, 422, headers);
+    }
+    if (contentType === "audio/mpeg") {
+      try {
+        const sample = await tigrisRequest({
+          method: "GET",
+          key: path,
+          credentials: readCredentials,
+          headers: { range: "bytes=0-15" },
+        });
+        if (!sample.ok) {
+          return json({ error: "upload_verify_failed" }, 422, headers);
+        }
+        const bytes = new Uint8Array(await sample.arrayBuffer());
+        if (!hasMp3Magic(bytes)) {
+          const writeCredentials = tigrisCredentials("write");
+          if (writeCredentials) {
+            await tigrisRequest({
+              method: "DELETE",
+              key: path,
+              credentials: writeCredentials,
+            }).catch(() => null);
+          }
+          tigrisExistsCache.delete(path);
+          return json({ error: "invalid_audio" }, 422, headers);
+        }
+      } catch {
+        return json({ error: "upload_verify_failed" }, 422, headers);
+      }
+    }
+    return json({
+      ok: true,
+      provider: "tigris",
+      path,
+      size: head.size,
+      contentType: head.contentType || contentType,
+    }, 200, headers);
+  }
+
+  if (action !== "full") {
+    return json({ error: "action_not_allowed" }, 403, headers);
+  }
+
+  const track = payload.track;
+  if (!validTrack(track)) {
+    return json({ error: "track_not_allowed" }, 403, headers);
+  }
+  const userError = await verifyUser();
+  if (userError) return userError;
+
   const { data: rateData, error: rateError } = await supabase.rpc(
     "check_audio_mint_rate",
     { p_user_id: userId },
@@ -275,73 +938,49 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
   const rateRow = Array.isArray(rateData) ? rateData[0] : null;
   if (!rateRow || rateRow.allowed !== true) {
-    // M2 (full audit, batch 2): the rate-limit hit is logged in
-    // public.security_events (migration 020) — best-effort, same
-    // pattern as the mint log below: awaited and swallowed, so a
-    // log failure never changes the 429.
-    try {
-      await supabase.from("security_events").insert({
-        event_type: "rate_limited",
-        function_name: "get-audio-url",
-        user_id: userId,
-        ip_address: ip,
-        details: {},
-      });
-    } catch {
-      /* security log is best-effort — the 429 is the response either way */
-    }
+    await logRateLimited(userId);
     return json({ error: "rate_limited" }, 429, headers);
   }
 
-  // DB gate (C1/C2/M7): the track must exist with status='published'
-  // and one of its stored audio paths must name exactly this file.
-  // Stored forms are `audio/<file>.mp3` (admin upload) or the bare
-  // file name. The charset check above keeps `track` safe to embed in
-  // the PostgREST `or` filter (no commas, parens, or wildcards).
-  // A draft/scheduled/missing track gets the same 403 as a bad name,
-  // so the response does not leak which case it was.
-  // Task 3 note: the player always requests the audio128 path now
-  // (the 320 option was a placebo — both columns hold the same file
-  // on every live track). The gate still accepts either column so a
-  // legacy row with only a 320 path keeps playing.
-  const { data: rows, error: dbError } = await supabase
-    .from("tracks")
-    .select("id")
-    .eq("status", "published")
-    .or(
-      `audio_128_url.eq.audio/${track},audio_320_url.eq.audio/${track},audio_128_url.eq.${track},audio_320_url.eq.${track}`,
-    )
-    .limit(1);
-  if (dbError) {
-    return json({ error: "db_check_failed" }, 500, headers);
-  }
+  const { data: rows, error: dbError } = await publishedTrack(track);
+  if (dbError) return json({ error: "db_check_failed" }, 500, headers);
   if (!rows || rows.length === 0) {
     return json({ error: "track_not_allowed" }, 403, headers);
   }
 
   const expirySeconds = SIGNED_URL_EXPIRY_AUTH_SECONDS;
-
+  const mode = tigrisMode();
+  const readCredentials = tigrisCredentials("read");
   let signedUrl: string | null = null;
-  let lastError: string | null = null;
-  for (const path of [`audio/${track}`, track]) {
-    const { data, error } = await supabase.storage
-      .from(BUCKET)
-      .createSignedUrl(path, expirySeconds);
-    if (!error && data?.signedUrl) {
-      signedUrl = data.signedUrl;
-      break;
+  let provider = "supabase";
+  if (mode !== "off" && readCredentials) {
+    const key = `audio/${track}`;
+    const head = await headTigrisObject(key, readCredentials, mode === "fallback");
+    if (head.ok) {
+      signedUrl = await signedPlaybackUrl(key, expirySeconds, readCredentials);
+      provider = "tigris";
+    } else if (mode === "required") {
+      return json({ error: "audio_unavailable" }, 503, headers);
     }
-    lastError = error?.message ?? "unknown";
+  } else if (mode === "required") {
+    return json({ error: "tigris_not_configured" }, 503, headers);
   }
 
   if (!signedUrl) {
-    return json({ error: "sign_failed", detail: lastError }, 500, headers);
+    for (const path of [`audio/${track}`, track]) {
+      const { data, error } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrl(path, expirySeconds);
+      if (!error && data?.signedUrl) {
+        signedUrl = data.signedUrl;
+        break;
+      }
+    }
+  }
+  if (!signedUrl) {
+    return json({ error: "sign_failed" }, 500, headers);
   }
 
-  // Task 3 — mint audit log (migration 017). Best-effort by design:
-  // a log failure must never break playback, so it is awaited and
-  // swallowed; an admin who sees a mint without a log row knows the
-  // write failed. The burst view reads this table.
   try {
     await supabase.from("audio_mint_log").insert({
       user_id: userId,
@@ -354,7 +993,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
 
   return json(
-    { url: signedUrl, expiresIn: expirySeconds },
+    { url: signedUrl, expiresIn: expirySeconds, provider },
     200,
     headers,
   );

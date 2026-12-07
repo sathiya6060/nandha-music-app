@@ -41,7 +41,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
   page.on('response', (response) => {
     const url = response.url()
     if (url.includes('/functions/v1/get-audio-url')) mintStatuses.push(response.status())
-    if (url.includes('/storage/v1/object/public/previews/')) previewCount += 1
+    if (url.includes('/previews/') || url.includes('/storage/v1/object/public/previews/')) previewCount += 1
   })
   let consoleErrorCount = 0
   let pageErrorCount = 0
@@ -75,7 +75,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
         duration: audio.duration,
         readyState: audio.readyState,
         errorCode: audio.error?.code || null,
-        srcKind: src.includes('/sign/')
+        srcKind: src.includes('nandha-music-audio.t3.storage.dev/audio/') || src.includes('/sign/')
           ? 'signed'
           : src.includes('/previews/')
             ? 'preview'

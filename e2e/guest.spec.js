@@ -129,19 +129,19 @@ test('clicking a track opens the mini player', async ({ page }) => {
   await expect(bar.getByText(TRACK_TA)).toBeVisible()
 })
 
-test('guest play uses the public preview clip and never mints a signed URL (PR #20)', async ({ page }) => {
-  // Guests must never call get-audio-url (the anon mint is closed);
-  // they play the pre-cut 5 s clip from the public `previews`
-  // bucket. Observe every request (a passive listener, not a route:
-  // <audio> media fetches are not reliably visible to page.route)
-  // and assert the mint is never called — even after the 5 s clip
-  // ends — while the preview clip IS fetched.
-  const mintCalls = []
+test('guest play uses only a signed private preview and never a full-song mint', async ({ page }) => {
+  const mintActions = []
   const previewCalls = []
+  const fullCalls = []
+  const publicPreviewCalls = []
   page.on('request', (request) => {
     const url = request.url()
-    if (url.includes('/functions/v1/get-audio-url')) mintCalls.push(url)
-    if (url.includes('/storage/v1/object/public/previews/')) previewCalls.push(url)
+    if (url.includes('/functions/v1/get-audio-url')) {
+      try { mintActions.push(request.postDataJSON()?.action || 'full') } catch { mintActions.push('unknown') }
+    }
+    if (url.includes('nandha-music-audio.t3.storage.dev/previews/')) previewCalls.push(url)
+    if (url.includes('nandha-music-audio.t3.storage.dev/audio/')) fullCalls.push(url)
+    if (url.includes('/storage/v1/object/public/previews/')) publicPreviewCalls.push(url)
   })
   await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })
   await page.getByRole('button', { name: TRACK_TA }).first().click()
@@ -149,10 +149,11 @@ test('guest play uses the public preview clip and never mints a signed URL (PR #
   await expect(bar).toBeVisible()
   await expect(bar.getByText(TRACK_TA)).toBeVisible()
   await expect.poll(() => previewCalls.length, { timeout: 30000 }).toBeGreaterThan(0)
-  // Wait past the 5 s clip: the preview-end banner shows, the
-  // player stays on the track, and still no mint happened.
   await page.waitForTimeout(8000)
-  expect(mintCalls).toHaveLength(0)
+  expect(mintActions.length).toBeGreaterThan(0)
+  expect(mintActions.every((action) => action === 'preview')).toBe(true)
+  expect(fullCalls).toHaveLength(0)
+  expect(publicPreviewCalls).toHaveLength(0)
   await expect(page.getByText(/Preview ended/i).first()).toBeVisible({ timeout: 10000 })
   await expect(bar.getByText(TRACK_TA)).toBeVisible()
 })

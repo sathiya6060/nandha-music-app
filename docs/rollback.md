@@ -36,6 +36,19 @@ destructive. Roll back in one of two ways:
 | `26dbac4b` | 26 Nov 2026 22:30 | `mwxsoy37-05831e7e` | Ponytail deletions |
 | `cc25fb0f` | 29 Nov 2026 01:05 | `mx0t7x3u-d74cc493` | PR #19 merged (Fix #1: JWT on redis-cache SET/DEL) — current live known-good. Rebuilt with `.env` copied in; the earlier `mx0t0y6o` build from a clean copy WITHOUT `.env` shipped no Supabase config and is NOT known-good. |
 
+## Tigris audio rollback (v1.2.0)
+
+Do not delete Supabase audio during migration. If Tigris playback or
+upload fails, set Edge secret `TIGRIS_AUDIO_MODE=off` (or return to
+`fallback`) and redeploy/restart the Edge Function as required by
+Supabase; the client then uses legacy Supabase audio paths. Keep the
+private Tigris objects for diagnosis/retry. Only set
+`TIGRIS_AUDIO_MODE=required` after object inventory, unsigned-access
+failure, signed Range/expiry, guest preview, signed-in full playback,
+Admin upload, CSP/headers and DevTools checks pass live. Rollback of
+Pages alone does not change Edge secrets, so verify both layers and
+`/version.json` buildId after any rollback.
+
 ## Full restore drill — disaster recovery (item #7, 29 Nov 2026)
 
 This is the runbook for "the Supabase project is gone / corrupted".
@@ -141,8 +154,8 @@ Leave **Verify JWT ON** for all three. Secrets
 are auto-injected; `redis-cache` needs the two
 `UPSTASH_REDIS_REST_*` secrets set in the dashboard (full-access
 token, server-side only — see `docs/setup.md` §4/§5). Verify:
-anonymous `SET` to `redis-cache` → 401 (PR #19's live check); a
-guest play mints nothing; a signed-in play mints a 300 s URL.
+anonymous `SET` to `redis-cache` → 401; a guest signs preview only
+(30 s); a signed-in play signs the full song (60 s).
 
 ### 5. Redeploy Pages (the frontend)
 
@@ -203,7 +216,7 @@ step in this runbook turned out wrong.
   a tab that already holds the newer SW updates on next visit (the
   app shows the "New version available — Refresh" banner). A poisoned
   SW cache still needs one full tab close + fresh reopen.
-- **Signed audio URLs** are minted per play (300 s) — unaffected.
+- **Signed audio URLs** are minted per play (guest preview 30 s; signed-in full song 60 s) — unaffected.
 
 ## Keep-alive ping (not built yet — future work)
 

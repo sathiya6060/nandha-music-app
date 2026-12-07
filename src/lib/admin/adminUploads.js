@@ -1,7 +1,12 @@
 // Admin storage uploads — file validation + audio/cover upload.
-// Split from supabaseAdmin.js (item #11, 29 Nov 2026):
-// verbatim move, behaviour identical.
+// Audio uploads go to private Tigris through short-lived, exact-key
+// signed PUT URLs minted by get-audio-url after server-side role
+// checks. Covers remain in Supabase. If Tigris is not configured yet,
+// the Edge Function explicitly returns provider="supabase" for the
+// migration fallback; once configured, upload failures never silently
+// fall back to Supabase Storage.
 
+import { config, stripTrailingSlashes } from '../config.js'
 import { supabase } from '../supabase.js'
 import { UPLOAD_TIMEOUT_MS, withTimeout } from './adminDb.js'
 
@@ -109,14 +114,152 @@ async function downscaleCoverToWebP(file) {
   }
 }
 
-/** Upload an mp3 to the private "audio" bucket. Returns the object path. */
+function audioContentType(file) {
+  const type = String(file?.type || '').toLowerCase().split(';')[0].trim()
+  if (type.startsWith('audio/')) return type === 'audio/mp3' ? 'audio/mpeg' : type
+  const name = String(file?.name || '').toLowerCase()
+  if (name.endsWith('.m4a')) return 'audio/x-m4a'
+  if (name.endsWith('.wav')) return 'audio/wav'
+  if (name.endsWith('.ogg')) return 'audio/ogg'
+  if (name.endsWith('.flac')) return 'audio/flac'
+  return 'audio/mpeg'
+}
+
+function audioFunctionUrl() {
+  if (!config.supabaseUrl) return ''
+  return `${stripTrailingSlashes(config.supabaseUrl)}/functions/v1/get-audio-url`
+}
+
+async function audioFunctionRequest(body) {
+  const url = audioFunctionUrl()
+  if (!url || !supabase) throw new Error('Audio upload is not configured')
+  const { data } = await supabase.auth.getSession()
+  const accessToken = data?.session?.access_token
+  if (!accessToken) throw new Error('Sign in to upload audio')
+  const response = await withTimeout(
+    fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: config.supabaseAnonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(body),
+    }),
+    UPLOAD_TIMEOUT_MS,
+    'Audio upload authorization',
+  )
+  if (!response.ok) {
+    const err = new Error(`Audio upload authorization failed (${response.status})`)
+    err.code = response.status === 403 ? 'storage-rls' : 'audio-upload-failed'
+    throw err
+  }
+  return response.json()
+}
+
+async function uploadAudioViaProxy(file, kind, slug, contentType) {
+  const url = audioFunctionUrl()
+  const { data } = await supabase.auth.getSession()
+  const accessToken = data?.session?.access_token
+  if (!url || !accessToken) throw new Error('Sign in to upload audio')
+  const response = await withTimeout(
+    fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': contentType,
+        apikey: config.supabaseAnonKey,
+        Authorization: `Bearer ${accessToken}`,
+        'x-nandha-upload-kind': kind,
+        'x-nandha-upload-slug': slug,
+        'x-nandha-upload-size': String(file.size),
+      },
+      body: file,
+    }),
+    UPLOAD_TIMEOUT_MS,
+    'Audio upload',
+  )
+  if (!response.ok) {
+    const err = new Error(`Audio upload failed (${response.status})`)
+    err.code = 'audio-upload-failed'
+    throw err
+  }
+  return response.json()
+}
+
+async function uploadAudioToTigris(file, kind, slug) {
+  const contentType = audioContentType(file)
+  const grant = await audioFunctionRequest({
+    action: 'upload-url',
+    kind,
+    slug,
+    size: file.size,
+    contentType,
+  })
+  if (grant?.provider === 'supabase') return grant
+  if (grant?.provider !== 'tigris' || !grant.url || !grant.path) {
+    throw new Error('Audio upload authorization failed')
+  }
+
+  let directOk = false
+  try {
+    const response = await withTimeout(
+      fetch(grant.url, {
+        method: 'PUT',
+        headers: { 'Content-Type': grant.contentType || contentType },
+        body: file,
+      }),
+      UPLOAD_TIMEOUT_MS,
+      'Audio upload',
+    )
+    directOk = response.ok
+  } catch {
+    directOk = false
+  }
+
+  if (!directOk) {
+    // A missing/incorrect Tigris CORS rule must not send the file to
+    // Supabase. The authenticated Edge proxy writes the same exact
+    // Tigris key after repeating role/size/type checks server-side.
+    const proxied = await uploadAudioViaProxy(file, kind, slug, contentType)
+    if (proxied?.provider !== 'tigris' || proxied.path !== grant.path) {
+      throw new Error('Audio upload failed')
+    }
+    return grant
+  }
+
+  const verified = await audioFunctionRequest({
+    action: 'verify-upload',
+    kind,
+    slug,
+    size: file.size,
+    contentType,
+  })
+  if (verified?.ok !== true || verified.path !== grant.path) {
+    throw new Error('Audio upload verification failed')
+  }
+  return grant
+}
+
+/**
+ * Ask the Edge Function to move an approved submission inside Tigris.
+ * Returns { provider, path }; provider="supabase" means the caller
+ * must use the legacy Supabase Storage move during migration.
+ */
+export async function moveSubmissionAudio(trackId) {
+  return audioFunctionRequest({ action: 'move-submission', trackId })
+}
+
+/** Upload admin audio to private Tigris. Returns the object path. */
 export async function uploadAudio(file, slug) {
   validateAudioFile(file)
-  const path = `audio/${slug}.mp3`
+  const grant = await uploadAudioToTigris(file, 'admin', slug)
+  if (grant.provider === 'tigris') return grant.path
+  const path = grant.path || `audio/${slug}.mp3`
   const { error } = await withTimeout(
-    supabase.storage
-      .from('audio')
-      .upload(path, file, { upsert: true, contentType: file.type || 'audio/mpeg' }),
+    supabase.storage.from('audio').upload(path, file, {
+      upsert: true,
+      contentType: audioContentType(file),
+    }),
     UPLOAD_TIMEOUT_MS,
     'Audio upload',
   )
@@ -127,7 +270,6 @@ export async function uploadAudio(file, slug) {
       throw err
     }
     if (/row-level security/i.test(error.message || '')) {
-      // H5: tag storage RLS so the UI never blames the admin role.
       const err = new Error(error.message)
       err.code = 'storage-rls'
       throw err
@@ -189,22 +331,21 @@ export async function uploadCover(file, slug) {
 }
 
 /**
- * Item 17: artist submission audio upload. Artists may NOT write the
- * live `audio/<slug>.mp3` paths (admin-only storage policy) — a
- * submission goes under `audio/submissions/<uid>/<slug>.mp3` and the
- * admin move on approve relocates it, because get-audio-url only
- * mints for the exact stored audio/<file>.mp3 path.
+ * Artist submission audio upload to private Tigris. The Edge
+ * Function derives the submissions/<uid>/ key from the verified JWT.
  */
 export async function uploadSubmissionAudio(file, slug, userId) {
   validateAudioFile(file)
   if (!userId) throw new Error('Sign in to submit a track')
-  const path = `audio/submissions/${userId}/${slug}.mp3`
+  const grant = await uploadAudioToTigris(file, 'submission', slug)
+  if (grant.provider === 'tigris') return grant.path
+  const path = grant.path || `audio/submissions/${userId}/${slug}.mp3`
   await uploadToStorage({
     bucket: 'audio',
     path,
     file,
     upsert: true,
-    contentType: file.type || 'audio/mpeg',
+    contentType: audioContentType(file),
     label: 'Audio upload',
   })
   return path

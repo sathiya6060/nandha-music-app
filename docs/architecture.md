@@ -6,11 +6,12 @@
   TanStack React Query 5.
 - **Supabase (free tier)** — Postgres + Auth + Row Level Security. Metadata
   only: artists, albums, tracks, lyrics, playlists, likes, play events.
-- **Supabase Storage (free tier)** — audio file storage, delivered as
-  short-lived signed URLs minted per play by the `get-audio-url` Edge
-  Function (see `src/lib/signedAudio.js`). Cloudflare R2 was the
-  original plan but is NOT used — the R2 account needs a card, which
-  is blocked, so no R2 bucket exists and `VITE_AUDIO_BASE_URL` is unset.
+- **Tigris private bucket `nandha-music-audio` (free tier, v1.2.0
+  migration)** — full songs and pre-cut guest previews, delivered as
+  short-lived signed URLs minted per play by `get-audio-url`.
+  Supabase Storage remains covers plus migration fallback/rollback
+  until required-mode live proof. Cloudflare R2 is not used and
+  `VITE_AUDIO_BASE_URL` is unset.
 - **Upstash Redis (free tier, REST)** — optional shared cache (layer 3).
 - **No backend server.** The browser talks to Supabase (PostgREST/Auth/
   Storage via signed URLs) directly; all secrets are env vars
@@ -30,28 +31,40 @@ Metadata path (small, structured, changes often)
   Demo mode (no Supabase env): UI ──► src/data/catalog.js (local, 1 real track)
 
 Audio path (large, static, bandwidth-heavy)
-  Player ──► resolvePlayableUrl(track, quality) ──► Supabase Edge
-             Function `get-audio-url` ──► short-lived signed Supabase
-             Storage URL (300 s; the one real mp3 also ships in
-             /public/assets as the local fallback)
-  '128' kbps default (mobile data) · '320' kbps on Wi-Fi
+  Player ──► resolvePlayableUrl(track) ──► Supabase Edge Function
+             `get-audio-url` ──► private Tigris signed URL
+             guest preview only (30 s) / signed-in full song (60 s)
+             Supabase audio is fallback only during migration
 ```
 
-A track row in Postgres never contains audio bytes — only
-`audio_128_url` / `audio_320_url` pointing at Supabase Storage. The
+A track row in Postgres never contains audio bytes or signed URLs —
+only `audio_128_url` / `audio_320_url` object paths. The
 player therefore never waits on the database for bytes, and the
 database never pays egress for audio.
 
-## Supabase Storage vs R2 — why there is no split any more
+## Tigris audio migration and security limit
 
-The original design split audio to Cloudflare R2 (10 GB free, $0
-egress) because 200 songs at ~9 MB each ≈ 1.8 GB would not fit
-Supabase free storage (1 GB). That plan is NOT live: the R2 account
-needs a card, which is blocked, so no R2 bucket exists. Reality
-today: 1 real track, whose mp3 ships in `/public/assets` and in
-Supabase Storage, delivered as a signed URL per play. If the catalog
-ever grows toward 200 songs, revisit storage then — R2 (or a paid
-Supabase tier) becomes the decision to make at that point, not now.
+Private objects use keys `audio/<slug>.mp3`,
+`audio/submissions/<uid>/<slug>.mp3`, and
+`previews/<slug>-preview.mp3`. Guests cannot request the full key:
+the Edge Function derives the preview key after a published-track DB
+check. Full mints preserve email-confirmation, blocked-user,
+per-user rate-limit and mint-log checks. Admin/artist uploads use
+exact-key, exact-size/type signed PUTs and server verification; a
+direct-PUT CORS failure falls back to an authenticated Edge proxy to
+the same Tigris key, not silently to Supabase once Tigris is
+configured. `TIGRIS_AUDIO_MODE=fallback` is migration mode,
+`=required` fails closed without Tigris, and `=off` is rollback.
+
+Honest limit: a signed URL visible in the browser can be copied until
+expiry and playable audio can be captured/recorded. Signal-style E2EE
+cannot be copied blindly because the listener browser must receive
+and decrypt audio to play it. The practical controls are private
+objects, server authorization, least-privilege bucket-scoped keys,
+very short expiry, no download affordance, private/no-store response
+headers, and audit logs. Pinned offline audio remains an intentional
+signed-in Cache API copy for up to 7 days and is a residual extraction
+path. Preview generation on new publish remains a known broken gap.
 
 ## 5-layer caching (src/lib/cache.js)
 
@@ -119,11 +132,13 @@ boundary — real enforcement is RLS on the server.
   `style={{}}` attributes throughout (React inline styles).
 - `fonts.googleapis.com` / `fonts.gstatic.com`: Noto Sans Tamil +
   Inter (Google Fonts stays as-is — self-hosting is out of scope).
-- `*.supabase.co`: Supabase PostgREST/Auth/Storage + the
-  `get-audio-url` Edge Function (signed audio URLs).
+- `*.supabase.co`: Supabase PostgREST/Auth/covers/fallback + the
+  `get-audio-url` Edge Function.
+- Exact `nandha-music-audio.t3.storage.dev`: private Tigris signed
+  audio GET/PUT only; no wildcard storage host.
 - `*.upstash.io`: Upstash Redis REST (guarded reads via redisGuard.js).
-- `media-src` allows `blob:` (Media Session / audio element) and
-  `https://*.supabase.co` (signed audio).
+- `media-src` allows `blob:`, Supabase fallback, and the exact
+  private Tigris bucket host.
 
 ## Demo mode
 

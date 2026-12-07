@@ -2,7 +2,7 @@
   "counts": {
     "broken": 1,
     "declined": 1,
-    "unverified": 3,
+    "unverified": 4,
     "verified": 6
   },
   "coverage": {
@@ -40,7 +40,7 @@
       },
       {
         "evidence": "P1-11: gate clears, source not re-minted",
-        "feature": "Guest→signed-in resume full song",
+        "feature": "Guest\u2192signed-in resume full song",
         "id": 6,
         "knownGap": "See core checklist evidence/next batch; not PASS",
         "status": "broken"
@@ -2346,9 +2346,23 @@
       "regressionTests": [],
       "required": false,
       "status": "declined"
+    },
+    {
+      "evidence": "Code/tests prepared 7 Dec 2026; private bucket list-verified, MCP ReadWrite sync key created, object upload approval timed out with bucket still 0 objects; Edge secret/CORS/live playback not yet proven",
+      "id": "tigris-private-audio",
+      "journey": "Private Tigris full/preview playback and Admin upload with Supabase fallback",
+      "knownGap": "Sync approval, TEST Song exact full source, console read/write secrets into Supabase Edge secrets, bucket CORS, Edge/Pages deploy, guest/signed-in/Admin/DevTools live proof pending; preview generation and pinned-audio extraction gaps remain explicit",
+      "regressionTests": [
+        "src/lib/__tests__/tigrisAudioContract.test.js",
+        "src/lib/__tests__/signedAudio.test.js",
+        "e2e/guest.spec.js",
+        "e2e/security.spec.js",
+        "e2e/signed-playback.spec.js"
+      ],
+      "status": "unverified"
     }
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.1.7"
+  "updatedForVersion": "1.2.0"
 }

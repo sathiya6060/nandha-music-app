@@ -22,6 +22,7 @@
 import { test as base, expect } from '@playwright/test'
 
 export const MOCK_SUPABASE_URL = 'https://e2e.supabase.co'
+export const MOCK_TIGRIS_URL = 'https://nandha-music-audio.t3.storage.dev'
 export const LISTENER = { email: 'listener@e2e.test', password: 'e2e-listener-pass' }
 export const ADMIN = { email: 'officialnandhamusic@gmail.com', password: 'e2e-admin-pass' }
 
@@ -419,14 +420,6 @@ async function handleStorage(route, url) {
     return json(route, 200, { Key: url.pathname.replace('/storage/v1/object/', '') })
   }
   if (req.method() === 'DELETE') return json(route, 200, [])
-  if (url.pathname.includes('/previews/') || url.pathname.includes('/sign/')) {
-    return route.fulfill({
-      status: 200,
-      contentType: 'audio/mpeg',
-      headers: { 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes' },
-      body: silentWav(10),
-    })
-  }
   return route.fulfill({
     status: 200,
     contentType: 'image/png',
@@ -439,10 +432,55 @@ async function handleFunction(db, route, url) {
   const name = url.pathname.replace('/functions/v1/', '')
   const caller = userFromAuthHeader(db, route.request().headers())
   if (name === 'get-audio-url') {
+    const body = route.request().postDataJSON?.() ?? {}
+    const track = String(body.track || 'track.mp3')
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.mp3$/.test(track)) {
+      return json(route, 403, { ok: false, error: 'track_not_allowed' })
+    }
+    if (body.action === 'preview') {
+      const preview = track.replace(/\.mp3$/i, '-preview.mp3')
+      return json(route, 200, {
+        url: `${MOCK_TIGRIS_URL}/previews/${preview}?X-Amz-Expires=30&X-Amz-Signature=mock`,
+        expiresIn: 30,
+        provider: 'tigris',
+      })
+    }
     if (!caller) return json(route, 401, { ok: false, error: 'unauthorized' })
+    if (body.action === 'upload-url') {
+      if (caller.role !== 'admin' && body.kind === 'admin') {
+        return json(route, 403, { ok: false, error: 'forbidden' })
+      }
+      const path = body.kind === 'submission'
+        ? `audio/submissions/${caller.id}/${body.slug}.mp3`
+        : `audio/${body.slug}.mp3`
+      return json(route, 200, {
+        provider: 'tigris',
+        path,
+        url: `${MOCK_TIGRIS_URL}/${path}?X-Amz-Expires=180&X-Amz-Signature=mock`,
+        expiresIn: 180,
+        contentType: body.contentType,
+        size: body.size,
+      })
+    }
+    if (body.action === 'verify-upload') {
+      const path = body.kind === 'submission'
+        ? `audio/submissions/${caller.id}/${body.slug}.mp3`
+        : `audio/${body.slug}.mp3`
+      return json(route, 200, { ok: true, provider: 'tigris', path })
+    }
+    if (body.action === 'move-submission') {
+      if (caller.role !== 'admin') return json(route, 403, { ok: false, error: 'forbidden' })
+      const row = db.tracks.find((t) => t.id === body.trackId)
+      return json(route, 200, {
+        ok: true,
+        provider: 'tigris',
+        path: `audio/${row?.slug || 'track'}.mp3`,
+      })
+    }
     return json(route, 200, {
-      url: `${MOCK_SUPABASE_URL}/storage/v1/object/sign/audio/track.mp3?token=mock`,
-      expiresIn: 90,
+      url: `${MOCK_TIGRIS_URL}/audio/${track}?X-Amz-Expires=60&X-Amz-Signature=mock`,
+      expiresIn: 60,
+      provider: 'tigris',
     })
   }
   if (name === 'redis-cache') {
@@ -476,6 +514,32 @@ export async function installMockBackend(target) {
       }
     })
   }
+  await target.route(`${MOCK_TIGRIS_URL}/**`, async (route) => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS') {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Headers': '*',
+          'Access-Control-Allow-Methods': 'GET, PUT, HEAD',
+        },
+      })
+    }
+    if (req.method() === 'PUT') {
+      return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' } })
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'audio/mpeg',
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'private, no-store',
+      },
+      body: silentWav(10),
+    })
+  })
   await target.route(`${MOCK_SUPABASE_URL}/**`, async (route) => {
     const url = new URL(route.request().url())
     if (route.request().method() === 'OPTIONS') {

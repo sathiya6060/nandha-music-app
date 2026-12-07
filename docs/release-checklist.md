@@ -121,9 +121,9 @@ hand-rolling API calls, and never by touching secrets.
    the matching frontend change is live, or guests lose audio.
 5. Current per-function behaviour to preserve:
    - `get-audio-url` — checks the DB (track exists AND
-     `status='published'`); tiered signed-URL expiry (300 s
-     authenticated, 60 s anonymous). Anonymous minting is time-boxed,
-     not eliminated.
+     `status='published'`); guest preview-only signed URL (30 s),
+     signed-in full song (60 s), Admin/artist exact-key Tigris upload.
+     Verify Tigris secrets/mode/CORS and fallback before required mode.
    - `redis-cache` — accepts only the exact home key
      `nandha:nandha-cache-v1:home`, schema-validates SET values, and
      (PR #19) requires a verified user JWT for SET/DEL — anonymous
@@ -133,7 +133,8 @@ hand-rolling API calls, and never by touching secrets.
 
 Verify after a function deploy with `curl` against the live function
 (e.g. anonymous SET to `redis-cache` → 401; anonymous GET of a
-published track's audio via `get-audio-url` → a signed URL).
+published track preview via `get-audio-url` → preview-only signed URL;
+anonymous full-song mint → 401).
 
 ## 3. Database migrations — Dashboard SQL Editor, in order
 

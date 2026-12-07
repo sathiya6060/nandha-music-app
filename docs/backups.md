@@ -113,6 +113,13 @@ app (the `backups/` folder is local-only by design). Re-run the
 inventory weekly, after the ReviveDB backup, and diff it against the
 previous one — a shrinking inventory is the early warning.
 
+Tigris audio note (7 Dec 2026): private bucket `nandha-music-audio`
+is not covered by the Supabase/ReviveDB storage inventory above.
+Keep verified local originals/previews and record Tigris object
+key/size/SHA-256 inventory after sync; do not delete Supabase audio
+until required-mode Tigris playback is proven and cleanup is
+separately approved.
+
 ## Migration dry-run on staging before prod
 
 Never apply a new migration straight to production. The procedure:

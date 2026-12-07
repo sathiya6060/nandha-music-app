@@ -31,6 +31,13 @@ and `src/App.jsx`; any unmapped or stale item blocks. Every built
 `dist/assets/*.css` is dispatched through the service worker after
 build. Coverage is not PASS.
 
+Tigris private-audio journey (added 7 Dec 2026, unverified): existing
+full/preview objects sync to private `nandha-music-audio`; guest signs
+preview only, signed-in signs full song, Admin/artist upload writes
+exact Tigris keys, Supabase fallback/rollback stays until required-mode
+live proof. Evidence/status: deployment manifest row
+`tigris-private-audio` (not PASS by listing).
+
 ## Returning-user / deployment journeys (added 6 Dec 2026 incident)
 - [ ] Returning phone with stale/corrupt service-worker cache boots or self-recovers once (bootRecoveryContract.test.js)
 - [ ] Corrupt cached JavaScript is rejected and refetched (bootRecoveryContract.test.js)
