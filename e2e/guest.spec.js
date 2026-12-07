@@ -139,8 +139,8 @@ test('guest play uses only a signed private preview and never a full-song mint',
     if (url.includes('/functions/v1/get-audio-url')) {
       try { mintActions.push(request.postDataJSON()?.action || 'full') } catch { mintActions.push('unknown') }
     }
-    if (url.includes('nandha-music-audio.t3.storage.dev/previews/')) previewCalls.push(url)
-    if (url.includes('nandha-music-audio.t3.storage.dev/audio/')) fullCalls.push(url)
+    if (url.includes('nandha-music-audio.t3.tigrisfiles.io/previews/')) previewCalls.push(url)
+    if (url.includes('nandha-music-audio.t3.tigrisfiles.io/audio/')) fullCalls.push(url)
     if (url.includes('/storage/v1/object/public/previews/')) publicPreviewCalls.push(url)
   })
   await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })

@@ -134,7 +134,7 @@ boundary — real enforcement is RLS on the server.
   Inter (Google Fonts stays as-is — self-hosting is out of scope).
 - `*.supabase.co`: Supabase PostgREST/Auth/covers/fallback + the
   `get-audio-url` Edge Function.
-- Exact `nandha-music-audio.t3.storage.dev`: private Tigris signed
+- Exact `nandha-music-audio.t3.tigrisfiles.io`: private Tigris signed
   audio GET/PUT only; no wildcard storage host.
 - `*.upstash.io`: Upstash Redis REST (guarded reads via redisGuard.js).
 - `media-src` allows `blob:`, Supabase fallback, and the exact

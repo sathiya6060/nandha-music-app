@@ -103,7 +103,7 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 // Fixed Tigris target: no request or environment value may redirect
 // signing to another bucket/host (SSRF / credential misuse guard).
 const TIGRIS_BUCKET = "nandha-music-audio";
-const TIGRIS_HOST = "nandha-music-audio.t3.storage.dev";
+const TIGRIS_HOST = "nandha-music-audio.t3.tigrisfiles.io";
 const TIGRIS_REGION = "auto";
 
 // Email-confirmation gate (Task 3): accounts created on/after this
@@ -302,7 +302,7 @@ async function presignTigrisUrl(options: {
   };
   const signedHeaders = Object.keys(signedHeaderValues)
     .map((name) => name.toLowerCase())
-    .sort((a, b) => a.localeCompare(b))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .join(";");
   const canonicalHeaders = signedHeaders
     .split(";")
@@ -320,7 +320,7 @@ async function presignTigrisUrl(options: {
     "X-Amz-SignedHeaders": signedHeaders,
   };
   const canonicalQuery = Object.keys(query)
-    .sort((a, b) => a.localeCompare(b))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((name) => `${encodeRfc3986(name)}=${encodeRfc3986(query[name])}`)
     .join("&");
   const canonicalRequest = [
@@ -367,7 +367,7 @@ async function tigrisRequest(options: {
   };
   const signedHeaders = Object.keys(headerValues)
     .map((name) => name.toLowerCase())
-    .sort((a, b) => a.localeCompare(b))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .join(";");
   const canonicalHeaders = signedHeaders
     .split(";")

@@ -163,7 +163,7 @@ describe('Tigris security source contract', () => {
       const text = readFileSync(filePath, 'utf8')
       return (
         /TIGRIS_[A-Z_]*SECRET/.test(text) ||
-        text.includes('nandha-music-audio.t3.storage.dev') ||
+        text.includes('nandha-music-audio.t3.tigrisfiles.io') ||
         text.includes('/storage/v1/object/public/previews/')
       )
     })
@@ -173,11 +173,15 @@ describe('Tigris security source contract', () => {
   it('Edge Function fixes bucket/host, short expiry and preview-only guest key', () => {
     const edge = read('supabase/functions/get-audio-url/index.ts')
     expect(edge).toContain('const TIGRIS_BUCKET = "nandha-music-audio"')
-    expect(edge).toContain('const TIGRIS_HOST = "nandha-music-audio.t3.storage.dev"')
+    expect(edge).toContain('const TIGRIS_HOST = "nandha-music-audio.t3.tigrisfiles.io"')
     expect(edge).toContain('const SIGNED_URL_EXPIRY_AUTH_SECONDS = 60')
     expect(edge).toContain('const PREVIEW_URL_EXPIRY_SECONDS = 30')
     expect(edge).toContain('const key = `previews/${previewFile}`')
     expect(edge).toContain('"response-cache-control": "private, no-store"')
+    // SigV4 canonical order is byte/codepoint order. localeCompare
+    // puts response-* before X-Amz-* and Tigris rejects the signature.
+    expect(edge).not.toContain('localeCompare')
+    expect(edge).toContain('.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))')
     expect(edge).not.toMatch(/console\.(log|error)\([^\n]*(signedUrl|secretAccessKey|credentials)/)
   })
 
@@ -185,12 +189,12 @@ describe('Tigris security source contract', () => {
     const mapper = read('src/lib/catalog/catalogMappers.js')
     expect(mapper).toContain('audio128: row.audio_128_url || null')
     expect(mapper).not.toContain('X-Amz-Signature')
-    expect(mapper).not.toContain('t3.storage.dev')
+    expect(mapper).not.toContain('t3.tigrisfiles.io')
   })
 
   it('service worker does not cache cross-origin Tigris audio', () => {
     const sw = read('public/sw.js')
-    expect(sw).not.toContain('t3.storage.dev')
+    expect(sw).not.toContain('t3.tigrisfiles.io')
     expect(sw).toContain("!url.origin.includes('supabase.co')")
   })
 })

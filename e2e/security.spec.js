@@ -91,8 +91,8 @@ test('security: CSP and security headers are served', async ({ page }) => {
   expect(csp).toContain("frame-ancestors 'none'")
   expect(csp).toContain("object-src 'none'")
   expect(csp).not.toContain("'unsafe-eval'")
-  expect(csp).toContain('https://nandha-music-audio.t3.storage.dev')
-  expect(csp).not.toContain('https://*.t3.storage.dev')
+  expect(csp).toContain('https://nandha-music-audio.t3.tigrisfiles.io')
+  expect(csp).not.toContain('https://*.t3.tigrisfiles.io')
   const scriptSrc = csp.split(';').find((d) => d.trim().startsWith('script-src')) || ''
   expect(scriptSrc).not.toContain("'unsafe-inline'")
   expect(headers['x-frame-options']).toBe('DENY')
@@ -170,7 +170,7 @@ test('security: no service_role or Tigris secret/permanent audio URL in the serv
     expect(text, url).not.toContain('BEGIN PRIVATE KEY')
     expect(text, url).not.toContain('SUPABASE_SERVICE_ROLE_KEY=')
     expect(text, url).not.toMatch(/TIGRIS_[A-Z_]*SECRET/)
-    expect(text, url).not.toContain('nandha-music-audio.t3.storage.dev')
+    expect(text, url).not.toContain('nandha-music-audio.t3.tigrisfiles.io')
     expect(text, url).not.toContain('/storage/v1/object/public/previews/')
   }
 })
