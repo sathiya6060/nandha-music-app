@@ -9,7 +9,7 @@
 # Plain .sql dumps use psql; custom/dir dumps (pg_dump -Fc) use pg_restore.
 set -euo pipefail
 f="${1:?usage: restore-drill.sh <backup file>}"
-[ -f "$f" ] || { echo "no such file: $f" >&2; exit 2; }
+[[ -f "$f" ]] || { echo "no such file: $f" >&2; exit 2; }
 case "${PGHOST:-}" in
   *supabase.co*|*supabase.com*) echo "refusing to restore into a Supabase host" >&2; exit 2 ;;
 esac
@@ -37,7 +37,7 @@ for t in tracks albums artists lyrics playlists playlist_tracks liked_tracks pla
   fi
 done
 echo
-if [ "$missing" = 0 ]; then
+if [[ "$missing" = 0 ]]; then
   echo "DRILL OK  | $(date -u +%F) | file=$(basename "$f") | size=$(du -h "$f" | cut -f1) | restored into scratch Postgres, core tables present, restore errors=${errs:-0} (FKs to auth.users are expected when auth was not in the dump)"
 else
   echo "DRILL FAILED: core tables missing"; exit 1

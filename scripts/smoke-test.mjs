@@ -9,7 +9,38 @@
 // propagate). Exit 0 = healthy, 1 = failed (message on stderr).
 const [base, expected] = process.argv.slice(2)
 if (!base) { console.error('usage: smoke-test.mjs <baseUrl> [expectedCommitSha]'); process.exit(2) }
-const root = base.replace(/\/+$/, '')
+function stripTrailingSlashes(value) {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') end -= 1
+  return value.slice(0, end)
+}
+
+// Remote response fields are untrusted log input: keep only printable,
+// single-line characters before anything reaches stdout/stderr.
+function safeLogValue(value) {
+  return String(value ?? '')
+    .split('')
+    .map((char) => {
+      const code = char.charCodeAt(0)
+      return code >= 32 && code !== 127 ? char : '?'
+    })
+    .join('')
+}
+
+function isVersion(value) {
+  if (typeof value !== 'string') return false
+  const parts = value.split('.')
+  return (
+    parts.length === 3 &&
+    parts.every(
+      (part) =>
+        part.length > 0 &&
+        part.split('').every((char) => char >= '0' && char <= '9'),
+    )
+  )
+}
+
+const root = stripTrailingSlashes(base)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function get(path, attempt = 0) {
@@ -27,7 +58,7 @@ const failures = []
 const check = async (name, fn) => {
   for (let i = 0; i < 6; i += 1) {
     try { await fn(); console.log(`ok   ${name}`); return } catch (err) {
-      if (i === 5) { failures.push(`${name}: ${err.message}`); console.error(`FAIL ${name}: ${err.message}`); return }
+      if (i === 5) { const message = safeLogValue(err.message); failures.push(`${name}: ${message}`); console.error(`FAIL ${name}: ${message}`); return }
       await sleep(Number(process.env.SMOKE_RETRY_DELAY_MS ?? 10000))
     }
   }
@@ -47,15 +78,15 @@ await check('version.json', async () => {
   const res = await get('/version.json')
   need(res.status === 200, `status ${res.status}`)
   const v = await res.json()
-  need(/^\d+\.\d+\.\d+$/.test(v.version), `bad version ${v.version}`)
+  need(isVersion(v.version), `bad version ${safeLogValue(v.version)}`)
   need(v.dirty === false, 'build was made from a dirty tree')
-  if (expected) need(v.commitSha === expected, `commit ${v.commitSha} != expected ${expected}`)
-  console.log(`     version ${v.version} build ${v.buildId} commit ${String(v.commitSha).slice(0, 7)}`)
+  if (expected) need(v.commitSha === expected, `commit ${safeLogValue(v.commitSha)} != expected ${safeLogValue(expected)}`)
+  console.log(`     version ${safeLogValue(v.version)} build ${safeLogValue(v.buildId)} commit ${safeLogValue(String(v.commitSha).slice(0, 7))}`)
 })
 await check('service worker', async () => {
   const res = await get('/sw.js')
   need(res.status === 200, `status ${res.status}`)
-  need(/javascript/.test(res.headers.get('content-type') || ''), `content-type ${res.headers.get('content-type')}`)
+  need(/javascript/.test(res.headers.get('content-type') || ''), `content-type ${safeLogValue(res.headers.get('content-type'))}`)
 })
 await check('main script asset', async () => {
   const m = shell.match(/src="(\/assets\/[^"]+\.js)"/)
