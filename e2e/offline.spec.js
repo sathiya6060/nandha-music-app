@@ -3,7 +3,7 @@
 // Proves in a real browser (Playwright offline emulation):
 //  1. a pinned track plays while offline — signed-in only;
 //  2. an expired pin shows "Download again" instead of playing;
-//  3. plays queued while offline flush to play_events on reconnect.
+//  3. plays queued while offline flush through record_plays on reconnect.
 //
 // Runs against the deterministic mock backend (e2e/mock-backend.js)
 // — no skips.
@@ -20,8 +20,8 @@
 //    exactly what cachePinnedTrack writes — the test seeds the same
 //    shape instead of minting a real signed URL.
 //  - The queued-play flush is intercepted at the REST boundary
-//    (tracks lookup + play_events insert) so the test proves the
-//    app's queue -> resolve -> insert -> drop chain without writing
+//    (tracks lookup + record_plays RPC) so the test proves the
+//    app's queue -> resolve -> RPC -> drop chain without writing
 //    rows to the real database. The service worker is unregistered
 //    for the flush test so the interception sees the page's fetches
 //    directly (a controlling worker's own fetch() is not routable).
@@ -241,7 +241,7 @@ test('queued plays flush on reconnect', async ({ page }) => {
   })
   await page.reload()
 
-  let insertSeen = false
+  let rpcSeen = false
   await page.route('**/rest/v1/tracks*', async (route) => {
     const url = new URL(route.request().url())
     if (url.searchParams.get('select') === 'id,slug') {
@@ -254,12 +254,12 @@ test('queued plays flush on reconnect', async ({ page }) => {
     }
     await route.fallback()
   })
-  await page.route('**/rest/v1/play_events*', async (route) => {
-    insertSeen = true
+  await page.route('**/rest/v1/rpc/record_plays', async (route) => {
+    rpcSeen = true
     await route.fulfill({
-      status: 201,
+      status: 200,
       contentType: 'application/json',
-      body: '[]',
+      body: '1',
     })
   })
 
@@ -289,5 +289,5 @@ test('queued plays flush on reconnect', async ({ page }) => {
       { timeout: 15000 },
     )
     .toEqual([])
-  expect(insertSeen).toBe(true)
+  expect(rpcSeen).toBe(true)
 })

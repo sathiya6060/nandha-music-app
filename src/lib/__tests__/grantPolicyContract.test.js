@@ -99,7 +99,7 @@ const TABLE_MATRIX = [
   ['authenticated', 'playlists', ['select', 'insert', 'update', 'delete']],
   ['authenticated', 'playlist_tracks', ['select', 'insert', 'update', 'delete']],
   ['authenticated', 'profiles', ['select', 'insert', 'update', 'delete']],
-  ['authenticated', 'play_events', ['select', 'insert', 'update', 'delete']],
+  ['authenticated', 'play_events', ['select', 'update', 'delete']], // 023: insert only via record_play()
   ['authenticated', 'liked_tracks', ['select', 'insert', 'update', 'delete']],
   ['authenticated', 'followed_artists', ['select', 'insert', 'update', 'delete']],
   ['authenticated', 'recent_searches', ['select', 'insert', 'update', 'delete']],
@@ -124,6 +124,7 @@ const FUNCTION_MATRIX = [
   ['authenticated', 'validate_preview_token'],
   ['authenticated', 'search_tracks'],
   ['authenticated', 'search_suggestions'],
+  ['authenticated', 'record_plays'], // 023
 ]
 
 describe('grant/policy contract', () => {
@@ -214,6 +215,23 @@ describe('grant/policy contract', () => {
     ]) {
       expect(migrationSql, `missing storage policy ${policy}`).toContain(policy)
     }
+  })
+
+  it('023 play counting keeps blocked/future guards and a real-user SQL test', () => {
+    const migration023 = read(
+      'supabase/migrations/023_p0_catalog_hygiene_and_server_plays.sql',
+    )
+    const sqlTest023 = read(
+      'supabase/tests/023_p0_catalog_hygiene_and_server_plays.test.sql',
+    )
+    expect(migration023).toContain('public.is_blocked()')
+    expect(migration023).toContain("release_date <= (now() at time zone 'utc')::date")
+    expect(migration023).toContain('scheduled_at <= now()')
+    expect(migration023).toContain('pg_advisory_xact_lock')
+    // play_events.user_id references auth.users(id): the SQL test caller
+    // must be selected from auth.users, never a random UUID.
+    expect(sqlTest023).toContain('from auth.users u')
+    expect(sqlTest023).not.toContain('v_u uuid := gen_random_uuid()')
   })
 
   it('every public table in the matrix has RLS enabled in migrations', () => {

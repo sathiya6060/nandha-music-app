@@ -45,12 +45,11 @@ vi.mock('../supabaseCatalog.js', () => ({
 
 function fakeSupabase() {
   return {
-    from: (table) => ({
-      insert: async (rows) => {
-        insertCalls.push({ table, rows })
-        return { error: insertState.error }
-      },
-    }),
+    rpc: async (fn, args) => {
+      if (fn !== 'record_plays') throw new Error('unexpected rpc ' + fn)
+      insertCalls.push({ table: 'play_events', rows: args.p_plays })
+      return { error: insertState.error }
+    },
     auth: {
       getSession: async () => ({
         data: {
@@ -99,37 +98,24 @@ describe('recordPlay / flushPlays', () => {
     expect(insertCalls).toHaveLength(1)
     expect(insertCalls[0].table).toBe('play_events')
     expect(insertCalls[0].rows).toEqual([
-      { track_id: UUID1, count: 2, played_at: expect.any(String) },
-      { track_id: UUID2, count: 1, played_at: expect.any(String) },
+      { track_id: UUID1, count: 2 },
+      { track_id: UUID2, count: 1 },
     ])
     // Buffer is empty after a successful flush.
     expect(await cache.flushPlays()).toEqual({ flushed: 0 })
     expect(insertCalls).toHaveLength(1)
   })
 
-  it('includes user_id when signed in (010: plays are attributed)', async () => {
+  it('never sends user_id or timestamps — the server derives them (023)', async () => {
     await loadCache()
     resolveState.map = { slug1: UUID1 }
     supabaseState.sessionUserId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
     cache.recordPlay('slug1')
     const res = await cache.flushPlays()
     expect(res).toEqual({ flushed: 1 })
-    expect(insertCalls[0].rows).toEqual([
-      { track_id: UUID1, user_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', count: 1, played_at: expect.any(String) },
-    ])
-  })
-
-  it('omits user_id for guests (no session) — rows stay unattributed', async () => {
-    await loadCache()
-    resolveState.map = { slug1: UUID1 }
-    supabaseState.sessionUserId = null
-    cache.recordPlay('slug1')
-    const res = await cache.flushPlays()
-    expect(res).toEqual({ flushed: 1 })
-    expect(insertCalls[0].rows).toEqual([
-      { track_id: UUID1, count: 1, played_at: expect.any(String) },
-    ])
+    expect(insertCalls[0].rows).toEqual([{ track_id: UUID1, count: 1 }])
     expect(insertCalls[0].rows[0]).not.toHaveProperty('user_id')
+    expect(insertCalls[0].rows[0]).not.toHaveProperty('played_at')
   })
 
   it('drops rows that cannot be resolved (local-only track) and never retries them', async () => {
@@ -180,7 +166,7 @@ describe('recordPlay / flushPlays', () => {
     expect(retried).toEqual({ flushed: 1 })
     expect(insertCalls).toHaveLength(2)
     expect(insertCalls[1].rows).toEqual([
-      { track_id: UUID1, count: 2, played_at: expect.any(String) },
+      { track_id: UUID1, count: 2 },
     ])
     expect(await cache.flushPlays()).toEqual({ flushed: 0 })
   })
@@ -293,7 +279,7 @@ describe('flushPlays durable queue (item 19)', () => {
     expect(res).toEqual({ flushed: 1 })
     expect(insertCalls).toHaveLength(1)
     expect(insertCalls[0].rows).toEqual([
-      { track_id: UUID1, count: 2, played_at: expect.any(String) },
+      { track_id: UUID1, count: 2 },
     ])
     // Flushed — the durable queue is empty now.
     expect(await cache.flushPlays()).toEqual({ flushed: 0 })
@@ -309,7 +295,7 @@ describe('flushPlays durable queue (item 19)', () => {
     const res = await cache.flushPlays()
     expect(res).toEqual({ flushed: 1 })
     expect(insertCalls[0].rows).toEqual([
-      { track_id: UUID1, count: 4, played_at: expect.any(String) },
+      { track_id: UUID1, count: 4 },
     ])
   })
 
@@ -388,7 +374,7 @@ describe('flushPlays durable queue (item 19)', () => {
     expect(retried).toEqual({ flushed: 1 })
     expect(insertCalls).toHaveLength(2)
     expect(insertCalls[1].rows).toEqual([
-      { track_id: UUID1, count: 1, played_at: expect.any(String) },
+      { track_id: UUID1, count: 1 },
     ])
   })
 
@@ -515,7 +501,7 @@ describe('flushPlays backoff + max attempts (Task 1)', () => {
     expect(res).toEqual({ flushed: 1 })
     expect(insertCalls).toHaveLength(1)
     expect(insertCalls[0].rows).toEqual([
-      { track_id: UUID1, count: 1, played_at: expect.any(String) },
+      { track_id: UUID1, count: 1 },
     ])
     // slug2 is still queued, untouched, for its own retry.
     const remaining = JSON.parse(lsStore.get('nandha-play-queue-v1'))

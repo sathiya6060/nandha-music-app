@@ -339,6 +339,32 @@ async function handleRpc(db, route, url) {
     }
     return json(route, 200, searchRows(db, args.p_query, args.p_query))
   }
+  if (name === 'record_plays') {
+    // Migration 023: exact named-argument set, signed-in caller only,
+    // published tracks only, 120 s dedupe and 500/day cap.
+    if (Object.keys(args).join(',') !== 'p_plays' || !Array.isArray(args.p_plays) || args.p_plays.length > 50) {
+      return json(route, 404, { code: 'PGRST202', message: 'function record_plays(p_plays) does not exist' })
+    }
+    if (!caller) return json(route, 401, { code: '42501', message: 'sign in required' })
+    let counted = 0
+    for (const item of args.p_plays) {
+      const track = db.tracks.find((t) => t.id === item?.track_id && t.status === 'published')
+      if (!track) continue
+      const now = Date.now()
+      const recent = db.play_events.some((e) =>
+        e.user_id === caller.id && e.track_id === track.id && now - Date.parse(e.played_at) <= 120000)
+      const daily = db.play_events.filter((e) =>
+        e.user_id === caller.id && now - Date.parse(e.played_at) <= 86400000).length
+      if (recent || daily >= 500) continue
+      db.play_events.push({
+        id: newUuid(), track_id: track.id, user_id: caller.id, count: 1,
+        played_at: new Date(now).toISOString(),
+      })
+      track.plays += 1
+      counted += 1
+    }
+    return json(route, 200, counted)
+  }
   if (name === 'validate_preview_token') return json(route, 200, [])
   if (name === 'log_admin_action') return json(route, 200, null)
   if (name === 'admin_list_users') {

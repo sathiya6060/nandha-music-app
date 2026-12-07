@@ -14,6 +14,27 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.3] - 2026-12-07
+
+### Fixed (P0 batch)
+
+- TEST tracks can no longer be published or scheduled (trigger, applies
+  to admins too); migration 023 moves any already-public TEST track
+  back to draft.
+- Play counting is server-side: `record_play`/`record_plays` RPC
+  (sign-in required, blocked users and future release date/time excluded,
+  published tracks only, 120 s per-user/track dedupe, 500/day/user cap).
+  Direct client INSERT on `play_events` revoked.
+- Home cache (`redis-cache`) SET by a non-admin is verified against
+  published tracks (slug + titles); forged feeds get 422.
+- Scheduled releases publish unattended: `publish-scheduled` accepts a
+  constant-time `x-cron-secret` (function secret `CRON_SECRET`), a
+  5-minute GitHub Actions workflow calls it, and each cron publish is
+  logged to `security_events` (migration 024).
+- Needs manual apply of migrations 023-024 and the secrets listed in
+  `.github/workflows/publish-scheduled.yml`; SQL test
+  `supabase/tests/023_...` and Deno tests not yet run on a database.
+
 ## [1.2.2] - 2026-12-07
 
 ### Fixed

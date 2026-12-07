@@ -1517,6 +1517,13 @@
         "status": "unverified"
       },
       {
+        "category": "Workflows",
+        "evidence": "Written 7 Dec 2026; needs repo secrets SUPABASE_URL, SUPABASE_ANON_KEY, CRON_SECRET",
+        "id": "publish-scheduled.yml",
+        "knownGap": "Not yet run; scheduled track going live unattended unproved",
+        "status": "unverified"
+      },
+      {
         "category": "Migrations",
         "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
         "id": "001_schema.sql",
@@ -1668,6 +1675,20 @@
         "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
         "id": "022_permanent_gate_grants.sql",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 7 Dec 2026; SQL test supabase/tests/023 not yet run on a database",
+        "id": "023_p0_catalog_hygiene_and_server_plays.sql",
+        "knownGap": "Not applied/verified on staging or production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 7 Dec 2026; allows scheduled_publish security event",
+        "id": "024_security_events_cron_publish.sql",
+        "knownGap": "Not applied/verified; listing is not PASS",
         "status": "unverified"
       }
     ],
@@ -2364,5 +2385,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.2"
+  "updatedForVersion": "1.2.3"
 }

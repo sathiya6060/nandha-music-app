@@ -220,6 +220,7 @@ Identity, role, input, rate limit, error handling.
 ## Workflows (.github/workflows) (1)
 CI, Lighthouse, Sonar. Synthetic workflow removed after owner decline.
 - [ ] `ci.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `publish-scheduled.yml` — 5-minute cron calling publish-scheduled with x-cron-secret; needs secrets; unverified
 
 ## Migrations (supabase/migrations) (22)
 Ordered, applied live, grant/policy contract.
@@ -245,6 +246,8 @@ Ordered, applied live, grant/policy contract.
 - [ ] `020_audit_batch2_logging.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `021_service_role_audio_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `022_permanent_gate_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `024_security_events_cron_publish.sql` — allows scheduled_publish security event; unverified
+- [ ] `023_p0_catalog_hygiene_and_server_plays.sql` — TEST-track publish guard + record_play/record_plays RPC (direct play_events INSERT revoked); needs SQL test run on staging
 
 ## Coverage count
 
