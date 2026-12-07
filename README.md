@@ -87,7 +87,7 @@ tracks; the 199 placeholders were deleted 26 Nov 2026).
    `VITE_AUDIO_BASE_URL` stays unset. The silent mp3 in
    `public/assets` must stay in every build.
 3. **Cloudflare Pages (live host):** the app is deployed on
-   Cloudflare Pages at `https://nandha-music.pages.dev` (see
+   Cloudflare Pages at `https://nandhamusic.pages.dev` (see
    `docs/rollback.md` for redeploy/rollback). `public/sitemap.xml`
    already uses that domain.
 4. **Upstash Redis** (free, optional): create a REST database → set
@@ -179,7 +179,5 @@ Noto Sans Tamil Bold. Tagline: YOUR BEAT. YOUR ECHO.
   may read the raw rows.
 - **Aarti alarm** fires only while the app/tab is open (Notification
   API). True background alarms need a push server (P2).
-- **Sitemap domain is a placeholder** (`nandha-music.web.app`) — replace
-  with the real Firebase Hosting domain at deploy.
 - BeMusic (CodeCanyon) was a **feature reference only** — no code,
   branding, or assets from it (or Spotify/rithamly) are in this repo.
