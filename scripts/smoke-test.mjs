@@ -18,7 +18,12 @@ function stripTrailingSlashes(value) {
 // Remote response fields are untrusted log input: keep only printable,
 // single-line characters before anything reaches stdout/stderr.
 function safeLogValue(value) {
-  return String(value ?? '').replace(/[\r\n\u0000-\u001F\u007F]/g, '?')
+  return [...String(value ?? '')]
+    .map((char) => {
+      const code = char.codePointAt(0)
+      return code < 32 || code === 127 ? '?' : char
+    })
+    .join('')
 }
 
 function isVersion(value) {
