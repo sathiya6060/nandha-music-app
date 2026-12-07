@@ -560,6 +560,12 @@ export default {
   'profile.signInHint': 'முழு பாடல்களைக் கேட்க உள்நுழைக — விருந்தினர்கள் 5 வினாடி முன்னோட்டம் மட்டுமே கேட்கலாம்.',
   // Item 7 (27 Nov 2026): /settings + expanded /profile.
   'settings.title': 'அமைப்புகள்',
+  'settings.appearance': 'தோற்றம்',
+  'settings.theme': 'தீம்',
+  'settings.themeHint': 'உங்களுக்கு ஏற்ற தோற்றத்தைத் தேர்ந்தெடுக்கவும். சாதன அமைப்பைப் பின்பற்ற “கணினி”யைத் தேர்வுசெய்க.',
+  'settings.themeSystem': 'கணினி',
+  'settings.themeLight': 'ஒளி',
+  'settings.themeDark': 'இருள்',
   'settings.playback': 'இசை ஒலிப்பு',
   'settings.autoplay': 'பாடல் முடிந்ததும் இதைப் போன்ற பாடல்களைத் தானாக இயக்கு',
   'settings.sleepDefault': 'ஸ்லீப் டைமர் இயல்புநிலை',

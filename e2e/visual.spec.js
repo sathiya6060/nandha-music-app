@@ -85,6 +85,7 @@ for (const route of ROUTES) {
     test(`visual: ${route.slug} @ ${width}px`, async ({ page }) => {
       await freezeClock(page)
       await page.setViewportSize({ width, height })
+      await page.emulateMedia({ colorScheme: 'dark' })
       await suppressAartiAlarm(page)
       await detectMode(page)
       await dismissCookies(page)
@@ -136,6 +137,7 @@ for (const route of ROUTES) {
 test('visual: admin @ 1440px (signed-in only)', async ({ page }) => {
   await freezeClock(page)
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ colorScheme: 'dark' })
   await suppressAartiAlarm(page)
   await detectMode(page)
   await dismissCookies(page)

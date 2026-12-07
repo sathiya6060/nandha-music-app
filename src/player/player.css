@@ -114,8 +114,10 @@
   gap: 8px;
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  background: color-mix(in srgb, var(--nm-surface, #1e293b) 96%, transparent);
   background: var(--nm-surface, #1e293b);
+  background: color-mix(in srgb, var(--nm-surface, #1e293b) 78%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
   border-top: 1px solid rgba(245, 158, 11, 0.35);
   color: var(--nm-text, #fef3c7);
   box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.45);
@@ -463,9 +465,15 @@
   max-height: 100dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: linear-gradient(180deg, #16233a 0%, var(--nm-bg, #0f172a) 55%, var(--nm-slate, #1e293b) 100%);
+  background: var(--nm-surface, #1e293b);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.10) 0%, color-mix(in srgb, var(--nm-surface, #1e293b) 90%, transparent) 24%, color-mix(in srgb, var(--nm-bg, #0f172a) 86%, transparent) 100%);
   color: var(--nm-text, #fef3c7);
   border-radius: 20px 20px 0 0;
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  border-bottom: 0;
+  -webkit-backdrop-filter: blur(28px) saturate(1.45);
+  backdrop-filter: blur(28px) saturate(1.45);
+  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   padding: 8px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   animation: mobile-player-slide-up 0.32s var(--nm-ease, cubic-bezier(0.23, 1, 0.32, 1));
@@ -496,7 +504,7 @@
   height: 4px;
   margin: 2px auto 10px;
   border-radius: 999px;
-  background: rgba(254, 243, 199, 0.35);
+  background: color-mix(in srgb, var(--nm-muted, #94a3b8) 58%, transparent);
 }
 
 .mobile-player-topbar {
@@ -1546,4 +1554,22 @@
   font-size: 0.6rem;
   font-weight: 800;
   line-height: 1.4;
+}
+
+:root[data-theme="light"] .player-bar-artist--hint,
+:root[data-theme="light"] .mobile-player-artist,
+:root[data-theme="light"] .player-icon-btn.is-active,
+:root[data-theme="light"] .mobile-player-skip.is-active,
+:root[data-theme="light"] .queue-now-playing,
+:root[data-theme="light"] .story-card-credit,
+:root[data-theme="light"] .sleep-option.is-active,
+:root[data-theme="light"] .sleep-option__state,
+:root[data-theme="light"] .sleep-option__default {
+  color: var(--gold-deep);
+}
+:root[data-theme="light"] .mobile-player-close,
+:root[data-theme="light"] .mobile-player-skip,
+:root[data-theme="light"] .mobile-player-more-btn {
+  background-color: rgba(30, 41, 59, 0.055);
+  border-color: rgba(30, 41, 59, 0.16);
 }
