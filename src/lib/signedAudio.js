@@ -28,6 +28,7 @@ export const SIGNED_URL_FETCH_TIMEOUT_MS = 15_000
 
 // `${action}:${fileName}` -> { url, expiresAt }
 const cache = new Map()
+const pendingMints = new Map()
 
 function functionUrl() {
   if (!config.supabaseUrl) return ''
@@ -61,7 +62,7 @@ async function getAccessToken() {
   }
 }
 
-async function mintSignedAudioUrl(action, fileName, accessToken) {
+async function requestSignedAudioUrl(action, fileName, accessToken) {
   const url = functionUrl()
   if (!url) throw new Error('supabase_not_configured')
   const cacheKey = `${action}:${fileName}`
@@ -112,10 +113,25 @@ async function mintSignedAudioUrl(action, fileName, accessToken) {
   return data.url
 }
 
+async function mintSignedAudioUrl(action, fileName, accessToken) {
+  const cacheKey = `${action}:${fileName}`
+  const pending = pendingMints.get(cacheKey)
+  if (pending) return pending
+  const request = requestSignedAudioUrl(action, fileName, accessToken)
+  pendingMints.set(cacheKey, request)
+  try {
+    return await request
+  } finally {
+    if (pendingMints.get(cacheKey) === request) pendingMints.delete(cacheKey)
+  }
+}
+
 /** Drop cached full/preview URLs for one file after a media error. */
 export function dropSignedAudioUrl(fileName) {
   cache.delete(`full:${fileName}`)
   cache.delete(`preview:${fileName}`)
+  pendingMints.delete(`full:${fileName}`)
+  pendingMints.delete(`preview:${fileName}`)
   // Legacy cache key from before action-scoped caching.
   cache.delete(fileName)
 }
@@ -123,6 +139,7 @@ export function dropSignedAudioUrl(fileName) {
 /** Drop every cached signed URL (stop: no track keeps a live URL). */
 export function dropAllSignedAudioUrls() {
   cache.clear()
+  pendingMints.clear()
 }
 
 /**
