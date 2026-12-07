@@ -157,6 +157,9 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
+:root[data-theme="light"] .home-page .sotd-card__eyebrow {
+  color: var(--gold-deep);
+}
 .home-page .sotd-card__eyebrow::before {
   content: '';
   width: 22px;
@@ -177,14 +180,14 @@
 }
 .home-page .sotd-card__roman-title {
   margin: 6px 0 0;
-  color: var(--sand);
+  color: var(--text);
   font-size: clamp(1rem, 2vw, 1.25rem);
   font-weight: 600;
 }
 .home-page .sotd-card__lyric {
   max-width: 600px;
   margin: 12px 0 0;
-  color: var(--sand);
+  color: var(--text);
   font-size: 1rem;
   line-height: 1.7;
   opacity: 0.86;
@@ -227,14 +230,14 @@
     padding: 16px;
     border-radius: 20px;
   }
-  .home-page .sotd-card__art-wrap { width: 100%; align-self: start; border-radius: 14px; }
+  .home-page .sotd-card__art-wrap { width: 84px; height: 84px; align-self: start; border-radius: 14px; }
   .home-page .sotd-card__art-label { inset: auto 7px 7px; padding: 4px 7px; font-size: 0.58rem; letter-spacing: 0.08em; }
   .home-page .sotd-card__title { margin-top: 9px; font-size: clamp(1.2rem, 5.5vw, 1.8rem); }
   .home-page .sotd-card__roman-title { font-size: 0.9rem; }
   .home-page .sotd-card__lyric { display: none; }
   .home-page .sotd-card__artist { margin-top: 8px; font-size: 0.8rem; }
   .home-page .sotd-card__actions { gap: 7px; margin-top: 13px; }
-  .home-page .sotd-card__actions .btn { min-height: 42px; padding: 7px 12px; font-size: 0.8rem; }
+  .home-page .sotd-card__actions .btn { min-width: 44px; min-height: 44px; padding: 7px 12px; font-size: 0.8rem; }
   .home-page .sotd-card__actions .btn-ghost { padding-inline: 10px; }
 }
 
@@ -244,7 +247,7 @@
   .home-page .sotd-card { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 12px; }
   .home-page .sotd-card__eyebrow { font-size: 0.64rem; letter-spacing: 0.1em; }
   .home-page .sotd-card__title { font-size: 1.15rem; }
-  .home-page .sotd-card__actions { flex-wrap: nowrap; }
+  .home-page .sotd-card__actions { flex-wrap: wrap; }
   .home-page .sotd-card__actions .btn { padding-inline: 9px; }
 }
 

@@ -3,9 +3,9 @@
    Steel Grey #64748B, Pure White #FFFFFF. Dark app shell.
    TOKEN RULE: the only hex values in this file are the five brand hexes.
    Every other colour is an opacity blend of a brand colour, so no new
-   hues are introduced. Steel Grey #64748B is the brand secondary-text
-   colour for LIGHT surfaces (see .card-light); on the dark shell,
-   secondary text uses a Warm Sand tint so it keeps 4.5:1+ contrast. */
+   hues are introduced. Charcoal Slate is secondary text on Warm Sand;
+   Steel Grey is reserved for white surfaces. Dark secondary text uses a
+   Warm Sand tint so it keeps 4.5:1+ contrast. */
 
 /* Typography: Tamil = Noto Sans Tamil Bold; English = Inter (clean sans). */
 /* Fonts are self-hosted: /fonts/fonts.css is linked from index.html
@@ -19,16 +19,10 @@
   --nandha-css-ready: 1;
   /* Primitive — approved brand palette, exact hex (do not change) */
   --gold: #F59E0B;
-  /* Text-safe shade of brand gold (Amber 800) — Amber Gold #F59E0B on
-     white is ~2.1:1, so it must never be body/link text on a light
-     surface. --gold-deep is ~5.9:1 on white and ~5.3:1 on Warm Sand
-     (WCAG AA). Brand gold itself stays for fills, large graphics,
-     icons on dark surfaces, and buttons with dark text. */
-  --gold-deep: #92400E;
-  /* Light-surface / dark-surface split (Phase 2, WCAG 2.2 AA): --gold-deep
-     is ~7.1:1 on white and ~6.4:1 on Warm Sand, so it is ONLY for text on
-     LIGHT surfaces. On the dark slate shell it is 2.06:1 and must never
-     be text — dark-surface text uses --gold #F59E0B (6.81:1 on slate). */
+  /* Legacy text-safe token retained for existing component styles. It
+     resolves to approved Charcoal Slate rather than introducing an
+     off-palette amber shade; Amber Gold remains a fill/accent color. */
+  --gold-deep: var(--slate);
   --slate: #1E293B;
   --sand: #FEF3C7;
   --steel: #64748B;
@@ -41,8 +35,7 @@
   --surface-3: rgba(255, 255, 255, 0.12);
   --text: var(--sand);
   --text-strong: var(--white);
-  /* Secondary text on dark: Warm Sand tint (Steel Grey is reserved for
-     light surfaces — see .card-light — where it meets contrast). */
+  /* Secondary text on dark: Warm Sand tint for contrast. */
   --muted: rgba(254, 243, 199, 0.68);
   --border: rgba(255, 255, 255, 0.10);
   --text-link: var(--gold);
@@ -90,7 +83,9 @@
   --surface-3: rgba(30, 41, 59, 0.085);
   --text: var(--slate);
   --text-strong: var(--slate);
-  --muted: var(--steel);
+  /* Steel Grey on Warm Sand is only 4.27:1. Use Charcoal Slate for text
+     across both light surfaces to keep every size at WCAG AA. */
+  --muted: var(--slate);
   --border: rgba(30, 41, 59, 0.12);
   --text-link: var(--gold-deep);
 }
@@ -126,8 +121,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Dark shell: links use brand gold #F59E0B (6.81:1 on slate). --gold-deep
-   is reserved for links on LIGHT surfaces (see .card-light below). */
+/* Dark shell links use Amber Gold; light links resolve to Charcoal Slate. */
 a { color: var(--text-link, var(--gold)); text-decoration: none; }
 a:hover { text-decoration: underline; }
 img { max-width: 100%; display: block; }
@@ -178,12 +172,14 @@ input[type="search"]::-webkit-search-decoration {
   color: var(--slate);
 }
 
-/* Links on a light surface keep --gold-deep (6.37:1 on Warm Sand);
-   brand gold #F59E0B would be 1.93:1 there. */
-.card-light a { color: var(--gold-deep); }
+/* Links on a light surface use Charcoal Slate and remain underlined. */
+.card-light a { color: var(--gold-deep); text-decoration: underline; text-underline-offset: 2px; }
+:root[data-theme="light"] a:not([class~="sidebar__link"]):not([class~="bottom-nav__link"]):not([class~="btn"]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
-/* Form validation message — gold alert (palette has no red). On the dark
-   shell this is brand gold (6.81:1); --gold-deep was 2.06:1 here. */
+/* Form validation message — Amber Gold on dark, slate override on light. */
 .form-error {
   width: 100%;
   margin: 4px 0 0;

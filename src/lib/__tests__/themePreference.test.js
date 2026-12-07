@@ -3,6 +3,7 @@ import {
   THEME_STORAGE_KEY,
   applyThemePreference,
   getThemePreference,
+  initializeThemePreference,
   resolveTheme,
   setThemePreference,
 } from '../themePreference.js'
@@ -47,5 +48,25 @@ describe('theme preference', () => {
     expect(root.dataset.theme).toBe('dark')
     expect(setThemePreference('sepia')).toBe(false)
     expect(store.get(THEME_STORAGE_KEY)).toBe('dark')
+  })
+
+  it('updates System mode when the device color scheme changes', () => {
+    let prefersLight = false
+    let onSchemeChange
+    const root = { dataset: {}, style: {} }
+    vi.stubGlobal('localStorage', { getItem: () => 'system' })
+    vi.stubGlobal('document', { documentElement: root })
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() { return prefersLight },
+      addEventListener: (_event, listener) => { onSchemeChange = listener },
+    }))
+    vi.stubGlobal('addEventListener', vi.fn())
+
+    initializeThemePreference()
+    expect(root.dataset.theme).toBe('dark')
+    prefersLight = true
+    onSchemeChange()
+    expect(root.dataset.theme).toBe('light')
+    expect(root.style.colorScheme).toBe('light')
   })
 })

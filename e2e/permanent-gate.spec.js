@@ -63,13 +63,29 @@ test('version.json carries commit provenance tied to the Sentry release', async 
   if (expectedSha) expect(version.commitSha).toBe(expectedSha.toLowerCase())
 })
 
-test('home layout boxes fit 390px and 1280px without clipping the shell', async ({
+test('home layout fits requested viewports and featured art/actions meet their size contracts', async ({
   page,
 }) => {
-  for (const width of [390, 1280]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+  for (const { width, height, artSize } of [
+    { width: 320, height: 568, artSize: 84 },
+    { width: 390, height: 844, artSize: 84 },
+    { width: 1280, height: 900, artSize: 292 },
+  ]) {
+    await page.setViewportSize({ width, height })
     await page.goto('/')
     await expect(page.locator('main')).toBeVisible()
+    const featured = page.locator('[data-testid="song-of-the-day"]')
+    await expect(featured).toBeVisible()
+    const art = await featured.locator('.sotd-card__art-wrap').boundingBox()
+    expect(art).not.toBeNull()
+    expect(Math.abs(art.width - artSize), `featured art width at ${width}px`).toBeLessThanOrEqual(1)
+    expect(Math.abs(art.height - artSize), `featured art height at ${width}px`).toBeLessThanOrEqual(1)
+    for (const action of await featured.locator('.sotd-card__actions .btn').all()) {
+      const target = await action.boundingBox()
+      expect(target, `Play/Share target at ${width}px`).not.toBeNull()
+      expect(target.width, `Play/Share target width at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(target.height, `Play/Share target height at ${width}px`).toBeGreaterThanOrEqual(44)
+    }
     const box = await page.locator('main').boundingBox()
     expect(box).not.toBeNull()
     expect(box.x).toBeGreaterThanOrEqual(0)
