@@ -18,6 +18,10 @@ const robots = readFileSync(
   fileURLToPath(new URL('../../../public/robots.txt', import.meta.url)),
   'utf8',
 )
+const readme = readFileSync(
+  fileURLToPath(new URL('../../../README.md', import.meta.url)),
+  'utf8',
+)
 
 describe('SEO static files (full audit, batch 2)', () => {
   it('P-M1: index.html ships a self-referencing canonical for the home route', () => {
@@ -59,5 +63,13 @@ describe('SEO static files (full audit, batch 2)', () => {
     expect(robots).toMatch(/^Disallow: \/reset-password$/m)
     expect(robots).toMatch(/^Disallow: \/forgot-password$/m)
     expect(robots).toContain('Sitemap: https://nandhamusic.pages.dev/sitemap.xml')
+  })
+
+  it('README and sitemap use only the live Pages domain', () => {
+    expect(readme).toContain('https://nandhamusic.pages.dev')
+    expect(readme).not.toContain('nandha-music.pages.dev')
+    expect(readme).not.toContain('nandha-music.web.app')
+    expect(sitemap).not.toContain('nandha-music.pages.dev')
+    expect(sitemap).not.toContain('nandha-music.web.app')
   })
 })
