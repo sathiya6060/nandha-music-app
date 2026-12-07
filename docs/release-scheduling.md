@@ -166,3 +166,13 @@ path.)
   repo package.json and fails resolving npm:@types/node).
 - E2E: `e2e/release-scheduling.spec.js` (guest /submit prompt,
   /admin redirects, copy-link button, expired preview state).
+
+
+## Update 1.2.3/1.2.4 — cron path (supersedes the admin-JWT workflow above)
+`.github/workflows/publish-scheduled.yml` runs every 5 minutes and calls
+`publish-scheduled` with the project anon key plus the `x-cron-secret`
+header (must equal the `CRON_SECRET` Edge Function secret, 24+ chars). No
+admin JWT is stored in GitHub. Needs repo secrets `SUPABASE_URL`,
+`SUPABASE_ANON_KEY`, `CRON_SECRET`. A failed run emails the repo owner;
+GitHub disables scheduled workflows after 60 days without repo activity.
+Each cron publish writes a `scheduled_publish` row to `security_events`.

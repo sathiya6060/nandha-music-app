@@ -1,0 +1,47 @@
+# Nandha Music — uptime + signup-security monitor (free, no external service).
+# Every 15 min: smoke test the live site; every run also checks the public
+# Supabase Auth settings (email confirmation must stay ON) and that Turnstile
+# is wired in the live bundle. A FAILED run emails the repo owner (GitHub ->
+# Settings -> Notifications -> Actions: "Send notifications for failed
+# workflows only"). Optional extra channel: set secret ALERT_WEBHOOK_URL
+# (Discord/Slack-compatible incoming webhook) and failures are posted there.
+# Limits (be honest): GitHub cron is best-effort (runs can start 5-30 min
+# late) and GitHub disables scheduled workflows after 60 days with no repo
+# activity — any push re-arms it. This is a heartbeat, not a pager.
+name: Monitor
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: monitor
+  cancel-in-progress: true
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://nandhamusic.pages.dev' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+      - name: Smoke test live site
+        run: node scripts/smoke-test.mjs "$SITE_URL"
+      - name: Signup security settings
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: node scripts/check-auth-settings.mjs "$SITE_URL"
+      - name: Post failure to webhook (optional)
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          [ -z "${ALERT_WEBHOOK_URL:-}" ] && exit 0
+          msg="Nandha Music monitor FAILED: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          curl -sS -X POST -H 'Content-Type: application/json' \
+            -d "{\"content\":\"$msg\",\"text\":\"$msg\"}" "$ALERT_WEBHOOK_URL" || true

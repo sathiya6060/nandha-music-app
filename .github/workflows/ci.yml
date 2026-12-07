@@ -63,6 +63,31 @@ jobs:
         env:
           EXPECTED_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npm run test:e2e
+  sql:
+    name: sql migrations + RLS tests (throwaway Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Apply every migration and run every supabase/tests/*.test.sql
+        run: bash scripts/run-sql-tests.sh
   lighthouse:
     name: lighthouse (mobile, Slow 4G)
     runs-on: ubuntu-latest

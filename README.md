@@ -46,7 +46,7 @@ Current app version and what each version fixed: [CHANGELOG.md](CHANGELOG.md).
   *Vaazhvinil Orumurayenum*.
 - **Share + SEO** — og:image (Vaazhvinil cover), meta/Twitter tags,
   `public/sitemap.xml`, PWA manifest + service worker (installable,
-  offline pinned audio max 50 tracks LRU).
+  offline pinned audio max 10 tracks LRU).
 - **i18n** — Tamil (default) + English + Hindi, all 322 keys in each
   locale. Add a language = one file in `src/locales/` + one line in
   `src/lib/i18n.js`. Language switcher in the top bar.
@@ -111,7 +111,7 @@ User (mobile PWA / desktop)
        │     signed-in full song 60 s; no permanent/public audio URL)
        ├─ Covers/app shell: Cloudflare CDN + service-worker cache-first
        └─ Client cache: React Query stale-while-revalidate + Cache API
-          (pinned audio only, max 50, LRU, 7-day TTL)
+          (pinned audio only, max 10, LRU, 7-day TTL)
 ```
 
 **Scale decision (1K users): monolith + in-memory caching.** At ~1K
