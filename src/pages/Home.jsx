@@ -23,6 +23,7 @@ import { buildMix, MIX_IDS } from '../lib/mixes.js'
 import { getHiddenIds } from '../lib/hiddenTracks.js'
 import { getLikedIds } from '../lib/trackUtils.js'
 import { getFollowedArtistIds } from '../lib/libraryData.js'
+import './Home.css'
 import Section from '../components/Section.jsx'
 import TrackCard from '../components/TrackCard.jsx'
 import TrackRow from '../components/TrackRow.jsx'
@@ -136,29 +137,36 @@ function SongOfTheDay({ tracksList }) {
         </div>
       </div>
       <div className="sotd-card">
-        {song.cover ? (
-          <img src={song.cover} alt="" width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="lazy" />
-        ) : (
-          <span className="cover-placeholder" aria-hidden="true" style={{ width: 96, height: 96, fontSize: '2.5rem', borderRadius: 16 }}>N</span>
-        )}
-        <div style={{ minWidth: 0, flex: 1 }}>
-          {lyric && <p className="sotd-card__lyric" lang="ta">{lyric}</p>}
-          <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>
-            {song.titleEn || ''} · {song.artist || 'Nandha Music'}
-          </p>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        <div className="sotd-card__art-wrap">
+          {song.cover ? (
+            <img className="sotd-card__art" src={song.cover} alt="" width={800} height={800} loading="lazy" />
+          ) : (
+            <span className="cover-placeholder sotd-card__art" aria-hidden="true">N</span>
+          )}
+          <span className="sotd-card__art-label">Nandha Music</span>
+        </div>
+        <div className="sotd-card__content">
+          <span className="sotd-card__eyebrow">{t('home.songOfTheDay')}</span>
+          <h3 className="sotd-card__title" lang={song.titleTa ? 'ta' : undefined}>
+            {song.titleTa || song.titleEn || song.title || t('home.songOfTheDay')}
+          </h3>
+          {song.titleTa && song.titleEn && <p className="sotd-card__roman-title">{song.titleEn}</p>}
+          {lyric && lyric !== song.titleTa && <p className="sotd-card__lyric" lang="ta">{lyric}</p>}
+          <p className="sotd-card__artist">{song.artist || 'Nandha Music'}{song.genre ? ` · ${song.genre}` : ''}</p>
+          <div className="sotd-card__actions">
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => (isCurrent ? player?.playPause?.() : player?.play?.(song, [song]))}
             >
+              <Icon name={isCurrent && player?.isPlaying ? 'pause' : 'play'} size={18} />
               {isCurrent && player?.isPlaying ? t('common.pause') : t('common.play')}
             </button>
             <button type="button" className="btn btn-ghost" onClick={handleShare} disabled={busy}>
               <Icon name="share" size={18} /> {t('home.shareStatus')}
             </button>
           </div>
-          {shareState && <p role="status" style={{ margin: '8px 0 0', color: 'var(--muted)', fontSize: '0.875rem' }}>{shareState}</p>}
+          {shareState && <p className="sotd-card__status" role="status">{shareState}</p>}
         </div>
       </div>
     </section>
@@ -344,8 +352,8 @@ export default function Home() {
   // from whatever data did load).
 
   return (
-    <div>
-      <div className="page-head">
+    <div className="home-page">
+      <div className="page-head home-page__head">
         <h1 className="page-head__title">{t('home.greeting')}</h1>
         <p className="tagline">{t('app.tagline')}</p>
       </div>
