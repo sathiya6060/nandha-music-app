@@ -4,7 +4,7 @@
  * - registerServiceWorker(): registers /sw.js
  * - Native browser install prompt (not deferred: no custom Install UI)
  * - cachePinnedTrack(track) / getPinnedTracks() / clearAudioCache():
- *   user-pinned audio only, Cache API ('nandha-audio'), max 50 entries
+ *   user-pinned audio only, Cache API ('nandha-audio'), max 10 entries
  *   LRU, 7-day TTL, never evicts the currently playing track.
  *
  * The currently playing track id is read from localStorage
@@ -20,7 +20,7 @@ import { PIN_TTL_MS, isPinExpired, splitPins } from './offline.js'
 import { reportError } from './monitoring.js'
 
 const AUDIO_CACHE = 'nandha-audio-v2'
-const MAX_PINNED = 50
+const MAX_PINNED = 10
 const META_KEY = 'nandha-pinned-meta'
 const EXPIRED_META_KEY = 'nandha-pinned-expired'
 const MAX_EXPIRED = 50

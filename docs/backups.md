@@ -181,3 +181,15 @@ Once a month, or after any migration / bucket change:
   site is untouched.
 - **No secrets committed.** The inventory script reads env vars;
   `backups/` is git-ignored; `.env` stays out of the repo.
+
+## Restore drill log (proof that a backup restores)
+Run `bash scripts/restore-drill.sh <backup file>` against a THROWAWAY local
+Postgres (never Supabase). It restores the file, lists row counts for the core
+tables and prints a `DRILL OK` line — paste that line here. The script is
+self-tested against a pg_dump of the migrated schema, but **no real ReviveDB
+backup has been drilled yet**; until a line below exists, the backup is
+untested.
+
+| Date | Source backup | Result line |
+|---|---|---|
+| (not yet run) | | |

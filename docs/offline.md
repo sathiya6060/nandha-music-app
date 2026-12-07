@@ -9,7 +9,7 @@ Pinning downloads a track's audio bytes into the Cache API
 (`nandha-audio-v2`) under a **stable same-origin key**
 `/pinned-audio/<trackId>.mp3` (`pinnedAudioKey` in `src/lib/pwa.js`).
 The key is stable because the playable URL is a **signed URL that
-changes on every mint** (300 s expiry) and can never be the key.
+changes on every mint** (60 s expiry) and can never be the key.
 
 - Pin flow: `PinButton` resolves the playable URL first
   (`resolvePlayableUrl` — signed for real tracks), then
@@ -86,7 +86,7 @@ pinned row appears on a freshly loaded page.
 A pin lives **7 days from the moment it was downloaded**
 (`PIN_TTL_MS` in `src/lib/offline.js`). This is the expiry of the
 **stored bytes**, not of the signed URL used to fetch them (that
-lives 300 s — the bytes are fetched once, then the URL is
+lives 60 s — the bytes are fetched once, then the URL is
 irrelevant until the next download).
 
 - While **online**, playing a track always re-mints a fresh signed

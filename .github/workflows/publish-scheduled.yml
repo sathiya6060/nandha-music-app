@@ -1,5 +1,7 @@
 name: Publish scheduled releases
-# Runs every 5 minutes (GitHub may delay a few minutes). Needs repo secrets:
+# Runs every 5 minutes (GitHub may delay a few minutes; a FAILED run emails the
+# repo owner, and GitHub disables scheduled workflows after 60 days with no
+# repo activity — the Monitor workflow + any push re-arm it). Needs repo secrets:
 #   SUPABASE_URL, SUPABASE_ANON_KEY, CRON_SECRET (same value as the
 #   CRON_SECRET Edge Function secret: `supabase secrets set CRON_SECRET=...`).
 on:
@@ -22,11 +24,13 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           set -euo pipefail
-          code=$(curl -sS -o out.json -w '%{http_code}' -X POST \
+          code=$(curl -sS --retry 3 --retry-delay 5 --retry-all-errors --max-time 60 \
+            -o out.json -w '%{http_code}' -X POST \
             "$SUPABASE_URL/functions/v1/publish-scheduled" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "x-cron-secret: $CRON_SECRET" \
             -H 'Content-Type: application/json' -d '{}')
           cat out.json; echo
+          grep -q '"ok":true' out.json || { echo "publish-scheduled did not return ok:true"; exit 1; }
           test "$code" = "200"

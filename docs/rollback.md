@@ -247,3 +247,14 @@ daily traffic from real listeners already counts.
 existing `mobile-verify/` scripts already do this shape) or a tiny
 scheduled Edge Function — NOT a third-party uptime service, and NOT a
 ping that writes data (no play events, no writes of any kind).
+
+## Automated deploy (deploy.yml) — added 1.2.4
+Actions -> **Deploy production** (manual). It waits for approval in the
+`production` GitHub Environment (set *Required reviewers* there, otherwise
+there is no gate), runs the full pre-deploy gate, deploys with wrangler,
+then `scripts/smoke-test.mjs` checks the live URL (shell, version.json commit
+== deployed commit, service worker, JS asset, CSP/HSTS). If the smoke test
+fails the workflow rolls Pages back to the deployment that was live before
+(Cloudflare Pages rollback API). Edge Function secrets are NOT rolled back —
+see "Tigris audio rollback". Not yet run end to end: watch the first run.
+Manual rollback is unchanged (Pages dashboard -> Deployments -> Rollback).

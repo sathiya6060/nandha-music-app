@@ -14,6 +14,28 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.4] - 2026-12-07
+
+### Fixed / hardened (P1 batch, no new features)
+
+- Offline Pin export surface: pin cap lowered 50 -> 10 tracks (7-day TTL
+  unchanged; signed-in + confirmed-email already enforced at mint). Docs
+  corrected (signed URLs live 60 s, not 300 s).
+- CI now applies every migration and runs every `supabase/tests/*.test.sql`
+  against a throwaway Postgres 16 (`scripts/run-sql-tests.sh`, new `sql` job);
+  a bad migration can no longer reach production untested.
+- Deploy workflow (`deploy.yml`): manual, approval-gated (GitHub Environment
+  `production`), smoke-tested, auto-rollback on a failed smoke test.
+- Uptime/signup monitor (`monitor.yml`, every 15 min): live smoke test + public
+  Auth settings check (email confirmation must stay ON) + Turnstile wired.
+- Scheduled-publish workflow retries and asserts `ok:true`; failures email the
+  owner.
+- Backup restore drill script (`scripts/restore-drill.sh`) and log table;
+  signup security / SMTP / Turnstile verification guide
+  (`docs/signup-security.md`).
+- Not proven from here: first run of deploy.yml, SMTP delivery, server-side
+  CAPTCHA enforcement, a real ReviveDB restore (all listed as unverified).
+
 ## [1.2.3] - 2026-12-07
 
 ### Fixed (P0 batch)
