@@ -132,7 +132,7 @@ Allowlist-only; atomic writes; audit log.
 - [ ] `TracksAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `UsersAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-## Lib services (src/lib) (53)
+## Lib services (src/lib) (54)
 Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `AuthProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `ToastProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -179,6 +179,7 @@ Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `supabase.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `supabaseAdmin.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `supabaseCatalog.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `themePreference.js` — system/light/dark appearance preference; persists locally and syncs system color-scheme changes
 - [ ] `toast.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `toastId.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `toastOptions.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)

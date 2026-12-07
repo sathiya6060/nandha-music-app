@@ -12,6 +12,7 @@
    (item #13) — no Google Fonts @import here any more. */
 
 :root {
+  color-scheme: dark;
   /* Boot-recovery sentinel: index.html checks this computed value to
      prove the app stylesheet actually applied (not just downloaded).
      The service worker also requires it in cached /assets/*.css. */
@@ -44,6 +45,7 @@
      light surfaces — see .card-light — where it meets contrast). */
   --muted: rgba(254, 243, 199, 0.68);
   --border: rgba(255, 255, 255, 0.10);
+  --text-link: var(--gold);
 
   /* Component */
   --btn-primary-bg: var(--gold);
@@ -80,6 +82,19 @@
   --nm-spring: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: var(--sand);
+  --surface: var(--white);
+  --surface-2: rgba(30, 41, 59, 0.045);
+  --surface-3: rgba(30, 41, 59, 0.085);
+  --text: var(--slate);
+  --text-strong: var(--slate);
+  --muted: var(--steel);
+  --border: rgba(30, 41, 59, 0.12);
+  --text-link: var(--gold-deep);
+}
+
 * { box-sizing: border-box; }
 
 html, body, #root { min-height: 100%; }
@@ -113,7 +128,7 @@ body {
 
 /* Dark shell: links use brand gold #F59E0B (6.81:1 on slate). --gold-deep
    is reserved for links on LIGHT surfaces (see .card-light below). */
-a { color: var(--gold); text-decoration: none; }
+a { color: var(--text-link, var(--gold)); text-decoration: none; }
 a:hover { text-decoration: underline; }
 img { max-width: 100%; display: block; }
 button { font-family: inherit; cursor: pointer; }
@@ -275,8 +290,8 @@ input[type="search"]::-webkit-search-decoration {
      at every width. */
   margin: 0;
   padding: 0 16px;
-  background: rgba(30, 41, 59, 0.92);
-  backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(1.35);
   border-bottom: 1px solid var(--border);
 }
 
@@ -854,8 +869,8 @@ input[type="search"]::-webkit-search-decoration {
   display: flex;
   height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: rgba(30, 41, 59, 0.96);
-  backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(20px) saturate(1.4);
   border-top: 1px solid var(--border);
 }
 .bottom-nav__link {
@@ -877,6 +892,8 @@ input[type="search"]::-webkit-search-decoration {
   text-decoration: none;
   min-height: 44px;
   min-width: 44px;
+  border-radius: 14px;
+  margin: 3px 2px;
   transition: color 0.15s var(--nm-ease), transform 0.12s var(--nm-ease);
 }
 .bottom-nav__link:hover { text-decoration: none; color: var(--text-strong); }
@@ -968,6 +985,7 @@ input[type="search"]::-webkit-search-decoration {
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
+  min-height: 44px;
   padding: 8px 14px;
   cursor: pointer;
   white-space: nowrap;
@@ -1012,7 +1030,7 @@ input[type="search"]::-webkit-search-decoration {
 }
 .settings-version__build { color: var(--muted); font-size: 12px; font-weight: 400; }
 .settings-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.settings-links a { color: var(--gold); font-weight: 600; }
+.settings-links a { color: var(--text-link, var(--gold)); font-weight: 600; }
 
 /* ---------- Toast (item 9) ---------- */
 .toast-region {
@@ -2134,4 +2152,43 @@ span.pinned-row__main { cursor: default; }
   .playlist-row .track-row__meta > .track-row__duration {
     display: none;
   }
+}
+
+/* Light appearance: keep the same Amber Gold / Charcoal Slate identity,
+   while moving small accent text to the contrast-safe brand shade. */
+:root[data-theme="light"] .sidebar__link.is-active,
+:root[data-theme="light"] .bottom-nav__link.is-active,
+:root[data-theme="light"] .track-row.is-current .track-row__title,
+:root[data-theme="light"] .track-row__title-btn:hover,
+:root[data-theme="light"] .section-link,
+:root[data-theme="light"] .chip:hover,
+:root[data-theme="light"] .settings-links a,
+:root[data-theme="light"] .pinned-badge {
+  color: var(--gold-deep);
+}
+:root[data-theme="light"] .tagline,
+:root[data-theme="light"] .badge,
+:root[data-theme="light"] .form-error,
+:root[data-theme="light"] .track-row__like.is-liked {
+  color: var(--gold-deep);
+}
+:root[data-theme="light"] :focus-visible {
+  outline-color: var(--slate);
+}
+:root[data-theme="light"] .search-box:focus-within {
+  border-color: var(--gold-deep);
+  box-shadow: 0 0 0 3px rgba(146, 64, 14, 0.22);
+}
+:root[data-theme="light"] .topbar__menu {
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+:root[data-theme="light"] .player-seek::-webkit-slider-runnable-track,
+:root[data-theme="light"] .player-volume input::-webkit-slider-runnable-track,
+:root[data-theme="light"] .mobile-player-volume input::-webkit-slider-runnable-track,
+:root[data-theme="light"] .player-seek::-moz-range-track,
+:root[data-theme="light"] .player-volume input::-moz-range-track,
+:root[data-theme="light"] .mobile-player-volume input::-moz-range-track {
+  background: rgba(30, 41, 59, 0.2);
 }

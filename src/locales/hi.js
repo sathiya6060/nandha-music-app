@@ -560,6 +560,12 @@ export default {
   'profile.signInHint': 'पूरे गाने सुनने के लिए साइन इन करें — मेहमान केवल 5 सेकंड का पूर्वावलोकन सुन सकते हैं।',
   // Item 7 (27 Nov 2026): /settings + expanded /profile.
   'settings.title': 'सेटिंग्स',
+  'settings.appearance': 'रूप-रंग',
+  'settings.theme': 'थीम',
+  'settings.themeHint': 'अपनी पसंद का रूप चुनें। सिस्टम आपके डिवाइस की सेटिंग का अनुसरण करता है।',
+  'settings.themeSystem': 'सिस्टम',
+  'settings.themeLight': 'लाइट',
+  'settings.themeDark': 'डार्क',
   'settings.playback': 'प्लेबैक',
   'settings.autoplay': 'गाना खत्म होने पर मिलते-जुलते गाने अपने आप बजाएँ',
   'settings.sleepDefault': 'स्लीप टाइमर डिफ़ॉल्ट',

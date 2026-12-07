@@ -10,6 +10,7 @@ import { SLEEP_OPTIONS_MINUTES, loadSleepDefault, saveSleepDefault } from '../li
 import { clearLocalData } from '../lib/localData.js'
 import { buildDataExport, downloadDataExport } from '../lib/dataExport.js'
 import { CONSENT_CHANGED_EVENT, clearConsent, getConsent } from '../lib/consent.js'
+import { THEME_CHANGE_EVENT, getThemePreference, setThemePreference } from '../lib/themePreference.js'
 import LanguageSwitcher from '../components/LanguageSwitcher.jsx'
 import OfflineStorage from '../components/OfflineStorage.jsx'
 import versionInfo from '../version.json'
@@ -39,6 +40,7 @@ export default function Settings() {
   const [exportMsg, setExportMsg] = useState('')
   const [exporting, setExporting] = useState(false)
   const [consent, setConsent] = useState(() => getConsent())
+  const [themePreference, setThemePreferenceState] = useState(() => getThemePreference())
 
   useEffect(() => {
     setPageMeta({ title: t('nav.settings') })
@@ -52,6 +54,16 @@ export default function Settings() {
     const onChange = () => setConsent(getConsent())
     window.addEventListener(CONSENT_CHANGED_EVENT, onChange)
     return () => window.removeEventListener(CONSENT_CHANGED_EVENT, onChange)
+  }, [])
+
+  useEffect(() => {
+    const onChange = () => setThemePreferenceState(getThemePreference())
+    window.addEventListener(THEME_CHANGE_EVENT, onChange)
+    window.addEventListener('storage', onChange)
+    return () => {
+      window.removeEventListener(THEME_CHANGE_EVENT, onChange)
+      window.removeEventListener('storage', onChange)
+    }
   }, [])
 
   function consentLabel() {
@@ -128,6 +140,31 @@ export default function Settings() {
         <h1 className="page-head__title">{t('settings.title')}</h1>
         <p className="page-head__sub">{t('settings.profileLink')}</p>
       </div>
+
+      <section className="settings-section" aria-label={t('settings.appearance')}>
+        <h2>{t('settings.appearance')}</h2>
+        <p className="settings-hint">{t('settings.themeHint')}</p>
+        <div className="settings-row settings-row--appearance">
+          <div className="settings-row__label">
+            <span>{t('settings.theme')}</span>
+          </div>
+          <div className="settings-seg" role="group" aria-label={t('settings.theme')}>
+            {['system', 'light', 'dark'].map((preference) => (
+              <button
+                key={preference}
+                type="button"
+                className={themePreference === preference ? 'is-active' : ''}
+                aria-pressed={themePreference === preference}
+                onClick={() => {
+                  if (setThemePreference(preference)) setThemePreferenceState(preference)
+                }}
+              >
+                {t(`settings.theme${preference[0].toUpperCase()}${preference.slice(1)}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <section className="settings-section" aria-label={t('settings.playback')}>
         <h2>{t('settings.playback')}</h2>

@@ -566,6 +566,12 @@ export default {
   'profile.signInHint': 'Sign in for full songs — guests hear a 5-second preview.',
   // Item 7 (27 Nov 2026): /settings + expanded /profile.
   'settings.title': 'Settings',
+  'settings.appearance': 'Appearance',
+  'settings.theme': 'Theme',
+  'settings.themeHint': 'Choose the look that feels right. System follows your device setting.',
+  'settings.themeSystem': 'System',
+  'settings.themeLight': 'Light',
+  'settings.themeDark': 'Dark',
   'settings.playback': 'Playback',
   'settings.autoplay': 'Autoplay similar songs when a track ends',
   'settings.sleepDefault': 'Sleep timer default',

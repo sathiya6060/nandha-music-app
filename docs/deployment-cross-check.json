@@ -1294,6 +1294,13 @@
       },
       {
         "category": "Lib services",
+        "evidence": "Unit tested for saved System/Light/Dark preference and device color-scheme resolution",
+        "id": "themePreference.js",
+        "knownGap": "Browser-level appearance behavior is not live-proved",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
         "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
         "id": "toast.jsx",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
@@ -2261,14 +2268,14 @@
     "categories": {
       "Admin screens": 15,
       "Edge Functions": 4,
-      "Lib services": 53,
+      "Lib services": 54,
       "Migrations": 22,
       "Pages": 24,
       "Player modules": 19,
       "Routes": 37,
       "Workflows": 1
     },
-    "total": 175
+    "total": 176
   },
   "rows": [
     {

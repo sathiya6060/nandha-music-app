@@ -74,6 +74,20 @@ function ruleBlocks(css, selector) {
 }
 
 describe('mobile UI defects (30 Nov 2026)', () => {
+  it('appearance mode exposes a light palette and the mobile navigation uses a glass surface with clear active state', () => {
+    expect(themeCss).toMatch(/:root\[data-theme="light"\]\s*\{[^}]*--bg:\s*var\(--sand\)/)
+    expect(themeCss).toMatch(/:root\[data-theme="light"\]\s*\{[^}]*--text-link:\s*var\(--gold-deep\)/)
+    expect(ruleBlock(themeCss, '.bottom-nav')).toMatch(/backdrop-filter:\s*blur\(20px\)/)
+    expect(ruleBlock(themeCss, '.bottom-nav__link.is-active::after')).toMatch(/background:\s*var\(--gold\)/)
+  })
+
+  it('compact and expanded players use blurred translucent surfaces while keeping 44px controls', () => {
+    expect(playerCss).toMatch(/\.player-bar\s*\{[^}]*backdrop-filter:\s*blur\(22px\)/)
+    expect(playerCss).toMatch(/\.mobile-player\s*\{[^}]*backdrop-filter:\s*blur\(28px\)/)
+    expect(ruleBlock(playerCss, '.player-icon-btn')).toMatch(/min-width:\s*44px/)
+    expect(ruleBlock(playerCss, '.player-icon-btn')).toMatch(/min-height:\s*44px/)
+  })
+
   it('D2: topbar stays one row at ≤360px and hides Sign up only', () => {
     const blocks = mediaBlocks(themeCss, '@media (max-width: 360px)')
     expect(blocks.length).toBeGreaterThan(0)
