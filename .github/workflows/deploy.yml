@@ -42,9 +42,9 @@ jobs:
         id: prev
         run: |
           set -euo pipefail
-          id=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+          id=$(curl --fail -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$CF_PROJECT" \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(j.result?.canonical_deployment?.id||"")})')
+            | jq -r '.result.canonical_deployment.id // empty')
           echo "previous deployment: ${id:-none}"
           echo "id=$id" >> "$GITHUB_OUTPUT"
       - name: Pre-deploy gate (lint + tests + build + budgets)
