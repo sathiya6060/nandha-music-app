@@ -127,6 +127,28 @@ Deno.test("authenticated non-admin is rejected with 403 and publishes nothing", 
   assert(!fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
 });
 
+Deno.test("cron with the correct x-cron-secret publishes without an admin JWT and logs a security event (024)", async () => {
+  setupEnv();
+  Deno.env.set("CRON_SECRET", "cron-secret-0123456789-abcdefgh");
+  stubFetch();
+  updateResult = [{ id: "11111111-1111-1111-1111-111111111111", slug: "a-track" }];
+  const res = await handleRequest(post({}, { ...noAuthHeaders(), "x-cron-secret": "cron-secret-0123456789-abcdefgh" }));
+  assertEquals(res.status, 200);
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/security_events")));
+  assert(!fetchCalls.some((u) => u.includes("/rpc/is_admin")));
+  Deno.env.delete("CRON_SECRET");
+});
+
+Deno.test("cron with a wrong or missing secret is 401 and publishes nothing (024)", async () => {
+  setupEnv();
+  Deno.env.set("CRON_SECRET", "cron-secret-0123456789-abcdefgh");
+  stubFetch();
+  const res = await handleRequest(post({}, { ...noAuthHeaders(), "x-cron-secret": "cron-secret-0123456789-abcdefgX" }));
+  assertEquals(res.status, 401);
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
+  Deno.env.delete("CRON_SECRET");
+});
+
 Deno.test("authenticated admin publishes due tracks and returns their slugs", async () => {
   setupEnv();
   stubFetch();

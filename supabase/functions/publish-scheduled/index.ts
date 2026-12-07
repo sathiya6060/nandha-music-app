@@ -167,6 +167,47 @@ async function logRateLimited(
   }
 }
 
+// 024 (P0-4): scheduler path. A GitHub Actions cron calls this function
+// with the project anon key as the Bearer (so the gateway's Verify JWT
+// passes) plus `x-cron-secret`, which must equal the CRON_SECRET function
+// secret. Compared in constant time. No secret configured => cron path off.
+function isCronCaller(req: Request): boolean {
+  const expected = Deno.env.get("CRON_SECRET") ?? "";
+  const given = req.headers.get("x-cron-secret") ?? "";
+  if (expected.length < 24 || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) {
+    diff |= expected.charCodeAt(i) ^ given.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function logCronPublish(count: number, slugs: string[]): Promise<void> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceKey) return;
+  try {
+    await fetch(`${supabaseUrl}/rest/v1/security_events`, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        event_type: "scheduled_publish",
+        function_name: "publish-scheduled",
+        user_id: null,
+        ip_address: null,
+        details: { count, slugs: slugs.slice(0, 50), via: "cron" },
+      }),
+    });
+  } catch {
+    // Best-effort: the publish already happened.
+  }
+}
+
 // Exported for tests (supabase/functions/publish-scheduled/index.test.ts):
 // importing this module must NOT start a server — serve() only runs
 // when the file is the Deno entrypoint.
@@ -191,8 +232,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     return res.err("rate_limited", 429);
   }
 
+  // 024: scheduler path (constant-time secret) or an authenticated admin.
+  const viaCron = isCronCaller(req);
   // PR #19 pattern: anonymous callers fail closed with 401.
-  if (!isAuthenticatedCaller(req)) {
+  if (!viaCron && !isAuthenticatedCaller(req)) {
     return res.err("unauthorized", 401);
   }
 
@@ -210,9 +253,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     global: { headers: { Authorization: `Bearer ${userJwt}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: isAdmin, error: adminError } = await callerClient.rpc("is_admin");
-  if (adminError || isAdmin !== true) {
-    return res.err("forbidden", 403);
+  if (!viaCron) {
+    const { data: isAdmin, error: adminError } = await callerClient.rpc("is_admin");
+    if (adminError || isAdmin !== true) {
+      return res.err("forbidden", 403);
+    }
   }
 
   // Service-role write: flips every due scheduled track in one
@@ -250,7 +295,10 @@ export async function handleRequest(req: Request): Promise<Response> {
   // Best-effort: a failed insert never hides a publish that already
   // happened. Skipped entirely when no track flipped or the actor
   // cannot be determined (actor_id is NOT NULL).
-  const actorSub = jwtPayload(req)?.sub;
+  if (viaCron && published.length > 0) {
+    await logCronPublish(published.length, published);
+  }
+  const actorSub = viaCron ? null : jwtPayload(req)?.sub;
   if (published.length > 0 && typeof actorSub === "string" && actorSub) {
     for (const row of rows) {
       const slug = String((row as { slug?: unknown }).slug ?? "");

@@ -124,6 +124,11 @@ function stubFetch() {
       const rows = sub === "test-user-id" ? [{ user_id: sub }] : [];
       return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
     }
+    // 023: non-admin SET is verified against published tracks.
+    if (url.includes("/rest/v1/tracks")) {
+      const rows = [{ slug: "track-1", title_en: "Test Song", title_ta: null }];
+      return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
+    }
     // 018 (S1): the blocked check queries profiles for a blocked row.
     if (url.includes("/rest/v1/profiles")) {
       const sub = new URL(url).searchParams.get("id")?.replace(/^eq\./, "") ?? "";
@@ -245,6 +250,28 @@ Deno.test("non-admin SET still succeeds (cache population stays at the verified-
   );
   assertEquals(res.status, 200);
   assertEquals((await res.json() as { ok: boolean }).ok, true);
+});
+
+Deno.test("non-admin SET with a track that is not published in the DB is rejected 422 and never touches Upstash (023)", async () => {
+  setupEnv();
+  stubFetch();
+  const fake = JSON.stringify([{ id: "evil-track", titleEn: "Pwned", plays: 0 }]);
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: fake }, nonAdminHeaders()),
+  );
+  assertEquals(res.status, 422);
+  assertEquals((await res.json() as { error: string }).error, "value_not_verified");
+  assert(!fetchCalls.some((c) => c[0] === "SET"));
+});
+
+Deno.test("non-admin SET with a real slug but a forged title is rejected 422 (023)", async () => {
+  setupEnv();
+  stubFetch();
+  const forged = JSON.stringify([{ id: "track-1", titleEn: "Forged", plays: 0 }]);
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: forged }, nonAdminHeaders()),
+  );
+  assertEquals(res.status, 422);
 });
 
 // --- 018 (S1): blocked users cannot write the cache -----------------------

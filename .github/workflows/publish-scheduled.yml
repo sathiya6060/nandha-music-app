@@ -1,0 +1,32 @@
+name: Publish scheduled releases
+# Runs every 5 minutes (GitHub may delay a few minutes). Needs repo secrets:
+#   SUPABASE_URL, SUPABASE_ANON_KEY, CRON_SECRET (same value as the
+#   CRON_SECRET Edge Function secret: `supabase secrets set CRON_SECRET=...`).
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: publish-scheduled
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call publish-scheduled
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST \
+            "$SUPABASE_URL/functions/v1/publish-scheduled" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -H 'Content-Type: application/json' -d '{}')
+          cat out.json; echo
+          test "$code" = "200"
