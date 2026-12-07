@@ -7,6 +7,8 @@ begin
   -- 0. functions exist
   assert to_regprocedure('public.record_play(uuid)') is not null, '023 not applied';
 
+  insert into auth.users (id, email) values (v_u, v_u || '@test.invalid');
+
   -- A. a test track cannot be published
   select id into v_artist from public.artists limit 1;
   assert v_artist is not null, 'need at least one artist row';
@@ -37,6 +39,17 @@ begin
   insert into public.play_events (track_id, user_id, count, played_at)
   select v_t, v_u, 1, now() - interval '3 minutes' from generate_series(1, 500);
   assert not public.record_play(v_t), 'daily cap must stop plays at 500';
+
+  -- record_plays: malformed entries are skipped, never abort the batch
+  v_n := public.record_plays(jsonb_build_array(
+    jsonb_build_object('track_id', 'not-a-uuid'),
+    jsonb_build_object('track_id', null),
+    to_jsonb('junk'::text)));
+  assert v_n = 0, 'malformed entries must be skipped, got ' || v_n;
+
+  -- direct INSERT is closed for authenticated
+  assert not has_table_privilege('authenticated', 'public.play_events', 'insert'),
+    'authenticated must not have INSERT on play_events';
 
   -- unpublished tracks never count
   update public.tracks set status = 'draft' where id = v_t;

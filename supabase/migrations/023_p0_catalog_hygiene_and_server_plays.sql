@@ -61,9 +61,18 @@ begin
   if v_uid is null then
     raise exception 'sign in required' using errcode = '42501';
   end if;
-  if not exists (select 1 from public.tracks where id = p_track and status = 'published') then
+  -- SECURITY DEFINER bypasses RLS, so the blocked-user gate (018) must
+  -- be enforced here explicitly.
+  if public.is_blocked() then
     return false;
   end if;
+  if p_track is null
+     or not exists (select 1 from public.tracks where id = p_track and status = 'published') then
+    return false;
+  end if;
+  -- Serialise per user so two concurrent calls cannot both pass the
+  -- dedupe / daily-cap checks below.
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text, 23));
   -- dedupe: same user + track within 120 s
   if exists (
     select 1 from public.play_events
@@ -97,12 +106,17 @@ begin
   if auth.uid() is null then
     raise exception 'sign in required' using errcode = '42501';
   end if;
-  if jsonb_typeof(p_plays) <> 'array' or jsonb_array_length(p_plays) > 50 then
+  if jsonb_typeof(p_plays) is distinct from 'array' or jsonb_array_length(p_plays) > 50 then
     raise exception 'p_plays must be an array of at most 50 entries';
   end if;
   for v_item in select * from jsonb_array_elements(p_plays) loop
-    if public.record_play((v_item ->> 'track_id')::uuid) then
-      v_n := v_n + 1;
+    -- A malformed entry is skipped, never allowed to abort the batch
+    -- (the client would retry the same poisoned batch forever).
+    if jsonb_typeof(v_item) = 'object'
+       and (v_item ->> 'track_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      if public.record_play((v_item ->> 'track_id')::uuid) then
+        v_n := v_n + 1;
+      end if;
     end if;
   end loop;
   return v_n;
