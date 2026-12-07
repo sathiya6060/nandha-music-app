@@ -5,10 +5,10 @@
 --    or 'scheduled' (trigger, applies to admins too) and any already-public
 --    test track is moved back to 'draft' by this migration.
 -- B. Clients can no longer INSERT into play_events. They call
---    record_play(track) which: requires a signed-in user, only counts
---    published tracks, counts at most one play per user+track per 120 s and
---    at most 500 plays per user per day. The existing 004/015 trigger still
---    increments tracks.plays.
+--    record_play(track) which: requires a signed-in, non-blocked user, only
+--    counts published tracks whose release date/time has arrived, counts at
+--    most one play per user+track per 120 s and at most 500 plays per user
+--    per day. The existing 004/015 trigger still increments tracks.plays.
 -- Apply AFTER 022. Verify with supabase/tests/023_p0_catalog_hygiene_and_server_plays.test.sql
 -- ============================================================================
 
@@ -66,8 +66,15 @@ begin
   if public.is_blocked() then
     return false;
   end if;
-  if p_track is null
-     or not exists (select 1 from public.tracks where id = p_track and status = 'published') then
+  if not exists (
+    select 1
+      from public.tracks
+     where id = p_track
+       and status = 'published'
+       and (release_date is null
+            or release_date <= (now() at time zone 'utc')::date)
+       and (scheduled_at is null or scheduled_at <= now())
+  ) then
     return false;
   end if;
   -- Serialise per user so two concurrent calls cannot both pass the

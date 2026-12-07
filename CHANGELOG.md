@@ -22,8 +22,9 @@ Simple maintenance history: which version fixed which issue.
   to admins too); migration 023 moves any already-public TEST track
   back to draft.
 - Play counting is server-side: `record_play`/`record_plays` RPC
-  (sign-in required, published tracks only, 120 s per-user/track dedupe,
-  500/day/user cap). Direct client INSERT on `play_events` revoked.
+  (sign-in required, blocked users and future release date/time excluded,
+  published tracks only, 120 s per-user/track dedupe, 500/day/user cap).
+  Direct client INSERT on `play_events` revoked.
 - Home cache (`redis-cache`) SET by a non-admin is verified against
   published tracks (slug + titles); forged feeds get 422.
 - Scheduled releases publish unattended: `publish-scheduled` accepts a
