@@ -117,11 +117,11 @@ describe('CSP in public/_headers', () => {
 
   it('allows only the exact private Tigris bucket host for signed audio', () => {
     const { out } = cspDirectives()
-    expect(out['media-src']).toContain('https://nandha-music-audio.t3.storage.dev')
-    expect(out['connect-src']).toContain('https://nandha-music-audio.t3.storage.dev')
-    expect(out['media-src']).not.toContain('https://*.t3.storage.dev')
-    expect(out['connect-src']).not.toContain('https://*.t3.storage.dev')
-    expect(out['media-src']).not.toContain('https://t3.storage.dev')
+    expect(out['media-src']).toContain('https://nandha-music-audio.t3.tigrisfiles.io')
+    expect(out['connect-src']).toContain('https://nandha-music-audio.t3.tigrisfiles.io')
+    expect(out['media-src']).not.toContain('https://*.t3.tigrisfiles.io')
+    expect(out['connect-src']).not.toContain('https://*.t3.tigrisfiles.io')
+    expect(out['media-src']).not.toContain('https://t3.tigrisfiles.io')
   })
 
   it('keeps the other security headers intact', () => {

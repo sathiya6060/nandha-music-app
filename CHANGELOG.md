@@ -14,6 +14,27 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.1] - 2026-12-07
+
+### Fixed
+
+- Tigris signed playback uses the verified
+  `nandha-music-audio.t3.tigrisfiles.io` host in the Edge signer,
+  CSP, E2E mocks and contract tests. The v1.2.0
+  `t3.storage.dev` host produced `SignatureDoesNotMatch` on live
+  signed Range requests and broke playback; the exact-host contract
+  now pins the working host with no wildcard. SigV4 canonical
+  sorting also uses byte/codepoint order, not `localeCompare`
+  (which ordered `response-*` before `X-Amz-*` and invalidated the
+  signature), pinned by contract test.
+- Sentry `Error: [object Object]` (NANDHA-MUSIC-4, cache
+  `play_events` write): plain Supabase error objects are normalised
+  to message plus validated code/status and scrubbed truncated
+  details/hint; arbitrary fields are dropped. Expected guest
+  play-flush auth rejection no longer reports to Sentry, while a
+  signed-in auth rejection is preserved and reported. Pinned by
+  regression tests.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added

@@ -154,7 +154,7 @@ function stubFetch() {
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
     );
     fetchCalls.push(url);
-    if (url.includes("nandha-music-audio.t3.storage.dev")) {
+    if (url.includes("nandha-music-audio.t3.tigrisfiles.io")) {
       const method = init.method || "GET";
       tigrisCalls.push({ method, url, headers: init.headers, body: init.body });
       if (method === "HEAD") {
@@ -434,7 +434,7 @@ Deno.test("guest preview signs only the preview object for 30s", async () => {
   assertEquals(body.provider, "tigris");
   assertEquals(body.expiresIn, 30);
   assert(body.url.startsWith(
-    "https://nandha-music-audio.t3.storage.dev/previews/malaiyoram-veesiya-kaatre-preview.mp3?",
+    "https://nandha-music-audio.t3.tigrisfiles.io/previews/malaiyoram-veesiya-kaatre-preview.mp3?",
   ));
   assert(body.url.includes("X-Amz-Expires=30"));
   assert(body.url.includes("response-cache-control=private%2C%20no-store"));
@@ -471,7 +471,7 @@ Deno.test("authenticated full mint signs Tigris audio for 60s, not Supabase", as
   assertEquals(body.provider, "tigris");
   assertEquals(body.expiresIn, 60);
   assert(body.url.startsWith(
-    "https://nandha-music-audio.t3.storage.dev/audio/malaiyoram-veesiya-kaatre.mp3?",
+    "https://nandha-music-audio.t3.tigrisfiles.io/audio/malaiyoram-veesiya-kaatre.mp3?",
   ));
   assert(body.url.includes("X-Amz-Expires=60"));
   assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));

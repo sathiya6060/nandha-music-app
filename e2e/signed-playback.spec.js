@@ -75,7 +75,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
         duration: audio.duration,
         readyState: audio.readyState,
         errorCode: audio.error?.code || null,
-        srcKind: src.includes('nandha-music-audio.t3.storage.dev/audio/') || src.includes('/sign/')
+        srcKind: src.includes('nandha-music-audio.t3.tigrisfiles.io/audio/') || src.includes('/sign/')
           ? 'signed'
           : src.includes('/previews/')
             ? 'preview'

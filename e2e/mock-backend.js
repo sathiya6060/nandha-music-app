@@ -22,7 +22,7 @@
 import { test as base, expect } from '@playwright/test'
 
 export const MOCK_SUPABASE_URL = 'https://e2e.supabase.co'
-export const MOCK_TIGRIS_URL = 'https://nandha-music-audio.t3.storage.dev'
+export const MOCK_TIGRIS_URL = 'https://nandha-music-audio.t3.tigrisfiles.io'
 export const LISTENER = { email: 'listener@e2e.test', password: 'e2e-listener-pass' }
 export const ADMIN = { email: 'officialnandhamusic@gmail.com', password: 'e2e-admin-pass' }
 

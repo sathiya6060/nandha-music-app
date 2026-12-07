@@ -113,7 +113,7 @@ describe('resolvePlayableUrl', () => {
   })
 
   it('mints a signed URL for a brand-new track file (no allowlist)', async () => {
-    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/a-brand-new-song.mp3?token=<redacted>'
+    const signedUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/audio/a-brand-new-song.mp3?token=<redacted>'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     const NEW = { id: 't5', audio128: 'audio/a-brand-new-song.mp3', audio320: 'audio/a-brand-new-song.mp3' }
     await expect(signedAudio.resolvePlayableUrl(NEW)).resolves.toBe(signedUrl)
@@ -123,7 +123,7 @@ describe('resolvePlayableUrl', () => {
   })
 
   it('mints a signed URL for the signed track via the Edge Function', async () => {
-    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/vaazhvinil-orumurayenum.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/audio/vaazhvinil-orumurayenum.mp3?token=abc'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe(signedUrl)
     expect(fetchMock).toHaveBeenCalledOnce()
@@ -133,7 +133,7 @@ describe('resolvePlayableUrl', () => {
   })
 
   it('mints a signed URL for Malaiyoram, sending the bare file name', async () => {
-    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/malaiyoram-veesiya-kaatre.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/audio/malaiyoram-veesiya-kaatre.mp3?token=abc'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(MALAIYORAM)).resolves.toBe(signedUrl)
     expect(fetchMock).toHaveBeenCalledOnce()
@@ -142,7 +142,7 @@ describe('resolvePlayableUrl', () => {
   })
 
   it('mints a signed URL for Marakka, sending the bare file name', async () => {
-    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/marakka-mudiyuma.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/audio/marakka-mudiyuma.mp3?token=abc'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(MARAKKA)).resolves.toBe(signedUrl)
     expect(fetchMock).toHaveBeenCalledOnce()
@@ -151,7 +151,7 @@ describe('resolvePlayableUrl', () => {
   })
 
   it('reuses a still-fresh signed URL without a second fetch', async () => {
-    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/x.mp3?token=abc'
+    const signedUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/audio/x.mp3?token=abc'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await signedAudio.resolvePlayableUrl(SIGNED)
     await signedAudio.resolvePlayableUrl(SIGNED)
@@ -162,7 +162,7 @@ describe('resolvePlayableUrl', () => {
     // The mint returns expiresIn: 60 — reuse for 50s, then re-mint.
     vi.useFakeTimers()
     try {
-      const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/x.mp3?token=abc'
+      const signedUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/audio/x.mp3?token=abc'
       const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl, expiresIn: 60 }) })
       await signedAudio.resolvePlayableUrl(SIGNED)
       await signedAudio.resolvePlayableUrl(SIGNED)
@@ -183,7 +183,7 @@ describe('resolvePlayableUrl', () => {
   it('falls back to the 60s default when a mint response has no expiresIn', async () => {
     vi.useFakeTimers()
     try {
-      const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/x.mp3?token=abc'
+      const signedUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/audio/x.mp3?token=abc'
       const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
       await signedAudio.resolvePlayableUrl(SIGNED)
       await vi.advanceTimersByTimeAsync(51_000)
@@ -228,7 +228,7 @@ describe('resolvePlayableUrl', () => {
 describe('resolvePlayableUrl — guest preview (private Tigris)', () => {
   it('a guest gets only a signed preview action, never a full-song mint', async () => {
     setGuest()
-    const previewUrl = 'https://nandha-music-audio.t3.storage.dev/previews/vaazhvinil-orumurayenum-preview.mp3?X-Amz-Signature=test'
+    const previewUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/previews/vaazhvinil-orumurayenum-preview.mp3?X-Amz-Signature=test'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: previewUrl, expiresIn: 30, provider: 'tigris' }) })
     await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe(previewUrl)
     expect(fetchMock).toHaveBeenCalledOnce()
@@ -243,7 +243,7 @@ describe('resolvePlayableUrl — guest preview (private Tigris)', () => {
 
   it('a guest playing Malaiyoram requests its preview only', async () => {
     setGuest()
-    const previewUrl = 'https://nandha-music-audio.t3.storage.dev/previews/malaiyoram-veesiya-kaatre-preview.mp3?X-Amz-Signature=test'
+    const previewUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/previews/malaiyoram-veesiya-kaatre-preview.mp3?X-Amz-Signature=test'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: previewUrl, expiresIn: 30 }) })
     await expect(signedAudio.resolvePlayableUrl(MALAIYORAM)).resolves.toBe(previewUrl)
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).action).toBe('preview')
@@ -258,7 +258,7 @@ describe('resolvePlayableUrl — guest preview (private Tigris)', () => {
   })
 
   it('a signed-in mint sends the user JWT, not the anon key', async () => {
-    const signedUrl = 'https://nandha-music-audio.t3.storage.dev/audio/vaazhvinil-orumurayenum.mp3?X-Amz-Signature=test'
+    const signedUrl = 'https://nandha-music-audio.t3.tigrisfiles.io/audio/vaazhvinil-orumurayenum.mp3?X-Amz-Signature=test'
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe(signedUrl)
     const [, opts] = fetchMock.mock.calls[0]
