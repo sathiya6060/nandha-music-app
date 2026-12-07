@@ -245,6 +245,7 @@ Ordered, applied live, grant/policy contract.
 - [ ] `020_audit_batch2_logging.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `021_service_role_audio_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `022_permanent_gate_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `023_p0_catalog_hygiene_and_server_plays.sql` — TEST-track publish guard + record_play/record_plays RPC (direct play_events INSERT revoked); needs SQL test run on staging
 
 ## Coverage count
 

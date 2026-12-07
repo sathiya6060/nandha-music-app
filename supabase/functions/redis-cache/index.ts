@@ -392,6 +392,58 @@ function validHomeValue(value: unknown): boolean {
   });
 }
 
+// 023 (P0-3): non-admin SETs are verified against the database. Every
+// track in the submitted feed must be a PUBLISHED row with the same
+// slug and the same titles, so a signed-up user can no longer inject
+// fake tracks/titles into the shared Home cache. Fails closed: any DB
+// error rejects the write (the app treats that as a cache skip).
+async function homeValueMatchesDb(value: string): Promise<boolean> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) return false;
+  let parsed: Array<Record<string, unknown>>;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return false;
+  }
+  const slugs = [...new Set(parsed.map((t) => String(t.id)))];
+  if (slugs.length === 0) return true;
+  if (!slugs.every((s) => /^[A-Za-z0-9._-]{1,200}$/.test(s))) return false;
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/tracks?select=slug,title_en,title_ta&status=eq.published&slug=in.(${
+        slugs.map((s) => `"${s}"`).join(",")
+      })`,
+      {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        signal: typeof AbortSignal?.timeout === "function"
+          ? AbortSignal.timeout(5_000)
+          : undefined,
+      },
+    );
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    if (!Array.isArray(rows)) return false;
+    const bySlug = new Map<string, { title_en: string | null; title_ta: string | null }>(
+      rows.map((r: { slug: string; title_en: string | null; title_ta: string | null }) => [r.slug, r]),
+    );
+    return parsed.every((t) => {
+      const row = bySlug.get(String(t.id));
+      if (!row) return false;
+      const en = typeof t.titleEn === "string" ? t.titleEn : null;
+      const ta = typeof t.titleTa === "string" ? t.titleTa : null;
+      return (en === null || en === row.title_en) &&
+        (ta === null || ta === row.title_ta);
+    });
+  } catch {
+    return false;
+  }
+}
+
 // Exported for tests (supabase/functions/redis-cache/index.test.ts):
 // importing this module must NOT start a server — serve() only runs
 // when the file is the Deno entrypoint.
@@ -483,6 +535,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
     if (!validHomeValue(value)) {
       return json({ error: "value_not_allowed" }, 400, headers);
+    }
+    if (!(await isAdminCaller(req)) && !(await homeValueMatchesDb(value))) {
+      return json({ error: "value_not_verified" }, 422, headers);
     }
     const ttl =
       typeof ttlSeconds === "number" && Number.isFinite(ttlSeconds)

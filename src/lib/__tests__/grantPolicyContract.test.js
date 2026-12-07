@@ -99,7 +99,7 @@ const TABLE_MATRIX = [
   ['authenticated', 'playlists', ['select', 'insert', 'update', 'delete']],
   ['authenticated', 'playlist_tracks', ['select', 'insert', 'update', 'delete']],
   ['authenticated', 'profiles', ['select', 'insert', 'update', 'delete']],
-  ['authenticated', 'play_events', ['select', 'insert', 'update', 'delete']],
+  ['authenticated', 'play_events', ['select', 'update', 'delete']], // 023: insert only via record_play()
   ['authenticated', 'liked_tracks', ['select', 'insert', 'update', 'delete']],
   ['authenticated', 'followed_artists', ['select', 'insert', 'update', 'delete']],
   ['authenticated', 'recent_searches', ['select', 'insert', 'update', 'delete']],
@@ -124,6 +124,7 @@ const FUNCTION_MATRIX = [
   ['authenticated', 'validate_preview_token'],
   ['authenticated', 'search_tracks'],
   ['authenticated', 'search_suggestions'],
+  ['authenticated', 'record_plays'], // 023
 ]
 
 describe('grant/policy contract', () => {

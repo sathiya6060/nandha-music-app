@@ -362,25 +362,21 @@ export async function flushPlays() {
     const { resolveTrackDbIds } = await import('./supabaseCatalog.js');
     const dbIds = await resolveTrackDbIds(entries.map(([trackId]) => trackId));
     resolvableEntries = entries.filter(([trackId]) => dbIds.get(trackId));
-    // 010 (28 Nov 2026): attribute plays to the caller. Migration 005
-    // deliberately allows NULL user_id until this ships; once this is
-    // live-verified, 010 tightens the policy to user_id = auth.uid().
-    // Best-effort: a failed session read keeps the old unattributed row
-    // (guests have no INSERT grant at all, so their flush still 401s
-    // as before — expected, not an error).
-    let userId = null
+    // 023 (7 Dec 2026): plays are counted SERVER-side. Clients have no
+    // INSERT grant on play_events; record_plays() requires a session,
+    // counts only published tracks, dedupes per user+track (120 s) and
+    // caps per user per day. user_id comes from the JWT, never the client.
+    // The session is read only so a rejection can be classified
+    // (guest vs signed-in) when reporting errors.
     try {
       const { data } = await supabase.auth.getSession()
-      userId = data?.session?.user?.id ?? null
-      flushUserId = userId
+      flushUserId = data?.session?.user?.id ?? null
     } catch {
-      userId = null
+      flushUserId = null
     }
     const rows = resolvableEntries.map(([track_id, count]) => ({
       track_id: dbIds.get(track_id),
-      ...(userId ? { user_id: userId } : {}),
       count,
-      played_at: new Date().toISOString(),
     }));
     const dropped = entries.filter(([trackId]) => !dbIds.get(trackId));
     if (dropped.length > 0) {
@@ -392,7 +388,7 @@ export async function flushPlays() {
       dropPlayQueueEntries(queuedIds, cutoff);
       return { flushed: 0, skipped: 'no-db-id' };
     }
-    const { error } = await supabase.from('play_events').insert(rows);
+    const { error } = await supabase.rpc('record_plays', { p_plays: rows.slice(0, 50) });
     if (error) throw error;
     // Success: drop the attempted entries (cut off at their
     // queuedAt — a play recorded mid-flush survives).
