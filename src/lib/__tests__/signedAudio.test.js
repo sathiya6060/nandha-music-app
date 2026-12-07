@@ -194,6 +194,23 @@ describe('resolvePlayableUrl', () => {
     }
   })
 
+  it('dedupes concurrent mints for the same track (prefetch + click race)', async () => {
+    let release
+    const fetchMock = vi.fn(() => new Promise((resolve) => {
+      release = () => resolve({ ok: true, json: async () => ({ url: 'https://example.test/malai.mp3', expiresIn: 60 }) })
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const first = signedAudio.resolvePlayableUrl(MALAIYORAM)
+    const second = signedAudio.resolvePlayableUrl(MALAIYORAM)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(fetchMock).toHaveBeenCalledOnce()
+    release()
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      'https://example.test/malai.mp3',
+      'https://example.test/malai.mp3',
+    ])
+  })
+
   it('returns null when the Edge Function fails (no dead link for the player)', async () => {
     mockFetch({ ok: false, status: 403, json: async () => ({}) })
     await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBeNull()

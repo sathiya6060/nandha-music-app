@@ -70,7 +70,8 @@ describe('PlayerProvider double-tap (PR #17)', () => {
       expect(rendered.player.isPlaying).toBe(true)
       expect(playerMockState.signedAudio.mintCalls).toBe(1)
       const loadsAfterFirst = rendered.loadCalls
-      expect(loadsAfterFirst).toBe(1)
+      // Clear-previous + attach-new are the two intentional loads.
+      expect(loadsAfterFirst).toBe(2)
 
       // The live double-tap: a second tap ~466 ms after the first.
       // Here the gap is ~50 ms — well inside the grace window.

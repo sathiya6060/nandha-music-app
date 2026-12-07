@@ -14,6 +14,19 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.2] - 2026-12-07
+
+### Fixed
+
+- Intermittent Malaiyoram first-click Loading stall/reset when
+  switching tracks: the previous track is now paused and cleared
+  immediately while the next signed URL mints, so its timeupdate
+  cannot overwrite the new track or compete for media loading.
+  Concurrent prefetch/click mints for the same track are deduped,
+  and a transient `audio.play()` rejection retries once with a
+  fresh signed URL before showing the failure notice. Pinned by
+  regression tests.
+
 ## [1.2.1] - 2026-12-07
 
 ### Fixed

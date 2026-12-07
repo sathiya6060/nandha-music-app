@@ -5,7 +5,11 @@
 // identity semantics as the original useCallbacks); it owns no state.
 import { useCallback } from 'react'
 import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
-import { resolvePlayableUrl } from '../lib/signedAudio.js'
+import {
+  dropSignedAudioUrl,
+  fileNameOf,
+  resolvePlayableUrl,
+} from '../lib/signedAudio.js'
 import { PREVIEW_SECONDS, UNPLAYABLE_NOTICE } from './playerConstants.js'
 import { isPlayable } from './playerUtils.js'
 import { canPlayOfflinePinned } from './playerHelpers.js'
@@ -108,20 +112,40 @@ export function useAudioEngine({
           ? startAt
           : 0
 
-      const startPlayback = () => {
-        audio
-          .play()
-          .then(() => {
-            setIsPlaying(true)
-            setIsLoading(false)
-          })
-          .catch(() => {
-            // Autoplay blocked (e.g. iOS needs a gesture) — stay paused,
-            // the user can tap play. Not an error. Clear loading so the
-            // Play button returns instead of spinning forever.
+      const startPlayback = async (attempt = 0) => {
+        try {
+          await audio.play()
+          if (seq !== loadSeqRef.current) return
+          setIsPlaying(true)
+          setIsLoading(false)
+        } catch (err) {
+          if (seq !== loadSeqRef.current) return
+          // Autoplay blocked (e.g. iOS needs a gesture) — stay paused,
+          // the user can tap play. Not an error.
+          if (err?.name === 'NotAllowedError') {
             setIsPlaying(false)
             setIsLoading(false)
-          })
+            return
+          }
+          // A transient media/load interruption used to reset silently
+          // with no toast (Malaiyoram, 7 Dec 2026). Drop the possibly
+          // stale signed URL and retry once with a fresh mint; only a
+          // second failure surfaces the notice.
+          if (attempt === 0 && !silent) {
+            dropSignedAudioUrl(fileNameOf(trackToLoad))
+            const freshUrl = await resolvePlayableUrl(trackToLoad)
+            if (seq !== loadSeqRef.current) return
+            if (freshUrl) {
+              audio.src = freshUrl
+              audio.load()
+              await startPlayback(1)
+              return
+            }
+          }
+          setIsPlaying(false)
+          setIsLoading(false)
+          if (!silent) showNotice('Could not play this track — try again')
+        }
       }
 
       if (hookAt > 0) {
@@ -135,13 +159,13 @@ export function useAudioEngine({
             /* seeking before enough data — the timeupdate handler recovers */
           }
           setCurrentTime(hookAt)
-          if (autoplay) startPlayback()
+          if (autoplay) void startPlayback()
         }
         // Metadata may already be cached (e.g. restored session).
         if (audio.readyState >= 1) applyStart()
         else audio.addEventListener('loadedmetadata', applyStart)
       } else if (autoplay) {
-        startPlayback()
+        void startPlayback()
       }
       return true
     },
@@ -191,6 +215,14 @@ export function useAudioEngine({
         return false
       }
 
+      // Stop the previous track immediately. Leaving its src attached
+      // while the next signed URL mints lets its timeupdate handler
+      // overwrite the new track's 0:00/duration and keeps competing
+      // network/media work alive (Malaiyoram stall, 7 Dec 2026).
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+      setIsPlaying(false)
       loadSeqRef.current += 1
       signedRetryRef.current = null
       pinnedFallbackRef.current = null

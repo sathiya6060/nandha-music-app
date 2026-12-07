@@ -12,10 +12,11 @@
 // REAL PlayerProvider + the REAL TrackCard / TrackRow / PlayerBar in
 // jsdom with a deferred mint, and fail on the old code (no isLoading,
 // no spinner, playPause re-mints).
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import './playerTestMocks.js'
 import {
   mockMalaiyoram,
+  mockVaazhvinil,
   playerMockState,
   resetPlayerMockState,
   renderPlayerProvider,
@@ -121,6 +122,69 @@ describe('PlayerProvider isLoading (first Play click)', () => {
       expect(rendered.player.isPlaying).toBe(false)
       expect(rendered.player.notice).toMatch(/Could not play/)
       expect(rendered.container.querySelector('.nm-spinner')).toBeNull()
+    } finally {
+      await rendered.cleanup()
+    }
+  })
+})
+
+describe('track switch race (7 Dec 2026 Malaiyoram stall)', () => {
+  it('stops and clears the previous track immediately while the next mint is pending', async () => {
+    playerMockState.auth.user = { id: 'user-1' }
+    const vaazhvinil = mockVaazhvinil()
+    const mint = deferredMint()
+    let calls = 0
+    playerMockState.signedAudio.resolveImpl = () => {
+      calls += 1
+      return calls === 1 ? Promise.resolve('https://example.test/vaazh.mp3') : mint.promise
+    }
+    const rendered = await renderHarness()
+    try {
+      await rendered.act(async () => {
+        rendered.player.play(vaazhvinil, [vaazhvinil, malaiyoram])
+        await new Promise((r) => setTimeout(r, 20))
+      })
+      expect(rendered.audioEl.src).toContain('vaazh.mp3')
+      const pause = vi.spyOn(rendered.audioEl, 'pause')
+      await rendered.act(async () => {
+        rendered.player.play(malaiyoram, [vaazhvinil, malaiyoram])
+      })
+      expect(pause).toHaveBeenCalled()
+      expect(rendered.audioEl.getAttribute('src')).toBeNull()
+      expect(rendered.player.currentTime).toBe(0)
+      expect(rendered.player.duration).toBe(351)
+      expect(rendered.player.isLoading).toBe(true)
+      await rendered.act(async () => {
+        mint.release()
+        await new Promise((r) => setTimeout(r, 20))
+      })
+      expect(rendered.player.isPlaying).toBe(true)
+    } finally {
+      await rendered.cleanup()
+    }
+  })
+
+  it('retries once with a fresh URL when audio.play rejects transiently', async () => {
+    const urls = ['https://example.test/stale.mp3', 'https://example.test/fresh.mp3']
+    playerMockState.signedAudio.resolveImpl = async () => urls.shift()
+    const rendered = await renderHarness()
+    try {
+      let plays = 0
+      rendered.audioEl.play = () => {
+        plays += 1
+        return plays === 1
+          ? Promise.reject(Object.assign(new Error('interrupted'), { name: 'AbortError' }))
+          : Promise.resolve()
+      }
+      await rendered.act(async () => {
+        rendered.player.play(malaiyoram, [malaiyoram])
+        await new Promise((r) => setTimeout(r, 50))
+      })
+      expect(playerMockState.signedAudio.mintCalls).toBe(2)
+      expect(rendered.audioEl.src).toContain('fresh.mp3')
+      expect(rendered.player.isPlaying).toBe(true)
+      expect(rendered.player.isLoading).toBe(false)
+      expect(rendered.player.notice).toBeNull()
     } finally {
       await rendered.cleanup()
     }
