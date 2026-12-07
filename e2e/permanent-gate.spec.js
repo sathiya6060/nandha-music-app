@@ -37,7 +37,7 @@ test('core guest routes render with zero console/network errors', async ({ page 
     await page.goto(route)
     await expect(page.locator('main')).toBeVisible()
     const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      () => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
     )
     expect(overflow, `horizontal overflow on ${route}`).toBeLessThanOrEqual(1)
     await page.waitForLoadState('networkidle')
@@ -91,7 +91,7 @@ test('home layout fits requested viewports and featured art/actions meet their s
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1)
     const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      () => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
     )
     expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(1)
   }
@@ -111,7 +111,7 @@ test('settings shows the human app version without horizontal overflow', async (
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1)
     const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      () => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
     )
     expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(1)
   }
