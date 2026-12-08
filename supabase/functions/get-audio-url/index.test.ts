@@ -5,7 +5,7 @@
 // missing npm:@types/node package — pre-existing, unrelated to this
 // file. npx -y deno test ... --allow-net is needed because
 // index.ts imports the std server module from deno.land and
-// supabase-js from esm.sh.)
+// supabase-js via jsr:.)
 //
 // These tests import the REAL handler (handleRequest) — importing the
 // module does not start a server (serve() only runs under
