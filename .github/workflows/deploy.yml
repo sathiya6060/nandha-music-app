@@ -59,7 +59,10 @@ jobs:
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: bash scripts/pre-deploy-check.sh
       - name: Refuse a production build without Supabase URL + Turnstile site key
-        run: node scripts/check-production-config.mjs dist
+        env:
+          EXPECTED_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          EXPECTED_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
+        run: node scripts/check-production-config.mjs
       - name: Deploy to Cloudflare Pages
         run: npx --yes wrangler@4 pages deploy dist --project-name "$CF_PROJECT" --branch main --commit-hash "${{ github.sha }}" --commit-dirty=false
       - name: Smoke test live site
