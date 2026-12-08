@@ -1704,6 +1704,13 @@
         "id": "024_security_events_cron_publish.sql",
         "knownGap": "Not applied/verified; listing is not PASS",
         "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 8 Dec 2026; SQL test supabase/tests/025_mint_success_only_dedupe.test.sql",
+        "id": "025_mint_success_only_dedupe.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
@@ -2399,5 +2406,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.5"
+  "updatedForVersion": "1.2.6"
 }
