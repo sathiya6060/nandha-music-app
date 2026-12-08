@@ -14,6 +14,19 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.8] - 2026-12-08
+
+### Fixed
+
+- Pages Function publish failure: the v1.2.7 deploy failed with
+  `No such module "node:stream"` from the compiled functions
+  worker because `wrangler.toml` declared no compatibility
+  settings. Added `compatibility_date = "2026-12-08"` and
+  `compatibility_flags = ["nodejs_compat"]` (Cloudflare Pages
+  Wrangler configuration), regression-tested so they cannot be
+  removed silently. Deploy must still run wrangler from the repo
+  root so `./functions` is uploaded.
+
 ## [1.2.7] - 2026-12-08
 
 ### Fixed (P2 pending batch)

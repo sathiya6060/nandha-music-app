@@ -141,6 +141,15 @@ describe('CSP in public/_headers', () => {
     expect(bad.status).toBe(204)
   })
 
+  it('wrangler.toml declares Pages Functions compatibility (node:stream publish fix)', () => {
+    // v1.2.7 deploy failed publishing the CSP Pages Function with
+    // `No such module "node:stream"` because wrangler.toml had no
+    // compatibility_date / nodejs_compat flag.
+    const toml = read('wrangler.toml')
+    expect(toml).toMatch(/compatibility_date\s*=\s*"\d{4}-\d{2}-\d{2}"/)
+    expect(toml).toMatch(/compatibility_flags\s*=\s*\[[^\]]*"nodejs_compat"[^\]]*\]/)
+  })
+
   it('keeps the other security headers intact', () => {
     const { headers } = cspDirectives()
     expect(headers).toContain('Strict-Transport-Security:')

@@ -10,3 +10,10 @@
 # positionally, so it does not change deploy behaviour.
 name = "nandhamusic"
 pages_build_output_dir = "dist"
+# Pages Functions (functions/api/csp-report.js) need an explicit
+# compatibility date + nodejs_compat: without them the v1.2.7 deploy
+# failed at publish with `No such module "node:stream"` from the
+# compiled functions worker. Do not remove (regression-tested in
+# src/lib/__tests__/securityHeaders.test.js).
+compatibility_date = "2026-12-08"
+compatibility_flags = ["nodejs_compat"]
