@@ -98,6 +98,8 @@ jobs:
       - uses: denoland/setup-deno@909cc5acb0fdd60627fb858598759246509fa755
         with:
           deno-version: v2.x
+      - name: Install Deno dependencies
+        run: deno install
       - name: Edge Function tests (redis-cache, publish-scheduled, get-audio-url, delete-account)
         run: deno test --allow-env --allow-net supabase/functions/redis-cache/index.test.ts supabase/functions/publish-scheduled/index.test.ts supabase/functions/get-audio-url/index.test.ts supabase/functions/delete-account/index.test.ts
   lighthouse:
