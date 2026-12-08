@@ -126,7 +126,14 @@ function stubFetch() {
     }
     // 023: non-admin SET is verified against published tracks.
     if (url.includes("/rest/v1/tracks")) {
-      const rows = [{ slug: "track-1", title_en: "Test Song", title_ta: null }];
+      const rows = [{
+        slug: "track-1",
+        title_en: "Test Song",
+        title_ta: null,
+        cover_url: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
+        audio_128_url: "audio/track-1.mp3",
+        audio_320_url: "audio/track-1.mp3",
+      }];
       return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
     }
     // 018 (S1): the blocked check queries profiles for a blocked row.
@@ -272,6 +279,46 @@ Deno.test("non-admin SET with a real slug but a forged title is rejected 422 (02
     post({ op: "set", key: HOME_KEY, value: forged }, nonAdminHeaders()),
   );
   assertEquals(res.status, 422);
+});
+
+Deno.test("non-admin SET with forged cover/audio URLs is rejected 422 (1.2.7)", async () => {
+  setupEnv();
+  stubFetch();
+  for (const forged of [
+    { cover: "https://evil.example/x.webp" },
+    { coverOg: "https://evil.example/x.webp" },
+    { audio128: "audio/evil.mp3" },
+    { audio320: "https://evil.example/x.mp3" },
+  ]) {
+    const value = JSON.stringify([
+      { id: "track-1", titleEn: "Test Song", plays: 0, ...forged },
+    ]);
+    const res = await handleRequest(
+      post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
+    );
+    assertEquals(res.status, 422);
+    await res.text();
+  }
+  assert(!fetchCalls.some((c) => c[0] === "SET"));
+});
+
+Deno.test("non-admin SET with DB-matching cover/audio succeeds (1.2.7)", async () => {
+  setupEnv();
+  stubFetch();
+  const value = JSON.stringify([{
+    id: "track-1",
+    titleEn: "Test Song",
+    plays: 0,
+    cover: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
+    coverOg: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
+    audio128: "audio/track-1.mp3",
+    audio320: "audio/track-1.mp3",
+  }]);
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
+  );
+  assertEquals(res.status, 200);
+  assert(fetchCalls.some((c) => c[0] === "SET"));
 });
 
 // --- 018 (S1): blocked users cannot write the cache -----------------------

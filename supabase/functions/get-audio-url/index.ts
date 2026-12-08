@@ -81,7 +81,7 @@
 // source, logs or chat.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { createClient } from "jsr:@supabase/supabase-js@2.119.2";
 
 // Production origin only. http://localhost:5173 is allowlisted ONLY
 // when the function secret ALLOW_LOCAL_DEV is set to "true" (A4-1) —

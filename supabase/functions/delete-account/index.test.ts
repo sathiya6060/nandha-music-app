@@ -3,7 +3,7 @@
 // Run:  deno test --no-check --allow-env --allow-net supabase/functions/delete-account/index.test.ts
 // (Deno via npx: `npx -y deno test ...`. --allow-net is needed because
 // index.ts imports the std server module from deno.land and the
-// Supabase client from esm.sh. --no-check is needed because Deno 2.x
+// Supabase client via jsr:. --no-check is needed because Deno 2.x
 // type-checks against the repo package.json and fails resolving
 // npm:@types/node; the handler tests exercise runtime behaviour.)
 //

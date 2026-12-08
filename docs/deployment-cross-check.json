@@ -343,7 +343,7 @@
         "status": "unverified"
       },
       {
-        "evidence": "P1-8 any signed-in SET poison up to 24h; P2-7 TTL reset on hit",
+        "evidence": "1.2.7: non-admin SET verifies slug/titles/cover/audio vs DB (Deno tests); live Edge deploy proof pending; P2-7 TTL reset on hit",
         "feature": "Redis cache poisoning / TTL",
         "id": 51,
         "knownGap": "See core checklist evidence/next batch; not PASS",
@@ -417,7 +417,7 @@
         "status": "verified"
       },
       {
-        "evidence": "Live-verified on deploy `8244401e`; CSP report endpoint dead P2-18",
+        "evidence": "Live-verified on deploy `8244401e`; CSP report collector added 1.2.7 (Pages Function, live proof pending deploy)",
         "feature": "Headers/CSP/HSTS live",
         "id": 62,
         "status": "verified"
@@ -2406,5 +2406,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.6"
+  "updatedForVersion": "1.2.7"
 }

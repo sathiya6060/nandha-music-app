@@ -14,6 +14,26 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.7] - 2026-12-08
+
+### Fixed (P2 pending batch)
+
+- Redis Home cache: non-admin SET now also verifies cover, coverOg,
+  audio128 and audio320 against the published DB row (before, only
+  slug + titles were checked, so arbitrary cover/audio URLs could be
+  poisoned into the shared cache). Deploy the updated redis-cache
+  Edge Function after merge.
+- CSP reports: `/api/csp-report` is a real Cloudflare Pages Function
+  (`functions/api/csp-report.js`, 204 + bounded log) instead of a
+  404 placeholder. Deploy must run wrangler from the repo root so
+  `./functions` is uploaded.
+- Home tap targets under 44px fixed: account avatar 40→44px,
+  track-card title link and streak Settings link get layout-neutral
+  44px targets.
+- publish-scheduled response now includes `remaining` (approved
+  scheduled tracks still waiting; null if the count fails). Deploy
+  the updated publish-scheduled Edge Function after merge.
+
 ## [1.2.6] - 2026-12-08
 
 ### Fixed

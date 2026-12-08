@@ -24,12 +24,9 @@
 #   are same-origin stylesheets too.
 # - font-src 'self' only: fonts are self-hosted under /fonts/
 #   (public/fonts/fonts.css). No Google Fonts origins remain anywhere.
-# - Reporting-Endpoint is a PLACEHOLDER: /api/csp-report does not exist
-#   yet, so violation reports currently POST to a path that 404s and
-#   are dropped (harmless — no console noise, no breakage). Before
-#   relying on violation reports, point csp-endpoint at a real
-#   collector (e.g. a report-uri.com endpoint) and update both lines
-#   above. Do NOT invent a collector URL here.
+# - /api/csp-report is a real collector: functions/api/csp-report.js
+#   (Cloudflare Pages Function, 204 + bounded log). It only deploys
+#   when wrangler runs from the repo root so ./functions is picked up.
 # - connect-src keeps https://*.upstash.io: the browser reads the Home
 #   cache direct from Upstash (read-only token path); the full-access
 #   token is server-side only in the redis-cache Edge Function and

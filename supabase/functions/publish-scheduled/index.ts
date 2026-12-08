@@ -5,7 +5,8 @@
 // pg_cron is Pro-gated, so the schedule lives outside Supabase and
 // calls this function — free tier only.
 //
-//   POST {}  -> { ok: true, published: [<slug>, ...], count: n }
+//   POST {}  -> { ok: true, published: [<slug>, ...], count: n,
+//                 remaining: <approved scheduled tracks still waiting> }
 //
 // Due rule (mirrors src/lib/releaseScheduling.js isDueForPublish,
 // which the unit tests pin with mocked time):
@@ -41,7 +42,7 @@
 //   supabase functions deploy publish-scheduled
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { createClient } from "jsr:@supabase/supabase-js@2.119.2";
 
 // Production origin only. http://localhost:5173 is allowlisted ONLY
 // when the function secret ALLOW_LOCAL_DEV is set to "true" (A4-1).
@@ -317,7 +318,21 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
     }
   }
-  return res.ok({ ok: true, published, count: published.length });
+  // Remaining approved scheduled tracks (future releases) so the
+  // cron log shows what is still waiting. Best-effort: a failed
+  // count reports null, never hides a publish that happened.
+  let remaining: number | null = null;
+  try {
+    const { data: waiting, error: waitingError } = await serviceClient
+      .from("tracks")
+      .select("id")
+      .eq("status", "scheduled")
+      .eq("review_status", "approved");
+    if (!waitingError && Array.isArray(waiting)) remaining = waiting.length;
+  } catch {
+    remaining = null;
+  }
+  return res.ok({ ok: true, published, count: published.length, remaining });
 }
 
 if (import.meta.main) {

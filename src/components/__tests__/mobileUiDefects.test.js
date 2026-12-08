@@ -166,17 +166,17 @@ describe('mobile UI defects (30 Nov 2026)', () => {
     )
   })
 
-  it('A-H1: track-card title links are a real 24px target (inline-block + min-height, not line-height)', () => {
-    // The old rule relied on the h3's 24px line-height, which does
-    // nothing for an inline link's rect (it measured 19px). The link
-    // must be inline-block with its own min-height — and its own
-    // ellipsis, since the h3's ellipsis cannot reach inside an
-    // inline-block child.
+  it('Home tap targets are 44px: track-card title link, avatar, streak Settings link (1.2.7)', () => {
     const link = ruleBlock(themeCss, '.track-card__title a')
     expect(link).toMatch(/display:\s*inline-block/)
-    expect(link).toMatch(/min-height:\s*24px/)
+    expect(link).toMatch(/min-height:\s*44px/)
     expect(link).toMatch(/max-width:\s*100%/)
     expect(link).toMatch(/text-overflow:\s*ellipsis/)
+    const avatar = ruleBlock(themeCss, '.topbar__avatar')
+    expect(avatar).toMatch(/width:\s*44px/)
+    expect(avatar).toMatch(/height:\s*44px/)
+    const settings = ruleBlock(themeCss, '.streak-hero__settings-link')
+    expect(settings).toMatch(/min-height:\s*44px/)
   })
 
   it('player-bar height contract: reservation covers the measured bar (65px mobile / 73px desktop), bar locked to it', () => {
