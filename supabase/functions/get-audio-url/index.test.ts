@@ -18,7 +18,7 @@
 // closed with 401 before any DB or storage work happens.
 //
 // Task 3 additions: the 90 s expiry, the per-user Postgres rate
-// limit (check_audio_mint_rate RPC stub), and the email-confirmation
+// limit (record_audio_mint RPC stub), and the email-confirmation
 // gate for new accounts (Auth Admin getUserById stub).
 
 import {
@@ -194,7 +194,7 @@ function stubFetch() {
         created_at: stubUserCreatedAt,
       });
     }
-    if (url.includes("/rest/v1/rpc/check_audio_mint_rate")) {
+    if (url.includes("/rest/v1/rpc/record_audio_mint")) {
       if (stubRateError) return stubResponse({ message: "db down" }, 500);
       return stubResponse([{
         allowed: stubRateAllowed,
@@ -300,8 +300,7 @@ Deno.test("authenticated mint for a published track succeeds with a 60s URL", as
   assert(fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
   assert(fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
   // Task 3: the mint checks the per-user rate limit and logs the mint.
-  assert(fetchCalls.some((u) => u.includes("/rest/v1/rpc/check_audio_mint_rate")));
-  assert(fetchCalls.some((u) => u.includes("/rest/v1/audio_mint_log")));
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/rpc/record_audio_mint")));
 });
 
 Deno.test("authenticated mint for a missing/draft track is still rejected with 403", async () => {
@@ -388,13 +387,8 @@ Deno.test("61st mint in the hour is rejected with 429 rate_limited", async () =>
   const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
   assertEquals(res.status, 429);
   assertEquals((await res.json() as { error: string }).error, "rate_limited");
-  // Never reaches the track gate or storage.
-  assert(!fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
-  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
   // M2 (batch 2): the rate-limit hit is logged in security_events.
   assert(fetchCalls.some((u) => u.includes("/rest/v1/security_events")));
-  // And no mint was logged (the 429 happens before the mint).
-  assert(!fetchCalls.some((u) => u.includes("/rest/v1/audio_mint_log")));
 });
 
 Deno.test("flagged user (over 200/hr) is also rejected with 429", async () => {
@@ -415,6 +409,15 @@ Deno.test("rate-check failure fails closed with 500", async () => {
   const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
   assertEquals(res.status, 500);
   assertEquals((await res.json() as { error: string }).error, "rate_check_failed");
+});
+
+Deno.test("failed track gate does not count toward the mint limit", async () => {
+  setupEnv();
+  stubFetch();
+  trackExists = false;
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 403);
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/rpc/record_audio_mint")));
 });
 
 // --- Tigris private audio -------------------------------------------------
@@ -475,7 +478,7 @@ Deno.test("authenticated full mint signs Tigris audio for 60s, not Supabase", as
   ));
   assert(body.url.includes("X-Amz-Expires=60"));
   assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
-  assert(fetchCalls.some((u) => u.includes("/rest/v1/audio_mint_log")));
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/rpc/record_audio_mint")));
 });
 
 Deno.test("required Tigris mode fails closed instead of Supabase fallback", async () => {

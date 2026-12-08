@@ -41,7 +41,7 @@
 // - The per-IP in-memory rate limit is GONE (30/min per IP, keyed
 //   on spoofable x-forwarded-for, reset on every cold start — it
 //   never actually limited anyone). The limit is now per-USER in
-//   Postgres: check_audio_mint_rate() (migration 017) — 60 mints
+//   Postgres: record_audio_mint() (migrations 017+025) — 60 successful mints
 //   per rolling hour per user (61st → 429), auto-flag + block above
 //   200/hr. The limit is checked BEFORE the track gate, so probing
 //   random file names burns the caller's budget too.
@@ -929,19 +929,6 @@ export async function handleRequest(req: Request): Promise<Response> {
   const userError = await verifyUser();
   if (userError) return userError;
 
-  const { data: rateData, error: rateError } = await supabase.rpc(
-    "check_audio_mint_rate",
-    { p_user_id: userId },
-  );
-  if (rateError) {
-    return json({ error: "rate_check_failed" }, 500, headers);
-  }
-  const rateRow = Array.isArray(rateData) ? rateData[0] : null;
-  if (!rateRow || rateRow.allowed !== true) {
-    await logRateLimited(userId);
-    return json({ error: "rate_limited" }, 429, headers);
-  }
-
   const { data: rows, error: dbError } = await publishedTrack(track);
   if (dbError) return json({ error: "db_check_failed" }, 500, headers);
   if (!rows || rows.length === 0) {
@@ -981,15 +968,27 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ error: "sign_failed" }, 500, headers);
   }
 
-  try {
-    await supabase.from("audio_mint_log").insert({
-      user_id: userId,
-      track_id: rows[0].id,
-      file_name: track,
-      expires_in_seconds: expirySeconds,
-    });
-  } catch {
-    /* audit log is best-effort — the mint already succeeded */
+  // Count only a mint that is about to succeed (migration 025):
+  // failed gates/signing above never reach here, and a same-track
+  // repeat within 60 s is deduped inside record_audio_mint, which
+  // also writes the audio_mint_log audit row. Over the 60/hr cap
+  // the signed URL is withheld (429) and nothing is counted.
+  const { data: rateData, error: rateError } = await supabase.rpc(
+    "record_audio_mint",
+    {
+      p_user_id: userId,
+      p_track_id: rows[0].id,
+      p_file_name: track,
+      p_expires_in_seconds: expirySeconds,
+    },
+  );
+  if (rateError) {
+    return json({ error: "rate_check_failed" }, 500, headers);
+  }
+  const rateRow = Array.isArray(rateData) ? rateData[0] : null;
+  if (!rateRow || rateRow.allowed !== true) {
+    await logRateLimited(userId);
+    return json({ error: "rate_limited" }, 429, headers);
   }
 
   return json(

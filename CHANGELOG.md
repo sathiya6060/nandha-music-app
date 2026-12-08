@@ -14,6 +14,19 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.6] - 2026-12-08
+
+### Fixed
+
+- Edge Function Deno tests (redis-cache, publish-scheduled,
+  get-audio-url, delete-account) now run in CI (`deno` job in
+  ci.yml) instead of never running.
+- Mint limit: only successful mints count toward 60/hr and a
+  same-track repeat within 60 s is deduped (migration 025
+  `record_audio_mint`); failed/skip/prefetch attempts no longer
+  cause 429 for real listeners. Apply migration 025 before
+  deploying the updated get-audio-url function.
+
 ## [1.2.5] - 2026-12-08
 
 ### Fixed (P1 follow-up)

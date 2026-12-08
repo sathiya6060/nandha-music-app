@@ -249,6 +249,7 @@ Ordered, applied live, grant/policy contract.
 - [ ] `021_service_role_audio_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `022_permanent_gate_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `024_security_events_cron_publish.sql` — allows scheduled_publish security event; unverified
+- [ ] `025_mint_success_only_dedupe.sql` — successful-only mint counting + same-track 60s dedupe; unverified until applied
 - [ ] `023_p0_catalog_hygiene_and_server_plays.sql` — TEST-track publish guard + record_play/record_plays RPC (direct play_events INSERT revoked); needs SQL test run on staging
 
 ## Coverage count
