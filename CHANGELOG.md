@@ -14,6 +14,19 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.5] - 2026-12-08
+
+### Fixed (P1 follow-up)
+
+- Root cause of "no Turnstile on live signup" (1.2.4 verified live: no
+  widget on sign-in or sign-up): the production build was made without
+  `VITE_TURNSTILE_SITE_KEY`, and the app is intentionally fail-open without
+  it. `deploy.yml` now runs `scripts/check-production-config.mjs` and refuses
+  a build lacking the Supabase URL or a Turnstile site key (regression test
+  `productionConfigCheck.test.js`).
+- Still needs the owner: set the key in deploy secrets, redeploy, then enable
+  CAPTCHA + Confirm email in the Supabase dashboard (docs/signup-security.md).
+
 ## [1.2.4] - 2026-12-07
 
 ### Fixed / hardened (P1 batch, no new features)

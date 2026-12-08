@@ -14,6 +14,14 @@ Turnstile script + site key. Secrets for the workflow: `SUPABASE_URL`,
 `SUPABASE_ANON_KEY` (both public values).
 It never creates an account.
 
+## 1b. Deploy gate (deploy.yml)
+`scripts/check-production-config.mjs dist` fails the deploy when the build has
+no Supabase URL or no Turnstile site key. The app is fail-open without the
+key (dev/CI), so without this gate a production build can silently ship with
+no CAPTCHA widget — exactly what happened in v1.2.4 (live signup showed no
+widget on 8 Dec 2026). Fix = set `VITE_TURNSTILE_SITE_KEY` in the `production`
+Environment secrets and redeploy.
+
 ## 2. Manual (dashboard — cannot be read from outside)
 - [ ] Supabase -> Authentication -> Sign In / Providers -> Email:
       **Confirm email = ON**.
