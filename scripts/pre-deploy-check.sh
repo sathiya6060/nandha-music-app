@@ -2,6 +2,8 @@
 # Nandha Music — pre-deploy check (S10, 27 Nov 2026).
 # Runs lint + tests + build. Any step failing stops the deploy.
 # Usage: npm run predeploy   (or: bash scripts/pre-deploy-check.sh)
+# Manual production deploy: PREDEPLOY_PRODUCTION=1 EXPECTED_SUPABASE_URL=... \
+#   EXPECTED_TURNSTILE_SITE_KEY=... bash scripts/pre-deploy-check.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,5 +27,12 @@ node scripts/check-built-css-sw.mjs
 
 echo "== bundle size budget (item #12 — see docs/perf-budget.md) =="
 node scripts/check-bundle-size.js
+
+if [ "${PREDEPLOY_PRODUCTION:-}" = "1" ]; then
+  echo "== production config (Supabase URL + Turnstile site key in the build) =="
+  : "${EXPECTED_SUPABASE_URL:?set EXPECTED_SUPABASE_URL (same as VITE_SUPABASE_URL)}"
+  : "${EXPECTED_TURNSTILE_SITE_KEY:?set EXPECTED_TURNSTILE_SITE_KEY (same as VITE_TURNSTILE_SITE_KEY)}"
+  node scripts/check-production-config.mjs
+fi
 
 echo "pre-deploy check: OK"
