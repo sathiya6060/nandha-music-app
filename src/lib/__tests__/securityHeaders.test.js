@@ -124,6 +124,23 @@ describe('CSP in public/_headers', () => {
     expect(out['media-src']).not.toContain('https://t3.tigrisfiles.io')
   })
 
+  it('CSP report endpoint is a real Pages Function, not a 404 placeholder', async () => {
+    const { headers } = cspDirectives()
+    expect(headers).toContain('/api/csp-report')
+    const mod = await import('../../../functions/api/csp-report.js')
+    const res = await mod.onRequestPost({
+      request: new Request('https://nandhamusic.pages.dev/api/csp-report', {
+        method: 'POST',
+        body: JSON.stringify({ 'csp-report': { 'violated-directive': 'img-src', 'blocked-uri': 'https://evil.example/x.png' } }),
+      }),
+    })
+    expect(res.status).toBe(204)
+    const bad = await mod.onRequestPost({
+      request: new Request('https://nandhamusic.pages.dev/api/csp-report', { method: 'POST', body: 'not json' }),
+    })
+    expect(bad.status).toBe(204)
+  })
+
   it('keeps the other security headers intact', () => {
     const { headers } = cspDirectives()
     expect(headers).toContain('Strict-Transport-Security:')

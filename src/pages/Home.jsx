@@ -98,7 +98,7 @@ function StreakHero() {
       <p className="streak-hero__hint" style={{ margin: '8px 0 0' }}>
         {t('streak.todayAarti', { time: alarm.time || DEFAULT_ALARM_TIME })}
         {' · '}
-        <Link to="/settings">{t('nav.settings')}</Link>
+        <Link className="streak-hero__settings-link" to="/settings">{t('nav.settings')}</Link>
       </p>
     </section>
   )

@@ -541,8 +541,8 @@ input[type="search"]::-webkit-search-decoration {
    signed-in user never sees a "Sign in" flash. No layout shift when
    the account button appears. */
 .topbar__auth-loading {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--surface-2);
   animation: nm-pulse 1.2s ease-in-out infinite;
@@ -562,7 +562,9 @@ input[type="search"]::-webkit-search-decoration {
   font-weight: 700;
   color: var(--text-strong);
   white-space: nowrap;
-  overflow: hidden;
+  /* visible: hidden would clip the title link's 44px tap target;
+     the link itself carries the ellipsis. */
+  overflow: visible;
   text-overflow: ellipsis;
   /* A-H1 (full audit, batch 2): the 24px target comes from the link's
      inline-block + min-height below — NOT from this line-height. The
@@ -581,7 +583,11 @@ input[type="search"]::-webkit-search-decoration {
 .track-card__title a {
   color: inherit;
   display: inline-block;
-  min-height: 24px;
+  /* 44px tap target (P2) without growing the card: 10px padding
+     above/below the 24px line, cancelled by negative margins. */
+  min-height: 44px;
+  padding: 10px 0;
+  margin: -10px 0;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1086,8 +1092,8 @@ input[type="search"]::-webkit-search-decoration {
 .topbar__auth-btn { min-height: 44px; padding: 8px 14px; font-size: 14px; white-space: nowrap; }
 .topbar__account { position: relative; display: flex; }
 .topbar__avatar {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 2px solid var(--gold);
   background: var(--gold);
@@ -1325,6 +1331,13 @@ input[type="search"]::-webkit-search-decoration {
 }
 .streak-hero__count { margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--text-strong); }
 .streak-hero__hint { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+/* 44px tap target for the inline Settings link, layout-neutral. */
+.streak-hero__settings-link {
+  display: inline-block;
+  min-height: 44px;
+  padding: 12px 4px;
+  margin: -12px -4px;
+}
 .lamp-badge {
   display: inline-flex;
   align-items: center;

@@ -397,6 +397,9 @@ function validHomeValue(value: unknown): boolean {
 // slug and the same titles, so a signed-up user can no longer inject
 // fake tracks/titles into the shared Home cache. Fails closed: any DB
 // error rejects the write (the app treats that as a cache skip).
+// 1.2.7: cover/coverOg/audio128/audio320 are verified too — before
+// this, a signed-in user could poison the shared Home cache with
+// arbitrary cover/audio URLs on a real slug+title.
 async function homeValueMatchesDb(value: string): Promise<boolean> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -412,7 +415,7 @@ async function homeValueMatchesDb(value: string): Promise<boolean> {
   if (!slugs.every((s) => /^[A-Za-z0-9._-]{1,200}$/.test(s))) return false;
   try {
     const res = await fetch(
-      `${supabaseUrl}/rest/v1/tracks?select=slug,title_en,title_ta&status=eq.published&slug=in.(${
+      `${supabaseUrl}/rest/v1/tracks?select=slug,title_en,title_ta,cover_url,audio_128_url,audio_320_url&status=eq.published&slug=in.(${
         slugs.map((s) => `"${s}"`).join(",")
       })`,
       {
@@ -428,16 +431,40 @@ async function homeValueMatchesDb(value: string): Promise<boolean> {
     if (!res.ok) return false;
     const rows = await res.json().catch(() => null);
     if (!Array.isArray(rows)) return false;
-    const bySlug = new Map<string, { title_en: string | null; title_ta: string | null }>(
-      rows.map((r: { slug: string; title_en: string | null; title_ta: string | null }) => [r.slug, r]),
+    type TrackRow = {
+      slug: string;
+      title_en: string | null;
+      title_ta: string | null;
+      cover_url: string | null;
+      audio_128_url: string | null;
+      audio_320_url: string | null;
+    };
+    const bySlug = new Map<string, TrackRow>(
+      rows.map((r: TrackRow) => [r.slug, r]),
     );
+    // Mirrors src/lib/coverUrl.js cardCoverUrl (the mapper's cover).
+    const cardCover = (cover: string | null): string | null => {
+      if (!cover) return null;
+      if (!cover.startsWith("/assets/")) return cover;
+      if (/\.webp$/i.test(cover)) return cover;
+      const m = cover.match(/^(.*)\.(jpe?g|png)$/i);
+      return m ? `${m[1]}-800.webp` : cover;
+    };
+    // A submitted string must equal the DB value; null/absent is fine
+    // (the mapper emits null when the column is empty).
+    const matches = (submitted: unknown, db: string | null): boolean =>
+      submitted === undefined || submitted === null || submitted === db;
     return parsed.every((t) => {
       const row = bySlug.get(String(t.id));
       if (!row) return false;
       const en = typeof t.titleEn === "string" ? t.titleEn : null;
       const ta = typeof t.titleTa === "string" ? t.titleTa : null;
       return (en === null || en === row.title_en) &&
-        (ta === null || ta === row.title_ta);
+        (ta === null || ta === row.title_ta) &&
+        matches(t.cover, cardCover(row.cover_url)) &&
+        matches(t.coverOg, row.cover_url) &&
+        matches(t.audio128, row.audio_128_url) &&
+        matches(t.audio320, row.audio_320_url);
     });
   } catch {
     return false;
