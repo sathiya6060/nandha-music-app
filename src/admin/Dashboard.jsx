@@ -8,6 +8,7 @@
 // followed_artists — both are owner-only until migration 008 adds
 // admin-read policies, so until 008 is applied live those queries
 // fail and the metrics are hidden (not shown as 0).
+import { fetchPlayEvents } from '../lib/adminPlays.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTracks, useAlbums, useArtists } from '../lib/supabaseCatalog.js'
@@ -105,14 +106,10 @@ export default function Dashboard() {
     if (!supabase) return undefined
     let cancelled = false
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-    void supabase
-      .from('play_events')
-      .select('played_at, count')
-      .gte('played_at', since)
-      .then(({ data, error }) => {
-        if (cancelled || error) return
-        setPlays7d(bucketisePlaysByDay(Array.isArray(data) ? data : [], 7))
-      })
+    void fetchPlayEvents(supabase, { from: since }).then(({ rows, error }) => {
+      if (cancelled || error) return
+      setPlays7d(bucketisePlaysByDay(rows, 7))
+    })
     // liked_tracks / followed_artists are owner-only until migration
     // 008 adds admin-read policies — a failed count means "hidden",
     // not "zero". count: exact + head: true reads no rows.

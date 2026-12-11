@@ -138,6 +138,7 @@ Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `ToastProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `adminGate.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `adminStore.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `adminPlays.js` — paginated admin play_events read (1000-row cap fix); unit-tested, live admin check pending
 - [ ] `analytics.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `auditLog.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `auth.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)

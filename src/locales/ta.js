@@ -209,6 +209,7 @@ export default {
   'admin.royaltiesFrom': 'முதல்',
   'admin.royaltiesTo': 'வரை',
   'admin.royaltiesFailed': 'இசை நிகழ்வுகளை ஏற்ற முடியவில்லை — மீண்டும் முயல்க.',
+  'admin.royaltiesTooManyPlays': 'இந்த தேதி வரம்பில் இசை நிகழ்வுகள் அதிகம், பாதுகாப்பாக கூட்ட முடியவில்லை — சிறிய வரம்பைத் தேர்வு செய்க.',
   'admin.royaltiesEmpty': 'இந்தக் காலத்தில் இசைப்புகள் இல்லை.',
   'admin.allArtists': 'அனைத்து கலைஞர்களும்',
   'admin.publishDue': 'இப்போது வெளியிடு',

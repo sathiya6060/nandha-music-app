@@ -5,6 +5,7 @@
 // src/lib/royalties.js, and downloads a CSV. The export is per
 // track; the artist filter narrows it to one artist's tracks.
 // Nothing here writes — it is a read + download page.
+import { fetchPlayEvents } from '../lib/adminPlays.js'
 import { useEffect, useMemo, useState } from 'react'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { supabase } from '../lib/supabase.js'
@@ -23,21 +24,25 @@ export default function RoyaltiesAdmin() {
   useEffect(() => {
     if (!supabase) return undefined
     let cancelled = false
-    void supabase
-      .from('play_events')
-      .select('played_at, count, track_id')
-      .gte('played_at', `${range.from}T00:00:00.000Z`)
-      .lte('played_at', `${range.to}T23:59:59.999Z`)
-      .then(({ data, error: fetchError }) => {
-        if (cancelled) return
-        if (fetchError) {
-          setError(fetchError.message || t('admin.royaltiesFailed'))
-          setPlayEvents([])
-          return
-        }
-        setError('')
-        setPlayEvents(Array.isArray(data) ? data : [])
-      })
+    void fetchPlayEvents(supabase, {
+      from: `${range.from}T00:00:00.000Z`,
+      to: `${range.to}T23:59:59.999Z`,
+    }).then(({ rows, truncated, error: fetchError }) => {
+      if (cancelled) return
+      if (fetchError) {
+        setError(fetchError.message || t('admin.royaltiesFailed'))
+        setPlayEvents([])
+        return
+      }
+      if (truncated) {
+        // Never show a payout total built from a partial read.
+        setError(t('admin.royaltiesTooManyPlays'))
+        setPlayEvents([])
+        return
+      }
+      setError('')
+      setPlayEvents(rows)
+    })
     return () => {
       cancelled = true
     }

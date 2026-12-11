@@ -212,6 +212,7 @@ export default {
   'admin.royaltiesFrom': 'From',
   'admin.royaltiesTo': 'To',
   'admin.royaltiesFailed': 'Could not load play events — try again.',
+  'admin.royaltiesTooManyPlays': 'Too many plays in this date range to total safely — choose a shorter range.',
   'admin.royaltiesEmpty': 'No plays in this range yet.',
   'admin.allArtists': 'All artists',
   'admin.publishDue': 'Publish due now',

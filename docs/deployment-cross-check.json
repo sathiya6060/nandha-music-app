@@ -1007,6 +1007,13 @@
       },
       {
         "category": "Lib services",
+        "evidence": "Written 11 Dec 2026 with unit tests (adminPlays.test.js); live admin check not recorded",
+        "id": "adminPlays.js",
+        "knownGap": "Not verified on live admin with >1000 plays; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
         "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
         "id": "analytics.js",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
@@ -2406,5 +2413,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.8"
+  "updatedForVersion": "1.2.9"
 }

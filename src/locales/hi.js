@@ -209,6 +209,7 @@ export default {
   'admin.royaltiesFrom': 'से',
   'admin.royaltiesTo': 'तक',
   'admin.royaltiesFailed': 'प्ले इवेंट लोड नहीं हो सके — पुनः प्रयास करें।',
+  'admin.royaltiesTooManyPlays': 'इस अवधि में प्ले बहुत अधिक हैं, सुरक्षित जोड़ नहीं हो सकता — छोटी अवधि चुनें।',
   'admin.royaltiesEmpty': 'इस अवधि में कोई प्ले नहीं है।',
   'admin.allArtists': 'सभी कलाकार',
   'admin.publishDue': 'देय ट्रैक अभी प्रकाशित करें',

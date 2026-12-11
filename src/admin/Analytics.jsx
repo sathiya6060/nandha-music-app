@@ -6,6 +6,7 @@
 // Deliberately absent: "Top cities" — play_events carries no
 // location, so there is no city data anywhere; the panel was
 // removed rather than fabricated.
+import { fetchPlayEvents } from '../lib/adminPlays.js'
 import { useEffect, useMemo, useState } from 'react'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { supabase } from '../lib/supabase.js'
@@ -151,13 +152,9 @@ export default function Analytics() {
     if (!supabase) return undefined
     let cancelled = false
     const since = new Date(Date.now() - rangeDays * 24 * 60 * 60 * 1000).toISOString()
-    void supabase
-      .from('play_events')
-      .select('played_at, count, track_id')
-      .gte('played_at', since)
-      .then(({ data, error }) => {
-        if (!cancelled && !error) setPlayEvents(Array.isArray(data) ? data : [])
-      })
+    void fetchPlayEvents(supabase, { from: since }).then(({ rows, error }) => {
+      if (!cancelled && !error) setPlayEvents(rows)
+    })
     return () => {
       cancelled = true
     }

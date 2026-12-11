@@ -14,6 +14,17 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.9] - 2026-12-11
+
+### Fixed
+
+- Admin Royalties, Analytics and Dashboard read `play_events` in one request,
+  so PostgREST's 1000-row cap silently under-counted any range with more
+  plays (wrong royalty totals, short charts). They now page through the whole
+  range (`src/lib/adminPlays.js`); at the hard cap (100k events) Royalties
+  refuses to show a partial payout total and asks for a shorter range.
+  Regression tests: `adminPlays.test.js`. Live admin check still pending.
+
 ## [1.2.8] - 2026-12-08
 
 ### Fixed
