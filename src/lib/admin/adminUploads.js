@@ -9,6 +9,7 @@
 import { config, stripTrailingSlashes } from '../config.js'
 import { supabase } from '../supabase.js'
 import { UPLOAD_TIMEOUT_MS, withTimeout } from './adminDb.js'
+import { MAX_PREVIEW_BYTES } from './previewClip.js'
 
 function extOf(file) {
   const name = String(file?.name || '')
@@ -72,8 +73,11 @@ export function validateAudioFile(file) {
 export function validateCoverFile(file) {
   if (!file) throw fileError('invalid-type', 'Please choose an image file.')
   const name = String(file.name || '').toLowerCase()
+  // SECURITY FIX: 'image/*' let SVG through — SVG can carry script
+  // and is served from the public covers bucket. Raster formats only.
+  const type = String(file.type || '').toLowerCase()
   const isImage =
-    String(file.type || '').startsWith('image/') ||
+    /^image\/(jpeg|png|webp|gif)$/.test(type) &&
     /\.(jpe?g|png|webp|gif)$/.test(name)
   if (!isImage) throw fileError('invalid-type', 'Please choose an image file.')
   if (file.size > MAX_COVER_BYTES) {
@@ -157,7 +161,7 @@ async function audioFunctionRequest(body) {
   return response.json()
 }
 
-async function uploadAudioViaProxy(file, kind, slug, contentType) {
+async function uploadAudioViaProxy(file, kind, slug, contentType, trackId = null) {
   const url = audioFunctionUrl()
   const { data } = await supabase.auth.getSession()
   const accessToken = data?.session?.access_token
@@ -172,6 +176,9 @@ async function uploadAudioViaProxy(file, kind, slug, contentType) {
         'x-nandha-upload-kind': kind,
         'x-nandha-upload-slug': slug,
         'x-nandha-upload-size': String(file.size),
+        // Edit flow only: names the track that owns audio/<slug>.mp3 so
+        // the server's overwrite guard allows replacing its audio.
+        ...(trackId ? { 'x-nandha-upload-track': trackId } : {}),
       },
       body: file,
     }),
@@ -186,7 +193,7 @@ async function uploadAudioViaProxy(file, kind, slug, contentType) {
   return response.json()
 }
 
-async function uploadAudioToTigris(file, kind, slug) {
+async function uploadAudioToTigris(file, kind, slug, trackId = null) {
   const contentType = audioContentType(file)
   const grant = await audioFunctionRequest({
     action: 'upload-url',
@@ -194,6 +201,7 @@ async function uploadAudioToTigris(file, kind, slug) {
     slug,
     size: file.size,
     contentType,
+    ...(trackId ? { trackId } : {}),
   })
   if (grant?.provider === 'supabase') return grant
   if (grant?.provider !== 'tigris' || !grant.url || !grant.path) {
@@ -220,7 +228,7 @@ async function uploadAudioToTigris(file, kind, slug) {
     // A missing/incorrect Tigris CORS rule must not send the file to
     // Supabase. The authenticated Edge proxy writes the same exact
     // Tigris key after repeating role/size/type checks server-side.
-    const proxied = await uploadAudioViaProxy(file, kind, slug, contentType)
+    const proxied = await uploadAudioViaProxy(file, kind, slug, contentType, trackId)
     if (proxied?.provider !== 'tigris' || proxied.path !== grant.path) {
       throw new Error('Audio upload failed')
     }
@@ -249,10 +257,14 @@ export async function moveSubmissionAudio(trackId) {
   return audioFunctionRequest({ action: 'move-submission', trackId })
 }
 
-/** Upload admin audio to private Tigris. Returns the object path. */
-export async function uploadAudio(file, slug) {
+/**
+ * Upload admin audio to private Tigris. Returns the object path.
+ * `trackId` (optional): the DB id of the track being EDITED — the
+ * server refuses to overwrite audio/<slug>.mp3 for anyone else.
+ */
+export async function uploadAudio(file, slug, trackId = null) {
   validateAudioFile(file)
-  const grant = await uploadAudioToTigris(file, 'admin', slug)
+  const grant = await uploadAudioToTigris(file, 'admin', slug, trackId)
   if (grant.provider === 'tigris') return grant.path
   const path = grant.path || `audio/${slug}.mp3`
   const { error } = await withTimeout(
@@ -277,6 +289,39 @@ export async function uploadAudio(file, slug) {
     throw error
   }
   return path
+}
+
+/**
+ * P1-3 (10 Dec 2026): upload the guest 5 s preview clip (cut in the
+ * browser by previewClip.makePreviewClip) to the SAME place
+ * get-audio-url action "preview" reads it from:
+ * - Tigris (primary): previews/<slug>-preview.mp3 via the "preview"
+ *   upload kind — admin only, <= 1 MB, audio/mpeg, MP3 magic checked,
+ *   and only for the existing track `trackId` whose slug is `slug`
+ *   (so the clip is uploaded AFTER the row is saved). Direct signed
+ *   PUT first, the authenticated Edge proxy if Tigris CORS blocks it.
+ * - Supabase migration fallback (provider="supabase"): the public
+ *   "previews" bucket, object <slug>-preview.mp3 — migration 011
+ *   already lets an admin insert/update there (upsert overwrites the
+ *   clip when the audio is replaced).
+ * Returns the stored path; throws on failure (the caller treats a
+ * failure as best-effort and never fails the track save).
+ */
+export async function uploadPreviewClip(blob, slug, trackId = null) {
+  if (!blob || !(blob.size > 0)) throw fileError('invalid-type', 'No preview clip to upload')
+  if (blob.size > MAX_PREVIEW_BYTES) throw fileError('too-big', 'Preview clip is too large')
+  const grant = await uploadAudioToTigris(blob, 'preview', slug, trackId)
+  if (grant.provider === 'tigris') return grant.path
+  const name = `${slug}-preview.mp3`
+  await uploadToStorage({
+    bucket: 'previews',
+    path: name,
+    file: blob,
+    upsert: true,
+    contentType: 'audio/mpeg',
+    label: 'Preview clip upload',
+  })
+  return `previews/${name}`
 }
 
 // Shared storage-upload plumbing (item 17 Sonar dedup, 29 Nov 2026):

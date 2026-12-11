@@ -201,6 +201,9 @@ input[type="search"]::-webkit-search-decoration {
 .main {
   flex: 1;
   min-width: 0;
+  /* CLS guard: reserve a full viewport so the footer does not jump
+     when catalog content replaces the loading skeleton. */
+  min-height: 100svh;
   /* Reserve room for the fixed player bar + bottom nav so content is
      never hidden behind them. The stack is player + nav + ONE safe-area
      inset (the nav carries it; the mini-player no longer adds its own
@@ -883,6 +886,16 @@ input[type="search"]::-webkit-search-decoration {
   text-decoration: none;
   min-height: 44px;
   min-width: 44px;
+  /* P2-23 (10 Dec 2026): five equal tabs are 78px wide at 390px and
+     64px at 320px, but the label text is an unbreakable single word —
+     Tamil "பட்டியல்கள்" / "சுயவிவரம்" at 12px bold run wider than
+     the tab, so the label spilled out of its tab and painted over the
+     neighbouring label. Let the label wrap inside its own tab (two
+     12px lines + the 24px icon still fit the 64px nav). */
+  padding: 0 2px;
+  text-align: center;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
   transition: color 0.15s var(--nm-ease), transform 0.12s var(--nm-ease);
 }
 .bottom-nav__link:hover { text-decoration: none; color: var(--text-strong); }
@@ -1689,6 +1702,23 @@ input[type="search"]::-webkit-search-decoration {
   padding: 20px 16px 8px;
   text-align: center;
   border-top: 1px solid var(--border);
+}
+/* P2-23 (10 Dec 2026): the footer sits AFTER <main>, but the bottom
+   chrome reservation (nav + mini-player + consent banner) is .main's
+   padding-bottom — i.e. ABOVE the footer. At the end of every page the
+   footer therefore scrolled up only to the viewport bottom and its
+   legal links stayed under the fixed bottom nav / player / consent
+   banner (untappable, and the a11y "straddling" probe cannot see a
+   link that is fully covered). Fix without touching .main: pull the
+   footer up into .main's reserved space and give that same amount back
+   as the footer's own bottom padding, so the reservation now sits
+   BELOW the footer. Same variables .main uses (--chrome-bottom follows
+   .app-layout.no-player; --consent-banner-h is 0 when the banner is
+   hidden), so the page length is unchanged. */
+.app-layout .app-footer {
+  --footer-chrome: calc(var(--chrome-bottom) + var(--consent-banner-h, 0px) + env(safe-area-inset-bottom, 0px));
+  margin-top: calc(-1 * var(--footer-chrome));
+  padding-bottom: calc(8px + var(--footer-chrome));
 }
 .app-footer__copy {
   margin: 0 0 8px;

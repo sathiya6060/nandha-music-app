@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveItemInList } from '../playlistOrder.js'
+import { moveItemInList, moveVisibleItem } from '../playlistOrder.js'
 
 describe('moveItemInList (PT-009 drag-reorder)', () => {
   it('moves an item down', () => {
@@ -34,5 +34,40 @@ describe('moveItemInList (PT-009 drag-reorder)', () => {
   it('non-array input is returned as-is', () => {
     expect(moveItemInList(null, 0, 1)).toBeNull()
     expect(moveItemInList(undefined, 0, 1)).toBeUndefined()
+  })
+})
+
+// Review #5 (10 Dec 2026): visible row positions map to the full id
+// list BY ID — a hidden (not-in-catalog) id never shifts the move.
+describe('moveVisibleItem (visible rows -> stored ids)', () => {
+  const ids = ['a', 'hidden', 'b', 'c']
+  const visible = ['a', 'b', 'c']
+
+  it('moves the tapped track up past a hidden id', () => {
+    // Visible row 1 is 'b' (stored index 2), target row 0 is 'a'.
+    expect(moveVisibleItem(ids, visible, 1, 0)).toEqual(['b', 'a', 'hidden', 'c'])
+  })
+
+  it('moves the tapped track down past a hidden id', () => {
+    const next = moveVisibleItem(ids, visible, 0, 1)
+    expect(next).toEqual(['hidden', 'b', 'a', 'c'])
+    expect(next.filter((x) => x !== 'hidden')).toEqual(['b', 'a', 'c'])
+  })
+
+  it('moves the last visible row up (old index bug moved the hidden id)', () => {
+    expect(moveVisibleItem(ids, visible, 2, 1)).toEqual(['a', 'hidden', 'c', 'b'])
+  })
+
+  it('matches ids as strings (numeric vs string ids)', () => {
+    expect(moveVisibleItem([1, 9, 2], ['1', '2'], 1, 0)).toEqual([2, 1, 9])
+  })
+
+  it('unmappable input returns the same reference', () => {
+    expect(moveVisibleItem(ids, visible, 0, 0)).toBe(ids)
+    expect(moveVisibleItem(ids, visible, -1, 0)).toBe(ids)
+    expect(moveVisibleItem(ids, visible, 0, 3)).toBe(ids)
+    expect(moveVisibleItem(ids, visible, null, 1)).toBe(ids)
+    expect(moveVisibleItem(ids, ['a', 'zzz'], 0, 1)).toBe(ids)
+    expect(moveVisibleItem(null, visible, 0, 1)).toBeNull()
   })
 })

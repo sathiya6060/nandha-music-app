@@ -32,7 +32,7 @@ vi.mock('../supabaseCatalog.js', () => ({
   resolveTrackDbIds: async () => new Map(),
 }))
 
-import { syncAllOnSignIn, clearSyncUser, pruneLikedIds } from '../userLibrary.js'
+import { syncAllOnSignIn, clearSyncUser, pruneLikedIds, syncPlaylists, syncFollow } from '../userLibrary.js'
 
 function stubStorage() {
   const store = new Map()
@@ -141,5 +141,147 @@ describe('pruneLikedIds (#8/H11)', () => {
     store.set('nandha-liked', JSON.stringify(['vaazhvinil-orumurayenum']))
     expect(pruneLikedIds(['vaazhvinil-orumurayenum'])).toEqual([])
     expect(JSON.parse(store.get('nandha-liked'))).toEqual(['vaazhvinil-orumurayenum'])
+  })
+})
+
+// Review #13: overlapping syncPlaylists() calls used to run in
+// parallel — both saw no remote mapping and INSERTed the playlist
+// twice. They now run one at a time (a call made mid-run triggers one
+// trailing run, which sees the mapping the first run wrote).
+describe('syncPlaylists is serialised (review #13)', () => {
+  beforeEach(() => {
+    calls.length = 0
+    results.clear()
+    clearSyncUser()
+  })
+
+  it('two overlapping calls create the remote playlist once', async () => {
+    const store = stubStorage()
+    const user = { id: '11111111-2222-3333-4444-555555555555' }
+    results.set('liked_tracks', { data: [], error: null })
+    results.set('followed_artists', { data: [], error: null })
+    results.set('playlists', { data: [], error: null })
+    await syncAllOnSignIn(user)
+
+    store.set('nandha-user-playlists', JSON.stringify([
+      { id: 'user-1', title: 'Mine', trackIds: [] },
+    ]))
+    results.set('playlists', { data: { id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' }, error: null })
+    calls.length = 0
+
+    const [first, second] = await Promise.all([syncPlaylists(), syncPlaylists()])
+
+    const inserts = calls.filter(([t, m]) => t === 'playlists' && m === 'insert')
+    expect(inserts).toHaveLength(1)
+    // The trailing run saw the mapping and updated instead.
+    const updates = calls.filter(([t, m]) => t === 'playlists' && m === 'update')
+    expect(updates).toHaveLength(1)
+    expect(first).toEqual({ ok: true })
+    expect(second).toEqual({ ok: true })
+    clearSyncUser()
+  })
+})
+
+// Follow sync (10 Dec 2026): an unfollow must never be resurrected by
+// the next sign-in merge (same bug class as playlists P1-9 / recents
+// P2-3), and follow -> unfollow taps must reach the server in order.
+describe('follow sync: unfollow write-through + ordering', () => {
+  const USER = { id: '11111111-2222-3333-4444-555555555555' }
+  const ARTIST = '99999999-8888-7777-6666-555555555555'
+
+  beforeEach(() => {
+    calls.length = 0
+    results.clear()
+    clearSyncUser()
+  })
+
+  async function signIn(remoteFollows = []) {
+    results.set('liked_tracks', { data: [], error: null })
+    results.set('followed_artists', { data: remoteFollows, error: null })
+    results.set('playlists', { data: [], error: null })
+    return syncAllOnSignIn(USER)
+  }
+
+  it('an unfollow whose remote delete failed is not pulled back on the next sign-in', async () => {
+    const store = stubStorage()
+    store.set('nandha-followed-artists', JSON.stringify([ARTIST]))
+    await signIn([{ artist_id: ARTIST }])
+
+    // Unfollow locally (what Artist.jsx toggleFollow does), then the
+    // remote delete fails (offline).
+    store.set('nandha-followed-artists', JSON.stringify([]))
+    results.set('followed_artists', { data: null, error: { code: 'PGRST000', message: 'offline' } })
+    const res = await syncFollow(ARTIST, false)
+    expect(res.ok).toBe(false)
+    expect(JSON.parse(store.get('nandha-follow-tombstones'))[USER.id]).toEqual([ARTIST])
+
+    // Next sign-in: the server still lists the artist.
+    clearSyncUser()
+    calls.length = 0
+    const summary = await signIn([{ artist_id: ARTIST }])
+
+    expect(summary.ok).toBe(true)
+    expect(JSON.parse(store.get('nandha-followed-artists') || '[]')).not.toContain(ARTIST)
+    // The delete was retried and, once confirmed, the tombstone cleared.
+    const deletes = calls.filter(([t, m]) => t === 'followed_artists' && m === 'delete')
+    expect(deletes).toHaveLength(1)
+    const upserts = calls.filter(([t, m]) => t === 'followed_artists' && m === 'upsert')
+    expect(upserts).toEqual([])
+    expect(store.has('nandha-follow-tombstones')).toBe(false)
+  })
+
+  it('an unfollow made while the merge is running is not re-added by it', async () => {
+    const store = stubStorage()
+    store.set('nandha-followed-artists', JSON.stringify([ARTIST]))
+    await signIn([{ artist_id: ARTIST }])
+
+    // Second merge starts (e.g. token refresh); the user unfollows
+    // before its SELECT returns, which still lists the artist.
+    calls.length = 0
+    const merging = signIn([{ artist_id: ARTIST }])
+    store.set('nandha-followed-artists', JSON.stringify([]))
+    await syncFollow(ARTIST, false)
+    const summary = await merging
+
+    expect(summary.ok).toBe(true)
+    expect(JSON.parse(store.get('nandha-followed-artists'))).not.toContain(ARTIST)
+    const upserts = calls.filter(([t, m]) => t === 'followed_artists' && m === 'upsert')
+    expect(upserts).toEqual([])
+  })
+
+  it('tombstones are per user — another account keeps its follow', async () => {
+    const store = stubStorage()
+    // A fresh artist id: the in-memory session unfollows from the
+    // tests above (same user) must not leak into this one.
+    const OTHER = '77777777-6666-5555-4444-333333333333'
+    store.set('nandha-follow-tombstones', JSON.stringify({
+      '22222222-3333-4444-5555-666666666666': [OTHER],
+    }))
+    await signIn([{ artist_id: OTHER }])
+    expect(JSON.parse(store.get('nandha-followed-artists'))).toEqual([OTHER])
+    const deletes = calls.filter(([t, m]) => t === 'followed_artists' && m === 'delete')
+    expect(deletes).toEqual([])
+  })
+
+  it('follow then unfollow: the delete is not sent before the upsert settled', async () => {
+    stubStorage()
+    await signIn([])
+    calls.length = 0
+    let release
+    const gate = new Promise((r) => { release = r })
+    results.set('followed_artists', gate)
+
+    const first = syncFollow(ARTIST, true)
+    const second = syncFollow(ARTIST, false)
+    await new Promise((r) => setTimeout(r, 0))
+    const methods = () => calls
+      .filter(([t, m]) => t === 'followed_artists' && (m === 'upsert' || m === 'delete'))
+      .map(([, m]) => m)
+    expect(methods()).toEqual(['upsert'])
+
+    release({ data: null, error: null })
+    await first
+    await second
+    expect(methods()).toEqual(['upsert', 'delete'])
   })
 })

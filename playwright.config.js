@@ -22,7 +22,7 @@
 // All three run on every PR (npm run test:e2e) and block merge on fail
 // (see .github/workflows/ci.yml and docs/staging.md §9).
 // The webServer REBUILDS the app with a fake Supabase URL
-// (https://e2e.supabase.co — CSP allows *.supabase.co) and serves
+// (https://e2e.supabase.co — scripts/e2e-server.mjs maps the pinned production host in the CSP to it) and serves
 // dist/ with public/_headers. Every request to that host is
 // intercepted by e2e/mock-backend.js, so the full client flow runs
 // deterministically with no network and no secrets. Set

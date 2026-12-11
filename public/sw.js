@@ -334,6 +334,16 @@ self.addEventListener('fetch', (event) => {
 
   // 1. Audio — pinned only. Serve from 'nandha-audio-v2' if pinned,
   //    otherwise go to network and DO NOT cache the response.
+  // SECURITY FIX (song protection): pinned full songs are stored under
+  // /pinned-audio/<id>.mp3. The app reads them ONLY through the Cache
+  // API behind the signed-in gate (getPinnedAudioBlobUrl). A direct
+  // request for that path (typed URL, guest, another person on the
+  // device) used to be answered from the cache — a full song with no
+  // sign-in. Refuse it outright.
+  if (new URL(request.url).pathname.startsWith('/pinned-audio/')) {
+    event.respondWith(new Response(null, { status: 404 }))
+    return
+  }
   if (isAudioRequest(request)) {
     event.respondWith(
       (async () => {

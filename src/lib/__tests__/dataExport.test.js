@@ -71,7 +71,12 @@ describe('buildDataExport (item 15)', () => {
     expect(data.version).toBe(DATA_EXPORT_VERSION)
     expect(Date.parse(data.exportedAt)).not.toBeNaN()
     expect(data.account).toBeNull()
-    expect(data.library).toEqual({ likedTracks: [], followedArtists: [], playlists: [] })
+    expect(data.library).toEqual({
+      likedTracks: [],
+      followedArtists: [],
+      playlists: [],
+      recentSearches: [],
+    })
     expect(data.local.liked).toEqual(['vaazhvinil-orumurayenum'])
     expect(data.local.language).toBe('ta')
     expect(data.playHistory).toEqual({ available: false, note: PLAY_HISTORY_NOTE })
@@ -142,6 +147,39 @@ describe('buildDataExport (item 15)', () => {
     expect(client.calls.liked_tracks).toContainEqual(['eq', 'user_id', USER.id])
     expect(client.calls.playlists).toContainEqual(['eq', 'owner_id', USER.id])
     expect(client.calls.playlists).toContainEqual(['eq', 'is_curated', false])
+  })
+
+  // Review #10 (10 Dec 2026): synced search history is exported too.
+  it('signed-in export includes the synced recent searches, scoped to the caller', async () => {
+    const client = mockClient({
+      tables: {
+        recent_searches: {
+          rows: [
+            { query: 'annamalaiyar', searched_at: '2026-12-01T00:00:00Z' },
+            { query: 'murugan', searched_at: '2026-11-30T00:00:00Z' },
+          ],
+        },
+      },
+    })
+    const data = await buildDataExport(client)
+    expect(data.library.recentSearches).toEqual([
+      { query: 'annamalaiyar', searched_at: '2026-12-01T00:00:00Z' },
+      { query: 'murugan', searched_at: '2026-11-30T00:00:00Z' },
+    ])
+    expect(client.calls.recent_searches).toContainEqual(['select', 'query, searched_at'])
+    expect(client.calls.recent_searches).toContainEqual(['eq', 'user_id', USER.id])
+  })
+
+  it('a failed recent_searches read is recorded and the export still completes', async () => {
+    const client = mockClient({
+      tables: {
+        recent_searches: { rows: null, error: { message: 'relation does not exist' } },
+        liked_tracks: { rows: [{ track_id: 'uuid-liked-1', liked_at: '2026-11-20T00:00:00Z' }] },
+      },
+    })
+    const data = await buildDataExport(client)
+    expect(data.library.recentSearches.error).toContain('relation does not exist')
+    expect(data.library.likedTracks).toHaveLength(1)
   })
 
   it('a failed section records its error and the export still completes', async () => {

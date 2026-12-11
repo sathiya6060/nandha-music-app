@@ -40,7 +40,7 @@
       },
       {
         "evidence": "P1-11: gate clears, source not re-minted",
-        "feature": "Guest\u2192signed-in resume full song",
+        "feature": "Guest→signed-in resume full song",
         "id": 6,
         "knownGap": "See core checklist evidence/next batch; not PASS",
         "status": "broken"
@@ -1711,6 +1711,62 @@
         "id": "025_mint_success_only_dedupe.sql",
         "knownGap": "Not applied/verified on production; listing is not PASS",
         "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 9 Dec 2026; anon column grants; client 42501 fallback in catalogFetch.js",
+        "id": "026_hide_internal_track_columns.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; playlists cascade, mint lock, artist requeue, submitter guard, preview TTL, covers MIME",
+        "id": "027_review_fixes.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; SQL test supabase/tests/028_review_columns_authenticated.test.sql",
+        "id": "028_review_columns_authenticated.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; SQL test supabase/tests/029_revoke_review_columns_authenticated.test.sql",
+        "id": "029_revoke_review_columns_authenticated.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; slug_reserved guard trigger",
+        "id": "030_slug_hijack_guard.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; server-side no-result search log + record_search_miss() definer RPC; SQL test supabase/tests/031_search_misses.test.sql; grant contract rows in grantPolicyContract.test.js",
+        "id": "031_search_misses.sql",
+        "knownGap": "Not applied/verified on production; no retention/cleanup job yet; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; same record_play body as 023 with Asia/Kolkata date",
+        "id": "032_release_date_ist.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; SQL test supabase/tests/034_site_settings.test.sql",
+        "id": "034_site_settings.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
@@ -2406,5 +2462,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.8"
+  "updatedForVersion": "1.2.9"
 }

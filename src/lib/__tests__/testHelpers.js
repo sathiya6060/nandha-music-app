@@ -227,6 +227,9 @@ export const playerMockModules = {
     isTrackPinned: async () => playerMockState.pwa.pinned,
     cachePinnedTrack: async () => ({ ok: true }),
     unpinTrack: async () => true,
+    clearAudioCache: async () => ({ ok: true }),
+    // Review #9: PlayerProvider keeps the pin owner in sync.
+    setPinOwner: () => {},
   },
   i18n: {
     useI18n: () => ({
@@ -356,6 +359,13 @@ export function mockAdminStoreBase(extra = {}) {
     loadAdminArtists: () => ({}),
     loadAdminPlaylists: () => ({}),
     logActivity: () => {},
+    // Migration 034: global site settings / Song of the Day reads
+    // (React Query hooks in the real module). Render tests get the
+    // "nothing saved, server answered" state.
+    loadSiteSettings: () => ({}),
+    loadSongOfDay: () => null,
+    useSiteSettings: () => ({ data: { settings: {}, source: 'server' }, isLoading: false }),
+    useSongOfDayOverride: () => ({ data: { override: null, source: 'server' }, isLoading: false }),
     STATUS_LABEL_KEYS: {
       draft: 'admin.statusDraft',
       scheduled: 'admin.statusScheduled',

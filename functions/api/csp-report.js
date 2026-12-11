@@ -3,7 +3,21 @@
 // this file existed that path 404'd and reports were dropped.
 // Accept the report, log a bounded summary (never the raw body —
 // reports can carry URLs with query strings), answer 204.
+// SECURITY FIX (9 Dec 2026): unauthenticated endpoint — cap logged
+// reports per isolate per minute so a flood cannot spam the logs.
+// Always 204 (browsers must not retry); extra reports are dropped.
+const LOG_LIMIT_PER_MIN = 60
+let windowStart = 0
+let logged = 0
+
 export async function onRequestPost({ request }) {
+  const now = Date.now()
+  if (now - windowStart > 60_000) {
+    windowStart = now
+    logged = 0
+  }
+  if (logged >= LOG_LIMIT_PER_MIN) return new Response(null, { status: 204 })
+  logged += 1
   try {
     const text = await request.text();
     if (text.length <= 16384) {

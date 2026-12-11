@@ -23,10 +23,12 @@ import { formatDurationSec } from '../lib/trackEditorSteps.js'
  * @param {number|null} props.displayDurationSec
  * @param {File|null} props.audioFile
  * @param {() => void} props.removeAudioFile
+ * @param {boolean} [props.previewClipFailed] P1-3: the last save could
+ *   not create the guest 5 s preview clip — show one status line.
  * @param {{ file: File|null, preview: string }} props.cover shared cover hook
  * @param {() => void} props.removeCoverFile
  */
-export default function EditorMediaStep({ t, fieldError, audioDragOver, setAudioDragOver, coverDragOver, setCoverDragOver, audioInputRef, coverInputRef, onAudioChange, onCoverChange, dropFile, acceptAudioFile, acceptCoverFile, displayAudioName, audioMeta, displayDurationSec, audioFile, removeAudioFile, cover, removeCoverFile }) {
+export default function EditorMediaStep({ t, fieldError, audioDragOver, setAudioDragOver, coverDragOver, setCoverDragOver, audioInputRef, coverInputRef, onAudioChange, onCoverChange, dropFile, acceptAudioFile, acceptCoverFile, displayAudioName, audioMeta, displayDurationSec, audioFile, removeAudioFile, previewClipFailed = false, cover, removeCoverFile }) {
   return (
   <>
     <div className="admin-field">
@@ -82,6 +84,11 @@ export default function EditorMediaStep({ t, fieldError, audioDragOver, setAudio
           )}
         </div>
       ) : null}
+      {previewClipFailed && (
+        <p className="admin-field-hint track-editor__preview-clip-failed" role="status" aria-live="polite">
+          {t('admin.editorPreviewClipFailed')}
+        </p>
+      )}
     </div>
 
     <div className="admin-field">

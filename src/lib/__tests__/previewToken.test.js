@@ -1,9 +1,11 @@
 // Item 17 — draft preview tokens (client).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { tokenCalls, rpcCalls, fakeSupabase } = vi.hoisted(() => {
+const { tokenCalls, rpcCalls, fakeSupabase, logCalls } = vi.hoisted(() => {
   const tokenCalls = []
   const rpcCalls = []
+  // M8 (review fix 10 Dec 2026): preview-link audit entries.
+  const logCalls = []
   const fakeSupabase = {
     from: (table) => {
       tokenCalls.push(table)
@@ -41,15 +43,24 @@ const { tokenCalls, rpcCalls, fakeSupabase } = vi.hoisted(() => {
       return { data: [], error: null }
     },
   }
-  return { tokenCalls, rpcCalls, fakeSupabase }
+  return { tokenCalls, rpcCalls, fakeSupabase, logCalls }
 })
 
 vi.mock('../supabase.js', () => ({ supabase: fakeSupabase, isSupabaseConfigured: true }))
+vi.mock('../auditLog.js', () => ({
+  logAdminAction: async (...args) => {
+    logCalls.push(args)
+    return true
+  },
+}))
 
 import { createPreviewLink, validatePreviewToken } from '../previewToken.js'
 
 describe('createPreviewLink', () => {
-  beforeEach(() => { tokenCalls.length = 0 })
+  beforeEach(() => {
+    tokenCalls.length = 0
+    logCalls.length = 0
+  })
 
   it('inserts a token and returns the shareable preview URL', async () => {
     const link = await createPreviewLink('22222222-3333-4444-5555-666666666666', 'draft-song')
@@ -62,6 +73,20 @@ describe('createPreviewLink', () => {
 
   it('throws when the insert is refused', async () => {
     await expect(createPreviewLink('missing-track', 'draft-song')).rejects.toThrow()
+    expect(logCalls).toEqual([])
+  })
+
+  it('audits the link creation without ever logging the token (M8)', async () => {
+    await createPreviewLink('22222222-3333-4444-5555-666666666666', 'draft-song')
+    expect(logCalls).toEqual([
+      [
+        'track.update',
+        'track',
+        '22222222-3333-4444-5555-666666666666',
+        { event: 'preview_link', slug: 'draft-song', expires_at: '2026-12-17T00:00:00Z' },
+      ],
+    ])
+    expect(JSON.stringify(logCalls)).not.toContain('123e4567-e89b-12d3-a456-426614174000')
   })
 })
 

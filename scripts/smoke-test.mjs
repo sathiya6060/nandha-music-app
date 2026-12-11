@@ -78,7 +78,9 @@ await check('version.json', async () => {
   need(res.status === 200, `status ${res.status}`)
   const v = await res.json()
   need(isVersion(v.version), `bad version ${safeLogValue(v.version)}`)
-  need(v.dirty === false, 'build was made from a dirty tree')
+  // FIX (review): CI builds record dirty: null (commit from env/GitHub);
+  // requiring false made every production deploy roll itself back.
+  need(v.dirty !== true, 'build was made from a dirty tree')
   if (expected) need(v.commitSha === expected, `commit ${safeLogValue(v.commitSha)} != expected ${safeLogValue(expected)}`)
   console.log(`     version ${safeLogValue(v.version)} build ${safeLogValue(v.buildId)} commit ${safeLogValue(String(v.commitSha).slice(0, 7))}`)
 })

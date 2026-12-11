@@ -27,6 +27,8 @@ import { canPlayOfflinePinned } from './playerHelpers.js'
  * @param {import('react').MutableRefObject<string|null>} deps.prefetchedForRef
  * @param {import('react').MutableRefObject<boolean>} deps.previewEndedRef
  * @param {import('react').MutableRefObject<boolean>} deps.guestRef
+ * @param {import('react').MutableRefObject<string|null>} [deps.userIdRef] signed-in user id (review #9: pin owner check)
+ * @param {import('react').MutableRefObject<Object>} [deps.listenedRef] listened-time state (review #12)
  * @param {(index: number) => void} deps.setQueueIndex
  * @param {(seconds: number) => void} deps.setCurrentTime
  * @param {(seconds: number) => void} deps.setDuration
@@ -48,6 +50,8 @@ export function useAudioEngine({
   prefetchedForRef,
   previewEndedRef,
   guestRef,
+  userIdRef,
+  listenedRef,
   setQueueIndex,
   setCurrentTime,
   setDuration,
@@ -78,10 +82,19 @@ export function useAudioEngine({
       // plays do not leak object URLs.
       let url = null
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        url = await getPinnedAudioBlobUrl(trackToLoad, { isSignedIn: !guestRef.current })
+        // Review #9: the pin must belong to the signed-in user.
+        url = await getPinnedAudioBlobUrl(trackToLoad, {
+          isSignedIn: !guestRef.current,
+          userId: userIdRef ? userIdRef.current : null,
+        })
       }
       if (!url) url = await resolvePlayableUrl(trackToLoad)
-      if (seq !== loadSeqRef.current) return false
+      if (seq !== loadSeqRef.current) {
+        // Review #14: a discarded pinned blob URL holds the whole song
+        // in memory — revoke it instead of leaking one per fast skip.
+        if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url)
+        return false
+      }
       if (!url) {
         // H15: a failed mint used to leave the PREVIOUS track's src
         // attached — it kept playing under the new track's UI. Clear
@@ -169,7 +182,7 @@ export function useAudioEngine({
       }
       return true
     },
-    [showNotice, loadSeqRef, pinnedBlobRef, guestRef, setCurrentTime, setIsLoading, setIsPlaying],
+    [showNotice, loadSeqRef, pinnedBlobRef, guestRef, userIdRef, setCurrentTime, setIsLoading, setIsPlaying],
   )
 
   /** Load (but do not necessarily play) the track at `index`. Returns false
@@ -199,6 +212,8 @@ export function useAudioEngine({
       )
       playCountedRef.current = null
       prefetchedForRef.current = null
+      // Review #12: a new load starts a fresh listened-time count.
+      if (listenedRef) listenedRef.current = { id: null, sec: 0, lastT: null }
       // A new track starts a fresh guest preview.
       previewEndedRef.current = false
       setPreviewEnded(false)
@@ -250,6 +265,7 @@ export function useAudioEngine({
       setDuration,
       playCountedRef,
       prefetchedForRef,
+      listenedRef,
       previewEndedRef,
       guestRef,
       setPreviewEnded,

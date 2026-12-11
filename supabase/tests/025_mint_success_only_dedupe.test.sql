@@ -22,7 +22,8 @@ begin
   if not r.allowed or r.hour_count <> 2 or r.deduped then
     raise exception 'C FAILED: different track %', r;
   end if;
-  -- Fill to cap, then next distinct mint rejected and NOT counted.
+  -- Fill to cap, then next distinct mint rejected. Since 027 refused
+  -- attempts ARE counted (so hammering reaches the >200/hr flag).
   insert into public.audio_mints (user_id, minute_bucket, count)
   values (v_u, date_trunc('minute', now()), 58)
   on conflict (user_id, minute_bucket)
@@ -32,7 +33,7 @@ begin
     raise exception 'D FAILED: over-cap mint %', r;
   end if;
   select coalesce(sum(count),0) into v_n from public.audio_mints where user_id = v_u;
-  if v_n <> 60 then raise exception 'D FAILED: rejected mint counted (%)', v_n; end if;
+  if v_n <> 61 then raise exception 'D FAILED: rejected mint not counted for flag (%)', v_n; end if;
   raise notice '025 assertions passed';
 end $$;
 rollback;

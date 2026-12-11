@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { useTrack, useTracks, findByIdOrSlug } from '../lib/supabaseCatalog.js'
+import { isReleased } from '../lib/catalog/catalogMappers.js'
 import { validatePreviewToken } from '../lib/previewToken.js'
 import { shareLink } from '../lib/share.js'
 import { absoluteUrl } from '../lib/pageMeta.js'
@@ -82,7 +83,9 @@ export default function Track() {
   const { data: sbTrack, isLoading: trackLoading, isError: trackError, refetch: refetchTrack } = useTrack(id)
   const { data: sbTracks, isLoading: tracksLoading } = useTracks()
   const track =
-    previewTrack ?? findByIdOrSlug(sbTracks, id) ?? sbTrack ?? null
+    // FIX (P2-21): a direct /track/<slug> for a published track with a
+    // future release date must not open as released (playable).
+    previewTrack ?? findByIdOrSlug(sbTracks, id) ?? (sbTrack && isReleased(sbTrack) ? sbTrack : null)
   // L20: the "more from this album" list reads this too — the
   // Supabase-only list left it empty while the catalog was loading.
   const allTracks = sbTracks ?? []
@@ -171,9 +174,18 @@ export default function Track() {
     return <Navigate to={`/track/${track.slug}`} replace />
   }
 
-  const albumTracks = allTracks.filter(
-    (tr) => String(tr.albumId) === String(track.albumId) || tr.album === track.album,
-  )
+  // Review #8 (10 Dec 2026): "more from this album" needs a real
+  // albumId — for an album-less track String(undefined) ===
+  // String(undefined) (and undefined === undefined) matched every
+  // other album-less single. No albumId -> no album list.
+  const hasAlbumId = track.albumId !== undefined && track.albumId !== null && track.albumId !== ''
+  const albumTracks = hasAlbumId
+    ? allTracks.filter(
+        (tr) =>
+          String(tr.albumId) === String(track.albumId) ||
+          (Boolean(track.album) && tr.album === track.album),
+      )
+    : []
 
   function playTrack() {
     // M15: never play with an empty queue or a stale fallback object —
@@ -199,7 +211,10 @@ export default function Track() {
   }
 
   async function share() {
-    const url = typeof window !== 'undefined' ? window.location.href : `/track/${track.id}`
+    // FIX (share token leak): window.location.href carries the private
+    // ?preview=<token> on draft preview links, so sharing leaked the
+    // credential. Always share the canonical public URL.
+    const url = absoluteUrl(`/track/${track.id}`)
     const shareData = {
       title: track.titleEn || track.titleTa,
       text: `${track.titleTa || track.titleEn} — ${track.artist} | Nandha Music`,

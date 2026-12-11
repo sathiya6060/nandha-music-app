@@ -343,3 +343,61 @@ describe('deployment update reload (permanent gate)', () => {
     }
   })
 })
+
+// Review #9 — a pin belongs to the account that downloaded it. The
+// next account on the device must neither play nor list it.
+describe('pin owner gate (review #9)', () => {
+  function seed(pwa, owner) {
+    metaStore.set('nandha-pinned-meta', JSON.stringify([
+      { url: pwa.pinnedAudioKey(track), trackId: track.id, title: track.titleEn, pinnedAt: Date.now(), ...(owner ? { owner } : {}) },
+    ]))
+    cacheEntries.add(pwa.pinnedAudioKey(track))
+    // cache.keys() returns absolute URLs in a browser — getPinnedTracks
+    // matches against those.
+    cacheEntries.add(`http://localhost:5173${pwa.pinnedAudioKey(track)}`)
+  }
+
+  it('plays for the owner, refuses another signed-in user', async () => {
+    const pwa = await loadPwa()
+    seed(pwa, 'user-a')
+    const mine = await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true, userId: 'user-a' })
+    expect(typeof mine).toBe('string')
+    expect(await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true, userId: 'user-b' })).toBeNull()
+  })
+
+  it('refuses an ownerless legacy pin once the user is known (fail closed)', async () => {
+    const pwa = await loadPwa()
+    seed(pwa, null)
+    expect(await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true, userId: 'user-a' })).toBeNull()
+  })
+
+  it('uses the module owner when opts.userId is omitted', async () => {
+    const pwa = await loadPwa()
+    seed(pwa, 'user-a')
+    pwa.setPinOwner('user-b')
+    expect(await pwa.getPinnedAudioBlobUrl(track, { isSignedIn: true })).toBeNull()
+    expect(await pwa.isTrackPinned(track)).toBe(false)
+    expect(await pwa.getPinnedTracks()).toEqual([])
+    pwa.setPinOwner('user-a')
+    expect(await pwa.isTrackPinned(track)).toBe(true)
+    expect((await pwa.getPinnedTracks()).map((m) => m.trackId)).toEqual([track.id])
+  })
+
+  it('cachePinnedTrack records the owner', async () => {
+    const pwa = await loadPwa()
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200 }))
+    vi.stubGlobal('CustomEvent', class {
+      constructor(type, init) {
+        this.type = type
+        this.detail = init?.detail
+      }
+    })
+    const res = await pwa.cachePinnedTrack(track, {
+      playableUrl: 'https://example.test/signed.mp3',
+      userId: 'user-a',
+    })
+    expect(res.ok).toBe(true)
+    const meta = JSON.parse(metaStore.get('nandha-pinned-meta'))
+    expect(meta[0].owner).toBe('user-a')
+  })
+})

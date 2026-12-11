@@ -1,6 +1,6 @@
 // SEO basics (P-M1/P-M2/P-M4/P-L1/P-L5, full audit batch 2) —
 // static-file guards: the canonical link + site JSON-LD in
-// index.html, lastmod + the two missing track URLs in the sitemap,
+// index.html, lastmod + the static public routes in the sitemap,
 // and the admin/auth Disallow lines in robots.txt.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -51,10 +51,23 @@ describe('SEO static files (full audit, batch 2)', () => {
     }
   })
 
-  it('P-L1: the sitemap lists all three real track URLs', () => {
-    expect(sitemap).toContain('https://nandhamusic.pages.dev/track/vaazhvinil-orumurayenum')
-    expect(sitemap).toContain('https://nandhamusic.pages.dev/track/marakka-mudiyuma')
-    expect(sitemap).toContain('https://nandhamusic.pages.dev/track/malaiyoram-veesiya-kaatre')
+  // 10 Dec 2026 (sitemap stale): the sitemap used to hardcode the three
+  // track slugs (and the private /library, /liked, /playlists pages).
+  // It is static with no generator, so a renamed / unpublished /
+  // deleted track left a 404 in it and a future-dated release could be
+  // indexed early. It now lists exactly the static public routes.
+  const STATIC_PUBLIC_ROUTES = ['/', '/discover', '/search', '/epk', '/privacy', '/terms', '/cookies', '/refund']
+
+  it('the sitemap lists exactly the static public routes', () => {
+    const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, loc]) => loc)
+    expect(locs).toEqual(STATIC_PUBLIC_ROUTES.map((route) => `https://nandhamusic.pages.dev${route}`))
+  })
+
+  it('the sitemap hardcodes no DB-driven or private URLs that can 404', () => {
+    expect(sitemap).not.toMatch(/\/(track|album|artist|playlist|mix)\//)
+    for (const route of ['/library', '/liked', '/playlists', '/profile', '/settings', '/submit', '/admin']) {
+      expect(sitemap).not.toContain(`https://nandhamusic.pages.dev${route}<`)
+    }
   })
 
   it('P-L5: robots.txt disallows the admin and auth routes', () => {

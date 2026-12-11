@@ -21,6 +21,7 @@ import { createPreviewLink } from '../lib/previewToken.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 import { DetailLoading } from '../components/DetailStates.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import { isAppMessage } from '../lib/admin/adminErrors.js'
 
 const GENRES = ['Melody', 'Love', 'Devotional', 'Siddhar', 'Sivan']
 
@@ -65,7 +66,8 @@ export default function SubmitTrack() {
       .then(({ data, error: fetchError }) => {
         if (cancelled) return
         if (fetchError) {
-          setArtistsError(fetchError.message || t('submit.loadFailed'))
+          // SECURITY FIX (review): never show raw DB error text.
+          setArtistsError(t('submit.loadFailed'))
           setArtists([])
           return
         }
@@ -108,7 +110,7 @@ export default function SubmitTrack() {
       setCoverFile(null)
       await refetchTracks()
     } catch (err) {
-      setError(err?.message || t('submit.failed'))
+      setError(isAppMessage(err) ? err.message : t('submit.failed'))
     } finally {
       setBusy(false)
     }

@@ -25,7 +25,7 @@ import {
   assert,
   assertEquals,
 } from "https://deno.land/std@0.168.0/testing/asserts.ts";
-import { handleRequest } from "./index.ts";
+import { handleRequest, isReleasedRow } from "./index.ts";
 
 const FUNCTION_URL = "https://example.supabase.co/functions/v1/get-audio-url";
 const TRACK = "malaiyoram-veesiya-kaatre.mp3";
@@ -118,6 +118,9 @@ let tigrisCalls: Array<{ method: string; url: string; headers: unknown; body: un
 let stubTigrisHeadOk = true;
 let stubTigrisSize = 1234;
 let stubTigrisMagic = true;
+// Overwrite guard: tracks rows that already use the admin slug/key.
+let stubSlugOwners: Array<{ id: string }> = [];
+const OWNER_TRACK_ID = "33333333-4444-4555-8666-777777777777";
 
 function stubResponse(body: unknown, status = 200): Response {
   const text = JSON.stringify(body);
@@ -149,6 +152,7 @@ function stubFetch() {
   stubTigrisHeadOk = true;
   stubTigrisSize = 1234;
   stubTigrisMagic = true;
+  stubSlugOwners = [];
   globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = String(
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
@@ -185,6 +189,20 @@ function stubFetch() {
       }
       return stubResponse({}, method === "DELETE" ? 204 : 200);
     }
+    // Server-side token verification (9 Dec 2026 fix): GET /auth/v1/user
+    // answers with the sub of the bearer token; no token -> 401.
+    if (/\/auth\/v1\/user(\?|$)/.test(url)) {
+      const h = new Headers((init as RequestInit | undefined)?.headers ??
+        (input instanceof Request ? input.headers : {}));
+      const tok = (h.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      try {
+        const claims = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        if (claims?.role === "authenticated" && typeof claims.sub === "string") {
+          return new Response(JSON.stringify({ id: claims.sub, email: "test@example.com", aud: "authenticated", role: "authenticated" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+      } catch { /* fall through */ }
+      return new Response(JSON.stringify({ msg: "invalid token" }), { status: 401, headers: { "Content-Type": "application/json" } });
+    }
     if (url.includes("/auth/v1/admin/users/")) {
       if (stubUserCheckFails) return stubResponse({ msg: "not found" }, 404);
       return stubResponse({
@@ -211,6 +229,8 @@ function stubFetch() {
       return stubResponse(stubRoles.map((role) => ({ role })));
     }
     if (url.includes("/rest/v1/tracks")) {
+      // Overwrite-guard lookup: or=(slug.eq.<slug>,audio_128_url.eq...).
+      if (url.includes("slug.eq.")) return stubResponse(stubSlugOwners);
       if (url.includes("slug")) {
         return stubResponse({
           id: "22222222-3333-4444-8555-666666666666",
@@ -349,8 +369,8 @@ Deno.test("user lookup failure fails closed with 500", async () => {
   stubFetch();
   stubUserCheckFails = true;
   const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
-  assertEquals(res.status, 500);
-  assertEquals((await res.json() as { error: string }).error, "user_check_failed");
+  assertEquals(res.status, 401);
+  assertEquals((await res.json() as { error: string }).error, "unauthorized");
 });
 
 // --- 018 (S1): blocked users cannot mint ----------------------------------
@@ -498,6 +518,8 @@ Deno.test("admin upload-url signs exact key, size and content type", async () =>
   setupEnv();
   setupTigrisEnv();
   stubFetch();
+  // A brand-new key: no tracks row and no Tigris object yet.
+  stubTigrisHeadOk = false;
   const res = await handleRequest(post({
     action: "upload-url",
     kind: "admin",
@@ -618,4 +640,284 @@ Deno.test("admin move-submission copies then deletes inside Tigris", async () =>
   assertEquals(body.provider, "tigris");
   assertEquals(body.path, "audio/artist-song.mp3");
   assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "PUT", "DELETE"]);
+});
+
+// --- Admin overwrite guard (10 Dec 2026) ----------------------------------
+function adminUploadUrl(extra: Record<string, unknown> = {}): Request {
+  return post({
+    action: "upload-url",
+    kind: "admin",
+    slug: "new-song",
+    size: 1234,
+    contentType: "audio/mpeg",
+    ...extra,
+  }, authedHeaders());
+}
+
+function adminProxyUpload(trackId?: string): Request {
+  const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0]);
+  const headers: Record<string, string> = {
+    ...authedHeaders(),
+    "Content-Type": "audio/mpeg",
+    "x-nandha-upload-kind": "admin",
+    "x-nandha-upload-slug": "new-song",
+    "x-nandha-upload-size": String(bytes.byteLength),
+  };
+  if (trackId) headers["x-nandha-upload-track"] = trackId;
+  return new Request(FUNCTION_URL, { method: "POST", headers, body: bytes as BodyInit });
+}
+
+Deno.test("admin upload-url for a CREATE is refused 409 slug_in_use when a track uses the slug", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubSlugOwners = [{ id: OWNER_TRACK_ID }];
+  const res = await handleRequest(adminUploadUrl());
+  assertEquals(res.status, 409);
+  assertEquals((await res.json() as { error: string }).error, "slug_in_use");
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/tracks") && u.includes("slug.eq.new-song")));
+});
+
+Deno.test("admin upload-url with a different trackId is still refused 409", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubSlugOwners = [{ id: OWNER_TRACK_ID }];
+  const res = await handleRequest(
+    adminUploadUrl({ trackId: "44444444-5555-4666-8777-888888888888" }),
+  );
+  assertEquals(res.status, 409);
+});
+
+Deno.test("admin upload-url is allowed for the owning trackId (edit flow)", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubSlugOwners = [{ id: OWNER_TRACK_ID }];
+  const res = await handleRequest(adminUploadUrl({ trackId: OWNER_TRACK_ID }));
+  assertEquals(res.status, 200);
+  const body = await res.json() as { provider: string; path: string };
+  assertEquals(body.provider, "tigris");
+  assertEquals(body.path, "audio/new-song.mp3");
+});
+
+Deno.test("admin upload-url refuses an existing Tigris object no track owns", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubSlugOwners = [];
+  stubTigrisHeadOk = true;
+  const res = await handleRequest(adminUploadUrl());
+  assertEquals(res.status, 409);
+  assertEquals((await res.json() as { error: string }).error, "slug_in_use");
+  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD"]);
+});
+
+Deno.test("admin upload-url rejects a malformed trackId", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const res = await handleRequest(adminUploadUrl({ trackId: "not-a-uuid" }));
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as { error: string }).error, "upload_not_allowed");
+});
+
+Deno.test("admin upload proxy refuses slug_in_use without the owning track header", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubSlugOwners = [{ id: OWNER_TRACK_ID }];
+  const res = await handleRequest(adminProxyUpload());
+  assertEquals(res.status, 409);
+  assertEquals((await res.json() as { error: string }).error, "slug_in_use");
+  assert(!tigrisCalls.some((call) => call.method === "PUT"));
+});
+
+Deno.test("admin upload proxy writes for the owning track header", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubSlugOwners = [{ id: OWNER_TRACK_ID }];
+  const res = await handleRequest(adminProxyUpload(OWNER_TRACK_ID));
+  assertEquals(res.status, 200);
+  assertEquals((await res.json() as { path: string }).path, "audio/new-song.mp3");
+  assertEquals(tigrisCalls.map((call) => call.method), ["PUT"]);
+});
+
+// --- Guest preview clip upload (P1-3, 10 Dec 2026) ------------------------
+// The admin browser cuts a 5 s MP3 clip and uploads it with kind
+// "preview" to previews/<slug>-preview.mp3 — the exact key the
+// "preview" action signs. Admin only, <= 1 MB, audio/mpeg, MP3 magic,
+// and only for an existing track (by id) whose slug is in the key. The
+// tracks stub answers an id lookup with the "artist-song" row below.
+const PREVIEW_TRACK_ID = "22222222-3333-4444-8555-666666666666";
+
+function previewUploadUrl(extra: Record<string, unknown> = {}): Request {
+  return post({
+    action: "upload-url",
+    kind: "preview",
+    slug: "artist-song",
+    size: 4096,
+    contentType: "audio/mpeg",
+    trackId: PREVIEW_TRACK_ID,
+    ...extra,
+  }, authedHeaders());
+}
+
+function previewProxyUpload(
+  options: { bytes?: Uint8Array; trackId?: string | null; slug?: string; size?: number } = {},
+): Request {
+  const bytes = options.bytes ?? new Uint8Array([0xff, 0xfb, 0x90, 0x64, 0, 0, 0, 0]);
+  const headers: Record<string, string> = {
+    ...authedHeaders(),
+    "Content-Type": "audio/mpeg",
+    "x-nandha-upload-kind": "preview",
+    "x-nandha-upload-slug": options.slug ?? "artist-song",
+    "x-nandha-upload-size": String(options.size ?? bytes.byteLength),
+  };
+  const trackId = options.trackId === undefined ? PREVIEW_TRACK_ID : options.trackId;
+  if (trackId) headers["x-nandha-upload-track"] = trackId;
+  return new Request(FUNCTION_URL, { method: "POST", headers, body: bytes as BodyInit });
+}
+
+Deno.test("preview upload-url signs exactly previews/<slug>-preview.mp3 for an admin", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const res = await handleRequest(previewUploadUrl());
+  assertEquals(res.status, 200);
+  const body = await res.json() as { provider: string; path: string; url: string };
+  assertEquals(body.provider, "tigris");
+  assertEquals(body.path, "previews/artist-song-preview.mp3");
+  assert(body.url.startsWith(
+    "https://nandha-music-audio.t3.tigrisfiles.io/previews/artist-song-preview.mp3?",
+  ));
+  assert(body.url.includes("content-length%3Bcontent-type%3Bhost"));
+  // Never touches the full-audio key.
+  assert(!body.url.includes("/audio/"));
+});
+
+Deno.test("preview upload-url falls back to the Supabase previews path when Tigris is off", async () => {
+  setupEnv();
+  stubFetch();
+  const res = await handleRequest(previewUploadUrl());
+  assertEquals(res.status, 200);
+  const body = await res.json() as { provider: string; path: string };
+  assertEquals(body.provider, "supabase");
+  assertEquals(body.path, "previews/artist-song-preview.mp3");
+});
+
+Deno.test("preview upload-url is admin only (artist and listener refused)", async () => {
+  for (const roles of [["artist"], ["listener"]]) {
+    setupEnv();
+    setupTigrisEnv();
+    stubFetch();
+    stubRoles = roles;
+    const res = await handleRequest(previewUploadUrl());
+    assertEquals(res.status, 403);
+    assertEquals((await res.json() as { error: string }).error, "forbidden");
+  }
+});
+
+Deno.test("preview upload-url rejects > 1 MB, non-MP3 types and bad slugs", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  for (
+    const extra of [
+      { size: 1024 * 1024 + 1 },
+      { contentType: "audio/wav" },
+      { contentType: "text/html" },
+      { slug: "../artist-song" },
+    ]
+  ) {
+    const res = await handleRequest(previewUploadUrl(extra));
+    assertEquals(res.status, 403);
+    assertEquals((await res.json() as { error: string }).error, "upload_not_allowed");
+  }
+  assertEquals(tigrisCalls.length, 0);
+});
+
+Deno.test("preview upload-url needs the owning track id and a matching slug", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const missing = await handleRequest(previewUploadUrl({ trackId: undefined }));
+  assertEquals(missing.status, 403);
+  assertEquals((await missing.json() as { error: string }).error, "upload_not_allowed");
+  const malformed = await handleRequest(previewUploadUrl({ trackId: "not-a-uuid" }));
+  assertEquals(malformed.status, 403);
+  // The stubbed row for PREVIEW_TRACK_ID has slug "artist-song".
+  const otherSlug = await handleRequest(previewUploadUrl({ slug: "someone-else" }));
+  assertEquals(otherSlug.status, 403);
+  assertEquals((await otherSlug.json() as { error: string }).error, "track_not_allowed");
+  assertEquals(tigrisCalls.length, 0);
+});
+
+Deno.test("preview verify-upload checks the preview key's size and MP3 magic", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubTigrisSize = 4096;
+  const res = await handleRequest(post({
+    action: "verify-upload",
+    kind: "preview",
+    slug: "artist-song",
+    size: 4096,
+    contentType: "audio/mpeg",
+  }, authedHeaders()));
+  assertEquals(res.status, 200);
+  assertEquals((await res.json() as { path: string }).path, "previews/artist-song-preview.mp3");
+  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "GET"]);
+  assert(tigrisCalls.every((call) => call.url.includes("/previews/artist-song-preview.mp3")));
+});
+
+Deno.test("preview upload proxy writes the preview key for an admin", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const res = await handleRequest(previewProxyUpload());
+  assertEquals(res.status, 200);
+  assertEquals(
+    (await res.json() as { path: string }).path,
+    "previews/artist-song-preview.mp3",
+  );
+  assertEquals(tigrisCalls.map((call) => call.method), ["PUT"]);
+  assert(tigrisCalls[0].url.includes("/previews/artist-song-preview.mp3"));
+});
+
+Deno.test("preview upload proxy refuses non-MP3 bytes, oversize, non-admins and no track id", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  const html = await handleRequest(
+    previewProxyUpload({ bytes: new Uint8Array([0x3c, 0x68, 0x74, 0x6d, 0x6c, 0x3e]) }),
+  );
+  assertEquals(html.status, 422);
+  assertEquals((await html.json() as { error: string }).error, "invalid_audio");
+
+  const oversize = await handleRequest(previewProxyUpload({ size: 1024 * 1024 + 1 }));
+  assertEquals(oversize.status, 403);
+
+  const noTrack = await handleRequest(previewProxyUpload({ trackId: null }));
+  assertEquals(noTrack.status, 403);
+
+  stubRoles = ["artist"];
+  const artist = await handleRequest(previewProxyUpload());
+  assertEquals(artist.status, 403);
+  assertEquals((await artist.json() as { error: string }).error, "forbidden");
+
+  assert(!tigrisCalls.some((call) => call.method === "PUT"));
+});
+
+// P2-21 (10 Dec 2026): future releases never get audio.
+Deno.test("isReleasedRow: future IST release_date or scheduled_at is not released", () => {
+  const now = Date.parse("2026-12-10T12:00:00Z"); // 17:30 IST, 10 Dec
+  assert(isReleasedRow({ release_date: "2026-12-10" }, now));
+  assert(!isReleasedRow({ release_date: "2026-12-11" }, now));
+  assert(isReleasedRow({ release_date: null, scheduled_at: null }, now));
+  assert(!isReleasedRow({ scheduled_at: "2026-12-10T13:00:00Z" }, now));
+  assert(isReleasedRow({ scheduled_at: "2026-12-10T11:00:00Z" }, now));
+  // 00:10 IST on 11 Dec = 18:40 UTC on 10 Dec: the IST date is 11 Dec.
+  assert(isReleasedRow({ release_date: "2026-12-11" }, Date.parse("2026-12-10T18:40:00Z")));
 });

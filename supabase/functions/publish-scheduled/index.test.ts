@@ -71,6 +71,20 @@ function stubFetch() {
     if (typeof init?.body === "string") {
       fetchBodies.push({ url, body: init.body });
     }
+    // Server-side token verification (9 Dec 2026 fix): GET /auth/v1/user
+    // answers with the sub of the bearer token; no token -> 401.
+    if (/\/auth\/v1\/user(\?|$)/.test(url)) {
+      const h = new Headers((init as RequestInit | undefined)?.headers ??
+        (input instanceof Request ? input.headers : {}));
+      const tok = (h.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      try {
+        const claims = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        if (claims?.role === "authenticated" && typeof claims.sub === "string") {
+          return new Response(JSON.stringify({ id: claims.sub, email: "test@example.com", aud: "authenticated", role: "authenticated" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+      } catch { /* fall through */ }
+      return new Response(JSON.stringify({ msg: "invalid token" }), { status: 401, headers: { "Content-Type": "application/json" } });
+    }
     if (url.includes("/rpc/is_admin")) {
       if (typeof isAdminResult === "object") {
         return jsonResponse({ message: isAdminResult.error }, 400);
@@ -268,4 +282,21 @@ Deno.test("OPTIONS preflight stays unauthenticated by design (A4-3)", async () =
     new Request(FUNCTION_URL, { method: "OPTIONS", headers: noAuthHeaders() }),
   );
   assertEquals(res.status, 200);
+});
+
+Deno.test("review #14: a failed publish UPDATE returns only the error code, never the PostgREST message", async () => {
+  setupEnv();
+  stubFetch();
+  isAdminResult = true;
+  updateResult = { error: "permission denied for table tracks (internal detail)" };
+  try {
+    const res = await handleRequest(post({}, authedHeaders()));
+    assertEquals(res.status, 502);
+    const body = await res.json() as Record<string, unknown>;
+    assertEquals(body, { error: "publish_failed" });
+  } finally {
+    updateResult = [
+      { id: "11111111-1111-1111-1111-111111111111", slug: "vaazhvinil-orumurayenum" },
+    ];
+  }
 });

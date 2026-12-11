@@ -255,6 +255,13 @@ export async function handleRequest(req: Request): Promise<Response> {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   if (!viaCron) {
+    // SECURITY FIX: verify the token signature with Supabase Auth
+    // (the role check above only decoded it).
+    const { data: verified, error: verifyError } = await callerClient.auth
+      .getUser(userJwt);
+    if (verifyError || !verified?.user) {
+      return res.err("unauthorized", 401);
+    }
     const { data: isAdmin, error: adminError } = await callerClient.rpc("is_admin");
     if (adminError || isAdmin !== true) {
       return res.err("forbidden", 403);
@@ -281,7 +288,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     .or(`scheduled_at.lte.${nowIso},and(scheduled_at.is.null,release_date.lte.${today})`)
     .select("id, slug");
   if (error) {
-    return res.err("publish_failed", 502, String(error.message).slice(0, 200));
+    // Review #14: the PostgREST message stays in the function logs;
+    // the caller (and the public CI log) only sees the error code.
+    console.error("publish-scheduled: update failed", String(error.message).slice(0, 200));
+    return res.err("publish_failed", 502);
   }
   const rows = Array.isArray(data) ? data : [];
   const published = rows.map((row) =>

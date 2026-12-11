@@ -37,6 +37,16 @@ export default function ResetPassword() {
   const [hashError] = useState(() =>
     parseRecoveryHash(typeof window !== 'undefined' ? window.location.hash : ''),
   )
+  // SECURITY FIX (review): any existing session used to open the
+  // new-password form, so anyone holding a signed-in device could change
+  // the password with no old password and no email link. Only a real
+  // recovery link (hash type=recovery or PKCE ?code=) counts.
+  const [fromRecoveryLink] = useState(() => {
+    if (typeof window === 'undefined') return false
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const query = new URLSearchParams(window.location.search)
+    return hash.get('type') === 'recovery' || query.has('code')
+  })
   const [state, setState] = useState(hashError ? 'invalid' : 'checking') // checking | ready | invalid | done
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -57,18 +67,21 @@ export default function ResetPassword() {
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (data?.session?.user) finish(true)
+        if (data?.session?.user && fromRecoveryLink) finish(true)
       })
       .catch(() => {})
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session?.user) finish(true)
+      if (
+        session?.user &&
+        (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && fromRecoveryLink))
+      ) finish(true)
     })
     const timer = setTimeout(() => finish(false), 3000)
     return () => {
       clearTimeout(timer)
       listener?.subscription?.unsubscribe()
     }
-  }, [loading, configError, hashError])
+  }, [loading, configError, hashError, fromRecoveryLink])
 
   // Unconfigured (CI / no backend): no recovery session can exist,
   // so 'checking' is really a dead link — derive the invalid display

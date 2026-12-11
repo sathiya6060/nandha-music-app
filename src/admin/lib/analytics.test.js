@@ -8,6 +8,9 @@ import {
   changedFieldKeys,
   xLabelAnchor,
   sparklineX,
+  aggregateSearchMisses,
+  searchMissSince,
+  SEARCH_MISS_READ_CAP,
 } from './analytics.js'
 
 describe('bucketisePlaysByDay', () => {
@@ -148,5 +151,42 @@ describe('sparklineX (28 Nov 2026)', () => {
 
   it('spaces points evenly between the insets', () => {
     expect(sparklineX(3, 7, 280)).toBe(140)
+  })
+})
+
+describe('aggregateSearchMisses (server no-result log, migration 031)', () => {
+  it('counts per query, sorts by count then recency, keeps the latest time', () => {
+    const rows = [
+      { query: 'sivan', created_at: '2026-12-01T10:00:00Z' },
+      { query: 'Sivan ', created_at: '2026-12-03T10:00:00Z' },
+      { query: 'murugan', created_at: '2026-12-02T10:00:00Z' },
+      { query: 'amma', created_at: '2026-12-04T10:00:00Z' },
+    ]
+    expect(aggregateSearchMisses(rows)).toEqual([
+      { query: 'sivan', count: 2, lastAt: '2026-12-03T10:00:00.000Z' },
+      { query: 'amma', count: 1, lastAt: '2026-12-04T10:00:00.000Z' },
+      { query: 'murugan', count: 1, lastAt: '2026-12-02T10:00:00.000Z' },
+    ])
+  })
+
+  it('skips blank queries, tolerates bad timestamps and caps at limit', () => {
+    const rows = [
+      { query: '', created_at: '2026-12-01T10:00:00Z' },
+      null,
+      { query: 'a', created_at: 'not-a-date' },
+      { query: 'b', created_at: null },
+      { query: 'c', created_at: '2026-12-01T10:00:00Z' },
+    ]
+    const out = aggregateSearchMisses(rows, 2)
+    expect(out).toHaveLength(2)
+    expect(out[0]).toEqual({ query: 'c', count: 1, lastAt: '2026-12-01T10:00:00.000Z' })
+    expect(out[1]).toEqual({ query: 'a', count: 1, lastAt: null })
+    expect(aggregateSearchMisses(null)).toEqual([])
+  })
+
+  it('reads the last 30 days and caps the read at 10 pages', () => {
+    const now = new Date('2026-12-31T00:00:00Z')
+    expect(searchMissSince(30, now)).toBe('2026-12-01T00:00:00.000Z')
+    expect(SEARCH_MISS_READ_CAP).toBe(10000)
   })
 })

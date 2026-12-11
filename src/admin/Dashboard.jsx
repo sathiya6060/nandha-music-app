@@ -18,6 +18,7 @@ import { useI18n } from '../lib/i18n.js'
 import { SITE_URL } from '../lib/pageMeta.js'
 import FallbackBanner from './FallbackBanner.jsx'
 import { bucketisePlaysByDay, totalPlays, deriveNeedsAttention, sparklineX } from './lib/analytics.js'
+import { fetchAllPages } from '../lib/royalties.js'
 import { useToday } from './lib/useToday.js'
 import './dashboard.css'
 
@@ -105,12 +106,18 @@ export default function Dashboard() {
     if (!supabase) return undefined
     let cancelled = false
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-    void supabase
-      .from('play_events')
-      .select('played_at, count')
-      .gte('played_at', since)
-      .then(({ data, error }) => {
-        if (cancelled || error) return
+    // Review fix (10 Dec 2026, M6): read every page — PostgREST caps
+    // one response at 1000 rows, which silently undercounted plays.
+    void fetchAllPages((from, to) =>
+      supabase
+        .from('play_events')
+        .select('played_at, count')
+        .gte('played_at', since)
+        .order('id', { ascending: true })
+        .range(from, to),
+    )
+      .then(({ data, error, truncated }) => {
+        if (cancelled || error || truncated) return
         setPlays7d(bucketisePlaysByDay(Array.isArray(data) ? data : [], 7))
       })
     // liked_tracks / followed_artists are owner-only until migration

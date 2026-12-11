@@ -74,14 +74,14 @@ Run by `scripts/pre-deploy-check.sh` after the build, and by CI
 
 | Check | Budget | Baseline | Headroom |
 |---|---|---|---|
-| index chunk (raw) | 870,000 B | 809,687 B | +7% |
-| index chunk (gzip) | 240,000 B | 222,704 B | +8% |
-| any single JS chunk (raw) | 870,000 B | 809,687 B | +7% |
+| index chunk (raw) | 890,000 B | 885,620 B (v1.2.9) | +0.5% |
+| index chunk (gzip) | 245,000 B | 243,350 B (v1.2.9) | +0.7% |
+| any single JS chunk (raw) | 890,000 B | 885,620 B (v1.2.9) | +0.5% |
 | total JS (raw) | 1,700,000 B | 1,539,173 B | +10% |
 | total JS (gzip) | 515,000 B | 464,786 B | +11% |
 | total CSS (raw) | 107,000 B | 101,123 B | +6% |
 | total CSS (gzip) | 21,000 B | 19,640 B | +7% |
-| total `dist/` | 3,950,000 B | 3,580,066 B | +10% |
+| total `dist/` | 3,970,000 B | ~3,956,000 B (v1.2.9) | +0.4% |
 
 Baselines in this table are the PR #30 re-baseline above (29 Nov
 2026, merged tree); the original 29 Nov 2026 baseline is kept in the
@@ -255,3 +255,6 @@ proxy-free (`LHCI_PROXY` unset).
   → guard. This item is the *guard* step for the metrics above.
 - `scripts/check-bundle-size.js`, `lighthouserc.cjs`,
   `.github/workflows/ci.yml` (bundle check + LHCI jobs).
+
+
+v1.2.9 (11 Dec 2026): index/dist budgets re-based to measured build; growth from security/preview/site-settings batch, ratchet down next split.

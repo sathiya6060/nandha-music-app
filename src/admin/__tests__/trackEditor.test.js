@@ -72,9 +72,16 @@ vi.mock('../../lib/signedAudio.js', () => ({
   resolvePlayableUrl: async () => mockSignedAudio.previewUrl,
 }))
 
+// P1-3: the save result is swappable so the guest-preview status line
+// can be checked. Writes stay disabled unless a test enables them.
+const mockSave = vi.hoisted(() => ({ enabled: false, result: {}, calls: 0 }))
+
 vi.mock('../../lib/supabaseAdmin.js', () => ({
-  supabaseWritesEnabled: false,
-  saveTrackToSupabase: async () => ({}),
+  supabaseWritesEnabled: () => mockSave.enabled,
+  saveTrackToSupabase: async () => {
+    mockSave.calls += 1
+    return mockSave.result
+  },
   adminErrorMessage: () => 'err',
   validateAudioFile: () => {},
   validateCoverFile: () => {},
@@ -374,6 +381,59 @@ describe('TrackEditor', () => {
     } finally {
       if (realAudio) globalThis.Audio = realAudio
       await cleanup()
+    }
+  })
+
+  // P1-3 (10 Dec 2026): the editor shows ONE status line when the
+  // save could not create the guest 5 s preview clip, and nothing
+  // when the clip was stored (or not attempted).
+  async function saveWithPreviewResult(previewClipOk) {
+    mockTrackState.track = MALAIYORAM_TRACK
+    mockTrackState.loading = false
+    mockSave.enabled = true
+    mockSave.calls = 0
+    mockSave.result = {
+      id: MALAIYORAM_TRACK.slug,
+      dbId: MALAIYORAM_TRACK.dbId,
+      titleEn: MALAIYORAM_TRACK.titleEn,
+      titleTa: MALAIYORAM_TRACK.titleTa,
+      lyricsOk: true,
+      previewClipOk,
+    }
+    const view = await renderEditor('/admin/tracks/malaiyoram-veesiya-kaatre/edit')
+    await view.act(async () => {
+      const form = view.container.querySelector('form')
+      const { Event: DomEvent } = form.ownerDocument.defaultView
+      form.dispatchEvent(new DomEvent('submit', { bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    return view
+  }
+
+  it('shows the guest-preview status line when the clip could not be created', async () => {
+    const { container, act, cleanup } = await saveWithPreviewResult(false)
+    try {
+      expect(mockSave.calls).toBe(1)
+      expect(container.textContent).toContain('admin.editorPreviewClipFailed')
+      // Also on the Media step (where the audio lives) — once, not twice.
+      await clickStep(container, act, 'admin.editorStepMedia')
+      expect(container.textContent.split('admin.editorPreviewClipFailed')).toHaveLength(2)
+    } finally {
+      mockSave.enabled = false
+      await cleanup()
+    }
+  })
+
+  it('shows no preview status line when the clip was stored or not attempted', async () => {
+    for (const result of [true, null]) {
+      const { container, cleanup } = await saveWithPreviewResult(result)
+      try {
+        expect(mockSave.calls).toBe(1)
+        expect(container.textContent).not.toContain('admin.editorPreviewClipFailed')
+      } finally {
+        mockSave.enabled = false
+        await cleanup()
+      }
     }
   })
 })

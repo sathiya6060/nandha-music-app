@@ -8,10 +8,15 @@ const ARTIST_UUID = '11111111-2222-3333-4444-555555555555'
 const USER_UUID = '99999999-8888-7777-6666-555555555555'
 const TRACK_UUID = '22222222-3333-4444-5555-666666666666'
 
-const { tableResults, fakeSupabase, queryLog, storageCalls } = vi.hoisted(() => {
+const { tableResults, fakeSupabase, queryLog, storageCalls, storageState, logCalls } = vi.hoisted(() => {
   const tableResults = new Map()
   const queryLog = []
   const storageCalls = []
+  // Review fix (10 Dec 2026, M3): swappable move result + listing so
+  // the approve-retry path can be exercised.
+  const storageState = { moveError: null, objects: new Set() }
+  // M8: audit entries are captured here.
+  const logCalls = []
   function makeQuery(table, result) {
     const q = {}
     const chain = (method) => (...args) => {
@@ -49,7 +54,15 @@ const { tableResults, fakeSupabase, queryLog, storageCalls } = vi.hoisted(() => 
         },
         move: async (from, to) => {
           storageCalls.push({ bucket, method: 'move', from, to })
-          return { error: null }
+          return { error: storageState.moveError }
+        },
+        list: async (dir, opts) => {
+          storageCalls.push({ bucket, method: 'list', dir, opts })
+          const name = opts?.search || ''
+          return {
+            data: storageState.objects.has(`${dir}/${name}`) ? [{ name }] : [],
+            error: null,
+          }
         },
         getPublicUrl: (path) => ({ data: { publicUrl: `https://cdn.example/${path}` } }),
       }),
@@ -59,7 +72,7 @@ const { tableResults, fakeSupabase, queryLog, storageCalls } = vi.hoisted(() => 
       getSession: async () => ({ data: { session: { access_token: 'test-user-jwt' } } }),
     },
   }
-  return { tableResults, fakeSupabase, queryLog, storageCalls }
+  return { tableResults, fakeSupabase, queryLog, storageCalls, storageState, logCalls }
 })
 
 vi.mock('../config.js', async (importOriginal) => {
@@ -75,6 +88,12 @@ vi.mock('../config.js', async (importOriginal) => {
 })
 vi.mock('../supabase.js', () => ({ supabase: fakeSupabase, isSupabaseConfigured: true }))
 vi.mock('../cache.js', () => ({ invalidateCatalog: async () => {} }))
+vi.mock('../auditLog.js', () => ({
+  logAdminAction: async (...args) => {
+    logCalls.push(args)
+    return true
+  },
+}))
 vi.mock('../supabaseCatalog.js', () => ({
   isUuid: (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '')),
   resolveTrackDbIds: async () => new Map(),
@@ -106,6 +125,8 @@ const SAVED_ROW = {
   description: null,
   story: null,
   scheduled_at: null,
+  // M3 (review fix 10 Dec 2026): a decision needs a pending row.
+  review_status: 'pending',
 }
 
 const AUDIO_FILE = { name: 'song.mp3', type: 'audio/mpeg', size: 1024 }
@@ -114,6 +135,9 @@ beforeEach(() => {
   tableResults.clear()
   queryLog.length = 0
   storageCalls.length = 0
+  logCalls.length = 0
+  storageState.moveError = null
+  storageState.objects = new Set()
   // Tigris migration fallback: Edge explicitly returns Supabase, so
   // these legacy submission/move assertions remain the fallback proof.
   vi.stubGlobal('fetch', vi.fn(async (_url, opts) => {
@@ -206,5 +230,77 @@ describe('reviewTrack', () => {
 
   it('throws on an unknown decision', async () => {
     await expect(reviewTrack(TRACK_UUID, 'maybe')).rejects.toThrow('Unknown review decision')
+  })
+
+  // Review fixes (10 Dec 2026): M3 pending guard + idempotent retry, M8 audit.
+  it('both decisions guard the UPDATE with review_status = pending', async () => {
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW }, error: null, single: { data: { ...SAVED_ROW }, error: null } },
+      { data: [{ id: TRACK_UUID }], error: null },
+    ])
+    await reviewTrack(TRACK_UUID, 'approved', { reviewerId: USER_UUID })
+    expect(queryLog).toContainEqual({ table: 'tracks', method: 'eq', args: ['review_status', 'pending'] })
+    queryLog.length = 0
+    tableResults.set('tracks', { data: [{ id: TRACK_UUID }], error: null })
+    await reviewTrack(TRACK_UUID, 'rejected', { note: 'x', reviewerId: USER_UUID })
+    expect(queryLog).toContainEqual({ table: 'tracks', method: 'eq', args: ['review_status', 'pending'] })
+  })
+
+  it('approve refuses a track that is no longer pending and moves nothing', async () => {
+    const approvedRow = { ...SAVED_ROW, review_status: 'approved' }
+    tableResults.set('tracks', [{ data: approvedRow, error: null, single: { data: approvedRow, error: null } }])
+    await expect(reviewTrack(TRACK_UUID, 'approved', { reviewerId: USER_UUID })).rejects.toThrow(
+      /no longer pending/,
+    )
+    expect(storageCalls.filter((c) => c.method === 'move')).toEqual([])
+    expect(queryLog.find((c) => c.table === 'tracks' && c.method === 'update')).toBeUndefined()
+  })
+
+  it('approve retry completes when an earlier move already landed (source gone, destination present)', async () => {
+    storageState.moveError = { message: 'Object not found' }
+    storageState.objects = new Set(['audio/new-song.mp3'])
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW }, error: null, single: { data: { ...SAVED_ROW }, error: null } },
+      { data: [{ id: TRACK_UUID }], error: null },
+    ])
+    const result = await reviewTrack(TRACK_UUID, 'approved', { reviewerId: USER_UUID })
+    expect(result.audioMoved).toBe(true)
+    const update = queryLog.find((c) => c.table === 'tracks' && c.method === 'update')
+    expect(update.args[0]).toMatchObject({ review_status: 'approved', audio_128_url: 'audio/new-song.mp3' })
+  })
+
+  it('a failed move with the source still present keeps failing (no approval)', async () => {
+    storageState.moveError = { message: 'move failed' }
+    storageState.objects = new Set([`audio/submissions/${USER_UUID}/new-song.mp3`])
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW }, error: null, single: { data: { ...SAVED_ROW }, error: null } },
+      { data: [{ id: TRACK_UUID }], error: null },
+    ])
+    await expect(reviewTrack(TRACK_UUID, 'approved', { reviewerId: USER_UUID })).rejects.toMatchObject({
+      message: 'move failed',
+    })
+    expect(queryLog.find((c) => c.table === 'tracks' && c.method === 'update')).toBeUndefined()
+  })
+
+  it('approve and reject are audit-logged', async () => {
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW }, error: null, single: { data: { ...SAVED_ROW }, error: null } },
+      { data: [{ id: TRACK_UUID }], error: null },
+    ])
+    await reviewTrack(TRACK_UUID, 'approved', { reviewerId: USER_UUID })
+    tableResults.set('tracks', { data: [{ id: TRACK_UUID }], error: null })
+    await reviewTrack(TRACK_UUID, 'rejected', { note: 'Audio is clipped', reviewerId: USER_UUID })
+    expect(logCalls).toContainEqual([
+      'track.update',
+      'track',
+      TRACK_UUID,
+      { event: 'review_approve', slug: 'new-song', audio_moved: true },
+    ])
+    expect(logCalls).toContainEqual([
+      'track.update',
+      'track',
+      TRACK_UUID,
+      { event: 'review_reject', note: 'Audio is clipped' },
+    ])
   })
 })

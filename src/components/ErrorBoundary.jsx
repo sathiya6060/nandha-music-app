@@ -71,8 +71,13 @@ export default class ErrorBoundary extends Component {
   // latch happens). Derived state, not componentDidUpdate, so the
   // boundary reset carries no lint warning.
   static getDerivedStateFromProps(props, state) {
-    if (state.hasError && state.resetKey !== props.resetKey) {
-      return { hasError: false, resetKey: props.resetKey }
+    if (state.resetKey !== props.resetKey) {
+      // FIX (review): sync the key on EVERY navigation, not only while an
+      // error shows — otherwise the key went stale and the next error
+      // was cleared in the same render pass (blank page / loop).
+      return state.hasError
+        ? { hasError: false, resetKey: props.resetKey }
+        : { resetKey: props.resetKey }
     }
     return null
   }
