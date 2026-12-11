@@ -180,8 +180,27 @@ describe('registerPlaySync', () => {
     const res = await playSync.registerPlaySync(flush)
     expect(res).toEqual({ ok: true, method: 'background-sync' })
     expect(register).toHaveBeenCalledWith('nandha-play-flush')
-    // The online fallback is NOT armed when Background Sync registered.
-    expect(window.addEventListener).not.toHaveBeenCalled()
+    // Review #15: the online fallback is armed on this path too (the
+    // sync tag is used up once it fires).
+    expect(window.addEventListener).toHaveBeenCalledTimes(1)
+    expect(window.addEventListener.mock.calls[0][0]).toBe('online')
+  })
+
+  it('re-registers the sync tag on every call (review #15)', async () => {
+    const playSync = await loadFresh()
+    const register = vi.fn(async () => undefined)
+    const addEventListener = vi.fn()
+    vi.stubGlobal('window', {
+      SyncManager: function SyncManager() {},
+      addEventListener,
+    })
+    vi.stubGlobal('navigator', {
+      serviceWorker: { ready: Promise.resolve({ sync: { register } }) },
+    })
+    await playSync.registerPlaySync(() => {})
+    await playSync.registerPlaySync(() => {})
+    expect(register).toHaveBeenCalledTimes(2)
+    expect(addEventListener).toHaveBeenCalledTimes(1)
   })
 
   it('falls back to an online listener when SyncManager is missing', async () => {

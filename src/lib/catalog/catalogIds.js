@@ -59,7 +59,10 @@ export function registerTrackDbIds(list) {
   }
 }
 
-/** Resolve UI track ids (slugs) to DB uuids. Unknown ids map to null. */
+/** Resolve UI track ids (slugs) to DB uuids. Unknown ids map to null.
+ *  Review #11: when the REST lookup itself failed (offline / error),
+ *  the returned Map carries `lookupFailed = true`, so callers can tell
+ *  "no such track" from "could not ask" and retry instead of dropping. */
 export async function resolveTrackDbIds(ids) {
   const out = new Map()
   const needLookup = []
@@ -83,9 +86,12 @@ export async function resolveTrackDbIds(ids) {
           slugToDbId.set(row.slug, row.id)
           out.set(row.slug, row.id)
         }
+      } else {
+        out.lookupFailed = true
       }
     } catch {
-      /* offline — unresolved ids stay null */
+      /* offline — unresolved ids stay null (and the lookup is retryable) */
+      out.lookupFailed = true
     }
   }
   for (const id of ids || []) {

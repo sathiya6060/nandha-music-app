@@ -163,7 +163,9 @@ export function sanitizeProps(props) {
 
 function buildPayload(provider, config, event, props) {
   const pageUrl =
-    typeof window !== 'undefined' && window.location ? window.location.href : ''
+    typeof window !== 'undefined' && window.location
+      ? `${window.location.origin}${window.location.pathname}`
+      : ''
   if (provider === 'plausible') {
     return {
       endpoint: `${config.url}/api/event`,

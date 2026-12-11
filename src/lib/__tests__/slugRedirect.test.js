@@ -77,8 +77,6 @@ const trackRow = {
   story: null,
   scheduled_at: null,
   review_status: 'approved',
-  review_note: null,
-  submitted_by: null,
 }
 
 beforeEach(() => {

@@ -122,6 +122,40 @@ describe('CSP in public/_headers', () => {
     expect(out['media-src']).not.toContain('https://*.t3.tigrisfiles.io')
     expect(out['connect-src']).not.toContain('https://*.t3.tigrisfiles.io')
     expect(out['media-src']).not.toContain('https://t3.tigrisfiles.io')
+    // 10 Dec 2026: Supabase is pinned to the production project host.
+    expect(out['connect-src']).toContain('https://qldhyzgpxuzpsymongvf.supabase.co')
+    expect(out['media-src']).toContain('https://qldhyzgpxuzpsymongvf.supabase.co')
+    expect(out['connect-src']).not.toContain('https://*.supabase.co')
+    expect(out['media-src']).not.toContain('https://*.supabase.co')
+    // 10 Dec 2026: images only from self, data:, blob: and the project.
+    expect(out['img-src']).toContain('https://qldhyzgpxuzpsymongvf.supabase.co')
+    expect(out['img-src']).not.toMatch(/(^|\s)https:(\s|$)/)
+  })
+
+  it('CSP report endpoint is a real Pages Function, not a 404 placeholder', async () => {
+    const { headers } = cspDirectives()
+    expect(headers).toContain('/api/csp-report')
+    const mod = await import('../../../functions/api/csp-report.js')
+    const res = await mod.onRequestPost({
+      request: new Request('https://nandhamusic.pages.dev/api/csp-report', {
+        method: 'POST',
+        body: JSON.stringify({ 'csp-report': { 'violated-directive': 'img-src', 'blocked-uri': 'https://evil.example/x.png' } }),
+      }),
+    })
+    expect(res.status).toBe(204)
+    const bad = await mod.onRequestPost({
+      request: new Request('https://nandhamusic.pages.dev/api/csp-report', { method: 'POST', body: 'not json' }),
+    })
+    expect(bad.status).toBe(204)
+  })
+
+  it('wrangler.toml declares Pages Functions compatibility (node:stream publish fix)', () => {
+    // v1.2.7 deploy failed publishing the CSP Pages Function with
+    // `No such module "node:stream"` because wrangler.toml had no
+    // compatibility_date / nodejs_compat flag.
+    const toml = read('wrangler.toml')
+    expect(toml).toMatch(/compatibility_date\s*=\s*"\d{4}-\d{2}-\d{2}"/)
+    expect(toml).toMatch(/compatibility_flags\s*=\s*\[[^\]]*"nodejs_compat"[^\]]*\]/)
   })
 
   it('keeps the other security headers intact', () => {

@@ -17,3 +17,25 @@ export function moveItemInList(list, from, to) {
   next.splice(to, 0, moved)
   return next
 }
+
+/**
+ * Review #5 (10 Dec 2026): the rendered playlist can hide ids that are
+ * not in the catalog (deleted / unpublished / scheduled tracks), so a
+ * VISIBLE row position is not an index into the stored id list.
+ * moveVisibleItem(ids, visibleIds, from, to) maps both visible
+ * positions to their positions in `ids` BY ID, then moves there —
+ * hidden ids keep their slots and are never moved or dropped. Any
+ * index or id that cannot be mapped returns `ids` unchanged (same
+ * reference), like moveItemInList.
+ */
+export function moveVisibleItem(ids, visibleIds, from, to) {
+  if (!Array.isArray(ids) || !Array.isArray(visibleIds)) return ids
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) return ids
+  if (from < 0 || from >= visibleIds.length || to < 0 || to >= visibleIds.length) return ids
+  const fromId = String(visibleIds[from])
+  const toId = String(visibleIds[to])
+  const fullFrom = ids.findIndex((x) => String(x) === fromId)
+  const fullTo = ids.findIndex((x) => String(x) === toId)
+  if (fullFrom < 0 || fullTo < 0) return ids
+  return moveItemInList(ids, fullFrom, fullTo)
+}

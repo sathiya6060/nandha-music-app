@@ -240,6 +240,19 @@ describe('resolvePlayableUrl', () => {
       vi.useRealTimers()
     }
   })
+
+  it('a stalled response BODY is under the same timeout (no endless spinner)', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetchMock = vi.fn(async () => ({ ok: true, json: () => new Promise(() => {}) }))
+      vi.stubGlobal('fetch', fetchMock)
+      const pending = signedAudio.resolvePlayableUrl(SIGNED)
+      await vi.advanceTimersByTimeAsync(signedAudio.SIGNED_URL_FETCH_TIMEOUT_MS)
+      await expect(pending).resolves.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('resolvePlayableUrl — guest preview (private Tigris)', () => {

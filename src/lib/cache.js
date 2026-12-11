@@ -235,9 +235,10 @@ export async function invalidateCatalog(trackId) {
 // Play-count buffering — never write on every play.
 // ---------------------------------------------------------------------------
 const FLUSH_INTERVAL_MS = 5 * 60 * 1000; // 5 min
+// record_plays accepts at most this many rows per call (review #10).
+const PLAY_RPC_BATCH = 50;
 let flushTimer = null;
 let visibilityListenerAttached = false;
-let playSyncArmed = false;
 
 function ensureFlushTimer() {
   if (flushTimer !== null) return;
@@ -261,10 +262,11 @@ function ensureVisibilityFlush() {
 
 // Item 19 — arm the reconnect flush once a play is counted:
 // Background Sync when the browser has it, else an 'online'
-// listener. registerPlaySync is idempotent per page.
+// listener. Review #15: re-armed on EVERY counted play — the sync tag
+// is consumed when it fires, so arming once per page left a second
+// offline period with no reconnect flush. registerPlaySync attaches
+// the online listener at most once.
 function ensurePlaySync() {
-  if (playSyncArmed) return;
-  playSyncArmed = true;
   void registerPlaySync(() => flushPlays());
 }
 
@@ -341,12 +343,13 @@ export async function flushPlays() {
   if (due.length === 0) return { flushed: 0, skipped: 'backoff' };
   const entries = due.map((e) => [e.trackId, e.count]);
   const cutoff = Math.max(0, ...due.map((e) => e.queuedAt || 0));
-  const queuedIds = new Set(entries.map(([trackId]) => trackId));
   // M12: only RESOLVABLE rows are ever re-queued. The old catch block
   // re-queued all `entries`, including rows already filtered out as
   // unresolvable — so a dropped row cycled through resolveTrackDbIds
   // on every flush forever.
   let resolvableEntries = [];
+  // Review #10: the entries actually sent to record_plays this flush.
+  let sentEntries = [];
   let flushUserId = null;
   try {
     // NOTE (S9, 27 Nov 2026): this dynamic import() is INTENTIONALLY
@@ -362,6 +365,10 @@ export async function flushPlays() {
     const { resolveTrackDbIds } = await import('./supabaseCatalog.js');
     const dbIds = await resolveTrackDbIds(entries.map(([trackId]) => trackId));
     resolvableEntries = entries.filter(([trackId]) => dbIds.get(trackId));
+    // Review #11: when the slug lookup itself FAILED (offline / REST
+    // error), an unresolved id is not proof the track has no DB row —
+    // keep those plays queued (bounded retry) instead of dropping them.
+    const lookupFailed = dbIds?.lookupFailed === true;
     // 023 (7 Dec 2026): plays are counted SERVER-side. Clients have no
     // INSERT grant on play_events; record_plays() requires a session,
     // counts only published tracks, dedupes per user+track (120 s) and
@@ -378,28 +385,46 @@ export async function flushPlays() {
       track_id: dbIds.get(track_id),
       count,
     }));
-    const dropped = entries.filter(([trackId]) => !dbIds.get(trackId));
+    const unresolved = entries.filter(([trackId]) => !dbIds.get(trackId));
+    const dropped = lookupFailed ? [] : unresolved;
+    const unresolvedIds = new Set(unresolved.map(([trackId]) => trackId));
     if (dropped.length > 0) {
       reportError(new Error(`dropping ${dropped.length} play counts with no DB track id`), { source: 'cache', table: 'play_events', op: 'write' });
+      dropPlayQueueEntries(unresolvedIds, cutoff);
+    } else if (lookupFailed && unresolved.length > 0) {
+      // Review #11: transient — back off and retry later.
+      const lookupRetry = markPlayFlushFailed(unresolvedIds, cutoff, Date.now());
+      if (lookupRetry.dropped.length > 0) {
+        reportError(new Error(`track id lookup failed ${MAX_FLUSH_ATTEMPTS} times, dropping ${lookupRetry.dropped.length} plays`), { source: 'cache', table: 'play_events', op: 'write' });
+      }
     }
     if (rows.length === 0) {
-      // Nothing resolvable: drop the attempted ids — they would
-      // never resolve on a later flush either.
-      dropPlayQueueEntries(queuedIds, cutoff);
-      return { flushed: 0, skipped: 'no-db-id' };
+      // Nothing resolvable: the unresolvable ids were dropped above
+      // (they would never resolve later); a failed lookup keeps them.
+      return lookupFailed
+        ? { flushed: 0, skipped: 'lookup-failed' }
+        : { flushed: 0, skipped: 'no-db-id' };
     }
-    const { error } = await supabase.rpc('record_plays', { p_plays: rows.slice(0, 50) });
+    // Review #10: record_plays takes at most PLAY_RPC_BATCH rows per
+    // call. Only the rows actually SENT may be dropped on success — the
+    // old code dropped every attempted entry, losing plays 51-200.
+    sentEntries = resolvableEntries.slice(0, PLAY_RPC_BATCH);
+    const { error } = await supabase.rpc('record_plays', { p_plays: rows.slice(0, PLAY_RPC_BATCH) });
     if (error) throw error;
-    // Success: drop the attempted entries (cut off at their
-    // queuedAt — a play recorded mid-flush survives).
-    dropPlayQueueEntries(queuedIds, cutoff);
-    return { flushed: rows.length };
+    // Success: drop the SENT entries (cut off at their queuedAt — a
+    // play recorded mid-flush survives). Unsent rows stay queued for
+    // the next flush.
+    dropPlayQueueEntries(new Set(sentEntries.map(([trackId]) => trackId)), cutoff);
+    const remaining = resolvableEntries.length - sentEntries.length;
+    return remaining > 0
+      ? { flushed: sentEntries.length, remaining }
+      : { flushed: sentEntries.length };
   } catch (err) {
     if (isAuthError(err)) {
       // Auth rejection: these rows can never succeed for this
       // caller — drop them instead of retrying forever.
       dropPlayQueueEntries(
-        new Set(resolvableEntries.map(([trackId]) => trackId)),
+        new Set(sentEntries.map(([trackId]) => trackId)),
         cutoff,
       );
       // Guest auth rejection is expected (no INSERT grant) and must
@@ -420,7 +445,7 @@ export async function flushPlays() {
     // (The old code re-queued resolvable rows into an in-memory
     // buffer — the durable queue now IS the retry store.)
     const { dropped } = markPlayFlushFailed(
-      new Set(resolvableEntries.map(([trackId]) => trackId)),
+      new Set(sentEntries.map(([trackId]) => trackId)),
       cutoff,
       Date.now(),
     );
