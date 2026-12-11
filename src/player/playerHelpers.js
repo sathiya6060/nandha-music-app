@@ -95,6 +95,47 @@ export function canPlayOfflinePinned(track) {
   )
 }
 
+/**
+ * Review #12 — play count on ACTUAL listened time, not position: a
+ * scrub to 0:30 (or to the end) used to count a play without listening.
+ * The <audio> timeupdate handler feeds every position here; only small
+ * forward steps (0 < delta < LISTEN_MAX_STEP_SEC) are real playback —
+ * a seek is a bigger jump (or backwards) and adds nothing.
+ * `state` is { id, sec, lastT } (a ref's value) and is updated in place.
+ */
+export const PLAY_COUNT_SECONDS = 30
+export const LISTEN_MAX_STEP_SEC = 2
+
+export function newListenState() {
+  return { id: null, sec: 0, lastT: null }
+}
+
+export function accumulateListened(state, trackId, t) {
+  if (!state || trackId == null || !Number.isFinite(t)) return state
+  if (state.id !== trackId) {
+    state.id = trackId
+    state.sec = 0
+    state.lastT = t
+    return state
+  }
+  if (Number.isFinite(state.lastT)) {
+    const delta = t - state.lastT
+    if (delta > 0 && delta < LISTEN_MAX_STEP_SEC) state.sec += delta
+  }
+  state.lastT = t
+  return state
+}
+
+/** Has enough been listened to count a play? 30 s, or — at a natural
+ *  end of a short track — half its duration. */
+export function hasListenedEnough(listenedSec, durationSec, { ended = false } = {}) {
+  const sec = Number.isFinite(listenedSec) ? listenedSec : 0
+  if (sec >= PLAY_COUNT_SECONDS) return true
+  if (!ended) return false
+  const total = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0
+  return total > 0 && sec >= Math.min(PLAY_COUNT_SECONDS, total * 0.5)
+}
+
 export function formatTime(s) {
   if (!Number.isFinite(s) || s < 0) return '0:00'
   const m = Math.floor(s / 60)

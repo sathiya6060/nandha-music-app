@@ -5,7 +5,8 @@
 // pg_cron is Pro-gated, so the schedule lives outside Supabase and
 // calls this function — free tier only.
 //
-//   POST {}  -> { ok: true, published: [<slug>, ...], count: n }
+//   POST {}  -> { ok: true, published: [<slug>, ...], count: n,
+//                 remaining: <approved scheduled tracks still waiting> }
 //
 // Due rule (mirrors src/lib/releaseScheduling.js isDueForPublish,
 // which the unit tests pin with mocked time):
@@ -41,7 +42,7 @@
 //   supabase functions deploy publish-scheduled
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { createClient } from "jsr:@supabase/supabase-js@2.119.2";
 
 // Production origin only. http://localhost:5173 is allowlisted ONLY
 // when the function secret ALLOW_LOCAL_DEV is set to "true" (A4-1).
@@ -254,6 +255,13 @@ export async function handleRequest(req: Request): Promise<Response> {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   if (!viaCron) {
+    // SECURITY FIX: verify the token signature with Supabase Auth
+    // (the role check above only decoded it).
+    const { data: verified, error: verifyError } = await callerClient.auth
+      .getUser(userJwt);
+    if (verifyError || !verified?.user) {
+      return res.err("unauthorized", 401);
+    }
     const { data: isAdmin, error: adminError } = await callerClient.rpc("is_admin");
     if (adminError || isAdmin !== true) {
       return res.err("forbidden", 403);
@@ -280,7 +288,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     .or(`scheduled_at.lte.${nowIso},and(scheduled_at.is.null,release_date.lte.${today})`)
     .select("id, slug");
   if (error) {
-    return res.err("publish_failed", 502, String(error.message).slice(0, 200));
+    // Review #14: the PostgREST message stays in the function logs;
+    // the caller (and the public CI log) only sees the error code.
+    console.error("publish-scheduled: update failed", String(error.message).slice(0, 200));
+    return res.err("publish_failed", 502);
   }
   const rows = Array.isArray(data) ? data : [];
   const published = rows.map((row) =>
@@ -317,7 +328,21 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
     }
   }
-  return res.ok({ ok: true, published, count: published.length });
+  // Remaining approved scheduled tracks (future releases) so the
+  // cron log shows what is still waiting. Best-effort: a failed
+  // count reports null, never hides a publish that happened.
+  let remaining: number | null = null;
+  try {
+    const { data: waiting, error: waitingError } = await serviceClient
+      .from("tracks")
+      .select("id")
+      .eq("status", "scheduled")
+      .eq("review_status", "approved");
+    if (!waitingError && Array.isArray(waiting)) remaining = waiting.length;
+  } catch {
+    remaining = null;
+  }
+  return res.ok({ ok: true, published, count: published.length, remaining });
 }
 
 if (import.meta.main) {

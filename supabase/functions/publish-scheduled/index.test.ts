@@ -3,7 +3,7 @@
 // Run:  deno test --no-check --allow-env --allow-net supabase/functions/publish-scheduled/index.test.ts
 // (Deno via npx: `npx -y deno test ...`. --allow-net is needed because
 // index.ts imports the std server module from deno.land and the
-// Supabase client from esm.sh. --no-check is needed because Deno 2.x
+// Supabase client via jsr:. --no-check is needed because Deno 2.x
 // type-checks against the repo package.json and fails resolving
 // npm:@types/node; the handler tests exercise runtime behaviour.)
 //
@@ -43,6 +43,7 @@ const { authedHeaders, noAuthHeaders, post } = createRequestBuilder(
 let fetchCalls: string[] = [];
 let fetchBodies: Array<{ url: string; body: string }> = [];
 let isAdminResult: boolean | { error: string } = true;
+let remainingResult: unknown[] = [{ id: "33333333-3333-3333-3333-333333333333" }];
 let updateResult: unknown[] | { error: string } = [
   { id: "11111111-1111-1111-1111-111111111111", slug: "vaazhvinil-orumurayenum" },
 ];
@@ -70,6 +71,20 @@ function stubFetch() {
     if (typeof init?.body === "string") {
       fetchBodies.push({ url, body: init.body });
     }
+    // Server-side token verification (9 Dec 2026 fix): GET /auth/v1/user
+    // answers with the sub of the bearer token; no token -> 401.
+    if (/\/auth\/v1\/user(\?|$)/.test(url)) {
+      const h = new Headers((init as RequestInit | undefined)?.headers ??
+        (input instanceof Request ? input.headers : {}));
+      const tok = (h.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      try {
+        const claims = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        if (claims?.role === "authenticated" && typeof claims.sub === "string") {
+          return new Response(JSON.stringify({ id: claims.sub, email: "test@example.com", aud: "authenticated", role: "authenticated" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+      } catch { /* fall through */ }
+      return new Response(JSON.stringify({ msg: "invalid token" }), { status: 401, headers: { "Content-Type": "application/json" } });
+    }
     if (url.includes("/rpc/is_admin")) {
       if (typeof isAdminResult === "object") {
         return jsonResponse({ message: isAdminResult.error }, 400);
@@ -77,6 +92,10 @@ function stubFetch() {
       return jsonResponse(isAdminResult);
     }
     if (url.includes("/rest/v1/tracks")) {
+      // 1.2.7 remaining-count query is a GET; the publish flip is PATCH.
+      if ((init?.method ?? "GET") === "GET") {
+        return jsonResponse(remainingResult);
+      }
       if (updateResult && typeof updateResult === "object" && !Array.isArray(updateResult)) {
         return jsonResponse({ message: (updateResult as { error: string }).error }, 400);
       }
@@ -163,6 +182,7 @@ Deno.test("authenticated admin publishes due tracks and returns their slugs", as
   assertEquals(body.ok, true);
   assertEquals(body.published, ["vaazhvinil-orumurayenum", "marakka-mudiyuma"]);
   assertEquals(body.count, 2);
+  assertEquals((body as { remaining?: number }).remaining, 1);
   const updateUrl = fetchCalls.find((u) => u.includes("/rest/v1/tracks"));
   assert(updateUrl !== undefined);
   assert(updateUrl!.includes("status=eq.scheduled"));
@@ -197,8 +217,8 @@ Deno.test("authenticated admin with nothing due returns an empty publish list", 
   updateResult = [];
   const res = await handleRequest(post({}, authedHeaders()));
   assertEquals(res.status, 200);
-  const body = await res.json() as { ok: boolean; published: string[]; count: number };
-  assertEquals(body, { ok: true, published: [], count: 0 });
+  const body = await res.json() as { ok: boolean; published: string[]; count: number; remaining: number };
+  assertEquals(body, { ok: true, published: [], count: 0, remaining: 1 });
   // C-M11: nothing flipped, so no audit row is written.
   assert(!fetchBodies.some((b) => b.url.includes("/rest/v1/admin_audit_log")));
 });
@@ -262,4 +282,21 @@ Deno.test("OPTIONS preflight stays unauthenticated by design (A4-3)", async () =
     new Request(FUNCTION_URL, { method: "OPTIONS", headers: noAuthHeaders() }),
   );
   assertEquals(res.status, 200);
+});
+
+Deno.test("review #14: a failed publish UPDATE returns only the error code, never the PostgREST message", async () => {
+  setupEnv();
+  stubFetch();
+  isAdminResult = true;
+  updateResult = { error: "permission denied for table tracks (internal detail)" };
+  try {
+    const res = await handleRequest(post({}, authedHeaders()));
+    assertEquals(res.status, 502);
+    const body = await res.json() as Record<string, unknown>;
+    assertEquals(body, { error: "publish_failed" });
+  } finally {
+    updateResult = [
+      { id: "11111111-1111-1111-1111-111111111111", slug: "vaazhvinil-orumurayenum" },
+    ];
+  }
 });
