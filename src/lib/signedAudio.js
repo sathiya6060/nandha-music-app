@@ -29,6 +29,11 @@ export const SIGNED_URL_FETCH_TIMEOUT_MS = 15_000
 // `${action}:${fileName}` -> { url, expiresAt }
 const cache = new Map()
 const pendingMints = new Map()
+// SECURITY FIX (review): a mint still in flight at sign-out used to
+// put its full-song URL back into the cache after it was cleared, so
+// the next person to sign in could reuse it. Every clear bumps the
+// generation; a late result from an older generation is discarded.
+let generation = 0
 
 function functionUrl() {
   if (!config.supabaseUrl) return ''
@@ -71,6 +76,7 @@ async function requestSignedAudioUrl(action, fileName, accessToken) {
     return cached.url
   }
 
+  const gen = generation
   const controller = new AbortController()
   let timeoutId
   const timeoutPromise = new Promise((_, reject) => {
@@ -80,6 +86,7 @@ async function requestSignedAudioUrl(action, fileName, accessToken) {
     }, SIGNED_URL_FETCH_TIMEOUT_MS)
   })
   let res
+  let data
   try {
     const fetchPromise = fetch(url, {
       method: 'POST',
@@ -93,6 +100,14 @@ async function requestSignedAudioUrl(action, fileName, accessToken) {
     })
     fetchPromise.catch(() => {})
     res = await Promise.race([fetchPromise, timeoutPromise])
+    if (res.ok) {
+      // Review note: the body is read under the SAME timeout — a
+      // response whose body stalls used to hang the spinner forever
+      // (the timer was cleared as soon as the headers arrived).
+      const bodyPromise = Promise.resolve().then(() => res.json())
+      bodyPromise.catch(() => {})
+      data = await Promise.race([bodyPromise, timeoutPromise])
+    }
   } finally {
     clearTimeout(timeoutId)
   }
@@ -101,7 +116,6 @@ async function requestSignedAudioUrl(action, fileName, accessToken) {
     err.status = res.status
     throw err
   }
-  const data = await res.json()
   if (!data?.url) throw new Error('signed_url_empty')
   const fallbackTtl =
     action === 'preview' ? PREVIEW_URL_TTL_MS_DEFAULT : SIGNED_URL_TTL_MS_DEFAULT
@@ -109,6 +123,7 @@ async function requestSignedAudioUrl(action, fileName, accessToken) {
     Number.isFinite(data.expiresIn) && data.expiresIn > 0
       ? data.expiresIn * 1000
       : fallbackTtl
+  if (gen !== generation) throw new Error('signed_url_stale')
   cache.set(cacheKey, { url: data.url, expiresAt: Date.now() + ttlMs })
   return data.url
 }
@@ -138,6 +153,7 @@ export function dropSignedAudioUrl(fileName) {
 
 /** Drop every cached signed URL (stop: no track keeps a live URL). */
 export function dropAllSignedAudioUrls() {
+  generation += 1
   cache.clear()
   pendingMints.clear()
 }

@@ -35,6 +35,8 @@ import { foldForSearch } from './searchMatch.js'
 import {
   addRecentSearch as addLocalRecent,
   getRecentSearches as getLocalRecents,
+  removeRecentSearch as removeLocalRecent,
+  clearRecentSearches as clearLocalRecents,
 } from './recentSearches.js'
 
 export const SERVER_SEARCH_LIMIT = 20
@@ -211,6 +213,42 @@ export function clearRecentSyncUser() {
 }
 
 /**
+ * FIX P2-3: remove/clear used to be local-only, so the next sign-in
+ * merge pulled the deleted queries back from the server. Deletes now
+ * write through to recent_searches (best-effort, same rules as adds).
+ */
+export async function removeRecentSearchSynced(query, user) {
+  const next = removeLocalRecent(query)
+  const q = String(query || '').trim()
+  const uid = user?.id || currentUserId
+  if (!q || !isRecentSyncOn(user) || !supabase) return next
+  try {
+    const { error } = await supabase
+      .from('recent_searches')
+      .delete()
+      .eq('user_id', uid)
+      .eq('query', q)
+    if (error && tableMissing(error)) remoteOff = true
+  } catch {
+    /* best-effort: local already removed */
+  }
+  return next
+}
+
+export async function clearRecentSearchesSynced(user) {
+  const next = clearLocalRecents()
+  const uid = user?.id || currentUserId
+  if (!isRecentSyncOn(user) || !supabase) return next
+  try {
+    const { error } = await supabase.from('recent_searches').delete().eq('user_id', uid)
+    if (error && tableMissing(error)) remoteOff = true
+  } catch {
+    /* best-effort */
+  }
+  return next
+}
+
+/**
  * Union of local + remote recents: local first (most recent first),
  * then remote-only entries, deduped case-insensitively, max 8 —
  * the same cap recentSearches.js enforces locally.
@@ -297,4 +335,24 @@ export async function addRecentSearchSynced(query, user) {
     /* best-effort: local already saved */
   }
   return next
+}
+
+// ---------------------------------------------------------------------------
+// Server-side no-result log (migration 031_search_misses.sql). Fans'
+// zero-result queries used to live only in the searching browser, so
+// the admin never saw them. Best-effort, NEVER throws: unconfigured
+// Supabase, a missing RPC (031 not applied yet) or any failure just
+// resolves false. The server re-normalises, rate-limits (same query
+// within 60 s ignored) and stores query text only — no user id.
+// ---------------------------------------------------------------------------
+export async function recordSearchMissServer(query) {
+  try {
+    const q = String(query || '').trim().replace(/\s+/g, ' ').toLowerCase()
+    if (!q || q.length > 100) return false
+    if (!isSupabaseConfigured || !supabase) return false
+    const { error } = await supabase.rpc('record_search_miss', { p_query: q })
+    return !error
+  } catch {
+    return false
+  }
 }

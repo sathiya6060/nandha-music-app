@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { cachedFetch } from '../redisGuard.js'
 import { queryClientOptions } from '../cache.js'
 import { fetchTracks, fetchTrack, fetchArtists, fetchAlbums, fetchPlaylists } from './catalogFetch.js'
+import { stripPrivateTrackFields, filterReleased } from './catalogMappers.js'
 
 const QUERY_DEFAULTS = queryClientOptions?.defaultOptions?.queries ?? {}
 const STALE_TIME = 5 * 60 * 1000
@@ -22,9 +23,22 @@ export function useTracks({ publishedOnly = true, guardKey = null } = {}) {
     // so the guarded cachedFetch (and Redis) never executed at all.
     queryKey: ['tracks', { publishedOnly, ...(guardKey ? { cache: guardKey } : {}) }],
     queryFn: async () => {
-      const loader = () => fetchTracks({ publishedOnly })
-      if (guardKey) return cachedFetch(guardKey, loader, { ttlSeconds: 600, priority: 'high' })
-      return loader()
+      if (guardKey) {
+        // Review #8: the guarded key is SHARED (Redis / localStorage),
+        // so the cached value must never carry the signed-in review
+        // columns. Strip before cachedFetch stores it, and strip the
+        // read too (an entry written before this fix).
+        const sharedLoader = async () =>
+          stripPrivateTrackFields(await fetchTracks({ publishedOnly }))
+        const shared = stripPrivateTrackFields(
+          await cachedFetch(guardKey, sharedLoader, { ttlSeconds: 600, priority: 'high' }),
+        )
+        // P2-21: the shared entry can be built outside fetchTracks
+        // (the redis-cache Edge Function maps its own rows) or before
+        // this fix, so re-apply the release gate to whatever it holds.
+        return publishedOnly ? filterReleased(shared) : shared
+      }
+      return fetchTracks({ publishedOnly })
     },
     ...QUERY_DEFAULTS,
     staleTime: STALE_TIME,

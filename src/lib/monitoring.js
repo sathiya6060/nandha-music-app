@@ -315,6 +315,26 @@ export async function initMonitoring(overrides = {}) {
       beforeSend(event) {
         return scrubSentryEvent(event)
       },
+      // PRIVACY FIX (review): performance transactions skipped
+      // beforeSend, and breadcrumbs kept query strings (signed audio
+      // URLs, refresh_token, ?q=, ?preview=). Scrub both.
+      beforeSendTransaction(event) {
+        return scrubSentryEvent(event)
+      },
+      beforeBreadcrumb(crumb) {
+        if (!crumb || typeof crumb !== 'object') return crumb
+        const data = crumb.data ? { ...crumb.data } : undefined
+        if (data) {
+          for (const k of ['url', 'from', 'to']) {
+            if (typeof data[k] === 'string') data[k] = stripUrlQuery(data[k])
+          }
+        }
+        return {
+          ...crumb,
+          ...(data ? { data } : {}),
+          ...(typeof crumb.message === 'string' ? { message: scrubString(stripUrlQuery(crumb.message)) } : {}),
+        }
+      },
     })
     sentryModule = mod
     monitoringEnabled = true

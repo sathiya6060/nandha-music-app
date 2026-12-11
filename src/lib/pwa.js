@@ -89,6 +89,55 @@ function writeMeta(list) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Pin ownership (review #9)                                           */
+/* ------------------------------------------------------------------ */
+
+// SECURITY FIX (review #9): a pin used to be playable by ANY signed-in
+// account on the device — the session could end without an in-memory
+// user->guest transition (token revoked while the app was closed), so
+// the previous user's full songs stayed and the next account played
+// them. Each pin entry now records its owner's user id, and playback /
+// listing refuse entries whose owner is not the current user.
+//
+// pinOwner: undefined = owner unknown (legacy callers that never set
+// it — no owner filtering, old behaviour); null = guest; string = the
+// signed-in user id. PlayerProvider keeps it in sync with the session.
+let pinOwner
+
+/** Set the current pin owner (signed-in user id, or null for a guest).
+ *  Idempotent; notifies pin listeners (Library / PinButton) when the
+ *  owner changes so they re-list for the new identity. */
+export function setPinOwner(userId) {
+  const next = userId === undefined ? undefined : userId || null
+  if (next === pinOwner) return
+  pinOwner = next
+  // Deferred: PlayerProvider calls this during render, and the
+  // listeners set state in other components.
+  setTimeout(() => {
+    try {
+      window.dispatchEvent(new CustomEvent('nandha-pinned-changed', { detail: { owner: true } }))
+    } catch {
+      /* no window (SSR / tests) */
+    }
+  }, 0)
+}
+
+/** The owner to check against: an explicit opts.userId wins, else the
+ *  module owner. undefined = unknown (no owner check). */
+function effectiveOwner(opts) {
+  if (opts && opts.userId !== undefined) return opts.userId || null
+  return pinOwner
+}
+
+/** May `owner` (see effectiveOwner) use this pin entry? Fail closed when
+ *  the owner is known: a missing entry or an ownerless legacy entry is
+ *  refused (it cannot be proven to belong to this user). */
+function ownsPin(entry, owner) {
+  if (owner === undefined) return true
+  return Boolean(owner) && Boolean(entry) && entry.owner === owner
+}
+
 function getNowPlayingId() {
   try {
     return localStorage.getItem(NOW_PLAYING_KEY)
@@ -274,6 +323,8 @@ export async function cachePinnedTrack(track, opts = {}) {
   // Stable key for signed audio; the track's own URL otherwise.
   const key = playableUrl ? pinnedAudioKey(track) : url
   const nowPlayingId = opts.currentTrackId || getNowPlayingId()
+  // Review #9: the pin records who downloaded it.
+  const owner = effectiveOwner(opts)
   try {
     const cache = await caches.open(AUDIO_CACHE)
     const already = await cache.match(key)
@@ -301,6 +352,7 @@ export async function cachePinnedTrack(track, opts = {}) {
         trackId: track.id,
         title: track.titleEn || track.titleTa || '',
         pinnedAt: now,
+        ...(owner ? { owner } : {}),
       })
       writeMeta(live)
     } else {
@@ -310,6 +362,7 @@ export async function cachePinnedTrack(track, opts = {}) {
         trackId: track.id,
         title: track.titleEn || track.titleTa || '',
         pinnedAt: now,
+        ...(owner ? { owner } : {}),
       })
       writeMeta(meta)
     }
@@ -348,6 +401,10 @@ function isExpired(entry, now = Date.now()) {
  * signed-out user never gets the bytes — the pin is NOT deleted, so
  * signing back in restores playback. A caller that forgets the flag
  * gets null, never audio.
+ *
+ * Review #9 — OWNER GATE: opts.userId (the signed-in user id) must match
+ * the owner recorded on the pin. When opts.userId is omitted the module
+ * owner set by setPinOwner is used (old callers keep working).
  */
 export async function getPinnedAudioBlobUrl(track, opts = {}) {
   if (!track || !('caches' in window)) return null
@@ -373,6 +430,9 @@ export async function getPinnedAudioBlobUrl(track, opts = {}) {
     }
     return null
   }
+  // Review #9: another account's pin (or an ownerless legacy pin) never
+  // plays for this user.
+  if (!ownsPin(entry, effectiveOwner(opts))) return null
   try {
     const cache = await caches.open(AUDIO_CACHE)
     const res = await cache.match(pinnedAudioKey(track))
@@ -384,8 +444,12 @@ export async function getPinnedAudioBlobUrl(track, opts = {}) {
   }
 }
 
-/** List pinned tracks (newest first), pruning expired / missing entries. */
-export async function getPinnedTracks() {
+/** List pinned tracks (newest first), pruning expired / missing entries.
+ *  Review #9: only the current owner's pins are listed (opts.userId, or
+ *  the module owner set by setPinOwner). */
+export async function getPinnedTracks(opts = {}) {
+  const owner = effectiveOwner(opts)
+  const mine = (list) => list.filter((m) => ownsPin(m, owner))
   if (!('caches' in window)) return []
   const now = Date.now()
   const meta = readMeta()
@@ -410,9 +474,9 @@ export async function getPinnedTracks() {
     const cachedUrls = new Set(keys.map((r) => r.url))
     const present = live.filter((m) => cachedUrls.has(new URL(m.url, location.origin).href))
     if (present.length !== live.length) writeMeta(present)
-    return [...present].sort((a, b) => b.pinnedAt - a.pinnedAt)
+    return mine(present).sort((a, b) => b.pinnedAt - a.pinnedAt)
   } catch {
-    return [...live].sort((a, b) => b.pinnedAt - a.pinnedAt)
+    return mine(live).sort((a, b) => b.pinnedAt - a.pinnedAt)
   }
 }
 
@@ -432,9 +496,10 @@ export async function removeExpiredPin(trackId) {
  * size when the header is absent. bytes is null when the cached
  * response itself is gone.
  */
-export async function getPinnedSizes() {
+export async function getPinnedSizes(opts = {}) {
   if (!('caches' in window)) return []
-  const live = readMeta().filter((m) => !isExpired(m))
+  const owner = effectiveOwner(opts)
+  const live = readMeta().filter((m) => !isExpired(m) && ownsPin(m, owner))
   try {
     const cache = await caches.open(AUDIO_CACHE)
     const sizes = []
@@ -514,10 +579,12 @@ export async function unpinTrack(track) {
 /** Is this track's audio already pinned? (Stable key first, then the
  *  legacy URL form for pins made before the stable key existed.)
  *  H16: expired pins (7-day TTL) no longer count as pinned. */
-export async function isTrackPinned(track) {
+export async function isTrackPinned(track, opts = {}) {
   if (!track || !('caches' in window)) return false
   const entry = readMeta().find((m) => String(m.trackId) === String(track.id))
   if (isExpired(entry)) return false
+  // Review #9: another account's pin does not count as pinned here.
+  if (!ownsPin(entry, effectiveOwner(opts))) return false
   try {
     const cache = await caches.open(AUDIO_CACHE)
     if (await cache.match(pinnedAudioKey(track))) return true

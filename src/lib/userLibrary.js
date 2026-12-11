@@ -163,16 +163,70 @@ export async function syncLike(trackId, liked) {
   }
 }
 
-/** Write one follow through to followed_artists (fire-and-forget). */
-export async function syncFollow(artistId, following) {
-  if (!isRemoteSyncOn() || !supabase) return { ok: false, reason: 'local-only' }
-  // Local-only artist ids are slugs, not uuids — those stay local.
-  if (!isUuid(artistId)) return { ok: false, reason: 'local-only' }
+// Follow-sync fixes (10 Dec 2026):
+// 1. Unfollow tombstones. An unfollow whose remote delete did not land
+//    (offline, flaky network, or the sign-in merge's SELECT already
+//    returned the row) was resurrected by the next sign-in merge —
+//    the same bug class as playlists (P1-9) and recents (P2-3). Every
+//    signed-in unfollow is recorded per user until the remote delete
+//    is confirmed; the merge never re-adds a tombstoned artist and
+//    retries its delete instead. Keyed by user id so one account's
+//    unfollows can never touch another account's follows.
+// 2. Per-artist ordering. Follow -> unfollow tapped quickly fired an
+//    upsert and a delete in parallel; if the delete reached the server
+//    first the remote ended up "following" while the UI said not.
+//    Calls for one artist now run strictly in order.
+const FOLLOW_TOMBSTONES_KEY = 'nandha-follow-tombstones' // { [userId]: artistUuid[] }
+const followChains = new Map() // artistId -> tail promise of its sync calls
+// Unfollows made in this JS session, as `${userId}:${artistId}`
+// (in-memory; the last action per artist wins). Covers the window
+// where the remote delete already landed (tombstone cleared) but a
+// running merge's SELECT had already read the row.
+const unfollowedThisSession = new Set()
+const sessionFollowKey = (userId, artistId) => `${userId}:${artistId}`
+
+function readFollowTombstoneMap() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(FOLLOW_TOMBSTONES_KEY) || '{}')
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function readFollowTombstones(userId) {
+  const list = readFollowTombstoneMap()[userId]
+  return new Set(Array.isArray(list) ? list : [])
+}
+
+function writeFollowTombstones(userId, set) {
+  const all = readFollowTombstoneMap()
+  if (set.size > 0) all[userId] = [...set]
+  else delete all[userId]
+  try {
+    if (Object.keys(all).length > 0) localStorage.setItem(FOLLOW_TOMBSTONES_KEY, JSON.stringify(all))
+    else localStorage.removeItem(FOLLOW_TOMBSTONES_KEY)
+  } catch { /* ignore */ }
+}
+
+function setFollowTombstone(userId, artistId, on) {
+  if (!isUuid(userId) || !isUuid(artistId)) return
+  const set = readFollowTombstones(userId)
+  if (on === set.has(artistId)) return
+  if (on) set.add(artistId)
+  else set.delete(artistId)
+  writeFollowTombstones(userId, set)
+}
+
+async function runSyncFollow(artistId, following, userId) {
+  if (!isRemoteSyncOn() || !supabase || currentUserId !== userId) {
+    return { ok: false, reason: 'local-only' }
+  }
   try {
     if (following) {
       const { error } = await supabase
         .from('followed_artists')
-        .upsert({ user_id: currentUserId, artist_id: artistId }, { onConflict: 'user_id,artist_id' })
+        .upsert({ user_id: userId, artist_id: artistId }, { onConflict: 'user_id,artist_id' })
       if (error) {
         if (tableMissing(error)) remoteOff = true
         return { ok: false, reason: 'failed' }
@@ -181,12 +235,14 @@ export async function syncFollow(artistId, following) {
       const { error } = await supabase
         .from('followed_artists')
         .delete()
-        .eq('user_id', currentUserId)
+        .eq('user_id', userId)
         .eq('artist_id', artistId)
       if (error) {
         if (tableMissing(error)) remoteOff = true
         return { ok: false, reason: 'failed' }
       }
+      // Confirmed: the unfollow can no longer be resurrected.
+      setFollowTombstone(userId, artistId, false)
     }
     return { ok: true }
   } catch {
@@ -194,10 +250,38 @@ export async function syncFollow(artistId, following) {
   }
 }
 
+/** Write one follow through to followed_artists (fire-and-forget). */
+export function syncFollow(artistId, following) {
+  if (!isRemoteSyncOn() || !supabase) return Promise.resolve({ ok: false, reason: 'local-only' })
+  // Artist ids are DB uuids (mapArtist). A non-uuid id cannot be
+  // written to the uuid FK column — it stays local.
+  if (!isUuid(artistId)) return Promise.resolve({ ok: false, reason: 'local-only' })
+  const userId = currentUserId
+  // Record the intent synchronously, before any await, so a merge
+  // that is already running sees it.
+  if (following) {
+    unfollowedThisSession.delete(sessionFollowKey(userId, artistId))
+    setFollowTombstone(userId, artistId, false)
+  } else {
+    unfollowedThisSession.add(sessionFollowKey(userId, artistId))
+    setFollowTombstone(userId, artistId, true)
+  }
+  const prev = followChains.get(artistId) || Promise.resolve()
+  const run = prev
+    .catch(() => {})
+    .then(() => runSyncFollow(artistId, following, userId))
+  followChains.set(artistId, run)
+  run.then(
+    () => { if (followChains.get(artistId) === run) followChains.delete(artistId) },
+    () => { if (followChains.get(artistId) === run) followChains.delete(artistId) },
+  )
+  return run
+}
+
 async function pushOnePlaylist(playlist, mapping) {
   const local = readJsonList(USER_PLAYLISTS_KEY)
   const mine = local.find((p) => String(p.id) === String(playlist.id))
-  if (!mine) return
+  if (!mine) return true
   const resolved = await resolveTrackDbIds(mine.trackIds || [])
   const trackUuids = (mine.trackIds || [])
     .map((id) => resolved.get(id))
@@ -211,7 +295,7 @@ async function pushOnePlaylist(playlist, mapping) {
       .single()
     if (error || !data?.id) {
       if (tableMissing(error)) remoteOff = true
-      return
+      return false
     }
     remoteId = data.id
     mapping[String(mine.id)] = remoteId
@@ -224,35 +308,114 @@ async function pushOnePlaylist(playlist, mapping) {
       .eq('owner_id', currentUserId)
     if (error) {
       if (tableMissing(error)) remoteOff = true
-      return
+      return false
     }
     const { error: deleteError } = await supabase.from('playlist_tracks').delete().eq('playlist_id', remoteId)
     // A failed delete must abort this playlist's push: the insert
     // below would conflict with the tracks that are still there.
     if (deleteError) {
       if (tableMissing(deleteError)) remoteOff = true
-      return
+      return false
     }
   }
   if (trackUuids.length > 0) {
     const { error } = await supabase.from('playlist_tracks').insert(
       trackUuids.map((trackId, i) => ({ playlist_id: remoteId, track_id: trackId, position: i })),
     )
-    if (error && tableMissing(error)) remoteOff = true
+    if (error) {
+      if (tableMissing(error)) remoteOff = true
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * FIX P1-9: deleting a playlist was local-only — the next sign-in
+ * merge pulled it back from the server ("resurrects cross-device").
+ * Delete the remote row (playlist_tracks cascade) and forget the
+ * local->remote id mapping.
+ */
+export async function deleteRemotePlaylist(localId) {
+  const mapping = readPlaylistRemoteIds()
+  const remoteId = mapping[String(localId)]
+  if (remoteId) {
+    delete mapping[String(localId)]
+    writeJson(PLAYLIST_REMOTE_IDS_KEY, mapping)
+  }
+  if (!remoteId || !isRemoteSyncOn() || !supabase) {
+    return { ok: !remoteId, reason: remoteId ? 'local-only' : undefined }
+  }
+  try {
+    const { error } = await supabase
+      .from('playlists')
+      .delete()
+      .eq('id', remoteId)
+      .eq('owner_id', currentUserId)
+      .eq('is_curated', false)
+    if (error) {
+      if (tableMissing(error)) remoteOff = true
+      // Keep the mapping so a later retry can still delete it.
+      mapping[String(localId)] = remoteId
+      writeJson(PLAYLIST_REMOTE_IDS_KEY, mapping)
+      return { ok: false, reason: 'failed' }
+    }
+    return { ok: true }
+  } catch {
+    mapping[String(localId)] = remoteId
+    writeJson(PLAYLIST_REMOTE_IDS_KEY, mapping)
+    return { ok: false, reason: 'failed' }
   }
 }
 
+// Review #13: syncs run one at a time. Two overlapping runs both saw
+// no remote mapping and INSERTed duplicate remote playlists, and their
+// delete-then-insert of playlist_tracks interleaved. A call made while
+// a run is in flight marks it dirty; the in-flight run then runs ONCE
+// more (a burst of mutations collapses into one trailing sync), and
+// every caller gets the promise of that final result.
+let playlistSyncRun = null
+let playlistSyncDirty = false
+
 /** Push all local user playlists to the remote (fire-and-forget). */
-export async function syncPlaylists() {
+export function syncPlaylists() {
+  if (playlistSyncRun) {
+    playlistSyncDirty = true
+    return playlistSyncRun
+  }
+  playlistSyncRun = (async () => {
+    let result
+    try {
+      do {
+        playlistSyncDirty = false
+        result = await runSyncPlaylists()
+      } while (playlistSyncDirty)
+    } finally {
+      playlistSyncRun = null
+    }
+    return result
+  })()
+  return playlistSyncRun
+}
+
+async function runSyncPlaylists() {
   if (!isRemoteSyncOn() || !supabase) return { ok: false, reason: 'local-only' }
   try {
     const mapping = readPlaylistRemoteIds()
     const local = readJsonList(USER_PLAYLISTS_KEY)
+    // FIX P1-10: a failed playlist push used to return silently and
+    // the sync still reported ok:true (false success). Count failures.
+    let failed = 0
     for (const playlist of local) {
       if (remoteOff) break
-      await pushOnePlaylist(playlist, mapping)
+      try {
+        if (!(await pushOnePlaylist(playlist, mapping))) failed += 1
+      } catch {
+        failed += 1
+      }
     }
-    return { ok: !remoteOff, reason: remoteOff ? 'tables-missing' : undefined }
+    if (remoteOff) return { ok: false, reason: 'tables-missing' }
+    return failed > 0 ? { ok: false, reason: 'partial', failed } : { ok: true }
   } catch {
     return { ok: false, reason: 'failed' }
   }
@@ -308,6 +471,8 @@ export async function syncAllOnSignIn(user) {
     }
 
     // Follows: same union, uuid ids only on the remote side.
+    // Tombstoned / unfollowed-this-session artists are never re-added
+    // (an unfollow can no longer be resurrected by this merge).
     const { data: remoteFollows, error: followsError } = await supabase
       .from('followed_artists')
       .select('artist_id')
@@ -318,16 +483,32 @@ export async function syncAllOnSignIn(user) {
       return { ok: false, reason: 'failed' }
     }
     const localFollows = readJsonSet(FOLLOWED_KEY)
+    const tombstones = readFollowTombstones(user.id)
+    const isUnfollowed = (id) =>
+      tombstones.has(id) || unfollowedThisSession.has(sessionFollowKey(user.id, id))
     const remoteFollowIds = new Set((remoteFollows || []).map((r) => r.artist_id))
-    const mergedFollows = new Set([...localFollows, ...remoteFollowIds])
+    // FIX: unfollowed artists (tombstoned) are NOT pulled back in.
+    const remoteKept = [...remoteFollowIds].filter((id) => !isUnfollowed(id))
+    const mergedFollows = new Set([...localFollows, ...remoteKept])
     if (mergedFollows.size !== localFollows.size) {
       throwIfMergeStale(signal.signal, user.id)
       writeJson(FOLLOWED_KEY, [...mergedFollows])
       window.dispatchEvent(new CustomEvent('nandha-followed-changed'))
     }
     summary.follows = mergedFollows.size
+    // Retry the remote delete of every tombstoned artist the server
+    // still lists (the unfollow that did not land last time).
+    for (const id of remoteFollowIds) {
+      throwIfMergeStale(signal.signal, user.id)
+      if (!isUnfollowed(id)) continue
+      if (!readJsonSet(FOLLOWED_KEY).has(id)) await syncFollow(id, false)
+      // Followed again locally since: the tombstone is obsolete.
+      else setFollowTombstone(user.id, id, false)
+    }
     for (const id of localFollows) {
       throwIfMergeStale(signal.signal, user.id)
+      // Re-read: the user may have unfollowed it while we awaited.
+      if (!readJsonSet(FOLLOWED_KEY).has(id)) continue
       if (isUuid(id) && !remoteFollowIds.has(id)) await syncFollow(id, true)
     }
 

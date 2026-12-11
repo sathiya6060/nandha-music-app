@@ -17,7 +17,7 @@
 // exact outcome ('added' / 'already' / 'missing' / …) instead of
 // guessing from state. Nothing here throws on bad input —
 // corrupt storage reads as [] and invalid ids report 'missing'.
-import { syncPlaylists } from './userLibrary.js'
+import { syncPlaylists, deleteRemotePlaylist } from './userLibrary.js'
 
 export const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
 
@@ -154,7 +154,8 @@ export function deletePlaylist(playlistId) {
   const list = readList()
   if (!list.some((p) => String(p.id) === String(playlistId))) return 'missing'
   saveUserPlaylists(list.filter((p) => String(p.id) !== String(playlistId)))
-  syncBestEffort()
+  // FIX P1-9: delete the remote copy too (was local-only -> resurrected).
+  deleteRemotePlaylist(playlistId).catch(() => {})
   return 'deleted'
 }
 

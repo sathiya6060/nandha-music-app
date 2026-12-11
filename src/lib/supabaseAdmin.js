@@ -37,7 +37,7 @@
 // public API so existing imports keep working unchanged.
 export { getAdminRoleWarning, onAdminRoleWarning, supabaseWritesEnabled, adminErrorMessage, adminDeleteErrorMessage, invalidateAfterWrite } from './admin/adminErrors.js'
 export { UPLOAD_TIMEOUT_MS, SAVE_TIMEOUT_MS, withTimeout, NO_ROWS_ERROR } from './admin/adminDb.js'
-export { validateAudioFile, validateCoverFile, uploadCover, uploadSubmissionAudio, uploadSubmissionCover } from './admin/adminUploads.js'
+export { validateAudioFile, validateCoverFile, uploadCover, uploadSubmissionAudio, uploadSubmissionCover, uploadPreviewClip } from './admin/adminUploads.js'
 export { matchRowByFields } from './admin/adminResolve.js'
 export { saveTrackToSupabase, deleteTrackFromSupabase, saveLyricsToSupabase, submitTrackForReview, reviewTrack } from './admin/adminTracks.js'
 export { saveAlbumToSupabase, deleteAlbumFromSupabase } from './admin/adminAlbums.js'
