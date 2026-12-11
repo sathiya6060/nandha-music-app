@@ -144,11 +144,7 @@ export default function UsersAdmin() {
       p_blocked: patch.blocked ?? null,
     })
     if (rpcError || !Array.isArray(data) || data.length === 0) {
-      setError(
-        rpcError
-          ? t('admin.saveFailed')
-          : t('admin.saveFailed'),
-      )
+      setError(t('admin.saveFailed'))
       return
     }
     const updated = data[0]

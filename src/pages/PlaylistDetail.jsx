@@ -360,7 +360,7 @@ export default function PlaylistDetail() {
                 let from = dragIndex
                 try {
                   const raw = e.dataTransfer?.getData('text/plain')
-                  const data = raw ? Number(raw) : NaN
+                  const data = raw ? Number(raw) : Number.NaN
                   if (Number.isInteger(data) && data >= 0 && data < orderedTracks.length) from = data
                 } catch { /* ignore */ }
                 moveTo(from, i)
