@@ -44,8 +44,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2.119.2";
 const ALLOW_LOCAL_DEV = Deno.env.get("ALLOW_LOCAL_DEV") === "true";
 const ALLOWED_ORIGINS = new Set(
   ALLOW_LOCAL_DEV
-    ? ["https://nandhamusic.pages.dev", "http://localhost:5173"]
-    : ["https://nandhamusic.pages.dev"],
+    ? ["https://nandhamusic.pages.dev", "https://localhost", "capacitor://localhost", "http://localhost:5173"]
+    : ["https://nandhamusic.pages.dev", "https://localhost", "capacitor://localhost"],
 );
 
 // A4-2: unknown or missing origins get NO Access-Control-Allow-Origin

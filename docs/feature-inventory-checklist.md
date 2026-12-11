@@ -162,6 +162,7 @@ Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `localData.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `mixes.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `monitoring.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `nativeHttp.js` — CapacitorHttp Edge transport, CORS bypass for APK mint (v1.2.12); verify on device
 - [ ] `nativePlayback.js` — Capacitor foreground playback/back button (v1.2.11); verify on device, not PASS by listing
 - [ ] `offline.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `pageMeta.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
