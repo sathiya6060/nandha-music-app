@@ -6,7 +6,8 @@
 // normal Supabase client as the signed-in user, so RLS decides what
 // is returned — the export can only ever contain the caller's OWN
 // rows (liked_tracks / followed_artists / playlists /
-// playlist_tracks all have owner-only select policies). Guests get
+// playlist_tracks / recent_searches all have owner-only select
+// policies). Guests get
 // the same file with account/library empty and their device-local
 // data included.
 //
@@ -58,7 +59,7 @@ export async function buildDataExport(client = supabase) {
     exportedAt,
     version: DATA_EXPORT_VERSION,
     account: null,
-    library: { likedTracks: [], followedArtists: [], playlists: [] },
+    library: { likedTracks: [], followedArtists: [], playlists: [], recentSearches: [] },
     local: readLocalExportData(),
     playHistory: { available: false, note: PLAY_HISTORY_NOTE },
   }
@@ -121,6 +122,18 @@ export async function buildDataExport(client = supabase) {
           .map((t) => ({ trackId: t.track_id, position: t.position ?? 0 })),
       }))
     : playlists
+  // Review #10 (10 Dec 2026): signed-in users' searches are synced to
+  // recent_searches (migration 014), so they belong in the export.
+  // Best-effort like every other section.
+  data.library.recentSearches = await safeSection(
+    () =>
+      client
+        .from('recent_searches')
+        .select('query, searched_at')
+        .eq('user_id', userId)
+        .order('searched_at', { ascending: false }),
+    [],
+  )
 
   return data
 }

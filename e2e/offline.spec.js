@@ -148,7 +148,7 @@ async function seedPin(page, { pinnedAt = Date.now() } = {}) {
       )
       localStorage.setItem(
         'nandha-pinned-meta',
-        JSON.stringify([{ url: key, trackId, title, pinnedAt: at }]),
+        JSON.stringify([{ url: key, trackId, title, pinnedAt: at, owner: '22222222-2222-2222-2222-222222222222' }]),
       )
     },
     {

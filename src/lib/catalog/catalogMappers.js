@@ -7,6 +7,87 @@ import { getTrack as getFallbackTrack, REAL_TRACK_ID } from '../../data/catalog.
 import { slugify } from './catalogIds.js'
 
 // ---------------------------------------------------------------------------
+// Shared-cache privacy (review #8)
+// ---------------------------------------------------------------------------
+// Migration 026 (P1-17) hides review_note / submitted_by from anon
+// (029: from authenticated too). An admin's / owner artist's track
+// list carries them (merged from tracks_review_info() ->
+// reviewNote / submittedBy), and the guarded 'home' list is cached
+// under a SHARED key (Redis, read by every guest device; localStorage
+// on a shared device) — so guests got internal review notes and
+// submitter uuids. Anything written to a shared cache goes through
+// this: the review fields are removed (a published list never needs
+// them; the admin/artist screens read their own unguarded queries).
+const SHARED_CACHE_PRIVATE_FIELDS = ['reviewNote', 'submittedBy', 'reviewStatus']
+
+export function stripPrivateTrackFields(list) {
+  if (!Array.isArray(list)) return list
+  return list.map((tr) => {
+    if (!tr || typeof tr !== 'object') return tr
+    const out = { ...tr }
+    for (const k of SHARED_CACHE_PRIVATE_FIELDS) delete out[k]
+    return out
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Release gate (P2-21, 10 Dec 2026)
+// ---------------------------------------------------------------------------
+// RLS lets listeners read every status='published' row, including one
+// an admin published with a FUTURE release_date / scheduled_at — so it
+// was listed (Home, New releases, album pages, mixes) and playable
+// before its release (record_play in 023 already refuses to count
+// it). The published lists drop those rows client-side. The release
+// calendar is Asia/Kolkata (UTC+05:30, no DST), so "today" is the IST
+// date. A missing or unparseable date never hides a row (the server
+// treats NULL as released too).
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000
+const DATE_PREFIX_RE = /^(\d{4}-\d{2}-\d{2})/
+
+function toMs(now) {
+  if (now instanceof Date) return now.getTime()
+  if (typeof now === 'number') return now
+  return Number.NaN
+}
+
+/** Today's date in Asia/Kolkata as 'YYYY-MM-DD' (null for an invalid clock). */
+export function kolkataToday(now = new Date()) {
+  const ms = toMs(now)
+  if (!Number.isFinite(ms)) return null
+  return new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+/**
+ * Has this track / album been released at `now`? False when its
+ * scheduled_at is still in the future or its release_date is after
+ * today's Asia/Kolkata date. Accepts UI shapes (releaseDate,
+ * scheduledAt) and raw rows (release_date, scheduled_at).
+ */
+export function isReleased(item, now = new Date()) {
+  if (!item || typeof item !== 'object') return false
+  const nowMs = toMs(now)
+  if (!Number.isFinite(nowMs)) return true
+  const scheduledAt = item.scheduledAt ?? item.scheduled_at ?? null
+  if (scheduledAt) {
+    const at = new Date(scheduledAt).getTime()
+    if (Number.isFinite(at) && at > nowMs) return false
+  }
+  const releaseDate = item.releaseDate ?? item.release_date ?? null
+  if (releaseDate) {
+    const match = DATE_PREFIX_RE.exec(String(releaseDate).trim())
+    const today = kolkataToday(nowMs)
+    if (match && today && match[1] > today) return false
+  }
+  return true
+}
+
+/** The released subset of a list, in input order (non-arrays pass through). */
+export function filterReleased(list, now = new Date()) {
+  if (!Array.isArray(list)) return list
+  return list.filter((item) => isReleased(item, now))
+}
+
+// ---------------------------------------------------------------------------
 // Mappers — DB row -> UI shape (mirrors src/data/catalog.js exactly)
 // ---------------------------------------------------------------------------
 export function mapArtist(row) {

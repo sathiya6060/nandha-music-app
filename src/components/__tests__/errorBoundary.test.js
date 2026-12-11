@@ -69,12 +69,24 @@ describe('ErrorBoundary', () => {
     ).toBeNull()
   })
 
-  it('does nothing on navigation while healthy (no state update)', () => {
+  // Review fix (10 Dec 2026): the key must follow navigation even while
+  // healthy — a stale key made the NEXT error clear itself in the same
+  // render pass (blank page / throw loop) instead of showing the fallback.
+  it('syncs the key on navigation while healthy (keeps hasError false)', () => {
     expect(
       getDerivedStateFromProps(
         { resetKey: '/library' },
         { hasError: false, resetKey: '/search' },
       ),
-    ).toBeNull()
+    ).toEqual({ resetKey: '/library' })
+  })
+
+  it('shows the fallback for an error after navigating while healthy', () => {
+    const synced = getDerivedStateFromProps(
+      { resetKey: '/library' },
+      { hasError: false, resetKey: '/search' },
+    )
+    const state = { hasError: true, ...synced }
+    expect(getDerivedStateFromProps({ resetKey: '/library' }, state)).toBeNull()
   })
 })

@@ -45,7 +45,10 @@ import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import FallbackBanner from './FallbackBanner.jsx'
 
-const STATUS_VALUES = ['draft', 'scheduled', 'published', 'unlisted']
+// Review fix (10 Dec 2026, L1): no 'unlisted' filter — the DB stores
+// only draft/scheduled/published, so filtering by Unlisted never
+// matched a row. Unpublish saves 'draft' (what the DB stores anyway).
+const STATUS_VALUES = ['draft', 'scheduled', 'published']
 const GENRES = ['Devotional', 'Love', 'Melody', 'Siddhar', 'Sivan']
 
 function formatDuration(sec) {
@@ -162,9 +165,11 @@ export default function TracksAdmin() {
       return
     }
     list.setError('')
-    // Supabase path (B1): 'unlisted' is stored as 'draft' (DB check
-    // allows draft/scheduled/published only). A failed write stops
-    // the batch with a clear message — no silent local fallback.
+    // Supabase path (B1): Unpublish saves 'draft' (DB check allows
+    // draft/scheduled/published only). A failed write is reported
+    // with a clear message — no silent local fallback. Review fix
+    // (10 Dec 2026, M2): publishing a pending/rejected submission is
+    // refused by saveTrackToSupabase and lands in the failed list.
     if (supabaseWritesEnabled()) {
       // M33: keep going through failures and report per-track — the
       // old loop broke on the first failure, leaving earlier tracks
@@ -246,7 +251,7 @@ export default function TracksAdmin() {
     }
     try {
       await withTimeout(
-        saveTrackToSupabase({ ...track, status: 'unlisted' }),
+        saveTrackToSupabase({ ...track, status: 'draft' }),
         SAVE_TIMEOUT_MS,
         'Track unpublish',
       )
@@ -378,7 +383,7 @@ export default function TracksAdmin() {
         <button type="button" className="admin-btn admin-btn-small" onClick={() => bulkSetStatus('published')}>
           {t('common.publish')}
         </button>
-        <button type="button" className="admin-btn admin-btn-small" onClick={() => bulkSetStatus('unlisted')}>
+        <button type="button" className="admin-btn admin-btn-small" onClick={() => bulkSetStatus('draft')}>
           {t('common.unpublish')}
         </button>
         <button type="button" className="admin-btn admin-btn-small admin-btn-danger" onClick={() => list.setConfirmState({ kind: 'bulkDelete' })}>

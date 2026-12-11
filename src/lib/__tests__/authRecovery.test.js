@@ -10,11 +10,14 @@ const mock = vi.hoisted(() => ({
   listener: null,
   calls: [],
   throwNext: false,
+  rpcImpl: null,
+  signOutError: null,
 }))
 
 vi.mock('../supabase.js', () => ({
   supabase: {
-    rpc: async () => ({ data: false, error: null }),
+    rpc: (...args) =>
+      mock.rpcImpl ? mock.rpcImpl(...args) : Promise.resolve({ data: false, error: null }),
     auth: {
       getSession: async () => ({
         data: { session: mock.sessionUser ? { user: mock.sessionUser } : null },
@@ -39,6 +42,7 @@ vi.mock('../supabase.js', () => ({
         return { data: {}, error: null }
       },
       signOut: async () => {
+        if (mock.signOutError) return { error: mock.signOutError }
         mock.listener?.('SIGNED_OUT', null)
         return { error: null }
       },
@@ -91,6 +95,8 @@ beforeEach(() => {
   mock.listener = null
   mock.calls = []
   mock.throwNext = false
+  mock.rpcImpl = null
+  mock.signOutError = null
 })
 
 describe('AuthProvider recovery wiring (P1-1)', () => {
@@ -178,6 +184,67 @@ describe('AuthProvider recovery wiring (P1-1)', () => {
         await new Promise((r) => setTimeout(r, 20))
       })
       expect(rendered.auth.sessionExpired).toBe(false)
+    } finally {
+      await rendered.cleanup()
+    }
+  })
+})
+
+// Review #5: an auth event's blocked check (network RPC) that resolves
+// AFTER the user signed out used to call setUser(sbUser) — the UI was
+// signed in again with no session.
+describe('AuthProvider apply ordering (review #5)', () => {
+  it('a late blocked check never re-sets the user after sign-out', async () => {
+    mock.sessionUser = { id: 'u1', email: 'fan@example.com', app_metadata: {} }
+    const rendered = await renderAuth()
+    try {
+      expect(rendered.auth.user?.id).toBe('u1')
+      let release
+      mock.rpcImpl = () =>
+        new Promise((res) => {
+          release = () => res({ data: false, error: null })
+        })
+      await rendered.act(async () => {
+        // TOKEN_REFRESHED: its blocked check stays in flight…
+        mock.listener('TOKEN_REFRESHED', { user: mock.sessionUser })
+        await new Promise((r) => setTimeout(r, 5))
+      })
+      mock.rpcImpl = null
+      await rendered.act(async () => {
+        // …the user signs out…
+        await rendered.auth.signOut()
+        await new Promise((r) => setTimeout(r, 5))
+      })
+      expect(rendered.auth.user).toBeNull()
+      await rendered.act(async () => {
+        // …and only then does the old check resolve.
+        release()
+        await new Promise((r) => setTimeout(r, 20))
+      })
+      expect(rendered.auth.user).toBeNull()
+    } finally {
+      await rendered.cleanup()
+    }
+  })
+
+  it('a failed sign-out re-arms the session-expiry banner', async () => {
+    mock.sessionUser = { id: 'u1', email: 'fan@example.com', app_metadata: {} }
+    const rendered = await renderAuth()
+    try {
+      mock.signOutError = { message: 'network down' }
+      let result
+      await rendered.act(async () => {
+        result = await rendered.auth.signOut()
+      })
+      expect(result.error?.message).toBe('network down')
+      expect(rendered.auth.user?.id).toBe('u1')
+      mock.signOutError = null
+      // The session later dies for real: the banner must show.
+      await rendered.act(async () => {
+        mock.listener('SIGNED_OUT', null)
+        await new Promise((r) => setTimeout(r, 20))
+      })
+      expect(rendered.auth.sessionExpired).toBe(true)
     } finally {
       await rendered.cleanup()
     }

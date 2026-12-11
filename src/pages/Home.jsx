@@ -10,6 +10,8 @@ import {
   getDailyMixFrom,
   getSongOfTheDayFrom,
 } from '../lib/supabaseCatalog.js'
+import { isReleased } from '../lib/catalog/catalogMappers.js'
+import { useSiteSettings, useSongOfDayOverride } from '../lib/adminStore.js'
 import { usePlayer } from '../player/usePlayer.js'
 import {
   DEFAULT_ALARM_TIME,
@@ -23,7 +25,6 @@ import { buildMix, MIX_IDS } from '../lib/mixes.js'
 import { getHiddenIds } from '../lib/hiddenTracks.js'
 import { getLikedIds } from '../lib/trackUtils.js'
 import { getFollowedArtistIds } from '../lib/libraryData.js'
-import './Home.css'
 import Section from '../components/Section.jsx'
 import TrackCard from '../components/TrackCard.jsx'
 import TrackRow from '../components/TrackRow.jsx'
@@ -99,7 +100,7 @@ function StreakHero() {
       <p className="streak-hero__hint" style={{ margin: '8px 0 0' }}>
         {t('streak.todayAarti', { time: alarm.time || DEFAULT_ALARM_TIME })}
         {' · '}
-        <Link to="/settings">{t('nav.settings')}</Link>
+        <Link className="streak-hero__settings-link" to="/settings">{t('nav.settings')}</Link>
       </p>
     </section>
   )
@@ -110,7 +111,12 @@ function SongOfTheDay({ tracksList }) {
   const player = usePlayer()
   const [shareState, setShareState] = useState('')
   const [busy, setBusy] = useState(false)
-  const song = useMemo(() => getSongOfTheDayFrom(tracksList), [tracksList])
+  // Migration 034: the admin's Song of the Day override is GLOBAL
+  // (public.site_settings). null = no override (or not loaded yet) ->
+  // the automatic pick.
+  const sotdQuery = useSongOfDayOverride()
+  const override = sotdQuery.data ? sotdQuery.data.override : null
+  const song = useMemo(() => getSongOfTheDayFrom(tracksList, undefined, override), [tracksList, override])
   if (!song) return null
 
   const lyric = (song.lyricsTa && song.lyricsTa[0]) || song.titleTa || ''
@@ -137,36 +143,29 @@ function SongOfTheDay({ tracksList }) {
         </div>
       </div>
       <div className="sotd-card">
-        <div className="sotd-card__art-wrap">
-          {song.cover ? (
-            <img className="sotd-card__art" src={song.cover} alt="" width={800} height={800} loading="lazy" />
-          ) : (
-            <span className="cover-placeholder sotd-card__art" aria-hidden="true">N</span>
-          )}
-          <span className="sotd-card__art-label">Nandha Music</span>
-        </div>
-        <div className="sotd-card__content">
-          <span className="sotd-card__eyebrow">{t('home.songOfTheDay')}</span>
-          <h3 className="sotd-card__title" lang={song.titleTa ? 'ta' : undefined}>
-            {song.titleTa || song.titleEn || song.title || t('home.songOfTheDay')}
-          </h3>
-          {song.titleTa && song.titleEn && <p className="sotd-card__roman-title">{song.titleEn}</p>}
-          {lyric && lyric !== song.titleTa && <p className="sotd-card__lyric" lang="ta">{lyric}</p>}
-          <p className="sotd-card__artist">{song.artist || 'Nandha Music'}{song.genre ? ` · ${song.genre}` : ''}</p>
-          <div className="sotd-card__actions">
+        {song.cover ? (
+          <img src={song.cover} alt="" width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="lazy" />
+        ) : (
+          <span className="cover-placeholder" aria-hidden="true" style={{ width: 96, height: 96, fontSize: '2.5rem', borderRadius: 16 }}>N</span>
+        )}
+        <div style={{ minWidth: 0, flex: 1 }}>
+          {lyric && <p className="sotd-card__lyric" lang="ta">{lyric}</p>}
+          <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>
+            {song.titleEn || ''} · {song.artist || 'Nandha Music'}
+          </p>
+          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => (isCurrent ? player?.playPause?.() : player?.play?.(song, [song]))}
             >
-              <Icon name={isCurrent && player?.isPlaying ? 'pause' : 'play'} size={18} />
               {isCurrent && player?.isPlaying ? t('common.pause') : t('common.play')}
             </button>
             <button type="button" className="btn btn-ghost" onClick={handleShare} disabled={busy}>
               <Icon name="share" size={18} /> {t('home.shareStatus')}
             </button>
           </div>
-          {shareState && <p className="sotd-card__status" role="status">{shareState}</p>}
+          {shareState && <p role="status" style={{ margin: '8px 0 0', color: 'var(--muted)', fontSize: '0.875rem' }}>{shareState}</p>}
         </div>
       </div>
     </section>
@@ -290,6 +289,9 @@ export default function Home() {
   // Search is deliberately NOT wired through Redis — unique queries
   // would burn the budget.
   const tracksQuery = useTracks({ publishedOnly: true, guardKey: 'home' })
+  // Migration 034: load the global site settings once so the shared
+  // link-preview image (pageMeta) is the admin's global choice.
+  useSiteSettings()
   const albumsQuery = useAlbums()
   const artistsQuery = useArtists()
 
@@ -306,8 +308,16 @@ export default function Home() {
     () => [...homeTracks].sort((a, b) => (b.plays || 0) - (a.plays || 0)).slice(0, 8),
     [homeTracks],
   )
+  // P2-21: albums are read unfiltered (an admin's session sees drafts
+  // too) and sorted newest first, so a draft or a future-dated album
+  // topped "New releases" before its release day. Only published,
+  // released albums are listed.
   const newReleases = useMemo(
-    () => [...(albumsQuery.data || [])].sort(byReleaseDateDesc).slice(0, 6),
+    () =>
+      (albumsQuery.data || [])
+        .filter((album) => album?.status === 'published' && isReleased(album))
+        .sort(byReleaseDateDesc)
+        .slice(0, 6),
     [albumsQuery.data],
   )
   const genres = useMemo(
@@ -333,7 +343,7 @@ export default function Home() {
 
   if (isLoading) {
     return (
-      <div>
+      <div >
         <div className="page-head">
           <Skeleton width="55%" height={28} />
           <div style={{ marginTop: 8 }}><Skeleton width="40%" height={16} /></div>
@@ -352,8 +362,8 @@ export default function Home() {
   // from whatever data did load).
 
   return (
-    <div className="home-page">
-      <div className="page-head home-page__head">
+    <div>
+      <div className="page-head">
         <h1 className="page-head__title">{t('home.greeting')}</h1>
         <p className="tagline">{t('app.tagline')}</p>
       </div>

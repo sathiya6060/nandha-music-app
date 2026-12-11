@@ -1,8 +1,9 @@
 import { Link, useParams } from 'react-router-dom'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useI18n } from '../lib/i18n.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 import { useAlbums, useTracks, findByIdOrSlug, slugify } from '../lib/supabaseCatalog.js'
+import { isReleased } from '../lib/catalog/catalogMappers.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
@@ -27,7 +28,12 @@ export default function Album() {
   const tracks = sbTracks ?? []
   // B1/H8: the route id may be a slug ('annamalaiyar') or a DB uuid —
   // the raw uuid match alone sent every slug link to "No results".
-  const album = findByIdOrSlug(albums, id)
+  // P2-21: a published album with a future release date rendered as
+  // released with a working "Play all" (its tracks dated today/undated
+  // passed the list). The page has no "coming soon" state, so an
+  // unreleased album resolves like a missing one (No results).
+  const found = findByIdOrSlug(albums, id)
+  const album = useMemo(() => (found && isReleased(found) ? found : null), [found])
 
   // Per-route title + OG tags (S7). Cleanup restores site defaults.
   useEffect(() => {

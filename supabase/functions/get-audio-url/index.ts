@@ -41,7 +41,7 @@
 // - The per-IP in-memory rate limit is GONE (30/min per IP, keyed
 //   on spoofable x-forwarded-for, reset on every cold start — it
 //   never actually limited anyone). The limit is now per-USER in
-//   Postgres: check_audio_mint_rate() (migration 017) — 60 mints
+//   Postgres: record_audio_mint() (migrations 017+025) — 60 successful mints
 //   per rolling hour per user (61st → 429), auto-flag + block above
 //   200/hr. The limit is checked BEFORE the track gate, so probing
 //   random file names burns the caller's budget too.
@@ -71,6 +71,15 @@
 //   play it, so the practical controls are private objects, server
 //   authorization, least-privilege keys, short expiry and audit logs.
 //
+// P1-3 (10 Dec 2026) — guest preview clip upload: the admin's browser
+// cuts the first 5 s of an MP3 at the frame level (no re-encode) and
+// uploads it with upload kind "preview" (upload-url / verify-upload /
+// binary proxy). Key previews/<slug>-preview.mp3 — exactly what action
+// "preview" signs — admin only, <= 1 MB, audio/mpeg, MP3 magic, and
+// only for an existing track (trackId) whose slug matches. With Tigris
+// off the grant says provider="supabase" and the browser writes the
+// public "previews" bucket instead (admin insert/update: migration 011).
+//
 // Deploy: Supabase dashboard → Edge Functions → `get-audio-url` →
 // paste this file, Deploy, or use the Supabase CLI. Leave "Verify JWT"
 // ON. Required server-only secrets for Tigris are
@@ -81,24 +90,16 @@
 // source, logs or chat.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { createClient } from "jsr:@supabase/supabase-js@2.119.2";
 
 // Production origin only. http://localhost:5173 is allowlisted ONLY
 // when the function secret ALLOW_LOCAL_DEV is set to "true" (A4-1) —
 // a production deployment must not trust a dev origin.
-// Capacitor Android loads bundled app content from this exact origin when
-// androidScheme is "https". CORS is not authorization; full mints still
-// require a verified user JWT below.
-const CAPACITOR_ANDROID_ORIGIN = "https://localhost";
 const ALLOW_LOCAL_DEV = Deno.env.get("ALLOW_LOCAL_DEV") === "true";
 const ALLOWED_ORIGINS = new Set(
   ALLOW_LOCAL_DEV
-    ? [
-      "https://nandhamusic.pages.dev",
-      CAPACITOR_ANDROID_ORIGIN,
-      "http://localhost:5173",
-    ]
-    : ["https://nandhamusic.pages.dev", CAPACITOR_ANDROID_ORIGIN],
+    ? ["https://nandhamusic.pages.dev", "http://localhost:5173"]
+    : ["https://nandhamusic.pages.dev"],
 );
 
 // Candidate object paths inside the legacy Supabase bucket "audio".
@@ -107,6 +108,11 @@ const SIGNED_URL_EXPIRY_AUTH_SECONDS = 60;
 const PREVIEW_URL_EXPIRY_SECONDS = 30;
 const UPLOAD_URL_EXPIRY_SECONDS = 180;
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+// Guest preview clips (P1-3, 10 Dec 2026): the admin's browser cuts the
+// first 5 s of an MP3 at the frame level (src/lib/admin/previewClip.js)
+// and uploads it with kind "preview". 5 s at 320 kbps is ~200 KB, so
+// 1 MB is a generous ceiling that still blocks abuse of the key.
+const MAX_PREVIEW_BYTES = 1024 * 1024;
 
 // Fixed Tigris target: no request or environment value may redirect
 // signing to another bucket/host (SSRF / credential misuse guard).
@@ -150,7 +156,7 @@ const AUDIO_CONTENT_TYPES = new Map([
 function corsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, x-nandha-upload-kind, x-nandha-upload-slug, x-nandha-upload-size",
+      "authorization, x-client-info, apikey, content-type, x-nandha-upload-kind, x-nandha-upload-slug, x-nandha-upload-size, x-nandha-upload-track",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     Vary: "Origin",
   };
@@ -510,6 +516,45 @@ function hasMp3Magic(bytes: Uint8Array): boolean {
   return bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
 }
 
+// Upload kinds: "admin" (audio/<slug>.mp3), "submission"
+// (audio/submissions/<uid>/<slug>.mp3) and "preview" — the guest 5 s
+// clip at previews/<slug>-preview.mp3, the exact key action "preview"
+// derives from a published track's audio/<slug>.mp3.
+type UploadKind = "admin" | "submission" | "preview";
+function isUploadKind(value: unknown): value is UploadKind {
+  return value === "admin" || value === "submission" || value === "preview";
+}
+function uploadPath(kind: UploadKind, slug: string, userId: string | null): string {
+  if (kind === "admin") return `audio/${slug}.mp3`;
+  if (kind === "preview") return `previews/${slug}-preview.mp3`;
+  return `audio/submissions/${userId}/${slug}.mp3`;
+}
+function maxUploadBytes(kind: UploadKind): number {
+  return kind === "preview" ? MAX_PREVIEW_BYTES : MAX_AUDIO_BYTES;
+}
+
+// Release gate shared with the app (src/lib/catalog/catalogMappers.js):
+// released = scheduled_at <= now AND release_date <= today in IST.
+// NULL / unreadable dates never hide a track.
+function istToday(nowMs = Date.now()): string {
+  return new Date(nowMs + 330 * 60 * 1000).toISOString().slice(0, 10);
+}
+export function isReleasedRow(
+  row: { release_date?: unknown; scheduled_at?: unknown } | null,
+  nowMs = Date.now(),
+): boolean {
+  if (!row) return false;
+  if (typeof row.scheduled_at === "string") {
+    const at = new Date(row.scheduled_at).getTime();
+    if (Number.isFinite(at) && at > nowMs) return false;
+  }
+  if (typeof row.release_date === "string") {
+    const m = /^(\d{4}-\d{2}-\d{2})/.exec(row.release_date.trim());
+    if (m && m[1] > istToday(nowMs)) return false;
+  }
+  return true;
+}
+
 // Exported for tests (supabase/functions/get-audio-url/index.test.ts):
 // importing this module must NOT start a server — serve() only runs
 // when the file is the Deno entrypoint.
@@ -532,7 +577,26 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ error: "server_misconfigured" }, 500, headers);
   }
   const supabase = createClient(supabaseUrl, serviceRoleKey);
-  const { authenticated, userId } = callerIdentity(req);
+  // SECURITY FIX: callerIdentity() only DECODES the JWT. If the
+  // gateway's "Verify JWT" toggle is ever off, a forged token would
+  // pass. Verify the signature here too: auth.getUser(token) asks
+  // Supabase Auth, so a forged / expired token is anonymous.
+  const decoded = callerIdentity(req);
+  let authenticated = false;
+  let userId: string | null = null;
+  if (decoded.authenticated) {
+    const token = (req.headers.get("authorization") || "").slice(7);
+    try {
+      const { data: verified, error: verifyError } = await supabase.auth
+        .getUser(token);
+      if (!verifyError && verified?.user?.id === decoded.userId) {
+        authenticated = true;
+        userId = verified.user.id;
+      }
+    } catch {
+      /* unverifiable -> anonymous */
+    }
+  }
 
   async function verifyUser(): Promise<Response | null> {
     if (!authenticated || !userId) {
@@ -540,8 +604,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
     const { data: userData, error: userError } = await supabase.auth.admin
       .getUserById(userId);
+    // FIX: a deleted user is an auth failure (401), not a server error.
     if (userError || !userData?.user) {
-      return json({ error: "user_check_failed" }, 500, headers);
+      return json({ error: "unauthorized" }, 401, headers);
     }
     const mintUser = userData.user;
     const createdAt = mintUser.created_at
@@ -578,14 +643,20 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
 
   async function publishedTrack(track: string) {
-    return supabase
+    const result = await supabase
       .from("tracks")
-      .select("id")
+      .select("id, release_date, scheduled_at")
       .eq("status", "published")
       .or(
         `audio_128_url.eq.audio/${track},audio_320_url.eq.audio/${track},audio_128_url.eq.${track},audio_320_url.eq.${track}`,
       )
       .limit(1);
+    // FIX (P2-21): a published track with a future release (IST date) or
+    // a future scheduled_at must not get audio — it is not released yet.
+    if (!result.error && Array.isArray(result.data)) {
+      return { ...result, data: result.data.filter((row) => isReleasedRow(row)) };
+    }
+    return result;
   }
 
   function validTrack(value: unknown): value is string {
@@ -609,6 +680,78 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
   }
 
+  // Admin overwrite guard (10 Dec 2026): the admin audio key is fixed
+  // (audio/<slug>.mp3) and a PUT overwrites it, so the client-side
+  // slug check alone could not stop a create (or a race) from replacing
+  // another track's live audio. Server-side rule: if any tracks row
+  // uses this slug / key, only a request that names THAT row's id
+  // (trackId — the edit flow) may write; a Tigris object no row owns
+  // is refused too. A malformed trackId is refused outright.
+  async function adminOverwriteGuard(
+    slug: string,
+    path: string,
+    rawTrackId: unknown,
+    credentials: TigrisCredentials | null,
+  ): Promise<Response | null> {
+    let trackId: string | null = null;
+    if (rawTrackId !== undefined && rawTrackId !== null && rawTrackId !== "") {
+      if (typeof rawTrackId !== "string" || !UUID_RE.test(rawTrackId)) {
+        return json({ error: "upload_not_allowed" }, 403, headers);
+      }
+      trackId = rawTrackId.toLowerCase();
+    }
+    const { data: owners, error } = await supabase
+      .from("tracks")
+      .select("id")
+      .or(`slug.eq.${slug},audio_128_url.eq.${path},audio_320_url.eq.${path}`)
+      .limit(10);
+    if (error || !Array.isArray(owners)) {
+      return json({ error: "db_check_failed" }, 500, headers);
+    }
+    if (owners.length > 0) {
+      const ownedByCaller = trackId !== null &&
+        owners.every((row: { id?: unknown }) =>
+          typeof row.id === "string" && row.id.toLowerCase() === trackId
+        );
+      return ownedByCaller
+        ? null
+        : json({ error: "slug_in_use" }, 409, headers);
+    }
+    if (credentials) {
+      const head = await headTigrisObject(path, credentials);
+      if (head.ok) return json({ error: "slug_in_use" }, 409, headers);
+    }
+    return null;
+  }
+
+  // Preview-clip guard (P1-3): a preview key may only be written for
+  // an EXISTING track, named by its id, whose slug is the one in the
+  // key — the clip is uploaded after the row is saved. An admin can
+  // therefore never plant a preview for a slug no track owns, and a
+  // malformed / missing trackId is refused outright.
+  async function previewOwnerGuard(
+    slug: string,
+    rawTrackId: unknown,
+  ): Promise<Response | null> {
+    if (typeof rawTrackId !== "string" || !UUID_RE.test(rawTrackId)) {
+      return json({ error: "upload_not_allowed" }, 403, headers);
+    }
+    const { data: row, error } = await supabase
+      .from("tracks")
+      .select("id, slug")
+      .eq("id", rawTrackId)
+      .maybeSingle();
+    if (error) return json({ error: "db_check_failed" }, 500, headers);
+    if (
+      !row || typeof row.id !== "string" ||
+      row.id.toLowerCase() !== rawTrackId.toLowerCase() ||
+      row.slug !== slug
+    ) {
+      return json({ error: "track_not_allowed" }, 403, headers);
+    }
+    return null;
+  }
+
   // Binary upload proxy fallback. Direct browser -> Tigris PUT is the
   // primary path; this authenticated proxy exists only so a missing
   // bucket CORS rule cannot force future audio back to Supabase.
@@ -620,12 +763,13 @@ export async function handleRequest(req: Request): Promise<Response> {
       req.headers.get("content-type"),
     );
     if (
-      (kind !== "admin" && kind !== "submission") ||
+      !isUploadKind(kind) ||
       !SLUG_RE.test(slug) ||
       !Number.isInteger(declaredSize) ||
       declaredSize < 1 ||
-      declaredSize > MAX_AUDIO_BYTES ||
-      !contentType
+      declaredSize > maxUploadBytes(kind) ||
+      !contentType ||
+      (kind === "preview" && contentType !== "audio/mpeg")
     ) {
       return json({ error: "upload_not_allowed" }, 403, headers);
     }
@@ -635,7 +779,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (!roles) return json({ error: "server_error" }, 500, headers);
     const isAdmin = roles.includes("admin");
     const isArtist = isAdmin || roles.includes("artist");
-    if ((kind === "admin" && !isAdmin) || (kind === "submission" && !isArtist)) {
+    if (
+      ((kind === "admin" || kind === "preview") && !isAdmin) ||
+      (kind === "submission" && !isArtist)
+    ) {
       return json({ error: "forbidden" }, 403, headers);
     }
     if (!consumeRate(`upload-proxy:${userId}`, 120, 60 * 60 * 1000)) {
@@ -645,6 +792,27 @@ export async function handleRequest(req: Request): Promise<Response> {
     const credentials = tigrisCredentials("write");
     if (!credentials || tigrisMode() === "off") {
       return json({ error: "tigris_not_configured" }, 503, headers);
+    }
+    if (kind === "admin") {
+      const guardError = await adminOverwriteGuard(
+        slug,
+        `audio/${slug}.mp3`,
+        req.headers.get("x-nandha-upload-track"),
+        tigrisCredentials("read") || credentials,
+      );
+      if (guardError) return guardError;
+    }
+    if (kind === "preview") {
+      const guardError = await previewOwnerGuard(
+        slug,
+        req.headers.get("x-nandha-upload-track"),
+      );
+      if (guardError) return guardError;
+    }
+    // FIX: reject an oversize body BEFORE buffering it in memory.
+    const declaredLength = Number(req.headers.get("content-length"));
+    if (Number.isFinite(declaredLength) && declaredLength > maxUploadBytes(kind)) {
+      return json({ error: "upload_too_large" }, 413, headers);
     }
     const body = await req.arrayBuffer();
     if (body.byteLength !== declaredSize) {
@@ -656,9 +824,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     ) {
       return json({ error: "invalid_audio" }, 422, headers);
     }
-    const path = kind === "admin"
-      ? `audio/${slug}.mp3`
-      : `audio/submissions/${userId}/${slug}.mp3`;
+    const path = uploadPath(kind, slug, userId);
     try {
       const response = await tigrisRequest({
         method: "PUT",
@@ -831,30 +997,49 @@ export async function handleRequest(req: Request): Promise<Response> {
     const size = payload.size;
     const contentType = normalizedAudioContentType(payload.contentType);
     if (
-      (kind !== "admin" && kind !== "submission") ||
+      !isUploadKind(kind) ||
       typeof slug !== "string" ||
       !SLUG_RE.test(slug) ||
       typeof size !== "number" ||
       !Number.isInteger(size) ||
       size < 1 ||
-      size > MAX_AUDIO_BYTES ||
-      !contentType
+      size > maxUploadBytes(kind) ||
+      !contentType ||
+      (kind === "preview" && contentType !== "audio/mpeg")
     ) {
       return json({ error: "upload_not_allowed" }, 403, headers);
     }
-    if ((kind === "admin" && !isAdmin) || (kind === "submission" && !isArtist)) {
+    if (
+      ((kind === "admin" || kind === "preview") && !isAdmin) ||
+      (kind === "submission" && !isArtist)
+    ) {
       return json({ error: "forbidden" }, 403, headers);
     }
     if (!consumeRate(`${action}:${userId}`, 300, 60 * 60 * 1000)) {
       await logRateLimited(userId);
       return json({ error: "rate_limited" }, 429, headers);
     }
-    const path = kind === "admin"
-      ? `audio/${slug}.mp3`
-      : `audio/submissions/${userId}/${slug}.mp3`;
+    const path = uploadPath(kind, slug, userId);
 
     if (action === "upload-url") {
       const credentials = tigrisCredentials("write");
+      if (kind === "admin") {
+        const guardError = await adminOverwriteGuard(
+          slug,
+          path,
+          payload.trackId,
+          mode === "off" ? null : tigrisCredentials("read") || credentials,
+        );
+        if (guardError) return guardError;
+      }
+      if (kind === "preview") {
+        // provider="supabase" below means: write the clip to the public
+        // Supabase "previews" bucket as <slug>-preview.mp3 (011 lets an
+        // admin insert/update there) — the same file the preview
+        // action's migration fallback serves.
+        const guardError = await previewOwnerGuard(slug, payload.trackId);
+        if (guardError) return guardError;
+      }
       if (mode === "off" || !credentials) {
         if (mode === "required") {
           return json({ error: "tigris_not_configured" }, 503, headers);
@@ -937,19 +1122,6 @@ export async function handleRequest(req: Request): Promise<Response> {
   const userError = await verifyUser();
   if (userError) return userError;
 
-  const { data: rateData, error: rateError } = await supabase.rpc(
-    "check_audio_mint_rate",
-    { p_user_id: userId },
-  );
-  if (rateError) {
-    return json({ error: "rate_check_failed" }, 500, headers);
-  }
-  const rateRow = Array.isArray(rateData) ? rateData[0] : null;
-  if (!rateRow || rateRow.allowed !== true) {
-    await logRateLimited(userId);
-    return json({ error: "rate_limited" }, 429, headers);
-  }
-
   const { data: rows, error: dbError } = await publishedTrack(track);
   if (dbError) return json({ error: "db_check_failed" }, 500, headers);
   if (!rows || rows.length === 0) {
@@ -989,15 +1161,27 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ error: "sign_failed" }, 500, headers);
   }
 
-  try {
-    await supabase.from("audio_mint_log").insert({
-      user_id: userId,
-      track_id: rows[0].id,
-      file_name: track,
-      expires_in_seconds: expirySeconds,
-    });
-  } catch {
-    /* audit log is best-effort — the mint already succeeded */
+  // Count only a mint that is about to succeed (migration 025):
+  // failed gates/signing above never reach here, and a same-track
+  // repeat within 60 s is deduped inside record_audio_mint, which
+  // also writes the audio_mint_log audit row. Over the 60/hr cap
+  // the signed URL is withheld (429) and nothing is counted.
+  const { data: rateData, error: rateError } = await supabase.rpc(
+    "record_audio_mint",
+    {
+      p_user_id: userId,
+      p_track_id: rows[0].id,
+      p_file_name: track,
+      p_expires_in_seconds: expirySeconds,
+    },
+  );
+  if (rateError) {
+    return json({ error: "rate_check_failed" }, 500, headers);
+  }
+  const rateRow = Array.isArray(rateData) ? rateData[0] : null;
+  if (!rateRow || rateRow.allowed !== true) {
+    await logRateLimited(userId);
+    return json({ error: "rate_limited" }, 429, headers);
   }
 
   return json(

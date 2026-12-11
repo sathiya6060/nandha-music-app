@@ -88,6 +88,27 @@ function normaliseLines(track) {
   return out
 }
 
+/**
+ * Index of the line being sung at `currentTime` (-1 = none yet).
+ * 10 Dec 2026 (lyrics review): the loop used to `break` on the first
+ * line without a timestamp, so one untimed line (a blank mm:ss in the
+ * editor saves startSec null) froze the highlight there for the rest
+ * of the song. Untimed lines are skipped; the scan stops at the first
+ * timed line still in the future. A non-finite clock highlights
+ * nothing.
+ */
+function activeLineIndex(synced, lines, currentTime) {
+  if (!synced || !Array.isArray(lines) || !Number.isFinite(currentTime)) return -1
+  let idx = -1
+  for (let i = 0; i < lines.length; i += 1) {
+    const at = lines[i]?.t
+    if (at == null) continue
+    if (at > currentTime) break
+    idx = i
+  }
+  return idx
+}
+
 export default function LyricsPanel({ track, className }) {
   const { currentTime } = usePlayer()
   const { t } = useI18n()
@@ -97,15 +118,7 @@ export default function LyricsPanel({ track, className }) {
 
   const { synced, lines } = useMemo(() => normaliseLines(track), [track])
 
-  const activeIndex = useMemo(() => {
-    if (!synced) return -1
-    let idx = -1
-    for (let i = 0; i < lines.length; i += 1) {
-      if (lines[i].t != null && lines[i].t <= currentTime) idx = i
-      else break
-    }
-    return idx
-  }, [synced, lines, currentTime])
+  const activeIndex = useMemo(() => activeLineIndex(synced, lines, currentTime), [synced, lines, currentTime])
 
   // Keep the active line visible (only scrolls the lyrics list itself).
   // Plain (unsynced) lyrics have no active line, so nothing scrolls.
@@ -136,17 +149,23 @@ export default function LyricsPanel({ track, className }) {
     )
   }
 
-  const showEnglish = lang === 'en'
   // L9: the English toggle used to be a silent no-op when a track has
   // no English lines (it just re-showed the Tamil text). Hide it
-  // unless at least one line actually has an English version.
+  // unless the track really has both versions (an English-only track
+  // has nothing to toggle to either).
   const hasEnglish = lines.some((line) => line.en)
+  const hasBoth = hasEnglish && lines.some((line) => line.ta)
+  // 10 Dec 2026: `lang` survives a track change, so after picking
+  // English on one track the next (Tamil-only) track rendered Tamil
+  // text tagged lang="en". English mode only applies when there is
+  // English to show.
+  const showEnglish = lang === 'en' && hasEnglish
 
   return (
     <div className={rootClassName}>
       <div className="lyrics-head">
         <h3>{t('common.lyrics')}</h3>
-        {hasEnglish && (
+        {hasBoth && (
           <div className="lyrics-lang-toggle" role="group" aria-label={t('common.lyrics')}>
             <button
               type="button"
@@ -171,13 +190,16 @@ export default function LyricsPanel({ track, className }) {
       <div className="lyrics-list" ref={listRef}>
         {lines.map((line, i) => {
           const text = showEnglish ? line.en || line.ta : line.ta || line.en
+          // The lang attribute follows the text actually shown (a line
+          // missing in the chosen language falls back to the other).
+          const lineLang = line.en && text === line.en && text !== line.ta ? 'en' : 'ta'
           const isActive = synced && i === activeIndex
           return (
             <p
               key={`${line.t ?? i}-${i}`}
               ref={isActive ? activeRef : null}
               className={`lyrics-line ${isActive ? 'is-active' : ''} ${synced && i < activeIndex ? 'is-past' : ''}`}
-              lang={showEnglish ? 'en' : 'ta'}
+              lang={lineLang}
             >
               {text}
             </p>

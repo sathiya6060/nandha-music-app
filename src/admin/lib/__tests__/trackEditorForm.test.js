@@ -9,6 +9,8 @@ import {
   buildTrackPayload,
   formatBytes,
   stepErrorMessage,
+  lyricsChanged,
+  STATUS_VALUES,
 } from '../trackEditorForm.js'
 
 const dbTrack = {
@@ -117,5 +119,35 @@ describe('stepErrorMessage', () => {
     expect(stepErrorMessage('titleRequired', t)).toBe('admin.titleRequired')
     expect(stepErrorMessage('audioRequired', t)).toBe('admin.audioRequired')
     expect(stepErrorMessage('nope', t)).toBe('')
+  })
+})
+
+// Review fixes (10 Dec 2026): H2 lyrics only on change, L1 no Unlisted.
+describe('lyricsChanged', () => {
+  it('is false for a metadata-only edit (lyrics untouched)', () => {
+    const initial = formFromTrack(dbTrack)
+    expect(lyricsChanged({ ...initial, genre: 'Love' }, initial)).toBe(false)
+  })
+
+  it('is false when a failed lyrics read left both fields empty and nothing was typed', () => {
+    const initial = formFromTrack({ ...dbTrack, lyricsTa: [], lyricsEn: [] })
+    expect(lyricsChanged({ ...initial, status: 'published' }, initial)).toBe(false)
+  })
+
+  it('is true when either lyrics field changed (including clearing it)', () => {
+    const initial = formFromTrack(dbTrack)
+    expect(lyricsChanged({ ...initial, lyricsEn: 'new line' }, initial)).toBe(true)
+    expect(lyricsChanged({ ...initial, lyricsTa: '' }, initial)).toBe(true)
+  })
+
+  it('a new track compares against the empty form', () => {
+    expect(lyricsChanged({ ...EMPTY_FORM }, null)).toBe(false)
+    expect(lyricsChanged({ ...EMPTY_FORM, lyricsTa: 'x' }, null)).toBe(true)
+  })
+})
+
+describe('STATUS_VALUES', () => {
+  it('offers only statuses the DB can store (no silent Unlisted -> Draft)', () => {
+    expect(STATUS_VALUES).toEqual(['draft', 'scheduled', 'published'])
   })
 })

@@ -87,6 +87,8 @@ export default function PlayerBar() {
     playPause,
     next,
     prev,
+    queue,
+    userQueue,
     seekTo,
     setVolume,
     toggleShuffle,
@@ -297,6 +299,7 @@ export default function PlayerBar() {
           type="button"
           className="player-icon-btn player-next"
           onClick={next}
+          disabled={(queue?.length || 0) <= 1 && (userQueue?.length || 0) === 0}
           aria-label={t('common.next')}
           title={t('common.next')}
         >

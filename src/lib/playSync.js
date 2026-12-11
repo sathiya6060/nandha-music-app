@@ -203,32 +203,44 @@ export function markPlayFlushFailed(trackIds, queuedBefore, nowMs) {
  * 'background-sync' when SyncManager registered the tag,
  * 'online-fallback' when only the window 'online' listener could be
  * attached, 'unsupported' when there is no window/navigator (node).
- * Idempotent: the online listener is attached at most once per page.
+ *
+ * Review #15: call this on EVERY counted play — a Background Sync tag
+ * is used up once the worker's `sync` event fires, so it must be
+ * registered again for the next offline period (register is
+ * idempotent per tag while pending). The 'online' listener is now
+ * attached on the Background Sync path too (a fallback for when the
+ * tag has fired or the worker is not running); it is still attached at
+ * most once per page.
  */
+function attachOnlineFallback(flushFn) {
+  if (onlineListenerAttached) return
+  onlineListenerAttached = true
+  window.addEventListener('online', () => {
+    try {
+      const result = flushFn?.()
+      if (result && typeof result.catch === 'function') result.catch(() => {})
+    } catch {
+      /* a failed flush retries on the next reconnect */
+    }
+  })
+}
+
 export async function registerPlaySync(flushFn) {
   const hasWindow = typeof window !== 'undefined' && window !== null
   const hasNavigator = typeof navigator !== 'undefined' && navigator !== null
+  const canListen = hasWindow && typeof window.addEventListener === 'function'
   if (hasWindow && hasNavigator && 'SyncManager' in window && 'serviceWorker' in navigator) {
     try {
       const registration = await navigator.serviceWorker.ready
       await registration.sync.register(PLAY_SYNC_TAG)
+      if (canListen) attachOnlineFallback(flushFn)
       return { ok: true, method: 'background-sync' }
     } catch {
       /* fall through to the online listener */
     }
   }
-  if (hasWindow && typeof window.addEventListener === 'function') {
-    if (!onlineListenerAttached) {
-      onlineListenerAttached = true
-      window.addEventListener('online', () => {
-        try {
-          const result = flushFn?.()
-          if (result && typeof result.catch === 'function') result.catch(() => {})
-        } catch {
-          /* a failed flush retries on the next reconnect */
-        }
-      })
-    }
+  if (canListen) {
+    attachOnlineFallback(flushFn)
     return { ok: true, method: 'online-fallback' }
   }
   return { ok: false, method: 'unsupported' }

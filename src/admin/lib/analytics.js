@@ -174,3 +174,40 @@ export function sparklineX(index, count, width, padX = 4) {
   if (count <= 1) return width / 2
   return padX + (index / (count - 1)) * (width - padX * 2)
 }
+
+/**
+ * Server no-result log (migration 031 search_misses) -> table rows.
+ * rows: [{ query, created_at }] (one row per logged miss; the server
+ * already lowercased/trimmed). Returns [{ query, count, lastAt }]
+ * sorted by count desc, then most recent first, then query; capped
+ * at `limit`. Blank queries and unparseable timestamps never throw —
+ * a bad created_at just leaves lastAt null.
+ */
+export function aggregateSearchMisses(rows, limit = 50) {
+  const byQuery = new Map()
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const query = String(row?.query ?? '').trim().toLowerCase()
+    if (!query) continue
+    const at = row.created_at && isValidDate(row.created_at) ? new Date(row.created_at).toISOString() : null
+    const entry = byQuery.get(query) || { query, count: 0, lastAt: null }
+    entry.count += 1
+    if (at && (!entry.lastAt || at > entry.lastAt)) entry.lastAt = at
+    byQuery.set(query, entry)
+  }
+  return [...byQuery.values()]
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        String(b.lastAt || '').localeCompare(String(a.lastAt || '')) ||
+        a.query.localeCompare(b.query),
+    )
+    .slice(0, Math.max(0, limit))
+}
+
+/** Rows read from search_misses before Analytics stops paging (10 pages of 1000). */
+export const SEARCH_MISS_READ_CAP = 10000
+
+/** Since-ISO for the Analytics search-miss window (last `days` days). */
+export function searchMissSince(days = 30, now = new Date()) {
+  return new Date(new Date(now).getTime() - Math.max(1, Math.floor(days) || 30) * DAY_MS).toISOString()
+}

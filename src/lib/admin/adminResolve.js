@@ -52,6 +52,9 @@ export async function resolveAlbumId(albumIdOrTitle) {
 // for a row that exists in Supabase under a uuid.
 export async function resolveAlbumDbId(uiAlbum) {
   if (isUuid(uiAlbum?.id)) return uiAlbum.id
+  // FIX (review): a NEW album (no id) used to adopt an existing album
+  // with the same title and unassign all of its tracks.
+  if (!uiAlbum?.id) return null
   const title = (uiAlbum?.titleEn || uiAlbum?.titleTa || '').trim()
   if (!title) return null
   const { data, error } = await supabase
@@ -64,6 +67,9 @@ export async function resolveAlbumDbId(uiAlbum) {
 
 export async function resolveArtistDbId(uiArtist) {
   if (isUuid(uiArtist?.id)) return uiArtist.id
+  // FIX (review): a NEW artist (no id) used to overwrite an existing
+  // artist's bio/socials when the name matched.
+  if (!uiArtist?.id) return null
   const name = (uiArtist?.name || uiArtist?.nameTa || '').trim()
   if (!name) return null
   const { data, error } = await supabase
@@ -76,12 +82,18 @@ export async function resolveArtistDbId(uiArtist) {
 
 export async function resolvePlaylistDbId(uiPlaylist) {
   if (isUuid(uiPlaylist?.id)) return uiPlaylist.id
+  // FIX (review): create mode (no id) must never adopt an existing row.
+  if (!uiPlaylist?.id) return null
   const title = (uiPlaylist?.titleEn || uiPlaylist?.name || '').trim()
   if (!title) return null
+  // FIX (review): only ever match a CURATED playlist — a user's private
+  // playlist with the same title used to be taken over by the admin.
   const { data } = await supabase
     .from('playlists')
     .select('id')
     .eq('title_en', title)
+    .eq('is_curated', true)
+    .limit(1)
     .maybeSingle()
   return data?.id || null
 }

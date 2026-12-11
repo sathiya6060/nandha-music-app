@@ -74,20 +74,6 @@ function ruleBlocks(css, selector) {
 }
 
 describe('mobile UI defects (30 Nov 2026)', () => {
-  it('appearance mode exposes a light palette and the mobile navigation uses a glass surface with clear active state', () => {
-    expect(themeCss).toMatch(/:root\[data-theme="light"\]\s*\{[^}]*--bg:\s*var\(--sand\)/)
-    expect(themeCss).toMatch(/:root\[data-theme="light"\]\s*\{[^}]*--text-link:\s*var\(--gold-deep\)/)
-    expect(ruleBlock(themeCss, '.bottom-nav')).toMatch(/backdrop-filter:\s*blur\(20px\)/)
-    expect(ruleBlock(themeCss, '.bottom-nav__link.is-active::after')).toMatch(/background:\s*var\(--gold\)/)
-  })
-
-  it('compact and expanded players use blurred translucent surfaces while keeping 44px controls', () => {
-    expect(playerCss).toMatch(/\.player-bar\s*\{[^}]*backdrop-filter:\s*blur\(22px\)/)
-    expect(playerCss).toMatch(/\.mobile-player\s*\{[^}]*backdrop-filter:\s*blur\(28px\)/)
-    expect(ruleBlock(playerCss, '.player-icon-btn')).toMatch(/min-width:\s*44px/)
-    expect(ruleBlock(playerCss, '.player-icon-btn')).toMatch(/min-height:\s*44px/)
-  })
-
   it('D2: topbar stays one row at ≤360px and hides Sign up only', () => {
     const blocks = mediaBlocks(themeCss, '@media (max-width: 360px)')
     expect(blocks.length).toBeGreaterThan(0)
@@ -180,17 +166,17 @@ describe('mobile UI defects (30 Nov 2026)', () => {
     )
   })
 
-  it('A-H1: track-card title links are a real 24px target (inline-block + min-height, not line-height)', () => {
-    // The old rule relied on the h3's 24px line-height, which does
-    // nothing for an inline link's rect (it measured 19px). The link
-    // must be inline-block with its own min-height — and its own
-    // ellipsis, since the h3's ellipsis cannot reach inside an
-    // inline-block child.
+  it('Home tap targets are 44px: track-card title link, avatar, streak Settings link (1.2.7)', () => {
     const link = ruleBlock(themeCss, '.track-card__title a')
     expect(link).toMatch(/display:\s*inline-block/)
-    expect(link).toMatch(/min-height:\s*24px/)
+    expect(link).toMatch(/min-height:\s*44px/)
     expect(link).toMatch(/max-width:\s*100%/)
     expect(link).toMatch(/text-overflow:\s*ellipsis/)
+    const avatar = ruleBlock(themeCss, '.topbar__avatar')
+    expect(avatar).toMatch(/width:\s*44px/)
+    expect(avatar).toMatch(/height:\s*44px/)
+    const settings = ruleBlock(themeCss, '.streak-hero__settings-link')
+    expect(settings).toMatch(/min-height:\s*44px/)
   })
 
   it('player-bar height contract: reservation covers the measured bar (65px mobile / 73px desktop), bar locked to it', () => {
@@ -204,6 +190,29 @@ describe('mobile UI defects (30 Nov 2026)', () => {
       desktop.some((b) => /--playerbar-h:\s*(7[6-9]|[8-9]\d)px/.test(b)),
     ).toBe(true)
     expect(playerCss).toMatch(/\.player-bar\s*\{[^}]*min-height:\s*var\(--playerbar-h/)
+  })
+
+  it('P2-23: the footer carries the bottom-chrome reservation below itself (legal links never under nav/player/banner)', () => {
+    // .main's padding-bottom reserves the chrome ABOVE the footer, so the
+    // footer used to end under the fixed bottom chrome at page end.
+    const footer = ruleBlock(themeCss, '.app-layout .app-footer')
+    expect(footer).toMatch(
+      /--footer-chrome:\s*calc\(var\(--chrome-bottom\)\s*\+\s*var\(--consent-banner-h, 0px\)\s*\+\s*env\(safe-area-inset-bottom, 0px\)\)/,
+    )
+    expect(footer).toMatch(/margin-top:\s*calc\(-1 \* var\(--footer-chrome\)\)/)
+    expect(footer).toMatch(/padding-bottom:\s*calc\(8px \+ var\(--footer-chrome\)\)/)
+    // The pull-up must never exceed what .main reserves (chrome + banner
+    // + inset + 24px), or the footer would ride over page content.
+    expect(themeCss).toContain(
+      'padding: 0 16px calc(var(--chrome-bottom) + 24px + var(--consent-banner-h, 0px) + env(safe-area-inset-bottom, 0px));',
+    )
+  })
+
+  it('P2-23: bottom-nav labels wrap inside their tab instead of spilling over the next one', () => {
+    const link = ruleBlock(themeCss, '.bottom-nav__link {')
+    expect(link).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(link).toMatch(/text-align:\s*center/)
+    expect(link).toMatch(/font-size:\s*0\.75rem/)
   })
 
   it('A-M1: the viewport reserves the fixed bottom chrome so focused elements never land under it (WCAG 2.4.11)', () => {

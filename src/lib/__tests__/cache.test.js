@@ -39,8 +39,11 @@ vi.mock('../supabase.js', () => ({
 }))
 
 vi.mock('../supabaseCatalog.js', () => ({
-  resolveTrackDbIds: async (ids) =>
-    new Map((ids || []).map((id) => [id, resolveState.map[id] ?? null])),
+  resolveTrackDbIds: async (ids) => {
+    const out = new Map((ids || []).map((id) => [id, resolveState.map[id] ?? null]))
+    if (resolveState.lookupFailed) out.lookupFailed = true
+    return out
+  },
 }))
 
 function fakeSupabase() {
@@ -72,6 +75,7 @@ async function loadCache() {
 
 beforeEach(() => {
   resolveState.map = {}
+  resolveState.lookupFailed = false
   insertState.error = null
   insertCalls.length = 0
   redisDelCalls.length = 0
@@ -519,5 +523,40 @@ describe('flushPlays backoff + max attempts (Task 1)', () => {
     expect(playFlushBackoffMs(4)).toBe(480_000)
     expect(playFlushBackoffMs(5)).toBe(900_000)
     expect(playFlushBackoffMs(99)).toBe(900_000)
+  })
+})
+
+describe('review #10 / #11 — flushPlays keeps what it did not send', () => {
+  it('#10: only the 50 rows actually sent are dropped; the rest flush next time', async () => {
+    await loadCache()
+    const ids = Array.from({ length: 60 }, (_, i) => `slug${i}`)
+    resolveState.map = Object.fromEntries(
+      ids.map((id, i) => [id, `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`]),
+    )
+    for (const id of ids) cache.recordPlay(id)
+    const first = await cache.flushPlays()
+    expect(first).toEqual({ flushed: 50, remaining: 10 })
+    expect(insertCalls[0].rows).toHaveLength(50)
+    const second = await cache.flushPlays()
+    expect(second).toEqual({ flushed: 10 })
+    expect(insertCalls[1].rows).toHaveLength(10)
+    expect(await cache.flushPlays()).toEqual({ flushed: 0 })
+  })
+
+  it('#11: a failed id lookup keeps the plays queued for a retry', async () => {
+    await loadCache()
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => 1_700_000_000_000)
+    resolveState.map = {}
+    resolveState.lookupFailed = true
+    cache.recordPlay('slug1')
+    const offline = await cache.flushPlays()
+    expect(offline).toEqual({ flushed: 0, skipped: 'lookup-failed' })
+    expect(insertCalls).toHaveLength(0)
+    // Back online: the lookup works and the play is sent.
+    resolveState.lookupFailed = false
+    resolveState.map = { slug1: UUID1 }
+    nowSpy.mockImplementation(() => 1_700_000_000_000 + 61_000)
+    expect(await cache.flushPlays()).toEqual({ flushed: 1 })
+    expect(insertCalls[0].rows).toEqual([{ track_id: UUID1, count: 1 }])
   })
 })

@@ -72,6 +72,10 @@ Every route must be exercised guest + signed-in + admin where applicable.
 - [ ] `/settings` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/submit` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/terms` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/signup` — alias redirect (v1.2.10); verify live, not PASS by listing
+- [ ] `/press` — alias redirect (v1.2.10); verify live, not PASS by listing
+- [ ] `/artist` — alias redirect (v1.2.10); verify live, not PASS by listing
+- [ ] `/about` — alias redirect (v1.2.10); verify live, not PASS by listing
 - [ ] `/track/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `albums` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `analytics` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -132,7 +136,7 @@ Allowlist-only; atomic writes; audit log.
 - [ ] `TracksAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `UsersAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-## Lib services (src/lib) (54)
+## Lib services (src/lib) (53)
 Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `AuthProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `ToastProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -158,6 +162,7 @@ Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `localData.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `mixes.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `monitoring.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `nativePlayback.js` — Capacitor foreground playback/back button (v1.2.11); verify on device, not PASS by listing
 - [ ] `offline.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `pageMeta.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `playSync.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -179,7 +184,6 @@ Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `supabase.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `supabaseAdmin.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `supabaseCatalog.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
-- [ ] `themePreference.js` — system/light/dark appearance preference; persists locally and syncs system color-scheme changes
 - [ ] `toast.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `toastId.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `toastOptions.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -250,7 +254,16 @@ Ordered, applied live, grant/policy contract.
 - [ ] `021_service_role_audio_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `022_permanent_gate_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `024_security_events_cron_publish.sql` — allows scheduled_publish security event; unverified
+- [ ] `025_mint_success_only_dedupe.sql` — successful-only mint counting + same-track 60s dedupe; unverified until applied
+- [ ] `027_review_fixes.sql` — playlists cascade, mint lock + flag, artist edit requeue, submitter guard, preview TTL cap, covers MIME; unverified until applied
+- [ ] `028_review_columns_authenticated.sql` — track_review_info() admin/owner RPC (no authenticated column revoke yet), slug-redirect no-overwrite, service_role SELECT artists/albums/lyrics for redis-cache verify; unverified until applied
+- [ ] `029_revoke_review_columns_authenticated.sql` — authenticated column-level SELECT on tracks (review_note/submitted_by/reviewed_* hidden from non-owners), tracks_review_info() batch admin/owner RPC; unverified until applied
+- [ ] `030_slug_hijack_guard.sql` — non-admins cannot take another track's old (redirect) slug; unverified until applied
+- [ ] `032_release_date_ist.sql` — record_play compares release_date with the IST date (was UTC); unverified until applied
+- [ ] `034_site_settings.sql` — global site settings + Song of the Day (public read, admin write, audit via log_admin_action); unverified until applied
+- [ ] `026_hide_internal_track_columns.sql` — anon column-level SELECT on tracks (hides review_note/submitted_by/reviewed_*); unverified until applied
 - [ ] `023_p0_catalog_hygiene_and_server_plays.sql` — TEST-track publish guard + record_play/record_plays RPC (direct play_events INSERT revoked); needs SQL test run on staging
+- [ ] `031_search_misses.sql` — server-side no-result search log (query text + time only, no user id); anon/authenticated write only via SECURITY DEFINER record_search_miss() (60 s same-query dedupe, 300/min flood cap), admin-only read for Analytics; SQL test supabase/tests/031_search_misses.test.sql; unverified until applied
 
 ## Coverage count
 
@@ -275,3 +288,4 @@ or NOT TESTED — listed here and in enterprise-audit-todo.md, not PASS:
 - Monitoring: Sentry, PostHog, Better Stack/status, Redis guard; synthetic signed-in playback declined by owner 6 Dec 2026 (not required, not PASS).
 - Rollback readiness: previous Pages deployment + git tag retained; rollback = redeploy previous build, verify version.json. Restore/rollback drill still NOT TESTED (gap).
 Remaining company-grade gaps: staging environment with production-like data, admin MFA, backup-restore drill, signed-in/admin live E2E proof for broken core rows. Synthetic monitor declined by owner. Listed in enterprise-audit-todo.md; app is not claimed production-ready until core rows pass.
+

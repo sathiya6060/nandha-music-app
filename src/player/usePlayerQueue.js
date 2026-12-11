@@ -129,6 +129,10 @@ export function usePlayerQueue({
     if (list.length === 0) return
     // 1. User-added tracks play before the context continues (PT-015).
     if (playNextFromUserQueue()) return
+    // FIX P2-24: a one-track queue used to RESTART the same song on
+    // "next" (modulo wrap). Nothing is next — do nothing; the buttons
+    // are disabled in the UI for the same condition.
+    if (list.length === 1) return
     // 2. Smart Shuffle-lite (PT-017): while shuffle is on, alternate a
     //    normal shuffle pick with a similar catalog track slipped in
     //    after the current one. No candidate (1-track catalog) falls
@@ -168,6 +172,12 @@ export function usePlayerQueue({
       setCurrentTime(0)
       previewEndedRef.current = false
       setPreviewEnded(false)
+      return
+    }
+    // FIX P2-24: one-track queue — "previous" has nowhere to go.
+    if (list.length === 1) {
+      if (audio) audio.currentTime = 0
+      setCurrentTime(0)
       return
     }
     const idx =

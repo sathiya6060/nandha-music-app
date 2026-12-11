@@ -5,8 +5,19 @@
 // they are unit-testable without rendering the editor.
 import { normalizeStatus } from '../../lib/adminStore.js'
 
+function toLocalInput(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export const GENRES = ['Devotional', 'Love', 'Melody', 'Siddhar', 'Sivan']
-export const STATUS_VALUES = ['draft', 'scheduled', 'published', 'unlisted']
+// Review fix (10 Dec 2026, L1): 'unlisted' is NOT offered — the DB
+// status check has no such value, so it was silently stored as
+// 'draft' while the editor reported it as saved.
+export const STATUS_VALUES = ['draft', 'scheduled', 'published']
 
 export const EMPTY_FORM = {
   titleTa: '',
@@ -94,7 +105,9 @@ export function formFromTrack(existing) {
     language: existing.language || 'Tamil',
     releaseDate: existing.releaseDate || '',
     status: normalizeStatus(existing.status),
-    scheduledAt: existing.scheduledAt || '',
+    // FIX (review): DB stores UTC ISO; <input type=datetime-local> needs
+    // local "YYYY-MM-DDTHH:mm" or it shows blank on reopen.
+    scheduledAt: toLocalInput(existing.scheduledAt),
     hookStartSec: existing.hookStartSec ?? 0,
     hookDurationSec: existing.hookDurationSec ?? 30,
     lyricsTa: Array.isArray(existing.lyricsTa) ? existing.lyricsTa.join('\n') : existing.lyricsTa || '',
@@ -136,7 +149,9 @@ export function buildTrackPayload(form, existing, { isNew, effectiveStatus, cove
     language: form.language,
     releaseDate: form.releaseDate || null,
     status: normalizeStatus(effectiveStatus),
-    scheduledAt: form.scheduledAt || null,
+    // FIX (review): the picker value is LOCAL time (IST); it was sent
+    // as-is and stored as UTC, so releases went out 5h30 late.
+    scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : null,
     hookStartSec: Math.max(0, Number(form.hookStartSec) || 0),
     hookDurationSec: Math.max(1, Number(form.hookDurationSec) || 30),
     lyricsTa: form.lyricsTa.split('\n').map((s) => s.trim()).filter(Boolean),
@@ -151,4 +166,19 @@ export function buildTrackPayload(form, existing, { isNew, effectiveStatus, cove
     audioName: audioFile ? audioFile.name : existing?.audioName || null,
     audioSize: audioFile ? audioFile.size : existing?.audioSize || null,
   }
+}
+
+/**
+ * Review fix (10 Dec 2026, H2): true when the lyrics fields differ
+ * from the form the editor was initialised (or last saved) with. The
+ * save writes lyrics only then, so a metadata edit never rewrites the
+ * stored lyrics (wiping synced timings) and a failed lyrics read
+ * (empty fields) never deletes them.
+ * @param {Object} form current editor form
+ * @param {Object|null} initialForm form as loaded / last saved
+ * @returns {boolean}
+ */
+export function lyricsChanged(form, initialForm) {
+  const base = initialForm || EMPTY_FORM
+  return (form?.lyricsTa || '') !== (base.lyricsTa || '') || (form?.lyricsEn || '') !== (base.lyricsEn || '')
 }

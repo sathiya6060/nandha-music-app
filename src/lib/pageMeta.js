@@ -17,13 +17,25 @@ const DEFAULT_DESCRIPTION =
 export const DEFAULT_IMAGE = `${SITE_URL}/assets/nandha-og.jpg`
 
 // The admin-chosen link preview image (Admin → Site Settings →
-// "Link preview image", stored in localStorage under the same key
-// adminStore.js uses: 'nandha-site-settings'). Read directly from
-// localStorage here instead of importing adminStore — that module pulls
-// in the Supabase client, which this tiny meta helper must not drag in.
-// Falls back to the brand OG card when nothing is saved (or when there
-// is no localStorage, e.g. tests / SSR).
+// "Link preview image"). Since migration 034 the setting is GLOBAL:
+// adminStore.js reads public.site_settings and hands the value over
+// through setSitePreviewImage() below — this tiny meta helper still
+// never imports adminStore (that module pulls in the Supabase client).
+// Until a server value has been handed over (or when the server read
+// failed), the cached copy in localStorage ('nandha-site-settings', the
+// key adminStore.js uses) is read. Falls back to the brand OG card when
+// nothing is saved (or when there is no localStorage, e.g. tests / SSR).
+let serverPreviewImage // undefined = no server value yet; null = none saved
+
+/** Called by adminStore.js after a server read/write of the settings. */
+export function setSitePreviewImage(image) {
+  serverPreviewImage = typeof image === 'string' && image.trim() ? image.trim() : null
+}
+
 export function getDefaultImage() {
+  if (serverPreviewImage !== undefined) {
+    return serverPreviewImage ? absoluteUrl(serverPreviewImage) : DEFAULT_IMAGE
+  }
   try {
     if (typeof localStorage === 'undefined') return DEFAULT_IMAGE
     const raw = localStorage.getItem('nandha-site-settings')

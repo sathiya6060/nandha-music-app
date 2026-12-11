@@ -309,7 +309,7 @@ export default function ArtistsAdmin() {
             </label>
             <label className="admin-field">
               <span>Threads URL</span>
-              <input name="artistsadmin-input-8" className="admin-input" value={form.threads} onChange={(e) => setForm({ ...form, threads: e.target.value })} placeholder="https://www.threads.com/@officialnandhamusic" />
+              <input name="artistsadmin-input-8" className="admin-input" value={form.threads} onChange={(e) => setForm({ ...form, threads: e.target.value })} placeholder="https://www.threads.com/@nandhamusic.official" />
             </label>
             <label className="admin-field">
               <span>Spotify URL</span>

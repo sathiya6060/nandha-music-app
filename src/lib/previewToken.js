@@ -14,6 +14,7 @@
 
 import { supabase } from './supabase.js'
 import { absoluteUrl } from './pageMeta.js'
+import { logAdminAction } from './auditLog.js'
 import {
   PREVIEW_TOKEN_DAYS_DEFAULT,
   buildPreviewUrl,
@@ -40,6 +41,16 @@ export async function createPreviewLink(trackDbId, slug, { daysValid = PREVIEW_T
   if (error || !data?.token) {
     throw error || new Error('Could not create a preview link')
   }
+  // Review fix (10 Dec 2026, M8): a preview link is a bearer
+  // credential to unreleased audio + metadata — audit its creation
+  // (best-effort, never throws). The token itself is NEVER logged.
+  // 'track.update' + event: the 012/020 CHECK has no preview action.
+  // The RPC is admin-only, so an artist's own link is simply not logged.
+  void logAdminAction('track.update', 'track', trackDbId, {
+    event: 'preview_link',
+    slug,
+    expires_at: data.expires_at,
+  })
   return {
     token: data.token,
     expiresAt: data.expires_at,

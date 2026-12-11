@@ -15,13 +15,15 @@ import { TURNSTILE_SCRIPT_URL } from '../lib/turnstile.js'
 // once CAPTCHA protection is enabled in the dashboard, and the user
 // then sees the mapped captcha error. A client-side-only block would
 // be security theatre that costs availability.
-export default function TurnstileWidget({ siteKey, onToken }) {
+export default function TurnstileWidget({ siteKey, onToken, onUnavailable }) {
   const hostRef = useRef(null)
   const widgetIdRef = useRef(null)
   const onTokenRef = useRef(onToken)
+  const onUnavailableRef = useRef(onUnavailable)
   // Keep the latest callback without writing the ref during render.
   useEffect(() => {
     onTokenRef.current = onToken
+    onUnavailableRef.current = onUnavailable
   })
   const [loadFailed, setLoadFailed] = useState(false)
 
@@ -43,7 +45,7 @@ export default function TurnstileWidget({ siteKey, onToken }) {
       } catch {
         // Widget could not render (e.g. blocked script) — fail open;
         // the server-side CAPTCHA check is the real gate.
-        if (!cancelled) setLoadFailed(true)
+        if (!cancelled) { setLoadFailed(true); onUnavailableRef.current?.() }
       }
     }
 
@@ -55,7 +57,7 @@ export default function TurnstileWidget({ siteKey, onToken }) {
       const existing = document.querySelector('script[data-turnstile]')
       existing.addEventListener('load', renderWidget, { once: true })
       existing.addEventListener('error', () => {
-        if (!cancelled) setLoadFailed(true)
+        if (!cancelled) { setLoadFailed(true); onUnavailableRef.current?.() }
       }, { once: true })
     } else {
       const script = document.createElement('script')
@@ -65,7 +67,7 @@ export default function TurnstileWidget({ siteKey, onToken }) {
       script.setAttribute('data-turnstile', '')
       script.onload = renderWidget
       script.onerror = () => {
-        if (!cancelled) setLoadFailed(true)
+        if (!cancelled) { setLoadFailed(true); onUnavailableRef.current?.() }
       }
       document.head.appendChild(script)
     }

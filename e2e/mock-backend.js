@@ -92,6 +92,8 @@ function seedDb() {
     slug_redirects: [],
     track_preview_tokens: [],
     admin_audit_log: [],
+    site_settings: [],
+    search_misses: [],
     users: [
       { id: LISTENER_ID, email: LISTENER.email, password: LISTENER.password, role: 'listener', blocked: false, created_at: '2026-11-01T00:00:00.000Z' },
       { id: ADMIN_ID, email: ADMIN.email, password: ADMIN.password, role: 'admin', blocked: false, created_at: '2026-11-01T00:00:00.000Z' },
@@ -365,6 +367,19 @@ async function handleRpc(db, route, url) {
     }
     return json(route, 200, counted)
   }
+  if (name === 'tracks_review_info') {
+    // Migration 029: review fields for an admin or the owner artist only.
+    if (!caller || caller.blocked) return json(route, 200, [])
+    const ids = new Set(Array.isArray(args.p_tracks) ? args.p_tracks : [])
+    const owned = new Set(db.artists.filter((a) => a.owner_id === caller.id).map((a) => a.id))
+    return json(route, 200, db.tracks
+      .filter((t) => ids.has(t.id) && (caller.role === 'admin' || (caller.role === 'artist' && owned.has(t.artist_id))))
+      .map((t) => ({
+        id: t.id, review_status: t.review_status, review_note: t.review_note,
+        submitted_by: t.submitted_by, reviewed_by: t.reviewed_by ?? null, reviewed_at: t.reviewed_at ?? null,
+      })))
+  }
+  if (name === 'record_search_miss') { db.search_misses.push({ id: newUuid(), query: args.p_query ?? '', created_at: new Date().toISOString() }); return json(route, 200, null) }
   if (name === 'validate_preview_token') return json(route, 200, [])
   if (name === 'log_admin_action') return json(route, 200, null)
   if (name === 'admin_list_users') {
