@@ -12,6 +12,7 @@
 // PREVIEW_SECONDS, guestPreviewEnded, stoppedPlayerState,
 // resolvePlayTarget, isPlayable and formatTime from here (the grep-based
 // smoke check in src/lib/guestGate.js still finds the names here).
+import { nativePlaybackStart, nativePlaybackStop } from '../lib/nativePlayback.js'
 import {
   useCallback,
   useEffect,
@@ -31,7 +32,9 @@ import {
   isPlayable,
   resolveAudioUrl,
   canPlayOfflinePinned,
-
+  accumulateListened,
+  hasListenedEnough,
+  newListenState,
   stoppedPlayerState,
 } from './playerHelpers.js'
 import { useMediaSession } from './useMediaSession.js'
@@ -39,7 +42,7 @@ import { useMediaSession } from './useMediaSession.js'
 import { useAuth } from '../lib/auth.jsx'
 import { recordPlay, flushPlays } from '../lib/cache.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
-import { getPinnedAudioBlobUrl, readUpdateResume } from '../lib/pwa.js'
+import { getPinnedAudioBlobUrl, readUpdateResume, clearAudioCache, setPinOwner } from '../lib/pwa.js'
 import { clampGuestSeek, clampGuestResume } from '../lib/guestGate.js'
 import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import {
@@ -141,10 +144,20 @@ export function PlayerProvider({ children }) {
   // as soon as the session lands.
   const { user } = useAuth()
   const isGuest = !user
+  // Review #9: pins belong to the account that downloaded them. Keep
+  // pwa.js's pin owner in step with the session (idempotent module
+  // setter, so calling it during render is safe), and keep the id in a
+  // ref for the audio handlers.
+  setPinOwner(user?.id || null)
+  const userIdRef = useRef(user?.id || null)
+  useEffect(() => {
+    userIdRef.current = user?.id || null
+  }, [user?.id])
   const audioRef = useRef(null)
   const prefetchRef = useRef(null)
   const noticeTimerRef = useRef(null)
   const playCountedRef = useRef(null) // track id already counted this play
+  const listenedRef = useRef(newListenState()) // review #12: seconds actually listened
   const prefetchedForRef = useRef(null) // track id already prefetched
   const queueRef = useRef([])
   const queueIndexRef = useRef(0)
@@ -235,6 +248,8 @@ export function PlayerProvider({ children }) {
   }, [isLoading])
   useEffect(() => {
     isPlayingRef.current = isPlaying
+    if (isPlaying) void nativePlaybackStart(queue[queueIndex]?.titleEn || queue[queueIndex]?.title)
+    else void nativePlaybackStop()
   }, [isPlaying])
   useEffect(() => {
     queueIndexRef.current = queueIndex
@@ -337,7 +352,6 @@ export function PlayerProvider({ children }) {
   // the sync effect above, which runs in the same commit's effect
   // flush, before any audio handler can read the ref.
   const [prevUserForGate, setPrevUserForGate] = useState(user)
-  const previousUserForAudioRef = useRef(user)
   if (prevUserForGate !== user) {
     setPrevUserForGate(user)
     if (user) setPreviewEnded(false)
@@ -363,6 +377,8 @@ export function PlayerProvider({ children }) {
     prefetchedForRef,
     previewEndedRef,
     guestRef,
+    userIdRef,
+    listenedRef,
     setQueueIndex,
     setCurrentTime,
     setDuration,
@@ -371,60 +387,6 @@ export function PlayerProvider({ children }) {
     setIsLoading,
     showNotice,
   })
-
-  // A guest track is minted as a short preview. Signing in must replace
-  // that source (or supersede a preview mint that is still in flight),
-  // otherwise the active audio element keeps the 5-second clip even
-  // though the guest gate has been lifted. Keep the current position
-  // and continue playback only when a play was already underway.
-  useEffect(() => {
-    const wasGuest = !previousUserForAudioRef.current
-    previousUserForAudioRef.current = user
-    if (!user || !wasGuest) return
-
-    const audio = audioRef.current
-    const activeTrack = trackRef.current
-    if (!audio || !activeTrack || !isSignedTrack(activeTrack)) return
-
-    const currentSource = audio.currentSrc || audio.src || ''
-    const needsUpgrade =
-      currentSource.includes('/previews/') ||
-      isLoadingRef.current ||
-      !currentSource
-    if (!needsUpgrade) return
-
-    const resumeAt = Number.isFinite(audio.currentTime)
-      ? Math.max(0, audio.currentTime)
-      : 0
-    const resumePlayback =
-      !audio.paused || isPlayingRef.current || isLoadingRef.current
-
-    // Invalidate an older guest preview mint before starting the full
-    // authenticated request, so a late preview response cannot win.
-    loadSeqRef.current += 1
-    const requestSeq = loadSeqRef.current
-    audio.pause()
-    setIsPlaying(false)
-    setIsLoading(true)
-
-    void attachSrc(audio, activeTrack, {
-      autoplay: resumePlayback,
-      startAt: resumeAt,
-    })
-      .then((attached) => {
-        if (requestSeq !== loadSeqRef.current || !attached) return
-        // attachSrc clears loading once autoplay starts; when the user
-        // was paused, no play event will arrive to clear it for us.
-        if (!resumePlayback) setIsLoading(false)
-      })
-      .catch(() => {
-        if (requestSeq !== loadSeqRef.current) return
-        setIsPlaying(false)
-        setIsLoading(false)
-        showNotice(UNPLAYABLE_NOTICE)
-      })
-  }, [user, attachSrc, showNotice])
-
   const {
     pickNextIndex,
     playFromUserQueue,
@@ -640,6 +602,30 @@ export function PlayerProvider({ children }) {
     })
   }, [])
 
+  /**
+   * Review #4: invalidate any in-flight load (signed-URL mint / pinned
+   * read) so its late result is discarded by attachSrc's sequence guard,
+   * and drop the per-load state — the same reset stopPlayback does.
+   * Used when the queue becomes empty (clearQueue, removing the last
+   * item): otherwise the old track attached and autoplayed with no
+   * player bar, and its 'ended' started a radio song.
+   */
+  const cancelPendingLoad = useCallback(() => {
+    loadSeqRef.current += 1
+    signedRetryRef.current = null
+    prefetchedForRef.current = null
+    if (prefetchRef.current) {
+      prefetchRef.current.src = ''
+      prefetchRef.current = null
+    }
+    if (pinnedBlobRef.current) {
+      URL.revokeObjectURL(pinnedBlobRef.current)
+      pinnedBlobRef.current = null
+    }
+    listenedRef.current = newListenState()
+    setIsLoading(false)
+  }, [])
+
   // M34: the old version did audio pause / setState / setTimeout
   // INSIDE the setQueue updater — a state updater must be pure (it
   // can run twice in StrictMode, and the stale-ref window meant the
@@ -675,6 +661,10 @@ export function PlayerProvider({ children }) {
         } else {
           setQueueIndex(0)
           queueIndexRef.current = 0
+          // Review #4: the queue is now empty — cancel any in-flight
+          // load so a late mint cannot attach + autoplay the removed
+          // track invisibly (and then start radio at its end).
+          cancelPendingLoad()
         }
       } else if (index < currentIdx) {
         const target = currentIdx - 1
@@ -682,7 +672,7 @@ export function PlayerProvider({ children }) {
         setQueueIndex(target)
       }
     },
-    [loadTrackAt, skipToNextPlayable],
+    [loadTrackAt, skipToNextPlayable, cancelPendingLoad],
   )
 
   const clearQueue = useCallback(() => {
@@ -692,6 +682,8 @@ export function PlayerProvider({ children }) {
       audio.removeAttribute('src')
       audio.load()
     }
+    // Review #4: cancel the in-flight load like stopPlayback does.
+    cancelPendingLoad()
     // L6: stopPlayback drops cached signed URLs — clearQueue did not,
     // so a cleared queue left short-lived signed URLs cached.
     dropAllSignedAudioUrls()
@@ -710,7 +702,7 @@ export function PlayerProvider({ children }) {
     setDuration(0)
     setIsPlayerOpen(false)
     playCountedRef.current = null
-  }, [previewEndedRef, setPreviewEnded])
+  }, [cancelPendingLoad, previewEndedRef, setPreviewEnded])
 
   const openPlayer = useCallback(() => setIsPlayerOpen(true), [])
   const closePlayer = useCallback(() => setIsPlayerOpen(false), [])
@@ -763,6 +755,7 @@ export function PlayerProvider({ children }) {
     setIsPlayerOpen(stopped.isPlayerOpen)
     playCountedRef.current = null
     prefetchedForRef.current = null
+    listenedRef.current = newListenState()
     try {
       localStorage.removeItem(LS_NOW_PLAYING)
     } catch {
@@ -802,12 +795,16 @@ export function PlayerProvider({ children }) {
         setIsPlaying(false)
       }
 
-      // Play-count: past 30s, or on completion (see onEnded). Once per track.
+      // Play-count: after 30 s of ACTUAL listening (review #12 — a seek
+      // to 0:30 no longer counts), or on completion (see onEnded). Once
+      // per track.
       const current = trackRef.current
+      if (current) accumulateListened(listenedRef.current, current.id, t)
       if (
         current &&
         playCountedRef.current !== current.id &&
-        t >= 30
+        listenedRef.current.id === current.id &&
+        hasListenedEnough(listenedRef.current.sec)
       ) {
         playCountedRef.current = current.id
         try {
@@ -890,7 +887,19 @@ export function PlayerProvider({ children }) {
         return
       }
       const current = trackRef.current
-      if (current && playCountedRef.current !== current.id) {
+      // Review #12: a natural end counts only if the track was actually
+      // listened to (30 s, or half of a short track) — seeking to the
+      // end no longer counts a play.
+      const endDur = Number.isFinite(audio.duration)
+        ? audio.duration
+        : current?.durationSec
+      const listened =
+        current && listenedRef.current.id === current.id ? listenedRef.current.sec : 0
+      if (
+        current &&
+        playCountedRef.current !== current.id &&
+        hasListenedEnough(listened, endDur, { ended: true })
+      ) {
         playCountedRef.current = current.id
         try {
           recordPlay(current.id)
@@ -914,6 +923,7 @@ export function PlayerProvider({ children }) {
         audio.currentTime = 0
         setCurrentTime(0)
         playCountedRef.current = null
+        listenedRef.current = newListenState()
         audio.play().catch(() => setIsPlaying(false))
         return
       }
@@ -1012,9 +1022,24 @@ export function PlayerProvider({ children }) {
       // fallback is signed-in only, like the offline branch above.
       if (current && pinnedFallbackRef.current !== current.id) {
         pinnedFallbackRef.current = current.id
+        const pinSeq = loadSeqRef.current
+        const pinUser = userIdRef.current
         const pinned = await getPinnedAudioBlobUrl(current, {
           isSignedIn: !guestRef.current,
+          userId: pinUser,
         })
+        // SECURITY FIX (review): re-check after the await — a sign-out
+        // (or a track change) while the cache was read must not start
+        // the full pinned song for a guest.
+        if (
+          pinned &&
+          (guestRef.current ||
+            pinSeq !== loadSeqRef.current ||
+            pinUser !== userIdRef.current)
+        ) {
+          URL.revokeObjectURL(pinned)
+          return
+        }
         if (pinned) {
           if (pinnedBlobRef.current) URL.revokeObjectURL(pinnedBlobRef.current)
           pinnedBlobRef.current = pinned
@@ -1055,6 +1080,67 @@ export function PlayerProvider({ children }) {
       audio.removeEventListener('pause', onPause)
     }
   }, [next, pickNextIndex, showNotice, skipToNextPlayable, playNextFromUserQueue, playRadioCandidate, stopPlayback, guestRef, previewEndedRef, setPreviewEnded, sleepTimerRef, setSleepTimer])
+
+  // FIX P1-11 (guest -> signed-in resume): signing in lifted the gate,
+  // but the <audio> element still held the 5 s PREVIEW clip, so the
+  // listener could never hear the full song without re-tapping the
+  // track. On a guest -> user transition, re-mint the CURRENT track as
+  // the full song and resume from where the preview stopped.
+  // FIX (sign-out privacy): on a user -> guest transition, stop
+  // playback and drop the previous user's queue / now-playing keys so
+  // the next person on a shared device does not see them.
+  const prevUserIdRef = useRef(user?.id || null)
+  useEffect(() => {
+    const prevId = prevUserIdRef.current
+    const nowId = user?.id || null
+    prevUserIdRef.current = nowId
+    if (prevId === nowId) return
+    const audio = audioRef.current
+    if (!prevId && nowId) {
+      const current = queueRef.current[queueIndexRef.current]
+      if (!audio || !current || !isPlayable(current)) return
+      const resumeAt = Math.max(0, audio.currentTime || 0)
+      const wasPlaying = !audio.paused || previewEndedRef.current
+      dropAllSignedAudioUrls()
+      loadSeqRef.current += 1
+      void attachSrc(audio, current, {
+        autoplay: wasPlaying,
+        startAt: resumeAt,
+        silent: !wasPlaying,
+      })
+      return
+    }
+    if (prevId && !nowId) {
+      stopPlaybackRef.current?.()
+      // SECURITY FIX (song protection): offline full songs must not stay
+      // on a shared device after sign-out.
+      void clearAudioCache().catch(() => {})
+      try {
+        localStorage.removeItem(LS_QUEUE)
+        localStorage.removeItem(LS_USER_QUEUE)
+        localStorage.removeItem(LS_NOW_PLAYING)
+        // PRIVACY FIX (review): the previous user's library used to stay
+        // and be MERGED into the next account at its sign-in.
+        for (const k of [
+          'nandha-liked',
+          'nandha-followed-artists',
+          'nandha-user-playlists',
+          'nandha-playlist-remote-ids',
+          'nandha-recent-searches',
+          'nandha-pinned-meta',
+          'nandha-pinned-expired',
+        ]) localStorage.removeItem(k)
+        window.dispatchEvent(new CustomEvent('nandha-liked-changed'))
+        window.dispatchEvent(new CustomEvent('nandha-playlists-changed'))
+        window.dispatchEvent(new CustomEvent('nandha-recent-searches-changed'))
+        window.dispatchEvent(new CustomEvent('nandha-followed-changed'))
+      } catch {
+        /* storage unavailable — in-memory state is already cleared */
+      }
+    }
+    // attachSrc / refs are stable; only the user identity matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
 
   // Restore a persisted queue on mount: show the last track paused, but
   // never autoplay or start audio without a user gesture.
@@ -1188,3 +1274,4 @@ export function PlayerProvider({ children }) {
     </PlayerContext.Provider>
   )
 }
+

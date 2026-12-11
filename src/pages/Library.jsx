@@ -16,6 +16,7 @@ import PageEmptyState from '../components/PageEmptyState.jsx'
 import OfflineStorage from '../components/OfflineStorage.jsx'
 import PinButton from '../components/PinButton.jsx'
 import Icon from '../components/Icons.jsx'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 /**
  * Route '/library' — localStorage-backed.
@@ -23,6 +24,10 @@ import Icon from '../components/Icons.jsx'
  */
 export default function Library() {
   const { t, tp } = useI18n()
+  useEffect(() => {
+    setPageMeta({ title: 'Library', description: 'Your Nandha Music library — liked songs, playlists and downloads.', url: '/library' })
+    return resetPageMeta
+  }, [])
   const player = usePlayer()
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   const { data: sbTracks, isError: tracksError, refetch: refetchTracks } = useTracks()

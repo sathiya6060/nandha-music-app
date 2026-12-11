@@ -57,7 +57,9 @@ export function aggregateRoyalties(playEvents, tracksById, { from = null, to = n
 
 /** RFC-4180 field escaping: quote when the value holds a comma, quote or newline. */
 export function csvEscape(value) {
-  const str = String(value ?? '')
+  let str = String(value ?? '')
+  // SECURITY FIX: neutralise spreadsheet formulas (=,+,-,@,tab,CR).
+  if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`
   if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`
   return str
 }
@@ -89,4 +91,41 @@ export function defaultRoyaltyRange(now = new Date()) {
   const fromDate = new Date(now)
   fromDate.setDate(fromDate.getDate() - 29)
   return { from: toDayKey(fromDate), to }
+}
+
+/**
+ * Review fix (10 Dec 2026, M6): query bounds for a local-date range.
+ * aggregateRoyalties buckets plays by LOCAL day, so the fetch must
+ * start at local midnight of `from` and end at local 23:59:59.999 of
+ * `to` (the old UTC bounds missed 00:00–05:30 IST on the first day).
+ */
+export function royaltyQueryBounds({ from, to } = {}) {
+  return {
+    fromIso: new Date(`${from}T00:00:00`).toISOString(),
+    toIso: new Date(`${to}T23:59:59.999`).toISOString(),
+  }
+}
+
+export const PLAY_EVENTS_PAGE_SIZE = 1000
+export const PLAY_EVENTS_MAX_ROWS = 100000 // PR #79 guard: 100k cap, never silent partial total
+
+/**
+ * Review fix (10 Dec 2026, M6): read every page of a PostgREST query.
+ * PostgREST caps a response at max-rows (1000 by default) with NO
+ * error, so one select silently undercounted. `fetchPage(from, to)`
+ * must return the `{ data, error }` of `query.range(from, to)` on a
+ * stably ordered query; paging stops at the first short page. An
+ * error on any page returns `{ data: null, error }` (never a partial
+ * total presented as complete).
+ */
+export async function fetchAllPages(fetchPage, pageSize = PLAY_EVENTS_PAGE_SIZE, maxRows = PLAY_EVENTS_MAX_ROWS) {
+  const rows = []
+  for (let start = 0; ; start += pageSize) {
+    const { data, error } = await fetchPage(start, start + pageSize - 1)
+    if (error) return { data: null, error, truncated: false }
+    const batch = Array.isArray(data) ? data : []
+    rows.push(...batch)
+    if (batch.length < pageSize) return { data: rows, error: null, truncated: false }
+    if (rows.length >= maxRows) return { data: rows.slice(0, maxRows), error: null, truncated: true }
+  }
 }

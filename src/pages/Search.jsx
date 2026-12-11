@@ -5,16 +5,14 @@ import { useAuth } from '../lib/auth.jsx'
 import { useTracks, searchTracksIn } from '../lib/supabaseCatalog.js'
 import {
   addRecentSearchSynced,
+  removeRecentSearchSynced,
+  clearRecentSearchesSynced,
   fetchSearchSuggestions,
   searchTracksServer,
 } from '../lib/serverSearch.js'
 import { recordNoResultSearch } from '../lib/adminStore.js'
 import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
-import {
-  clearRecentSearches,
-  getRecentSearches,
-  removeRecentSearch,
-} from '../lib/recentSearches.js'
+import { getRecentSearches } from '../lib/recentSearches.js'
 import { usePlayer } from '../player/usePlayer.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 import TrackRow from '../components/TrackRow.jsx'
@@ -96,6 +94,17 @@ export default function Search() {
   const serverSearching =
     debounced.trim() !== '' && serverResultsQuery !== debounced.trim()
   const [suggestions, setSuggestions] = useState([])
+  // The "on-device results" note belongs to the query it was
+  // answered for — never to the next query still in flight.
+  const showServerUnavailable = serverUnavailable && serverResultsQuery === debounced.trim()
+
+  // FIX (clear): clearing the box is not typing — settle at once.
+  // Debouncing '' left the previous query's results / empty-state
+  // suggestions on screen for 300 ms after the user cleared it.
+  function changeQuery(next) {
+    setQuery(next)
+    if (String(next || '').trim() === '') setDebounced(next)
+  }
 
   useEffect(() => {
     const sync = () => setRecent(getRecentSearches())
@@ -149,14 +158,21 @@ export default function Search() {
     // a real answer: no match). Null = the server never answered,
     // so the client-side matcher over the loaded catalog is the
     // fallback — same real data, never demo data.
-    if (serverTracks !== null) return serverTracks.slice(0, RESULT_CAP)
+    // FIX (stale results): serverTracks belongs to serverResultsQuery.
+    // While the next query's RPC is in flight it still holds the
+    // PREVIOUS query's rows — rendering them labelled as the new
+    // query's results (top-result hero included) was wrong. Only an
+    // answer for this exact query wins; until it lands, the
+    // client-side matcher answers for the current query (the same
+    // fallback the very first search already used).
+    if (serverTracks !== null && serverResultsQuery === q) return serverTracks.slice(0, RESULT_CAP)
     try {
       const found = searchTracksIn(allTracks, q) || []
       return found.slice(0, RESULT_CAP)
     } catch {
       return []
     }
-  }, [debounced, allTracks, serverTracks])
+  }, [debounced, allTracks, serverTracks, serverResultsQuery])
 
   // Render-phase adjustment (not an effect setState): when the
   // query is cleared, drop the previous query's server rows/flags
@@ -258,14 +274,14 @@ export default function Search() {
         <input name="search-input-1"
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => changeQuery(e.target.value)}
           placeholder={t('common.searchPlaceholder')}
           aria-label={t('common.searchPlaceholder')}
         />
         {query && (
           <button
             type="button"
-            onClick={() => setQuery('')}
+            onClick={() => changeQuery('')}
             aria-label={t('common.clear')}
             style={{ background: 'none', border: 0, color: 'var(--muted)', minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
@@ -299,7 +315,7 @@ export default function Search() {
                 <div>
                   <h2 className="section-title">{t('search.recent')}</h2>
                 </div>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={clearRecentSearches}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { void clearRecentSearchesSynced(user) }}>
                   {t('search.clearRecent')}
                 </button>
               </div>
@@ -316,7 +332,7 @@ export default function Search() {
                     <button
                       type="button"
                       className="chip__remove"
-                      onClick={() => removeRecentSearch(q)}
+                      onClick={() => { void removeRecentSearchSynced(q, user) }}
                       aria-label={`${t('common.remove')}: ${q}`}
                     >
                       <Icon name="close" size={14} />
@@ -363,7 +379,7 @@ export default function Search() {
           {/* Item 18: honest fallback note — the server did not
               answer, so these rows came from the on-device catalog
               matcher, not the ranked RPC. */}
-          {serverUnavailable && (
+          {showServerUnavailable && (
             <p style={{ color: 'var(--muted)', fontSize: '0.875rem', margin: '0 0 8px' }}>
               {t('search.serverUnavailable')}
             </p>
@@ -418,7 +434,7 @@ export default function Search() {
           <EmptyState
             title={t('search.noResultsLogged', { q: debounced.trim() })}
             message={t('common.tryDifferent')}
-            action={<button type="button" className="btn btn-ghost" onClick={() => setQuery('')}>{t('common.clear')}</button>}
+            action={<button type="button" className="btn btn-ghost" onClick={() => changeQuery('')}>{t('common.clear')}</button>}
           />
           {/* Item 18: empty-state suggestions — did-you-mean when the
               server matched by similarity (similarity > 0), else the

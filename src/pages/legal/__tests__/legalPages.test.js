@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { installDom } from '../../../lib/__tests__/testHelpers.js'
 
-async function renderLegal(PageComponent) {
+async function renderLegal(PageComponent, path = '/') {
   const { createElement: h, act } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { MemoryRouter } = await import('react-router-dom')
@@ -14,7 +14,7 @@ async function renderLegal(PageComponent) {
   document.body.appendChild(container)
   const root = createRoot(container)
   await act(async () => {
-    root.render(h(MemoryRouter, null, h(PageComponent)))
+    root.render(h(MemoryRouter, { initialEntries: [path] }, h(PageComponent)))
   })
   await act(async () => {
     await new Promise((r) => setTimeout(r, 50))
@@ -47,10 +47,73 @@ describe('legal pages (item 15)', () => {
       expect(text).toContain('Export my data')
       expect(text).toContain('Delete account')
       expect(text).toContain('Change cookie choices')
-      expect(text).toContain('29 November 2026')
+      expect(text).toContain('10 December 2026')
+      // Review #10 (10 Dec 2026): synced search history is disclosed
+      // (what we collect, Supabase, export).
+      expect(text).toMatch(/recent searches are kept on your device[\s\S]*signed in[\s\S]*saved to our servers/)
+      expect(text).toMatch(/followed\s+artists, playlists and recent searches, so they sync/)
+      expect(text).toMatch(/playlists, recent searches and\s+device settings/)
     } finally {
       await rendered.cleanup()
     }
+  })
+
+  // P1-18 (10 Dec 2026): the copy said "no analytics provider is live
+  // yet" and "we do not embed ... analytics beacons", and never named
+  // Sentry, Cloudflare Turnstile or Tigris — all of which the code uses
+  // (src/lib/monitoring.js, src/components/TurnstileWidget.jsx,
+  // src/lib/signedAudio.js, src/lib/analytics.js + the CSP).
+  it('/privacy discloses every service the code uses, with no false claims', async () => {
+    const { default: Privacy } = await import('../Privacy.jsx')
+    const rendered = await renderLegal(Privacy, '/privacy')
+    try {
+      const text = rendered.container.textContent.replace(/\s+/g, ' ')
+      for (const name of [
+        'Supabase',
+        'Cloudflare Pages',
+        'Cloudflare Turnstile',
+        'challenges.cloudflare.com',
+        'Tigris',
+        'Upstash Redis',
+        'Sentry',
+        'PostHog',
+        'eu.i.posthog.com',
+      ]) {
+        expect(text, name).toContain(name)
+      }
+      // Sentry: scrubbed, no recording, not consent-gated (honestly said).
+      expect(text).toMatch(/cleaned of email addresses, passwords, sign-in tokens and keys/)
+      expect(text).toContain('no screen or session recording')
+      expect(text).toContain('whether or not you accept the cookie banner')
+      // Analytics: consent-gated, fixed anonymous id, no search words.
+      expect(text).toContain('Nothing is sent until you accept the cookie banner')
+      expect(text).toContain('“anonymous”')
+      expect(text).toContain('never the search words')
+      // Turnstile is the one third-party script, auth forms only.
+      expect(text).toContain('The only third-party script the app ever loads is Cloudflare Turnstile')
+      // The old false statements must not come back.
+      expect(text).not.toContain('no analytics provider is live yet')
+      expect(text).not.toMatch(/do not embed[^.]*analytics beacons/)
+      // The Tamil summary names the services too.
+      expect(text).toMatch(/Sentry[^.]*PostHog \(EU\)/)
+    } finally {
+      await rendered.cleanup()
+    }
+  })
+
+  it('legal pages set their own tab title and canonical link (P2-22)', async () => {
+    const { default: Privacy } = await import('../Privacy.jsx')
+    const rendered = await renderLegal(Privacy, '/privacy')
+    try {
+      expect(document.title).toBe('Privacy Policy | Nandha Music')
+      expect(document.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(
+        'https://nandhamusic.pages.dev/privacy',
+      )
+    } finally {
+      await rendered.cleanup()
+    }
+    // Leaving the page restores the site default title.
+    expect(document.title).toBe('Nandha Music — YOUR BEAT. YOUR ECHO.')
   })
 
   it('/cookies lists the audited keys and no HTTP cookies of our own', async () => {
@@ -71,6 +134,16 @@ describe('legal pages (item 15)', () => {
         expect(text).toContain(key)
       }
       expect(text).toContain('sb-<project-ref>-auth-token')
+      // P1-18: sessionStorage is used (pwa.js) — listed, not denied;
+      // declining is not "changes nothing" (it keeps analytics off);
+      // Turnstile is named as the one third-party script.
+      expect(text).toContain('nandha-update-resume')
+      expect(text).toContain('nandha-sw-update-reload-at')
+      expect(text).not.toContain('use no sessionStorage')
+      expect(text).not.toContain('changes nothing')
+      expect(text).toContain('Cloudflare Turnstile')
+      expect(text).toContain('PostHog')
+      expect(text).not.toMatch(/no third-party\s+analytics/)
     } finally {
       await rendered.cleanup()
     }

@@ -46,7 +46,17 @@ export default function Login() {
   // With no site key configured this stays null and the form works
   // exactly as before — turnstileRequired() is false without a key.
   const [captchaToken, setCaptchaToken] = useState(null)
-  const captchaBlocked = turnstileRequired(config.turnstileSiteKey, captchaToken)
+  // FIX (review): Turnstile tokens are single-use — remount the widget
+  // (new key) after every auth call so a retry gets a fresh token; and
+  // if the script is blocked, fail open as documented (server gates).
+  const [captchaNonce, setCaptchaNonce] = useState(0)
+  const [captchaUnavailable, setCaptchaUnavailable] = useState(false)
+  const resetCaptcha = () => {
+    setCaptchaToken(null)
+    setCaptchaNonce((n) => n + 1)
+  }
+  const captchaBlocked =
+    !captchaUnavailable && turnstileRequired(config.turnstileSiteKey, captchaToken)
 
   // Already signed in → go where you belong.
   useEffect(() => {
@@ -84,6 +94,7 @@ export default function Login() {
       }
       const { user: created, session, error: err } = await signUpEmail(email.trim(), password, captchaToken)
       setBusy(false)
+      resetCaptcha()
       if (err || !created) {
         // M19/C10: a failed sign-up shows its OWN error — "email
         // already registered" must never read as a sign-in error.
@@ -104,6 +115,7 @@ export default function Login() {
     }
     const { user: signedIn, error: err } = await signInEmail(email.trim(), password, captchaToken)
     setBusy(false)
+    resetCaptcha()
     if (err || !signedIn) {
       setErrorKind(authErrorKind(err, 'signin'))
       setError(t(mapAuthError(err, 'signin') || 'auth.signInError'))
@@ -128,6 +140,7 @@ export default function Login() {
       err = { message: 'auth_recovery_failed' }
     } finally {
       setResendBusy(false)
+      resetCaptcha()
     }
     if (err) {
       setErrorKind(authErrorKind(err, 'signin'))
@@ -216,7 +229,12 @@ export default function Login() {
             configured; otherwise nothing appears here and the form
             works exactly as before. */}
         {config.turnstileSiteKey && (
-          <TurnstileWidget siteKey={config.turnstileSiteKey} onToken={setCaptchaToken} />
+          <TurnstileWidget
+            key={captchaNonce}
+            siteKey={config.turnstileSiteKey}
+            onToken={setCaptchaToken}
+            onUnavailable={() => setCaptchaUnavailable(true)}
+          />
         )}
         {captchaBlocked && (
           <p role="status" className="topbar__notice">{t('auth.captchaRequired')}</p>

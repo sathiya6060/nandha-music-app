@@ -61,7 +61,7 @@ describe('PlayerProvider offline pinned playback (item 19)', () => {
       })
       // The player asked for the pinned blob AS a signed-in user…
       expect(playerMockState.pwa.blobCalls).toHaveLength(1)
-      expect(playerMockState.pwa.blobCalls[0][1]).toEqual({ isSignedIn: true })
+      expect(playerMockState.pwa.blobCalls[0][1]).toEqual({ isSignedIn: true, userId: 'user-1' })
       // …and attached it to the audio element (no mint attempted).
       expect(rendered.audioEl.src.startsWith('blob:')).toBe(true)
       expect(playerMockState.signedAudio.mintCalls).toBe(0)
@@ -83,7 +83,7 @@ describe('PlayerProvider offline pinned playback (item 19)', () => {
       })
       // The player passed isSignedIn: false…
       expect(playerMockState.pwa.blobCalls).toHaveLength(1)
-      expect(playerMockState.pwa.blobCalls[0][1]).toEqual({ isSignedIn: false })
+      expect(playerMockState.pwa.blobCalls[0][1]).toEqual({ isSignedIn: false, userId: null })
       // …so the gate returned null and the player fell through to
       // the signed-URL mint instead of the cached full song.
       expect(rendered.audioEl.src.startsWith('blob:')).toBe(false)
@@ -105,7 +105,7 @@ describe('PlayerProvider offline pinned playback (item 19)', () => {
       })
       // The offline gate let the pin through despite no audio URL…
       expect(playerMockState.pwa.blobCalls).toHaveLength(1)
-      expect(playerMockState.pwa.blobCalls[0][1]).toEqual({ isSignedIn: true })
+      expect(playerMockState.pwa.blobCalls[0][1]).toEqual({ isSignedIn: true, userId: 'user-1' })
       // …and the blob attached (no mint attempted).
       expect(rendered.audioEl.src.startsWith('blob:')).toBe(true)
       expect(playerMockState.signedAudio.mintCalls).toBe(0)
@@ -147,7 +147,7 @@ describe('PlayerProvider offline pinned playback (item 19)', () => {
       })
       // The offline gate let the pin through to the blob lookup…
       expect(playerMockState.pwa.blobCalls).toHaveLength(1)
-      expect(playerMockState.pwa.blobCalls[0][1]).toEqual({ isSignedIn: false })
+      expect(playerMockState.pwa.blobCalls[0][1]).toEqual({ isSignedIn: false, userId: null })
       // …but the signed-in gate inside it returned null, so no blob
       // attached and the player fell through to the mint.
       expect(rendered.audioEl.src.startsWith('blob:')).toBe(false)

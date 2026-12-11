@@ -18,7 +18,7 @@ const SOCIAL_LINKS = [
   { label: 'Instagram', url: 'https://www.instagram.com/nandhamusic.official', note: '@nandhamusic.official' },
   { label: 'YouTube', url: 'https://youtube.com/@officialnandhamusic', note: '@officialnandhamusic' },
   { label: 'Facebook', url: 'https://www.facebook.com/profile.php?id=61596981507074', note: 'Nandha Music Page' },
-  { label: 'Threads', url: 'https://www.threads.com/@officialnandhamusic', note: '@officialnandhamusic' },
+  { label: 'Threads', url: 'https://www.threads.com/@nandhamusic.official', note: '@nandhamusic.official' },
 ]
 
 const STREAMING_LINKS = [
