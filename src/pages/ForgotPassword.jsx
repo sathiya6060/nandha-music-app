@@ -24,7 +24,17 @@ export default function ForgotPassword() {
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [captchaToken, setCaptchaToken] = useState(null)
-  const captchaBlocked = turnstileRequired(config.turnstileSiteKey, captchaToken)
+  // FIX (review): Turnstile tokens are single-use — remount the widget
+  // (new key) after every auth call so a retry gets a fresh token; and
+  // if the script is blocked, fail open as documented (server gates).
+  const [captchaNonce, setCaptchaNonce] = useState(0)
+  const [captchaUnavailable, setCaptchaUnavailable] = useState(false)
+  const resetCaptcha = () => {
+    setCaptchaToken(null)
+    setCaptchaNonce((n) => n + 1)
+  }
+  const captchaBlocked =
+    !captchaUnavailable && turnstileRequired(config.turnstileSiteKey, captchaToken)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -41,6 +51,7 @@ export default function ForgotPassword() {
       err = { message: 'auth_recovery_failed' }
     } finally {
       setBusy(false)
+      resetCaptcha()
     }
     if (err) {
       // A config error is honest here; a rate-limit / sender error
@@ -90,7 +101,12 @@ export default function ForgotPassword() {
           />
           {error && <p role="alert" className="form-error">{error}</p>}
           {config.turnstileSiteKey && (
-            <TurnstileWidget siteKey={config.turnstileSiteKey} onToken={setCaptchaToken} />
+            <TurnstileWidget
+            key={captchaNonce}
+            siteKey={config.turnstileSiteKey}
+            onToken={setCaptchaToken}
+            onUnavailable={() => setCaptchaUnavailable(true)}
+          />
           )}
           {captchaBlocked && (
             <p role="status" className="topbar__notice">{t('auth.captchaRequired')}</p>

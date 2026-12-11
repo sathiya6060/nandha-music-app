@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useI18n } from '../lib/i18n.js'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { getLikedIds } from '../lib/trackUtils.js'
-import { pruneLikedIds } from '../lib/userLibrary.js'
 import TrackRow from '../components/TrackRow.jsx'
 import { Skeleton } from '../components/EmptyState.jsx'
 import PageEmptyState from '../components/PageEmptyState.jsx'
@@ -32,13 +31,12 @@ export default function Liked() {
       const ids = getLikedIds()
       setLikedTracks(allTracks.filter((tr) => ids.has(tr.id)))
     }
-    // #8/H11: prune liked ids with no catalog track — but ONLY once
-    // the Supabase catalog has loaded successfully. Before that, a
-    // Supabase-only liked id looks orphan against the empty list
-    // and would be deleted on a direct load (the direct-load vs
-    // in-app mismatch). Never prune when the catalog read failed —
-    // the likes are still there, the DB just did not answer.
-    if (sbTracks && !isError) pruneLikedIds(allTracks.map((tr) => tr.id))
+    // Review #9 (10 Dec 2026): no pruning here any more. The list
+    // compared against is published-only and keyed by slug, so a
+    // renamed slug or a temporarily unpublished / scheduled track
+    // looked "orphan" and its like was silently deleted for good.
+    // Likes the catalog cannot show are just not rendered (the filter
+    // in sync()); they come back when the track is published again.
     sync()
     window.addEventListener('nandha-liked-changed', sync)
     window.addEventListener('storage', sync)
@@ -46,7 +44,7 @@ export default function Liked() {
       window.removeEventListener('nandha-liked-changed', sync)
       window.removeEventListener('storage', sync)
     }
-  }, [allTracks, sbTracks, isError])
+  }, [allTracks])
 
   function playAll() {
     if (likedTracks.length > 0) player?.play?.(likedTracks[0], likedTracks)

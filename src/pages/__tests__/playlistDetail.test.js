@@ -67,7 +67,10 @@ vi.mock('../../lib/pageMeta.js', () => ({
   setPageMeta: () => {},
   resetPageMeta: () => {},
 }))
-vi.mock('../../lib/userLibrary.js', () => ({ syncPlaylists: async () => ({ ok: true }) }))
+vi.mock('../../lib/userLibrary.js', () => ({
+  syncPlaylists: async () => ({ ok: true }),
+  deleteRemotePlaylist: async () => ({ ok: true }),
+}))
 vi.mock('../../components/TrackRow.jsx', () => ({ default: () => null }))
 
 import { USER_PLAYLISTS_KEY } from '../../lib/userPlaylists.js'
@@ -294,6 +297,61 @@ describe('PlaylistDetail user-playlist management', () => {
         'marakka-mudiyuma',
       ])
       expect(toastCalls).toContain('toast.playlistReordered')
+    } finally {
+      await cleanup()
+    }
+  })
+
+  // Review #5 (10 Dec 2026): a stored id missing from the catalog is
+  // hidden from the list; the move buttons must move the TAPPED track
+  // (mapped by id), not whatever sits at that index in the stored list.
+  it('moves the tapped track when the playlist holds a hidden (not-in-catalog) id', async () => {
+    // malaiyoram (stored index 1) is not in the catalog -> hidden.
+    mockPageState.tracks = [vaazhvinil, marakka]
+    const { container, act, cleanup } = await renderDetail('/playlist/user-1')
+    try {
+      const upBtns = [...container.querySelectorAll('button[aria-label^="common.moveUp"]')]
+      expect(upBtns).toHaveLength(2)
+      // Row 1 on screen is marakka.
+      expect(upBtns[1].getAttribute('aria-label')).toContain(marakka.titleTa || marakka.titleEn)
+      await act(async () => {
+        upBtns[1].dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        await new Promise((r) => setTimeout(r, 50))
+      })
+      expect(storedPlaylist().trackIds).toEqual([
+        'marakka-mudiyuma',
+        'vaazhvinil-orumurayenum',
+        'malaiyoram-veesiya-kaatre',
+      ])
+      expect(toastCalls).toContain('toast.playlistReordered')
+    } finally {
+      await cleanup()
+    }
+  })
+
+  // Review #6 (10 Dec 2026): a drop with no drag started in this list
+  // (text / link / file) must not move anything — Number('') === 0
+  // used to move track #1 onto the drop row.
+  it('ignores a drop when no drag started in the list', async () => {
+    const { container, act, cleanup } = await renderDetail('/playlist/user-1')
+    try {
+      const rows = [...container.querySelectorAll('.playlist-row')]
+      expect(rows).toHaveLength(3)
+      await act(async () => {
+        const ev = new Event('drop', { bubbles: true, cancelable: true })
+        Object.defineProperty(ev, 'dataTransfer', {
+          value: { getData: () => '', setData: () => {}, dropEffect: 'none', effectAllowed: 'all' },
+        })
+        rows[2].dispatchEvent(ev)
+        await new Promise((r) => setTimeout(r, 50))
+      })
+      expect(storedPlaylist().trackIds).toEqual([
+        'vaazhvinil-orumurayenum',
+        'malaiyoram-veesiya-kaatre',
+        'marakka-mudiyuma',
+      ])
+      expect(toastCalls).not.toContain('toast.playlistReordered')
+      expect(toastCalls).not.toContain('toast.playlistFailed')
     } finally {
       await cleanup()
     }

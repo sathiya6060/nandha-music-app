@@ -10,6 +10,8 @@ import {
   getDailyMixFrom,
   getSongOfTheDayFrom,
 } from '../lib/supabaseCatalog.js'
+import { isReleased } from '../lib/catalog/catalogMappers.js'
+import { useSiteSettings, useSongOfDayOverride } from '../lib/adminStore.js'
 import { usePlayer } from '../player/usePlayer.js'
 import {
   DEFAULT_ALARM_TIME,
@@ -109,7 +111,12 @@ function SongOfTheDay({ tracksList }) {
   const player = usePlayer()
   const [shareState, setShareState] = useState('')
   const [busy, setBusy] = useState(false)
-  const song = useMemo(() => getSongOfTheDayFrom(tracksList), [tracksList])
+  // Migration 034: the admin's Song of the Day override is GLOBAL
+  // (public.site_settings). null = no override (or not loaded yet) ->
+  // the automatic pick.
+  const sotdQuery = useSongOfDayOverride()
+  const override = sotdQuery.data ? sotdQuery.data.override : null
+  const song = useMemo(() => getSongOfTheDayFrom(tracksList, undefined, override), [tracksList, override])
   if (!song) return null
 
   const lyric = (song.lyricsTa && song.lyricsTa[0]) || song.titleTa || ''
@@ -282,6 +289,9 @@ export default function Home() {
   // Search is deliberately NOT wired through Redis — unique queries
   // would burn the budget.
   const tracksQuery = useTracks({ publishedOnly: true, guardKey: 'home' })
+  // Migration 034: load the global site settings once so the shared
+  // link-preview image (pageMeta) is the admin's global choice.
+  useSiteSettings()
   const albumsQuery = useAlbums()
   const artistsQuery = useArtists()
 
@@ -298,8 +308,16 @@ export default function Home() {
     () => [...homeTracks].sort((a, b) => (b.plays || 0) - (a.plays || 0)).slice(0, 8),
     [homeTracks],
   )
+  // P2-21: albums are read unfiltered (an admin's session sees drafts
+  // too) and sorted newest first, so a draft or a future-dated album
+  // topped "New releases" before its release day. Only published,
+  // released albums are listed.
   const newReleases = useMemo(
-    () => [...(albumsQuery.data || [])].sort(byReleaseDateDesc).slice(0, 6),
+    () =>
+      (albumsQuery.data || [])
+        .filter((album) => album?.status === 'published' && isReleased(album))
+        .sort(byReleaseDateDesc)
+        .slice(0, 6),
     [albumsQuery.data],
   )
   const genres = useMemo(

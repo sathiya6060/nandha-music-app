@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useI18n, localizedTitle, localizedDescription } from '../lib/i18n.js'
-import { moveItemInList } from '../lib/playlistOrder.js'
+import { moveVisibleItem } from '../lib/playlistOrder.js'
 import { usePlaylists, useTracks } from '../lib/supabaseCatalog.js'
 import { getUserPlaylists } from '../lib/libraryData.js'
 import { renamePlaylist, deletePlaylist, removeTrackFromPlaylist, reorderPlaylistTracks } from '../lib/userPlaylists.js'
@@ -204,19 +204,24 @@ export default function PlaylistDetail() {
     showToast?.(t('toast.playlistTrackRemoved'))
   }
 
-  function move(index, dir) {
-    const ids = order || orderedIds
-    const target = index + dir
-    if (target < 0 || target >= ids.length) return
-    applyOrder(moveItemInList(ids, index, target))
-  }
-
+  // Review #5 (10 Dec 2026): `index` / `from` / `to` are VISIBLE row
+  // positions (orderedTracks), while `ids` may also hold ids hidden
+  // from the list (not in the catalog). moveVisibleItem maps the rows
+  // to `ids` by track id, so the tapped track is the one that moves.
   // Drag-reorder (PT-009): drop target index is where the track lands.
   // Playback order follows the new order when shuffle is off (playAll
   // plays orderedTracks in order).
   function moveTo(from, to) {
     const ids = order || orderedIds
-    applyOrder(moveItemInList(ids, from, to))
+    const next = moveVisibleItem(ids, orderedTracks.map((tr) => tr.id), from, to)
+    if (next === ids) return
+    applyOrder(next)
+  }
+
+  function move(index, dir) {
+    const target = index + dir
+    if (target < 0 || target >= orderedTracks.length) return
+    moveTo(index, target)
   }
 
   function playAll() {
@@ -224,7 +229,9 @@ export default function PlaylistDetail() {
   }
 
   async function share() {
-    const url = window.location.href
+    // FIX (share token leak): share origin + path only — never the
+    // query string / hash (tokens, auth fragments).
+    const url = `${window.location.origin}${window.location.pathname}`
     try {
       await navigator.clipboard.writeText(url)
       setShareMsg(t('common.copied'))
@@ -343,10 +350,18 @@ export default function PlaylistDetail() {
               onDragLeave={() => setDropIndex((d) => (d === i ? null : d))}
               onDrop={(e) => {
                 e.preventDefault()
+                // Review #6 (10 Dec 2026): a drop with no drag started in
+                // this list (selected text, a link, a file) is ignored —
+                // Number('') === 0 used to move track #1.
+                if (dragIndex === null) {
+                  setDropIndex(null)
+                  return
+                }
                 let from = dragIndex
                 try {
-                  const data = Number(e.dataTransfer.getData('text/plain'))
-                  if (Number.isFinite(data)) from = data
+                  const raw = e.dataTransfer?.getData('text/plain')
+                  const data = raw ? Number(raw) : NaN
+                  if (Number.isInteger(data) && data >= 0 && data < orderedTracks.length) from = data
                 } catch { /* ignore */ }
                 moveTo(from, i)
                 setDragIndex(null)

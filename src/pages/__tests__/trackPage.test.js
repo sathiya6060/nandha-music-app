@@ -19,6 +19,9 @@ import {
   mockMarakka,
 } from '../../lib/__tests__/testHelpers.js'
 
+// Review #8: TrackRow records which tracks the album list rendered.
+const trackRowIds = vi.hoisted(() => [])
+
 const mockPageState = vi.hoisted(() => ({
   track: null,
   trackLoading: false,
@@ -72,7 +75,12 @@ vi.mock('../../lib/pageMeta.js', () => ({
   absoluteUrl: (path) => `https://nandhamusic.pages.dev${path || ''}`,
 }))
 
-vi.mock('../../components/TrackRow.jsx', () => ({ default: () => null }))
+vi.mock('../../components/TrackRow.jsx', () => ({
+  default: (props) => {
+    trackRowIds.push(props.track?.id)
+    return null
+  },
+}))
 vi.mock('../../components/PinButton.jsx', () => ({ default: () => null }))
 vi.mock('../../components/HideButton.jsx', () => ({ default: () => null }))
 
@@ -114,6 +122,7 @@ async function renderTrackPage(route) {
 }
 
 function resetState() {
+  trackRowIds.length = 0
   mockPageState.track = null
   mockPageState.trackLoading = false
   mockPageState.trackError = false
@@ -180,6 +189,42 @@ describe('Track page', () => {
     try {
       expect(container.innerHTML).toContain('Vaazhvinil Orumurayenum')
       expect(container.innerHTML).toContain('Nandha Music')
+    } finally {
+      await cleanup()
+    }
+  })
+
+  // Review #8 (10 Dec 2026): an album-less track must not list every
+  // other album-less single as "more from this album".
+  it('shows no album list for a track without an albumId', async () => {
+    resetState()
+    const single = mockVaazhvinil({ albumId: undefined, album: undefined })
+    mockPageState.tracks = [
+      single,
+      mockMalaiyoram({ albumId: undefined, album: undefined }),
+      mockMarakka({ albumId: null, album: undefined }),
+    ]
+    mockPageState.track = single
+    const { container, cleanup } = await renderTrackPage('/track/vaazhvinil-orumurayenum')
+    try {
+      expect(container.innerHTML).toContain('Vaazhvinil Orumurayenum')
+      expect(trackRowIds).toEqual([])
+    } finally {
+      await cleanup()
+    }
+  })
+
+  it('still lists the other tracks of a real album', async () => {
+    resetState()
+    const sameAlbum = mockMalaiyoram({ albumId: vaazhvinil.albumId, album: vaazhvinil.album })
+    const otherAlbum = mockMarakka({ albumId: 'some-other-album', album: 'Some Other Album' })
+    mockPageState.tracks = [vaazhvinil, sameAlbum, otherAlbum]
+    mockPageState.track = vaazhvinil
+    const { cleanup } = await renderTrackPage('/track/vaazhvinil-orumurayenum')
+    try {
+      expect(trackRowIds).toContain(vaazhvinil.id)
+      expect(trackRowIds).toContain(sameAlbum.id)
+      expect(trackRowIds).not.toContain(otherAlbum.id)
     } finally {
       await cleanup()
     }

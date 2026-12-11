@@ -145,8 +145,17 @@ export function DiscoverFeed({ style }) {
   const programmaticTimerRef = useRef(null)
   const firstRunRef = useRef(true)
   const isPlayingRef = useRef(false)
-  const seekTimer = useRef(null)
   const stopTimer = useRef(null)
+  // Review #7 (10 Dec 2026): the hook timers read the LIVE player
+  // through this ref (same pattern as AartiAlarmWatcher.playerRef) —
+  // the `player` captured by the autoplay effect is the render before
+  // play() took effect, so its track / isPlaying were always stale.
+  const playerRef = useRef(player)
+  // The hook waiting to be applied: { trackId, start, dur }. Applied
+  // once the player reports that track loaded and playing (see the
+  // readiness effect below) instead of after a fixed 400 ms, which
+  // lost the seek whenever minting the signed URL took longer.
+  const pendingHookRef = useRef(null)
 
   // Mirror isPlaying in a ref so the autoplay effect reads the live
   // value instead of the closure from the render that set the index.
@@ -156,6 +165,7 @@ export function DiscoverFeed({ style }) {
   // value from the latest committed render — never a stale one.
   useEffect(() => {
     isPlayingRef.current = !!player?.isPlaying
+    playerRef.current = player
   })
 
   const current = feed[index]
@@ -207,21 +217,19 @@ export function DiscoverFeed({ style }) {
       firstRunRef.current = false
       if (isPlayingRef.current) return
     }
-    clearTimeout(seekTimer.current)
     clearTimeout(stopTimer.current)
+    pendingHookRef.current = null
     player?.play?.(track, feed)
     // M4: guests start at 0, not at the hook — a hook past the 5s
     // preview limit would pause immediately and the guest would hear
     // nothing. Signed-in users hear the hook as before.
     const start = player?.isGuest ? 0 : (track.hookStartSec || 0)
     const dur = track.hookDurationSec || 30
-    seekTimer.current = setTimeout(() => player?.seekTo?.(start), 400)
-    stopTimer.current = setTimeout(() => {
-      const now = player?.track ?? player?.current
-      if (now && now.id === track.id && player?.isPlaying) player?.playPause?.()
-    }, 400 + dur * 1000)
+    // Review #7: seek + stop timer are armed by the readiness effect
+    // below once this track has actually loaded and started.
+    pendingHookRef.current = { trackId: track.id, start, dur }
     return () => {
-      clearTimeout(seekTimer.current)
+      pendingHookRef.current = null
       clearTimeout(stopTimer.current)
     }
     // M18: the autoplay MUST re-run when the feed loads — with only
@@ -232,6 +240,27 @@ export function DiscoverFeed({ style }) {
     // that is already playing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, feed])
+
+  // Review #7 (10 Dec 2026): apply the pending hook once the player is
+  // ready — the hook's track is current, its load (signed-URL mint +
+  // metadata) is over and playback has started. loadTrackAt sets
+  // isPlaying=false / isLoading=true synchronously with the track
+  // change, so this cannot fire on the previous track's state. The
+  // stop timer reads the live player through playerRef.
+  const readyTrackId = (player?.track ?? player?.current)?.id
+  const playerReady = !player?.isLoading && !!player?.isPlaying
+  useEffect(() => {
+    const pending = pendingHookRef.current
+    if (!pending || !playerReady || readyTrackId !== pending.trackId) return
+    pendingHookRef.current = null
+    playerRef.current?.seekTo?.(pending.start)
+    clearTimeout(stopTimer.current)
+    stopTimer.current = setTimeout(() => {
+      const p = playerRef.current
+      const now = p?.track ?? p?.current
+      if (now && now.id === pending.trackId && p?.isPlaying) p?.playPause?.()
+    }, pending.dur * 1000)
+  }, [readyTrackId, playerReady])
 
   // Native scrolling (touch / wheel / trackpad) drives the index through
   // scroll-snap: each card snaps to the top, and this derives the active
