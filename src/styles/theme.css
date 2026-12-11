@@ -201,6 +201,9 @@ input[type="search"]::-webkit-search-decoration {
 .main {
   flex: 1;
   min-width: 0;
+  /* CLS guard: reserve a full viewport so the footer does not jump
+     when catalog content replaces the loading skeleton. */
+  min-height: 100svh;
   /* Reserve room for the fixed player bar + bottom nav so content is
      never hidden behind them. The stack is player + nav + ONE safe-area
      inset (the nav carries it; the mini-player no longer adds its own
