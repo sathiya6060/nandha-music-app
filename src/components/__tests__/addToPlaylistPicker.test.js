@@ -30,7 +30,10 @@ const i18nMock = vi.hoisted(() => ({
 
 vi.mock('../../lib/i18n.js', () => i18nMock)
 vi.mock('../../lib/toast.jsx', () => ({ useToast: () => (msg) => toastCalls.push(msg) }))
-vi.mock('../../lib/userLibrary.js', () => ({ syncPlaylists: async () => ({ ok: true }) }))
+vi.mock('../../lib/userLibrary.js', () => ({
+  syncPlaylists: async () => ({ ok: true }),
+  deleteRemotePlaylist: async () => ({ ok: true }),
+}))
 vi.mock('../../player/PlayerContext.jsx', () => ({ usePlayer: () => null }))
 
 import { USER_PLAYLISTS_KEY } from '../../lib/userPlaylists.js'

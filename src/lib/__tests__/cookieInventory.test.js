@@ -40,7 +40,7 @@ describe('cookie inventory accuracy (item 15)', () => {
   it('every entry has a storage kind, a purpose and a setter', () => {
     for (const entry of STORAGE_INVENTORY) {
       expect(entry.key, 'key').toBeTruthy()
-      expect(['localStorage', 'Cache API']).toContain(entry.storage)
+      expect(['localStorage', 'sessionStorage', 'Cache API']).toContain(entry.storage)
       expect(entry.purpose, entry.key).toBeTruthy()
       expect(entry.setBy, entry.key).toBeTruthy()
     }
@@ -63,6 +63,26 @@ describe('cookie inventory accuracy (item 15)', () => {
     for (const entry of STORAGE_INVENTORY.filter((e) => e.pattern)) {
       expect(entry.key, 'pattern key').toContain('<')
       expect(entry.codeRef, entry.key).toBeTruthy()
+    }
+  })
+
+  // P1-18 (10 Dec 2026): the /cookies page claimed "no sessionStorage"
+  // while src/lib/pwa.js writes two sessionStorage keys, and four
+  // localStorage keys were missing from the list. Every literal
+  // localStorage/sessionStorage key constant written by the app must be
+  // listed here, under the right storage kind.
+  it('lists the sessionStorage keys pwa.js writes, as sessionStorage', () => {
+    const byKey = new Map(STORAGE_INVENTORY.map((e) => [e.key, e.storage]))
+    for (const key of ['nandha-sw-update-reload-at', 'nandha-update-resume']) {
+      expect(byKey.get(key), key).toBe('sessionStorage')
+    }
+    for (const key of [
+      'nandha-pinned-expired',
+      'nandha-follow-tombstones',
+      'nandha-play-queue-v1',
+      'nandha-sleep-default',
+    ]) {
+      expect(byKey.get(key), key).toBe('localStorage')
     }
   })
 
