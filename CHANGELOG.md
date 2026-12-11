@@ -377,3 +377,4 @@ version is invented for them. Newest first.
 - Fixed: signed-in playback 500 error codified in migration 021
   (service-role grants for profiles, audio mint log and security
   events) with SQL + CI regression tests.
+
