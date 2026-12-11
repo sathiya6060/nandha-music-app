@@ -63,6 +63,209 @@ function corsHeaders(origin: string | null) {
   return headers;
 }
 
+// ---------------------------------------------------------------------------
+// Minimal Tigris SigV4 (review #12, 10 Dec 2026). Copied from
+// get-audio-url/index.ts — each function is deployed as one pasted
+// file, so the signer cannot be imported. Bucket and host are fixed
+// constants (no request/env value can redirect signing). Secrets are
+// read only from Edge Function secrets, used only to derive the
+// signature, and never returned or logged.
+// ---------------------------------------------------------------------------
+const TIGRIS_BUCKET = "nandha-music-audio";
+const TIGRIS_HOST = "nandha-music-audio.t3.tigrisfiles.io";
+const TIGRIS_REGION = "auto";
+const TIGRIS_MAX_DELETE = 1000;
+
+type TigrisCredentials = { accessKeyId: string; secretAccessKey: string };
+
+function tigrisWriteCredentials(): TigrisCredentials | null {
+  const accessKeyId = Deno.env.get("TIGRIS_WRITE_ACCESS_KEY_ID") ||
+    Deno.env.get("TIGRIS_ACCESS_KEY_ID") || "";
+  const secretAccessKey = Deno.env.get("TIGRIS_WRITE_SECRET_ACCESS_KEY") ||
+    Deno.env.get("TIGRIS_SECRET_ACCESS_KEY") || "";
+  if (!accessKeyId || !secretAccessKey) return null;
+  return { accessKeyId, secretAccessKey };
+}
+
+function encodeRfc3986(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+function canonicalUri(key: string): string {
+  return `/${key.split("/").map(encodeRfc3986).join("/")}`;
+}
+
+function hex(bytes: ArrayBuffer): string {
+  return [...new Uint8Array(bytes)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  return hex(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+  );
+}
+
+async function hmac(
+  key: ArrayBuffer | Uint8Array<ArrayBuffer>,
+  value: string,
+): Promise<ArrayBuffer> {
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    key,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return crypto.subtle.sign(
+    "HMAC",
+    cryptoKey,
+    new TextEncoder().encode(value),
+  );
+}
+
+async function signingKey(
+  secretAccessKey: string,
+  dateStamp: string,
+): Promise<ArrayBuffer> {
+  const kDate = await hmac(
+    new TextEncoder().encode(`AWS4${secretAccessKey}`),
+    dateStamp,
+  );
+  const kRegion = await hmac(kDate, TIGRIS_REGION);
+  const kService = await hmac(kRegion, "s3");
+  return hmac(kService, "aws4_request");
+}
+
+function amzDates(now = new Date()): { amzDate: string; dateStamp: string } {
+  const iso = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  return { amzDate: iso, dateStamp: iso.slice(0, 8) };
+}
+
+// Header-signed request against the fixed bucket host. `key` "" = the
+// bucket root ("/"), used for ListObjectsV2.
+async function tigrisSignedRequest(options: {
+  method: "GET" | "DELETE";
+  key: string;
+  credentials: TigrisCredentials;
+  query?: Record<string, string>;
+}): Promise<Response> {
+  const { amzDate, dateStamp } = amzDates();
+  const credentialScope = `${dateStamp}/${TIGRIS_REGION}/s3/aws4_request`;
+  const payloadHash = "UNSIGNED-PAYLOAD";
+  const query = options.query || {};
+  const canonicalQuery = Object.keys(query)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((name) => `${encodeRfc3986(name)}=${encodeRfc3986(query[name])}`)
+    .join("&");
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const canonicalHeaders = `host:${TIGRIS_HOST}\n` +
+    `x-amz-content-sha256:${payloadHash}\n` +
+    `x-amz-date:${amzDate}\n`;
+  const canonicalRequest = [
+    options.method,
+    canonicalUri(options.key),
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    await sha256Hex(canonicalRequest),
+  ].join("\n");
+  const signature = hex(
+    await hmac(
+      await signingKey(options.credentials.secretAccessKey, dateStamp),
+      stringToSign,
+    ),
+  );
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    return await fetch(
+      `https://${TIGRIS_HOST}${canonicalUri(options.key)}${
+        canonicalQuery ? `?${canonicalQuery}` : ""
+      }`,
+      {
+        method: options.method,
+        headers: {
+          "x-amz-content-sha256": payloadHash,
+          "x-amz-date": amzDate,
+          Authorization:
+            `AWS4-HMAC-SHA256 Credential=${options.credentials.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+        },
+        signal: controller.signal,
+        redirect: "manual",
+      },
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function decodeXmlText(value: string): string {
+  return value
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+// Best-effort removal of the user's private Tigris submissions under
+// audio/submissions/<userId>/ in TIGRIS_BUCKET. Skips silently when no
+// credentials are configured; never throws (errors are logged as a
+// warning without any secret or signed value).
+async function deleteTigrisSubmissions(userId: string): Promise<void> {
+  const credentials = tigrisWriteCredentials();
+  if (!credentials) return;
+  const prefix = `audio/submissions/${userId}/`;
+  try {
+    const list = await tigrisSignedRequest({
+      method: "GET",
+      key: "",
+      credentials,
+      query: {
+        "list-type": "2",
+        "max-keys": String(TIGRIS_MAX_DELETE),
+        prefix,
+      },
+    });
+    if (!list.ok) {
+      console.warn(`delete-account: ${TIGRIS_BUCKET} list failed`, list.status);
+      return;
+    }
+    const xml = await list.text();
+    const keys = [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)]
+      .map((match) => decodeXmlText(match[1]))
+      .filter((key) => key.startsWith(prefix) && !key.includes(".."))
+      .slice(0, TIGRIS_MAX_DELETE);
+    for (const key of keys) {
+      try {
+        const removed = await tigrisSignedRequest({
+          method: "DELETE",
+          key,
+          credentials,
+        });
+        if (!removed.ok && removed.status !== 404) {
+          console.warn("delete-account: tigris delete failed", removed.status);
+        }
+      } catch (e) {
+        console.warn("delete-account: tigris delete failed", String(e));
+      }
+    }
+  } catch (e) {
+    console.warn("delete-account: tigris cleanup failed", String(e));
+  }
+}
+
 export async function handleRequest(req: Request): Promise<Response> {
   const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") {
@@ -106,10 +309,44 @@ export async function handleRequest(req: Request): Promise<Response> {
   });
   const userId = user.id;
 
-  // Library rows first (playlists cascade to playlist_tracks).
-  await admin.from("liked_tracks").delete().eq("user_id", userId);
-  await admin.from("followed_artists").delete().eq("user_id", userId);
-  await admin.from("playlists").delete().eq("owner_id", userId).eq("is_curated", false);
+  const fail = (error: string, status = 500) =>
+    new Response(JSON.stringify({ ok: false, error }), {
+      status,
+      headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
+    });
+
+  // FIX P1-12 (sole admin): never let the last admin delete themself —
+  // that would orphan the admin console with no way back in.
+  const { data: roleRows, error: roleError } = await admin
+    .from("user_roles")
+    .select("user_id, role")
+    .eq("role", "admin");
+  if (roleError) return fail("role_check_failed");
+  const admins = (roleRows || []).map((r: { user_id: string }) => r.user_id);
+  if (admins.includes(userId) && admins.length <= 1) {
+    return fail("sole_admin", 409);
+  }
+
+  // FIX (review): service_role has no SELECT on the library tables, so
+  // filtered DELETEs failed with 42501 and blocked every deletion.
+  // liked_tracks / followed_artists / recent_searches CASCADE from
+  // auth.users, and migration 027 makes user playlists cascade too —
+  // deleting the auth user below removes them all.
+
+  // Orphans: remove the user's own artist submissions from the legacy
+  // Supabase bucket AND from Tigris. Best-effort — storage errors are
+  // logged, they must not trap the user in the account. (Restored
+  // 10 Dec 2026: an earlier edit accidentally dropped this block, so
+  // deleteTigrisSubmissions was defined but never called.)
+  try {
+    const prefix = `audio/submissions/${userId}`;
+    const { data: files } = await admin.storage.from("audio").list(prefix, { limit: 1000 });
+    const paths = (files || []).map((f: { name: string }) => `${prefix}/${f.name}`);
+    if (paths.length > 0) await admin.storage.from("audio").remove(paths);
+  } catch (e) {
+    console.warn("delete-account: submission cleanup failed", String(e));
+  }
+  await deleteTigrisSubmissions(userId);
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
   if (deleteError) {

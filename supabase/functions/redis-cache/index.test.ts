@@ -104,12 +104,42 @@ function post(body: unknown, headers: Record<string, string>): Request {
 // PostgREST with the service_role key. The stub answers from the
 // requested user_id: only sub "test-user-id" holds the admin role.
 let fetchCalls: unknown[][] = [];
+let upstashFails = false;
+
+// Review #3: one published row with every column mapTrack reads.
+const TRACK_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const ARTIST_ID = "11111111-1111-4111-8111-111111111111";
+const TRACK_ROW = {
+  id: TRACK_ID,
+  slug: "track-1",
+  title_en: "Test Song",
+  title_ta: null,
+  artist_id: ARTIST_ID,
+  album_id: null,
+  composer: "Composer",
+  lyricist: null,
+  genre: "Devotional",
+  language: "Tamil",
+  duration_sec: 240,
+  cover_url: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
+  audio_128_url: "audio/track-1.mp3",
+  audio_320_url: "audio/track-1.mp3",
+  status: "published",
+  plays: 42,
+  release_date: "2026-11-01",
+  hook_start_sec: 0,
+  hook_duration_sec: 30,
+  description: "Real description",
+  story: null,
+  scheduled_at: null,
+};
 // M2 (batch 2): every fetch URL, so the tests can assert the
 // security_events insert was attempted (the Upstash commands in
 // fetchCalls carry no URL).
 let fetchUrls: string[] = [];
 
 function stubFetch() {
+  upstashFails = false;
   fetchCalls = [];
   fetchUrls = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -119,21 +149,41 @@ function stubFetch() {
       ? input.href
       : input.url;
     fetchUrls.push(url);
+    // Server-side token verification (9 Dec 2026 fix): GET /auth/v1/user
+    // answers with the sub of the bearer token; no token -> 401.
+    if (/\/auth\/v1\/user(\?|$)/.test(url)) {
+      const h = new Headers((init as RequestInit | undefined)?.headers ??
+        (input instanceof Request ? input.headers : {}));
+      const tok = (h.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      try {
+        const claims = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        if (claims?.role === "authenticated" && typeof claims.sub === "string") {
+          return new Response(JSON.stringify({ id: claims.sub, email: "test@example.com", aud: "authenticated", role: "authenticated" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+      } catch { /* fall through */ }
+      return new Response(JSON.stringify({ msg: "invalid token" }), { status: 401, headers: { "Content-Type": "application/json" } });
+    }
     if (url.includes("/rest/v1/user_roles")) {
       const sub = new URL(url).searchParams.get("user_id")?.replace(/^eq\./, "") ?? "";
       const rows = sub === "test-user-id" ? [{ user_id: sub }] : [];
       return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
     }
     // 023: non-admin SET is verified against published tracks.
+    // Review #3: the row carries every column mapTrack reads.
     if (url.includes("/rest/v1/tracks")) {
-      const rows = [{
-        slug: "track-1",
-        title_en: "Test Song",
-        title_ta: null,
-        cover_url: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
-        audio_128_url: "audio/track-1.mp3",
-        audio_320_url: "audio/track-1.mp3",
-      }];
+      const rows = [TRACK_ROW];
+      return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
+    }
+    // Review #3: artist/album names and lyrics are verified too.
+    if (url.includes("/rest/v1/artists")) {
+      const rows = [{ id: ARTIST_ID, name: "Nandha" }];
+      return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
+    }
+    if (url.includes("/rest/v1/albums")) {
+      return { ok: true, json: async () => [], text: async () => "" } as unknown as Response;
+    }
+    if (url.includes("/rest/v1/lyrics")) {
+      const rows = [{ track_id: TRACK_ID, lang: "ta", lines: ["Line one"], synced: false }];
       return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
     }
     // 018 (S1): the blocked check queries profiles for a blocked row.
@@ -151,6 +201,16 @@ function stubFetch() {
     const command = JSON.parse(String(init?.body ?? "[]")) as unknown[];
     fetchCalls.push(command);
     const [verb] = command as string[];
+    // Review #14: a failing Upstash write whose body must never reach
+    // the client.
+    if (upstashFails && verb !== "INFO") {
+      return {
+        ok: false,
+        status: 500,
+        json: async () => ({}),
+        text: async () => "ERR internal upstash secret detail",
+      } as unknown as Response;
+    }
     const result = verb === "INFO"
       ? "used_memory:1000000\nmaxmemory:67108864\n"
       : verb === "DEL"
@@ -377,6 +437,141 @@ Deno.test("authenticated SET with a non-home key is still rejected with 403", as
     post({ op: "set", key: "nandha:nandha-cache-v1:evil", value: VALID_VALUE }, authedHeaders()),
   );
   assertEquals(res.status, 403);
+});
+
+// --- Review #3: every field is verified; TTL capped for non-admins ---------
+// The mapper-shaped track the client would build from TRACK_ROW.
+function mappedTrack(): Record<string, unknown> {
+  return {
+    id: "track-1",
+    slug: "track-1",
+    dbId: TRACK_ID,
+    titleEn: "Test Song",
+    titleTa: "",
+    artistId: ARTIST_ID,
+    artist: "Nandha",
+    composer: "Composer",
+    lyricist: "",
+    albumId: null,
+    album: "",
+    genre: "Devotional",
+    language: "Tamil",
+    durationSec: 240,
+    audio128: "audio/track-1.mp3",
+    audio320: "audio/track-1.mp3",
+    cover: TRACK_ROW.cover_url,
+    coverOg: TRACK_ROW.cover_url,
+    status: "published",
+    plays: 42,
+    releaseDate: "2026-11-01",
+    hookStartSec: 0,
+    hookDurationSec: 30,
+    description: "Real description",
+    storyTa: "",
+    storyEn: "",
+    scheduledAt: null,
+    lyricsTa: ["Line one"],
+    lyricsEn: [],
+    syncedLyrics: null,
+  };
+}
+
+function setCommand(): unknown[] | undefined {
+  return fetchCalls.find((c) => c[0] === "SET");
+}
+
+Deno.test("review #3: a full mapper-shaped non-admin feed is verified and stored", async () => {
+  setupEnv();
+  stubFetch();
+  const value = JSON.stringify([mappedTrack()]);
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
+  );
+  assertEquals(res.status, 200);
+  assert(setCommand());
+});
+
+Deno.test("review #3: forged artist/album/description/status/dbId/lyrics are rejected 422", async () => {
+  setupEnv();
+  stubFetch();
+  for (const forged of [
+    { artist: "Someone Else" },
+    { album: "Fake Album" },
+    { description: "Buy pills at evil.example" },
+    { lyricsTa: ["Fake lyric"] },
+    { syncedLyrics: [{ t: 0, ta: "Fake", en: null }] },
+    { status: "draft" },
+    { dbId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
+    { artistId: "22222222-2222-4222-8222-222222222222" },
+    { releaseDate: "2030-01-01" },
+    { durationSec: 1 },
+  ]) {
+    const value = JSON.stringify([{ ...mappedTrack(), ...forged }]);
+    const res = await handleRequest(
+      post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
+    );
+    assertEquals(res.status, 422, JSON.stringify(forged));
+    await res.text();
+  }
+  assert(!setCommand());
+});
+
+Deno.test("review #3: forged plays and static-only story fields are neutralised, never stored", async () => {
+  setupEnv();
+  stubFetch();
+  const value = JSON.stringify([{
+    ...mappedTrack(),
+    plays: 999999,
+    storyTa: "Forged story (DB story is empty)",
+    storyEn: "Forged English story",
+    storyCredit: "Forged credit",
+  }]);
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
+  );
+  assertEquals(res.status, 200);
+  const stored = JSON.parse(String(setCommand()?.[2])) as Array<Record<string, unknown>>;
+  assertEquals(stored[0].plays, 42);
+  assertEquals(stored[0].storyTa, "");
+  assertEquals(stored[0].storyEn, "");
+  assertEquals("storyCredit" in stored[0], false);
+});
+
+Deno.test("review #3: non-admin TTL is capped at 600 s; admin keeps the 1-day cap", async () => {
+  setupEnv();
+  stubFetch();
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE, ttlSeconds: 86_400 }, nonAdminHeaders()),
+  );
+  assertEquals(res.status, 200);
+  assertEquals(setCommand()?.[4], 600);
+
+  stubFetch();
+  const adminRes = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE, ttlSeconds: 86_400 }, adminHeaders()),
+  );
+  assertEquals(adminRes.status, 200);
+  assertEquals(setCommand()?.[4], 86_400);
+});
+
+// --- Review #14: Upstash error text never reaches the client ---------------
+Deno.test("review #14: a failed Upstash SET/DEL returns only the error code", async () => {
+  setupEnv();
+  stubFetch();
+  upstashFails = true;
+  const setRes = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE }, adminHeaders()),
+  );
+  assertEquals(setRes.status, 502);
+  assertEquals(await setRes.json(), { error: "upstash_failed" });
+
+  stubFetch();
+  upstashFails = true;
+  const delRes = await handleRequest(
+    post({ op: "del", keys: [HOME_KEY] }, adminHeaders()),
+  );
+  assertEquals(delRes.status, 502);
+  assertEquals(await delRes.json(), { error: "upstash_failed" });
 });
 
 Deno.test("OPTIONS preflight stays unauthenticated by design (A4-3)", async () => {

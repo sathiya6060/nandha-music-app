@@ -131,6 +131,8 @@ export default function MobilePlayer() {
     playPause,
     next,
     prev,
+    queue,
+    userQueue,
     seekTo,
     setVolume,
     toggleShuffle,
@@ -567,6 +569,7 @@ export default function MobilePlayer() {
               type="button"
               className="mobile-player-skip"
               onClick={next}
+          disabled={(queue?.length || 0) <= 1 && (userQueue?.length || 0) === 0}
               aria-label={t('common.next')}
             >
               <IconNext />

@@ -1,0 +1,15 @@
+# Edge Function gateway settings (security fix, 9 Dec 2026).
+# "Verify JWT" must stay ON for every function: the code ALSO verifies
+# tokens itself now, but this keeps the gateway as a first gate and
+# stops a redeploy from silently turning it off.
+[functions.get-audio-url]
+verify_jwt = true
+
+[functions.redis-cache]
+verify_jwt = true
+
+[functions.publish-scheduled]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

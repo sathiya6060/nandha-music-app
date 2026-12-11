@@ -46,7 +46,8 @@
 //   already-verified token (N3: if the toggle were ever off, a forged
 //   role claim would pass). The anon key (role 'anon') gets 401.
 // - Best-effort per-IP rate limit (30/min) stops casual abuse loops.
-// - Value size capped at 1 MB and TTL at 1 day; a failed write is
+// - Value size capped at 1 MB and TTL at 1 day (10 min for non-admin
+//   writers, review #3); a failed write is
 //   NOT fatal — the app keeps serving from memory/localStorage/source.
 //
 // STORAGE CAP (free tier, enforced here — 28 Nov 2026): the live INFO
@@ -166,6 +167,33 @@ function jwtPayload(req: Request): { role?: unknown; sub?: unknown } | null {
 // nothing by itself — the gateway verified the signature.
 function isAuthenticatedCaller(req: Request): boolean {
   return jwtPayload(req)?.role === "authenticated";
+}
+
+// SECURITY FIX: isAuthenticatedCaller() / isAdminCaller() read `sub`
+// from a DECODED (unverified) token. If the gateway's "Verify JWT" is
+// ever off, a forged token carrying the admin's `sub` would pass the
+// admin check. Verify the token with Supabase Auth and require its
+// user id to equal the decoded `sub`.
+async function tokenVerified(req: Request): Promise<boolean> {
+  const sub = jwtPayload(req)?.sub;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const apiKey = Deno.env.get("SUPABASE_ANON_KEY") ||
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const auth = req.headers.get("authorization") || "";
+  if (typeof sub !== "string" || !supabaseUrl || !apiKey || !auth) return false;
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: { apikey: apiKey, Authorization: auth },
+      signal: typeof AbortSignal?.timeout === "function"
+        ? AbortSignal.timeout(5_000)
+        : undefined,
+    });
+    if (!res.ok) return false;
+    const user = await res.json().catch(() => null);
+    return user?.id === sub;
+  } catch {
+    return false;
+  }
 }
 
 // Item #14 (G2) — is the caller an ADMIN? DEL is cache invalidation,
@@ -397,77 +425,221 @@ function validHomeValue(value: unknown): boolean {
 // slug and the same titles, so a signed-up user can no longer inject
 // fake tracks/titles into the shared Home cache. Fails closed: any DB
 // error rejects the write (the app treats that as a cache skip).
-// 1.2.7: cover/coverOg/audio128/audio320 are verified too — before
-// this, a signed-in user could poison the shared Home cache with
-// arbitrary cover/audio URLs on a real slug+title.
-async function homeValueMatchesDb(value: string): Promise<boolean> {
+// 1.2.7: cover/coverOg/audio128/audio320 are verified too.
+// Review #3 (10 Dec 2026): EVERY field a track carries is now checked
+// against the value mapTrack (src/lib/catalog/catalogMappers.js) would
+// build from the DB row -- artist/album names (artists/albums rows),
+// description, story, lyrics (lyrics rows), status, dbId, ids, dates,
+// numbers. A present field that differs rejects the write (422).
+// Fields the server cannot verify are neutralised instead of trusted:
+// `plays` is replaced with the DB count (it changes every few seconds,
+// so a strict compare would just fail), storyEn/storyCredit (static
+// catalog fallback only, never DB-backed) are reset/removed, and
+// storyTa is reset when the DB story is empty (it can only have come
+// from that same static fallback). The sanitised value is what gets
+// stored. Returns null when the value must be rejected.
+// Needs service_role SELECT on artists/albums/lyrics (migration 028).
+const TRACK_VERIFY_COLUMNS =
+  "id,slug,title_en,title_ta,artist_id,album_id,composer,lyricist,genre," +
+  "language,duration_sec,audio_128_url,audio_320_url,cover_url,status,plays," +
+  "release_date,hook_start_sec,hook_duration_sec,description,story,scheduled_at";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Row = Record<string, unknown>;
+
+async function serviceRest(path: string): Promise<Row[] | null> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey) return false;
+  if (!supabaseUrl || !serviceRoleKey) return null;
+  const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+    headers: {
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+    },
+    signal: typeof AbortSignal?.timeout === "function"
+      ? AbortSignal.timeout(5_000)
+      : undefined,
+  });
+  if (!res.ok) return null;
+  const rows = await res.json().catch(() => null);
+  return Array.isArray(rows) ? rows as Row[] : null;
+}
+
+// Mirrors src/lib/coverUrl.js cardCoverUrl (the mapper's cover).
+function cardCover(cover: unknown): string | null {
+  if (typeof cover !== "string" || !cover) return null;
+  if (!cover.startsWith("/assets/")) return cover;
+  if (/\.webp$/i.test(cover)) return cover;
+  const m = cover.match(/^(.*)\.(jpe?g|png)$/i);
+  return m ? `${m[1]}-800.webp` : cover;
+}
+
+// Mirrors shapeLyricsRows in src/lib/catalog/catalogFetch.js (10 Dec
+// 2026 version: either row's synced flag counts, lines pair by index
+// across both rows, invalid/negative startSec -> null). Must match it
+// exactly, or verified Home values would be rejected (422).
+function shapeLyrics(rows: Row[]): { ta: string[]; en: string[]; synced: unknown } {
+  const byLang: Record<string, Row> = {};
+  for (const row of rows) {
+    if (row && typeof row === "object") byLang[String(row.lang)] = row;
+  }
+  const lineText = (l: unknown): string => {
+    if (typeof l === "string") return l;
+    const text = (l as Row | null)?.text;
+    return typeof text === "string" ? text : "";
+  };
+  const lineStartSec = (l: unknown): number | null => {
+    const raw = l && typeof l === "object" ? (l as Row).startSec : null;
+    if (raw === null || raw === undefined || raw === "") return null;
+    const sec = typeof raw === "number" ? raw : Number(raw);
+    return Number.isFinite(sec) && sec >= 0 ? sec : null;
+  };
+  const toTexts = (row?: Row): string[] =>
+    (Array.isArray(row?.lines) ? row!.lines as unknown[] : [])
+      .map(lineText).filter(Boolean);
+  const ta = toTexts(byLang.ta);
+  const en = toTexts(byLang.en);
+  let synced: Array<{ t: number | null; ta: string; en: string | null }> | null = null;
+  if (byLang.ta?.synced || byLang.en?.synced) {
+    const taLines = Array.isArray(byLang.ta?.lines) ? byLang.ta.lines as unknown[] : [];
+    const enLines = Array.isArray(byLang.en?.lines) ? byLang.en.lines as unknown[] : [];
+    const count = Math.max(taLines.length, enLines.length);
+    const lines: Array<{ t: number | null; ta: string; en: string | null }> = [];
+    for (let i = 0; i < count; i += 1) {
+      const taStart = lineStartSec(taLines[i]);
+      lines.push({
+        t: taStart === null ? lineStartSec(enLines[i]) : taStart,
+        ta: lineText(taLines[i]),
+        en: lineText(enLines[i]) || null,
+      });
+    }
+    const kept = lines.filter((l) => l.ta || l.en);
+    synced = kept.length > 0 ? kept : null;
+  }
+  return { ta, en, synced };
+}
+
+const sameJson = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+async function verifiedHomeValue(value: string): Promise<string | null> {
+  if (!Deno.env.get("SUPABASE_URL") || !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) {
+    return null;
+  }
   let parsed: Array<Record<string, unknown>>;
   try {
     parsed = JSON.parse(value);
   } catch {
-    return false;
+    return null;
   }
   const slugs = [...new Set(parsed.map((t) => String(t.id)))];
-  if (slugs.length === 0) return true;
-  if (!slugs.every((s) => /^[A-Za-z0-9._-]{1,200}$/.test(s))) return false;
+  if (slugs.length === 0) return value;
+  if (!slugs.every((s) => /^[A-Za-z0-9._-]{1,200}$/.test(s))) return null;
   try {
-    const res = await fetch(
-      `${supabaseUrl}/rest/v1/tracks?select=slug,title_en,title_ta,cover_url,audio_128_url,audio_320_url&status=eq.published&slug=in.(${
+    const rows = await serviceRest(
+      `tracks?select=${TRACK_VERIFY_COLUMNS}&status=eq.published&slug=in.(${
         slugs.map((s) => `"${s}"`).join(",")
       })`,
-      {
-        headers: {
-          apikey: serviceRoleKey,
-          Authorization: `Bearer ${serviceRoleKey}`,
-        },
-        signal: typeof AbortSignal?.timeout === "function"
-          ? AbortSignal.timeout(5_000)
-          : undefined,
-      },
     );
-    if (!res.ok) return false;
-    const rows = await res.json().catch(() => null);
-    if (!Array.isArray(rows)) return false;
-    type TrackRow = {
-      slug: string;
-      title_en: string | null;
-      title_ta: string | null;
-      cover_url: string | null;
-      audio_128_url: string | null;
-      audio_320_url: string | null;
-    };
-    const bySlug = new Map<string, TrackRow>(
-      rows.map((r: TrackRow) => [r.slug, r]),
+    if (!rows) return null;
+    const bySlug = new Map<string, Row>(rows.map((r) => [String(r.slug), r]));
+    if (!slugs.every((s) => bySlug.has(s))) return null;
+
+    const idsOf = (col: string): string[] =>
+      [...new Set(rows.map((r) => r[col]).filter((v): v is string =>
+        typeof v === "string" && UUID_RE.test(v)
+      ))];
+    const artistIds = idsOf("artist_id");
+    const albumIds = idsOf("album_id");
+    const trackIds = idsOf("id");
+    const artistName = new Map<string, string>();
+    const albumTitle = new Map<string, string>();
+    if (artistIds.length > 0) {
+      const a = await serviceRest(`artists?select=id,name&id=in.(${artistIds.join(",")})`);
+      if (!a) return null;
+      for (const r of a) artistName.set(String(r.id), String(r.name || ""));
+    }
+    if (albumIds.length > 0) {
+      const a = await serviceRest(
+        `albums?select=id,title_en,title_ta&id=in.(${albumIds.join(",")})`,
+      );
+      if (!a) return null;
+      for (const r of a) {
+        albumTitle.set(String(r.id), String(r.title_ta || "") || String(r.title_en || ""));
+      }
+    }
+    const lyricsByTrack = new Map<string, Row[]>();
+    const wantsLyrics = parsed.some((t) =>
+      "lyricsTa" in t || "lyricsEn" in t || "syncedLyrics" in t
     );
-    // Mirrors src/lib/coverUrl.js cardCoverUrl (the mapper's cover).
-    const cardCover = (cover: string | null): string | null => {
-      if (!cover) return null;
-      if (!cover.startsWith("/assets/")) return cover;
-      if (/\.webp$/i.test(cover)) return cover;
-      const m = cover.match(/^(.*)\.(jpe?g|png)$/i);
-      return m ? `${m[1]}-800.webp` : cover;
-    };
-    // A submitted string must equal the DB value; null/absent is fine
-    // (the mapper emits null when the column is empty).
-    const matches = (submitted: unknown, db: string | null): boolean =>
-      submitted === undefined || submitted === null || submitted === db;
-    return parsed.every((t) => {
-      const row = bySlug.get(String(t.id));
-      if (!row) return false;
-      const en = typeof t.titleEn === "string" ? t.titleEn : null;
-      const ta = typeof t.titleTa === "string" ? t.titleTa : null;
-      return (en === null || en === row.title_en) &&
-        (ta === null || ta === row.title_ta) &&
-        matches(t.cover, cardCover(row.cover_url)) &&
-        matches(t.coverOg, row.cover_url) &&
-        matches(t.audio128, row.audio_128_url) &&
-        matches(t.audio320, row.audio_320_url);
-    });
+    if (wantsLyrics && trackIds.length > 0) {
+      const l = await serviceRest(
+        `lyrics?select=track_id,lang,lines,synced&track_id=in.(${trackIds.join(",")})`,
+      );
+      if (!l) return null;
+      for (const r of l) {
+        const k = String(r.track_id);
+        if (!lyricsByTrack.has(k)) lyricsByTrack.set(k, []);
+        lyricsByTrack.get(k)!.push(r);
+      }
+    }
+
+    const out: Array<Record<string, unknown>> = [];
+    for (const t of parsed) {
+      const row = bySlug.get(String(t.id))!;
+      const lyr = shapeLyrics(lyricsByTrack.get(String(row.id)) ?? []);
+      const hasLyrics = lyr.ta.length > 0 || lyr.en.length > 0;
+      // The value mapTrack (+ fetchTracks' lyrics attach) builds from
+      // this row. Keep in sync with catalogMappers.js mapTrack.
+      const expected: Record<string, unknown> = {
+        id: row.slug || row.id,
+        slug: row.slug || "",
+        dbId: row.id,
+        titleEn: row.title_en || "",
+        titleTa: row.title_ta || "",
+        artistId: row.artist_id || null,
+        artist: artistName.get(String(row.artist_id)) || "",
+        composer: row.composer || "",
+        lyricist: row.lyricist || "",
+        albumId: row.album_id || null,
+        album: albumTitle.get(String(row.album_id)) || "",
+        genre: row.genre || "",
+        language: row.language || "Tamil",
+        durationSec: Number(row.duration_sec) || 0,
+        audio128: row.audio_128_url || null,
+        audio320: row.audio_320_url || null,
+        cover: cardCover(row.cover_url),
+        coverOg: row.cover_url || null,
+        status: row.status || "draft",
+        releaseDate: row.release_date || null,
+        hookStartSec: row.hook_start_sec ?? 0,
+        hookDurationSec: row.hook_duration_sec ?? 30,
+        description: row.description || "",
+        storyTa: row.story || "",
+        scheduledAt: row.scheduled_at || null,
+        lyricsTa: hasLyrics ? lyr.ta : [],
+        lyricsEn: hasLyrics ? lyr.en : [],
+        syncedLyrics: hasLyrics ? lyr.synced : null,
+      };
+      const clean: Record<string, unknown> = { ...t };
+      for (const [k, v] of Object.entries(t)) {
+        // Not DB-verifiable: neutralised below, never trusted.
+        if (k === "plays" || k === "storyEn" || k === "storyCredit") continue;
+        if (k === "storyTa" && !row.story) continue;
+        // 1.2.7 compatibility: an absent/null media URL is not a forgery.
+        if (v === null && (k === "cover" || k === "coverOg" ||
+          k === "audio128" || k === "audio320")) continue;
+        if (!(k in expected) || !sameJson(v, expected[k])) return null;
+      }
+      if ("plays" in clean) clean.plays = Number(row.plays) || 0;
+      if ("storyEn" in clean) clean.storyEn = "";
+      delete clean.storyCredit;
+      if (!row.story && "storyTa" in clean) clean.storyTa = "";
+      out.push(clean);
+    }
+    return JSON.stringify(out);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -527,11 +699,12 @@ export async function handleRequest(req: Request): Promise<Response> {
   // population on ordinary visits. Residual, documented: open
   // self-registration means ANY signed-in user can still write a
   // schema-valid feed. Full closure would need server-side DB
-  // verification of SET values.
+  // verification of SET values (done: 023 + review #3, see
+  // verifiedHomeValue; non-admin TTL is capped at 600 s).
   // 018 (S1): both SET and DEL additionally refuse blocked callers
   // (profiles.blocked) — a blocked JWT stays valid until expiry, so
   // the client-side sign-in refusal alone does not stop cache writes.
-  if (!isAuthenticatedCaller(req)) {
+  if (!isAuthenticatedCaller(req) || !(await tokenVerified(req))) {
     return json({ error: "unauthorized" }, 401, headers);
   }
   if (!Deno.env.get("SUPABASE_URL") || !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) {
@@ -563,12 +736,20 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (!validHomeValue(value)) {
       return json({ error: "value_not_allowed" }, 400, headers);
     }
-    if (!(await isAdminCaller(req)) && !(await homeValueMatchesDb(value))) {
+    const adminWrite = await isAdminCaller(req);
+    // Review #3: a non-admin value is rebuilt from the verified,
+    // sanitised copy (see verifiedHomeValue); the client body is
+    // never stored as-is.
+    const storedValue = adminWrite ? value : await verifiedHomeValue(value);
+    if (storedValue === null) {
       return json({ error: "value_not_verified" }, 422, headers);
     }
+    // Review #3: non-admin TTL is capped at the default 10 min, so a
+    // first writer after expiry cannot pin a feed for a whole day.
+    const maxTtl = adminWrite ? MAX_TTL_SECONDS : DEFAULT_TTL_SECONDS;
     const ttl =
       typeof ttlSeconds === "number" && Number.isFinite(ttlSeconds)
-        ? Math.min(Math.max(Math.floor(ttlSeconds), 60), MAX_TTL_SECONDS)
+        ? Math.min(Math.max(Math.floor(ttlSeconds), 60), maxTtl)
         : DEFAULT_TTL_SECONDS;
     // Free-tier storage cap: refuse the write (507) instead of letting
     // Upstash OOM — the app treats it as a plain cache skip and serves
@@ -576,8 +757,19 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (await storageFull(restUrl, restToken)) {
       return json({ error: "storage_full" }, 507, headers);
     }
-    const r = await upstash(restUrl, restToken, ["SET", key, value, "EX", ttl]);
-    if (!r.ok) return json({ error: "upstash_failed", detail: r.detail }, 502, headers);
+    // FIX P2-7 (TTL reset): every visitor's SET used to overwrite the
+    // key and RESET its TTL, so a stale (or poisoned-then-verified)
+    // feed could be kept alive forever. Non-admin writes only populate
+    // an EMPTY key (NX); admins (after a catalog write) may overwrite.
+    const command = adminWrite
+      ? ["SET", key, storedValue, "EX", ttl]
+      : ["SET", key, storedValue, "EX", ttl, "NX"];
+    const r = await upstash(restUrl, restToken, command);
+    if (!r.ok) {
+      // Review #14: Upstash error text stays in the function logs.
+      console.error("redis-cache: SET failed", r.detail);
+      return json({ error: "upstash_failed" }, 502, headers);
+    }
     return json({ ok: true }, 200, headers);
   }
 
@@ -612,7 +804,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ ok: true, deleted: 0 }, 200, headers);
   }
   const r = await upstash(restUrl, restToken, ["DEL", ...allowed]);
-  if (!r.ok) return json({ error: "upstash_failed", detail: r.detail }, 502, headers);
+  if (!r.ok) {
+    // Review #14: Upstash error text stays in the function logs.
+    console.error("redis-cache: DEL failed", r.detail);
+    return json({ error: "upstash_failed" }, 502, headers);
+  }
   return json({ ok: true, deleted: allowed.length }, 200, headers);
 }
 
