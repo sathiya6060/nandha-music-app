@@ -343,7 +343,7 @@ export default function Home() {
 
   if (isLoading) {
     return (
-      <div>
+      <div >
         <div className="page-head">
           <Skeleton width="55%" height={28} />
           <div style={{ marginTop: 8 }}><Skeleton width="40%" height={16} /></div>
