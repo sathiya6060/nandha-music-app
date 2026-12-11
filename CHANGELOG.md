@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.10] - 2026-12-11
+
+- Fixed route aliases: /signup, /press, /artist and /about no longer 404; Library page title/meta; Threads handle updated to @nandhamusic.official; sitemap lastmod refreshed.
+
 ## [1.2.9] - 2026-12-11
 
 - Combined PR #79 guard: admin play_events reads cap at 100k rows; Royalties shows a shorter-range error (en/ta/hi) instead of a partial payout total; Dashboard/Analytics hide truncated data.

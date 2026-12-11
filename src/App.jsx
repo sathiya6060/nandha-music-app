@@ -309,6 +309,10 @@ function AppShell() {
                 <Route path="/submit" element={<SubmitTrack />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<Navigate to="/login?mode=signup" replace />} />
+                <Route path="/press" element={<Navigate to="/epk" replace />} />
+                <Route path="/artist" element={<Navigate to="/discover" replace />} />
+                <Route path="/about" element={<Navigate to="/epk" replace />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/privacy" element={<Privacy />} />

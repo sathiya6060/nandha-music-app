@@ -85,4 +85,15 @@ describe('SEO static files (full audit, batch 2)', () => {
     expect(sitemap).not.toContain('nandha-music.pages.dev')
     expect(sitemap).not.toContain('nandha-music.web.app')
   })
+
+  it('route aliases and Threads handle are current (v1.2.10)', () => {
+    const app = readFileSync(fileURLToPath(new URL('../../App.jsx', import.meta.url)), 'utf8')
+    expect(app).toContain('path="/signup"')
+    expect(app).toContain('to="/login?mode=signup"')
+    expect(app).toContain('path="/press"')
+    expect(app).toContain('path="/artist"')
+    expect(app).toContain('path="/about"')
+    expect(indexHtml).toContain('https://www.threads.com/@nandhamusic.official')
+    expect(indexHtml).not.toContain('threads.com/@officialnandhamusic')
+  })
 })
