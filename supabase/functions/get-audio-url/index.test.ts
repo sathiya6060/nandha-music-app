@@ -664,7 +664,7 @@ function adminProxyUpload(trackId?: string): Request {
     "x-nandha-upload-size": String(bytes.byteLength),
   };
   if (trackId) headers["x-nandha-upload-track"] = trackId;
-  return new Request(FUNCTION_URL, { method: "POST", headers, body: bytes });
+  return new Request(FUNCTION_URL, { method: "POST", headers, body: bytes as BodyInit });
 }
 
 Deno.test("admin upload-url for a CREATE is refused 409 slug_in_use when a track uses the slug", async () => {
@@ -777,7 +777,7 @@ function previewProxyUpload(
   };
   const trackId = options.trackId === undefined ? PREVIEW_TRACK_ID : options.trackId;
   if (trackId) headers["x-nandha-upload-track"] = trackId;
-  return new Request(FUNCTION_URL, { method: "POST", headers, body: bytes });
+  return new Request(FUNCTION_URL, { method: "POST", headers, body: bytes as BodyInit });
 }
 
 Deno.test("preview upload-url signs exactly previews/<slug>-preview.mp3 for an admin", async () => {

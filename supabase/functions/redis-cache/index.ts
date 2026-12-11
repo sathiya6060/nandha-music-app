@@ -704,11 +704,11 @@ export async function handleRequest(req: Request): Promise<Response> {
   // 018 (S1): both SET and DEL additionally refuse blocked callers
   // (profiles.blocked) — a blocked JWT stays valid until expiry, so
   // the client-side sign-in refusal alone does not stop cache writes.
-  if (!isAuthenticatedCaller(req) || !(await tokenVerified(req))) {
-    return json({ error: "unauthorized" }, 401, headers);
-  }
   if (!Deno.env.get("SUPABASE_URL") || !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) {
     return json({ error: "server_misconfigured" }, 500, headers);
+  }
+  if (!isAuthenticatedCaller(req) || !(await tokenVerified(req))) {
+    return json({ error: "unauthorized" }, 401, headers);
   }
   if (await isBlockedCaller(req)) {
     return json({ error: "user_blocked" }, 403, headers);
