@@ -7,6 +7,8 @@ import {
   toRoyaltiesCsv,
   defaultRoyaltyRange,
   csvEscape,
+  royaltyQueryBounds,
+  fetchAllPages,
 } from '../royalties.js'
 
 const TRACKS = new Map([
@@ -95,11 +97,69 @@ describe('toRoyaltiesCsv', () => {
     )
     expect(csv).toContain('"Song, With ""Quotes""","Artist, X"')
   })
+
+  // Review fix (10 Dec 2026): spreadsheet formula injection.
+  it('neutralises values that start a spreadsheet formula', () => {
+    expect(csvEscape('=SUM(A1)')).toBe("'=SUM(A1)")
+    expect(csvEscape('+1')).toBe("'+1")
+    expect(csvEscape('@cmd')).toBe("'@cmd")
+  })
 })
 
 describe('defaultRoyaltyRange', () => {
   it('covers the last 30 days ending today', () => {
     const range = defaultRoyaltyRange(new Date('2026-11-29T10:00:00Z'))
     expect(range).toEqual({ from: '2026-10-31', to: '2026-11-29' })
+  })
+})
+
+// Review fix (10 Dec 2026, M6): local-day bounds + full paging.
+describe('royaltyQueryBounds', () => {
+  it('spans local midnight of `from` to local end of `to` (same days aggregateRoyalties buckets by)', () => {
+    const { fromIso, toIso } = royaltyQueryBounds({ from: '2026-11-29', to: '2026-11-30' })
+    expect(fromIso).toBe(new Date(2026, 10, 29, 0, 0, 0, 0).toISOString())
+    expect(toIso).toBe(new Date(2026, 10, 30, 23, 59, 59, 999).toISOString())
+  })
+})
+
+describe('fetchAllPages', () => {
+  it('keeps reading pages until a short page comes back', async () => {
+    const all = Array.from({ length: 2500 }, (_, i) => ({ id: i }))
+    const calls = []
+    const result = await fetchAllPages(async (from, to) => {
+      calls.push([from, to])
+      return { data: all.slice(from, to + 1), error: null }
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toHaveLength(2500)
+    expect(calls).toEqual([[0, 999], [1000, 1999], [2000, 2999]])
+  })
+
+  it('reads one extra (empty) page when the total is an exact multiple', async () => {
+    const all = Array.from({ length: 4 }, (_, i) => ({ id: i }))
+    const result = await fetchAllPages(async (from, to) => ({ data: all.slice(from, to + 1), error: null }), 2)
+    expect(result.data).toHaveLength(4)
+  })
+
+  it('returns the error (never a partial total) when a page fails', async () => {
+    const result = await fetchAllPages(async (from) =>
+      from === 0
+        ? { data: Array.from({ length: 1000 }, () => ({})), error: null }
+        : { data: null, error: { message: 'boom' } },
+    )
+    expect(result).toEqual({ data: null, error: { message: 'boom' }, truncated: false })
+  })
+
+  it('reports truncated at the 100k cap instead of a silent partial total (PR #79 guard)', async () => {
+    const result = await fetchAllPages(async () => ({ data: Array.from({ length: 1000 }, () => ({})), error: null }))
+    expect(result.truncated).toBe(true)
+    expect(result.data).toHaveLength(100000)
+    expect(result.error).toBeNull()
+  })
+
+  it('exact cap with no more rows still flags truncated (safe side)', async () => {
+    const result = await fetchAllPages(async (from) => ({ data: from < 4 ? [{}, {}] : [], error: null }), 2, 4)
+    expect(result.truncated).toBe(true)
+    expect(result.data).toHaveLength(4)
   })
 })

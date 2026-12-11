@@ -47,6 +47,15 @@ export function AuthProvider({ children }) {
   const [sessionExpired, setSessionExpired] = useState(false)
   const hadSessionRef = useRef(false)
   const suppressExpiryRef = useRef(false)
+  // Review #5: ordering guard for session applies. Every auth event,
+  // sign-in and sign-out takes a new sequence number; an
+  // applySessionUser whose blocked-check RPC resolves after a newer
+  // event (e.g. TOKEN_REFRESHED's check landing after Sign out) must
+  // not re-set the user — the UI would look signed in with no session.
+  const applySeqRef = useRef(0)
+  // Bumped on every sign-out (explicit or SIGNED_OUT event): a sign-in
+  // that resolves after a sign-out must not re-set the user.
+  const signOutGenRef = useRef(0)
 
   // Resolve the role RPCs once for this session's user (guarded by
   // the refs, so re-renders and repeat auth events never re-call
@@ -70,7 +79,9 @@ export function AuthProvider({ children }) {
 
   // Apply a session user: enforce `blocked` first, then the role RPCs.
   const applySessionUser = async (sbUser) => {
+    const seq = ++applySeqRef.current
     if (!sbUser) {
+      signOutGenRef.current += 1
       hadSessionRef.current = false
       setUser(null)
       setRole('listener')
@@ -81,7 +92,11 @@ export function AuthProvider({ children }) {
       setBlocked(false)
       return
     }
-    if (await checkBlockedStatus(supabase, sbUser.id)) {
+    const isBlocked = await checkBlockedStatus(supabase, sbUser.id)
+    // Review #5: a newer auth event / sign-in / sign-out superseded
+    // this apply while the RPC was in flight — leave the state alone.
+    if (seq !== applySeqRef.current) return
+    if (isBlocked) {
       // Blocked: sign out at once and refuse the session. This is a
       // provider-initiated sign-out — no session-expiry banner.
       suppressExpiryRef.current = true
@@ -170,12 +185,20 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const signInEmail = async (email, password) => {
+  const signInEmail = async (email, password, captchaToken) => {
     if (!isSupabaseConfigured()) {
       // No backend — refuse sign-in.
       return { user: null, error: { message: 'config_error' } }
     }
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    // Review #5: supersede any older in-flight session apply, and
+    // remember the sign-out generation this sign-in started in.
+    applySeqRef.current += 1
+    const outGen = signOutGenRef.current
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      ...(captchaToken ? { options: { captchaToken } } : {}),
+    })
     if (error || !data?.user) {
       return { user: null, error: error || { message: 'Invalid login credentials' } }
     }
@@ -192,6 +215,11 @@ export function AuthProvider({ children }) {
       setBlocked(true)
       return { user: null, error: { message: 'account_blocked' } }
     }
+    // Review #5: the user signed out while this sign-in was in
+    // flight — do not bring the session back in the UI.
+    if (outGen !== signOutGenRef.current) {
+      return { user: null, error: { message: 'signed_out' } }
+    }
     setBlocked(false)
     hadSessionRef.current = true
     setSessionExpired(false)
@@ -201,19 +229,24 @@ export function AuthProvider({ children }) {
     return { user: data.user, error: null }
   }
 
-  const signUpEmail = async (email, password) => {
+  const signUpEmail = async (email, password, captchaToken) => {
     if (!isSupabaseConfigured()) {
       // No backend — refuse sign-up.
       return { user: null, session: null, error: { message: 'config_error' } }
     }
-    const { data, error } = await supabase.auth.signUp({ email, password })
-    if (!error && data?.user) {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      ...(captchaToken ? { options: { captchaToken } } : {}),
+    })
+    // FIX: a confirmation-pending sign-up has NO session. Setting the
+    // user anyway made the UI look signed in while every authenticated
+    // call (full-song mint, library sync) failed. Only a session signs in.
+    if (!error && data?.user && data.session) {
+      hadSessionRef.current = true
       setUser(data.user)
       setRole(resolveRole(data.user, null))
-      // Only resolve the role RPCs once a real session exists — a
-      // confirmation-pending sign-up has no session yet, and its RPC
-      // answers (false) must not stick for the later sign-in.
-      if (data.session) resolveRoleRpcsOnce(data.user)
+      resolveRoleRpcsOnce(data.user)
     }
     // data.session is null when email confirmation is required — the
     // caller shows the confirm-email hint in that case.
@@ -235,10 +268,26 @@ export function AuthProvider({ children }) {
       setRole('listener')
       return { error: null }
     }
+    // Review #5: invalidate any in-flight session apply, so a late
+    // blocked-check result can never re-set the user after sign-out.
+    applySeqRef.current += 1
+    signOutGenRef.current += 1
     // Explicit sign-out never triggers the expiry banner.
     suppressExpiryRef.current = true
-    const { error } = await supabase.auth.signOut()
-    if (!error) {
+    let error = null
+    try {
+      const res = await supabase.auth.signOut()
+      error = res?.error || null
+    } catch (err) {
+      // A thrown sign-out failed too — re-arm the banner (see below).
+      suppressExpiryRef.current = false
+      throw err
+    }
+    if (error) {
+      // A failed sign-out leaves the session alive: re-arm the expiry
+      // banner for a later real expiry (it used to stay suppressed).
+      suppressExpiryRef.current = false
+    } else {
       hadSessionRef.current = false
       setSessionExpired(false)
       setUser(null)

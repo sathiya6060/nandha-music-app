@@ -122,6 +122,14 @@ describe('CSP in public/_headers', () => {
     expect(out['media-src']).not.toContain('https://*.t3.tigrisfiles.io')
     expect(out['connect-src']).not.toContain('https://*.t3.tigrisfiles.io')
     expect(out['media-src']).not.toContain('https://t3.tigrisfiles.io')
+    // 10 Dec 2026: Supabase is pinned to the production project host.
+    expect(out['connect-src']).toContain('https://qldhyzgpxuzpsymongvf.supabase.co')
+    expect(out['media-src']).toContain('https://qldhyzgpxuzpsymongvf.supabase.co')
+    expect(out['connect-src']).not.toContain('https://*.supabase.co')
+    expect(out['media-src']).not.toContain('https://*.supabase.co')
+    // 10 Dec 2026: images only from self, data:, blob: and the project.
+    expect(out['img-src']).toContain('https://qldhyzgpxuzpsymongvf.supabase.co')
+    expect(out['img-src']).not.toMatch(/(^|\s)https:(\s|$)/)
   })
 
   it('CSP report endpoint is a real Pages Function, not a 404 placeholder', async () => {

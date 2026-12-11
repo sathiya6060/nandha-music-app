@@ -192,6 +192,29 @@ describe('mobile UI defects (30 Nov 2026)', () => {
     expect(playerCss).toMatch(/\.player-bar\s*\{[^}]*min-height:\s*var\(--playerbar-h/)
   })
 
+  it('P2-23: the footer carries the bottom-chrome reservation below itself (legal links never under nav/player/banner)', () => {
+    // .main's padding-bottom reserves the chrome ABOVE the footer, so the
+    // footer used to end under the fixed bottom chrome at page end.
+    const footer = ruleBlock(themeCss, '.app-layout .app-footer')
+    expect(footer).toMatch(
+      /--footer-chrome:\s*calc\(var\(--chrome-bottom\)\s*\+\s*var\(--consent-banner-h, 0px\)\s*\+\s*env\(safe-area-inset-bottom, 0px\)\)/,
+    )
+    expect(footer).toMatch(/margin-top:\s*calc\(-1 \* var\(--footer-chrome\)\)/)
+    expect(footer).toMatch(/padding-bottom:\s*calc\(8px \+ var\(--footer-chrome\)\)/)
+    // The pull-up must never exceed what .main reserves (chrome + banner
+    // + inset + 24px), or the footer would ride over page content.
+    expect(themeCss).toContain(
+      'padding: 0 16px calc(var(--chrome-bottom) + 24px + var(--consent-banner-h, 0px) + env(safe-area-inset-bottom, 0px));',
+    )
+  })
+
+  it('P2-23: bottom-nav labels wrap inside their tab instead of spilling over the next one', () => {
+    const link = ruleBlock(themeCss, '.bottom-nav__link {')
+    expect(link).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(link).toMatch(/text-align:\s*center/)
+    expect(link).toMatch(/font-size:\s*0\.75rem/)
+  })
+
   it('A-M1: the viewport reserves the fixed bottom chrome so focused elements never land under it (WCAG 2.4.11)', () => {
     // scroll-padding-bottom on html, built from the same variables
     // the layout already publishes: --chrome-bottom (player + nav)
