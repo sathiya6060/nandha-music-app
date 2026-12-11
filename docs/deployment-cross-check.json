@@ -1767,6 +1767,34 @@
         "id": "034_site_settings.sql",
         "knownGap": "Not applied/verified on production; listing is not PASS",
         "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/signup",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/press",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/artist",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/about",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
@@ -2317,6 +2345,30 @@
         "id": "users",
         "knownGap": "Individual route live proof pending",
         "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/signup",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/press",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/artist",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/about",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
       }
     ]
   },
@@ -2462,5 +2514,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.9"
+  "updatedForVersion": "1.2.10"
 }

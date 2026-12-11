@@ -72,6 +72,10 @@ Every route must be exercised guest + signed-in + admin where applicable.
 - [ ] `/settings` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/submit` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/terms` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `/signup` — alias redirect (v1.2.10); verify live, not PASS by listing
+- [ ] `/press` — alias redirect (v1.2.10); verify live, not PASS by listing
+- [ ] `/artist` — alias redirect (v1.2.10); verify live, not PASS by listing
+- [ ] `/about` — alias redirect (v1.2.10); verify live, not PASS by listing
 - [ ] `/track/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `albums` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `analytics` — mapped; evidence status in core/enterprise checklist (not PASS by listing)

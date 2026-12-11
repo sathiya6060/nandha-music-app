@@ -81,7 +81,7 @@ export const artists = [
       youtube: 'https://youtube.com/@officialnandhamusic',
       instagram: 'https://www.instagram.com/nandhamusic.official/',
       facebook: 'https://www.facebook.com/profile.php?id=61596981507074',
-      threads: 'https://www.threads.com/@officialnandhamusic',
+      threads: 'https://www.threads.com/@nandhamusic.official',
     },
   },
   {
