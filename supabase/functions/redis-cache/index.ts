@@ -80,8 +80,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const ALLOW_LOCAL_DEV = Deno.env.get("ALLOW_LOCAL_DEV") === "true";
 const ALLOWED_ORIGINS = new Set(
   ALLOW_LOCAL_DEV
-    ? ["https://nandhamusic.pages.dev", "http://localhost:5173"]
-    : ["https://nandhamusic.pages.dev"],
+    ? ["https://nandhamusic.pages.dev", "https://localhost", "capacitor://localhost", "http://localhost:5173"]
+    : ["https://nandhamusic.pages.dev", "https://localhost", "capacitor://localhost"],
 );
 
 // The single writable key: REDIS_PREFIX ('nandha:nandha-cache-v1:')

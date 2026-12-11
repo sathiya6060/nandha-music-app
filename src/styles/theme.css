@@ -108,8 +108,15 @@ body {
   color: var(--text);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
+  -webkit-tap-highlight-color: rgba(245, 158, 11, 0.35);
 }
+/* Visible selection (APK report 11 Dec: select pandra apo color theriyala):
+   brand gold highlight, dark text — readable on light and dark surfaces. */
+::selection { background: #F59E0B; color: #1E293B; }
+::-moz-selection { background: #F59E0B; color: #1E293B; }
+/* Touch press feedback: every tappable surface shows gold while pressed. */
+button:active, a:active, [role='button']:active { filter: brightness(1.18); }
+:focus-visible { outline: 2px solid #F59E0B; outline-offset: 2px; }
 
 /* Dark shell: links use brand gold #F59E0B (6.81:1 on slate). --gold-deep
    is reserved for links on LIGHT surfaces (see .card-light below). */
@@ -754,7 +761,7 @@ input[type="search"]::-webkit-search-decoration {
   transition: background-color 0.15s var(--nm-ease), border-color 0.15s var(--nm-ease), color 0.15s var(--nm-ease), transform 0.12s var(--nm-ease);
 }
 .chip:hover { text-decoration: none; border-color: var(--gold); color: var(--gold); }
-.chip:active { transform: scale(0.96); }
+.chip:active { transform: scale(0.96); background: rgba(245, 158, 11, 0.30); border-color: var(--gold); color: var(--text-strong, var(--text)); }
 .chip.is-active { background: var(--gold); border-color: var(--gold); color: #1E293B; }
 
 .chip-row {
@@ -900,7 +907,7 @@ input[type="search"]::-webkit-search-decoration {
 }
 .bottom-nav__link:hover { text-decoration: none; color: var(--text-strong); }
 .bottom-nav__link:active { transform: scale(0.94); }
-.bottom-nav__link.is-active { color: var(--gold); }
+.bottom-nav__link.is-active { color: var(--gold); background: rgba(245, 158, 11, 0.18); border-radius: 14px; }
 /* Active tab earns an unmistakable marker: a gold pill above the icon
    that scales in on route change, plus a 8% icon lift. Colour alone
    was the only active signal before. */

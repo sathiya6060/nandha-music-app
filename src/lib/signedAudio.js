@@ -20,6 +20,7 @@
 import { config, audioUrl, stripTrailingSlashes } from './config.js'
 import { supabase } from './supabase.js'
 import { reportError } from './monitoring.js'
+import { postJson } from './nativeHttp.js'
 
 const SIGNED_URL_TTL_MS_DEFAULT = 60_000
 const PREVIEW_URL_TTL_MS_DEFAULT = 30_000
@@ -80,34 +81,22 @@ async function requestSignedAudioUrl(action, fileName, accessToken) {
   const controller = new AbortController()
   let timeoutId
   const timeoutPromise = new Promise((_, reject) => {
-    timeoutId = setTimeout(() => {
-      controller.abort()
-      reject(new Error('signed_url_timeout'))
-    }, SIGNED_URL_FETCH_TIMEOUT_MS)
+    timeoutId = setTimeout(() => { controller.abort(); reject(new Error('signed_url_timeout')) }, SIGNED_URL_FETCH_TIMEOUT_MS)
   })
   let res
   let data
   try {
-    const fetchPromise = fetch(url, {
-      method: 'POST',
-      headers: {
+    // Native APK: CapacitorHttp transport (WebView CORS blocks the
+    // mint from https://localhost — see nativeHttp.js). Web: fetch.
+    const postPromise = postJson(url, {
         'Content-Type': 'application/json',
         apikey: config.supabaseAnonKey,
         Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({ action, track: fileName }),
-      signal: controller.signal,
-    })
-    fetchPromise.catch(() => {})
-    res = await Promise.race([fetchPromise, timeoutPromise])
-    if (res.ok) {
-      // Review note: the body is read under the SAME timeout — a
-      // response whose body stalls used to hang the spinner forever
-      // (the timer was cleared as soon as the headers arrived).
-      const bodyPromise = Promise.resolve().then(() => res.json())
-      bodyPromise.catch(() => {})
-      data = await Promise.race([bodyPromise, timeoutPromise])
-    }
+      }, { action, track: fileName }, controller.signal)
+    postPromise.catch(() => {})
+    const out = await Promise.race([postPromise, timeoutPromise])
+    res = { ok: out.status >= 200 && out.status < 300, status: out.status }
+    data = out.data
   } finally {
     clearTimeout(timeoutId)
   }

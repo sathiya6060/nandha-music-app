@@ -1,5 +1,11 @@
 # Nandha Music — Version History
 
+## [1.2.12] - 2026-12-11
+- APK song-not-playing fix: signed-audio mint via CapacitorHttp on native (WebView origin https://localhost was CORS-blocked by Edge Functions); Edge CORS allowlist adds Capacitor origins.
+- UI selection/press color visible: gold ::selection, tap highlight, press + active-tab states.
+
+
+
 Simple maintenance history: which version fixed which issue.
 
 ## Version rule
