@@ -250,7 +250,15 @@ Ordered, applied live, grant/policy contract.
 - [ ] `022_permanent_gate_grants.sql` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `024_security_events_cron_publish.sql` — allows scheduled_publish security event; unverified
 - [ ] `025_mint_success_only_dedupe.sql` — successful-only mint counting + same-track 60s dedupe; unverified until applied
+- [ ] `027_review_fixes.sql` — playlists cascade, mint lock + flag, artist edit requeue, submitter guard, preview TTL cap, covers MIME; unverified until applied
+- [ ] `028_review_columns_authenticated.sql` — track_review_info() admin/owner RPC (no authenticated column revoke yet), slug-redirect no-overwrite, service_role SELECT artists/albums/lyrics for redis-cache verify; unverified until applied
+- [ ] `029_revoke_review_columns_authenticated.sql` — authenticated column-level SELECT on tracks (review_note/submitted_by/reviewed_* hidden from non-owners), tracks_review_info() batch admin/owner RPC; unverified until applied
+- [ ] `030_slug_hijack_guard.sql` — non-admins cannot take another track's old (redirect) slug; unverified until applied
+- [ ] `032_release_date_ist.sql` — record_play compares release_date with the IST date (was UTC); unverified until applied
+- [ ] `034_site_settings.sql` — global site settings + Song of the Day (public read, admin write, audit via log_admin_action); unverified until applied
+- [ ] `026_hide_internal_track_columns.sql` — anon column-level SELECT on tracks (hides review_note/submitted_by/reviewed_*); unverified until applied
 - [ ] `023_p0_catalog_hygiene_and_server_plays.sql` — TEST-track publish guard + record_play/record_plays RPC (direct play_events INSERT revoked); needs SQL test run on staging
+- [ ] `031_search_misses.sql` — server-side no-result search log (query text + time only, no user id); anon/authenticated write only via SECURITY DEFINER record_search_miss() (60 s same-query dedupe, 300/min flood cap), admin-only read for Analytics; SQL test supabase/tests/031_search_misses.test.sql; unverified until applied
 
 ## Coverage count
 

@@ -23,7 +23,14 @@ test.describe('privacy + cookies pages', () => {
     expect(body).toContain('Export my data')
     expect(body).toContain('Delete account')
     expect(body).toContain('Change cookie choices')
-    expect(body).toContain('29 November 2026')
+    expect(body).toContain('10 December 2026')
+    // P1-18 (10 Dec 2026): every service the code really uses is named.
+    for (const name of ['Turnstile', 'Tigris', 'Sentry', 'PostHog']) {
+      expect(body, `service ${name}`).toContain(name)
+    }
+    expect(body).not.toContain('no analytics provider is live yet')
+    // P2-22: the legal page sets its own tab title.
+    await expect(page).toHaveTitle('Privacy Policy | Nandha Music')
   })
 
   test('/cookies lists the audited keys and no HTTP cookies of our own', async ({ page }) => {
@@ -43,6 +50,9 @@ test.describe('privacy + cookies pages', () => {
       expect(body, `storage key ${key}`).toContain(key)
     }
     expect(body).toContain('sb-<project-ref>-auth-token')
+    // P1-18: the sessionStorage keys pwa.js writes are listed.
+    expect(body).toContain('nandha-update-resume')
+    await expect(page).toHaveTitle('Cookie Policy | Nandha Music')
   })
 })
 

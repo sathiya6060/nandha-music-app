@@ -6,6 +6,12 @@
 // Deliberately absent: "Top cities" — play_events carries no
 // location, so there is no city data anywhere; the panel was
 // removed rather than fabricated.
+//
+// No-result searches (10 Dec 2026): read from the server log
+// (search_misses, migration 031 — every listener, last 30 days,
+// admin-only RLS). If that read fails (031 not applied, offline,
+// no Supabase) the panel falls back to this browser's local list
+// and SAYS so — it never presents local data as everyone's.
 import { useEffect, useMemo, useState } from 'react'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { supabase } from '../lib/supabase.js'
@@ -13,7 +19,15 @@ import { getMergedTracks, getNoResultSearches } from '../lib/adminStore.js'
 import { useI18n } from '../lib/i18n.js'
 import FallbackBanner from './FallbackBanner.jsx'
 import { AdminTableShell } from './components/AdminList.jsx'
-import { bucketisePlaysByDay, totalPlays, xLabelAnchor } from './lib/analytics.js'
+import {
+  bucketisePlaysByDay,
+  totalPlays,
+  xLabelAnchor,
+  aggregateSearchMisses,
+  searchMissSince,
+  SEARCH_MISS_READ_CAP,
+} from './lib/analytics.js'
+import { fetchAllPages } from '../lib/royalties.js'
 import './dashboard.css'
 
 const RANGES = [7, 30, 90]
@@ -142,7 +156,10 @@ export default function Analytics() {
   // merge over the DB list — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const mergedTracks = useMemo(() => getMergedTracks(sbTracks ?? []), [sbTracks])
-  const noResultSearches = useMemo(() => getNoResultSearches(), [])
+  const localNoResults = useMemo(() => getNoResultSearches(), [])
+  // undefined = server read in flight; null = read failed / no
+  // Supabase (local fallback); { rows, capped } = server answered.
+  const [serverMisses, setServerMisses] = useState(() => (supabase ? undefined : null))
   const [rangeDays, setRangeDays] = useState(7)
   // null = not loaded / query failed; [] = loaded, no plays in range.
   const [playEvents, setPlayEvents] = useState(null)
@@ -151,17 +168,60 @@ export default function Analytics() {
     if (!supabase) return undefined
     let cancelled = false
     const since = new Date(Date.now() - rangeDays * 24 * 60 * 60 * 1000).toISOString()
-    void supabase
-      .from('play_events')
-      .select('played_at, count, track_id')
-      .gte('played_at', since)
-      .then(({ data, error }) => {
-        if (!cancelled && !error) setPlayEvents(Array.isArray(data) ? data : [])
+    // Review fix (10 Dec 2026, M6): read every page — PostgREST caps
+    // one response at 1000 rows, which silently flattened the chart.
+    void fetchAllPages((from, to) =>
+      supabase
+        .from('play_events')
+        .select('played_at, count, track_id')
+        .gte('played_at', since)
+        .order('id', { ascending: true })
+        .range(from, to),
+    )
+      .then(({ data, error, truncated }) => {
+        if (!cancelled && !error && !truncated) setPlayEvents(Array.isArray(data) ? data : [])
       })
     return () => {
       cancelled = true
     }
   }, [rangeDays])
+
+  useEffect(() => {
+    if (!supabase) return undefined
+    let cancelled = false
+    const since = searchMissSince(30)
+    // Same paging as play_events (PostgREST caps a response at 1000
+    // rows), newest first, stopping at SEARCH_MISS_READ_CAP rows.
+    void fetchAllPages((from, to) =>
+      from >= SEARCH_MISS_READ_CAP
+        ? Promise.resolve({ data: [], error: null })
+        : supabase
+            .from('search_misses')
+            .select('query, created_at')
+            .gte('created_at', since)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to),
+    )
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) {
+          setServerMisses(null)
+          return
+        }
+        const list = Array.isArray(data) ? data : []
+        setServerMisses({
+          rows: aggregateSearchMisses(list, 50),
+          capped: list.length >= SEARCH_MISS_READ_CAP,
+        })
+      })
+      .catch(() => {
+        if (!cancelled) setServerMisses(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const buckets = useMemo(
     () => (playEvents ? bucketisePlaysByDay(playEvents, rangeDays) : []),
@@ -180,10 +240,13 @@ export default function Analytics() {
   )
   const topTracksMax = Math.max(1, ...topTracks.map((tr) => tr.plays))
 
-  const sortedNoResults = useMemo(
-    () => [...noResultSearches].sort((a, b) => (b.count || 0) - (a.count || 0)),
-    [noResultSearches],
-  )
+  const missesLoading = serverMisses === undefined
+  const missesFromServer = Boolean(serverMisses)
+  const sortedNoResults = useMemo(() => {
+    if (serverMisses) return serverMisses.rows
+    if (serverMisses === undefined) return []
+    return [...localNoResults].sort((a, b) => (b.count || 0) - (a.count || 0))
+  }, [serverMisses, localNoResults])
 
   const formatNumber = (v) => Number(v || 0).toLocaleString(lang)
   const rangeKey = rangeDays === 7 ? 'admin.range7d' : rangeDays === 30 ? 'admin.range30d' : 'admin.range90d'
@@ -264,7 +327,15 @@ export default function Analytics() {
 
         <section className="admin-panel" aria-labelledby="admin-no-result">
           <h2 className="admin-panel-title" id="admin-no-result">{t('admin.noResultSearches')}</h2>
-          {sortedNoResults.length === 0 ? (
+          {!missesLoading && (
+            <p className="admin-muted">
+              {missesFromServer ? t('admin.noResultServerNote') : t('admin.noResultLocalFallback')}
+              {missesFromServer && serverMisses.capped ? ` ${t('admin.noResultCapped')}` : ''}
+            </p>
+          )}
+          {missesLoading ? (
+            <p className="admin-muted">{t('common.loading')}</p>
+          ) : sortedNoResults.length === 0 ? (
             <p className="admin-muted">{t('admin.noResultHint')}</p>
           ) : (
             <AdminTableShell
