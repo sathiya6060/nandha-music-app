@@ -1,17 +1,1 @@
-{
-  "appId": "com.nandhamusic.app",
-  "appName": "Nandha Music",
-  "webDir": "dist",
-  "server": {
-    "androidScheme": "https"
-  },
-  "plugins": {
-    "SplashScreen": {
-      "launchShowDuration": 800,
-      "launchAutoHide": true,
-      "launchFadeOutDuration": 200,
-      "backgroundColor": "#1E293B",
-      "showSpinner": false
-    }
-  }
-}
+{"appId":"com.nandhamusic.app","appName":"Nandha Music","webDir":"dist","server":{"androidScheme":"https"},"plugins":{"SplashScreen":{"launchShowDuration":800,"backgroundColor":"#1E293B"}}}

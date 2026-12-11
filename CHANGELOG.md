@@ -14,6 +14,158 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.11] - 2026-12-11
+
+- Capacitor Android playback: foreground media service + media session, native back button, allowBackup false; synced web v1.2.10.
+
+## [1.2.10] - 2026-12-11
+
+- Fixed route aliases: /signup, /press, /artist and /about no longer 404; Library page title/meta; Threads handle updated to @nandhamusic.official; sitemap lastmod refreshed.
+
+## [1.2.9] - 2026-12-11
+
+- Combined PR #79 guard: admin play_events reads cap at 100k rows; Royalties shows a shorter-range error (en/ta/hi) instead of a partial payout total; Dashboard/Analytics hide truncated data.
+
+### Fixed (E2E bug + security batch)
+
+- Security: get-audio-url, redis-cache and publish-scheduled verify the
+  JWT server-side (no longer trust the gateway toggle alone);
+  `supabase/config.toml` pins verify_jwt = true for all 4 functions.
+- Song protection: the service worker no longer serves pinned full songs
+  to a direct `/pinned-audio/*` request; sign-out clears offline audio,
+  queue and now-playing.
+- Share links no longer leak `?preview=<token>`.
+- Anon can no longer read internal track review columns (migration 026).
+- Redis: non-admin SET uses NX (no TTL reset); CSP report log capped.
+- Cover uploads: raster images only (SVG blocked); upload proxy rejects
+  oversize bodies before buffering.
+- Auth: login/signup forward the Turnstile token; a confirmation-pending
+  signup is no longer shown as signed in; deleted user gets 401.
+- Player: guest -> signed-in resumes the full song at the same position;
+  single-song next/prev no longer restarts.
+- Sync: recent-search and playlist deletes write through (no
+  resurrection); playlist sync reports partial failures.
+- delete-account: checked deletes, sole-admin guard, submission and
+  recent-search cleanup.
+- Deploy: wrangler pinned to an exact version; rollback uses curl --fail.
+
+- Full code review batch: account deletion no longer blocked by missing
+  service_role SELECT (FK cascade, migration 027); mint cap race +
+  >200/hr auto-flag (027); artist edits of approved/scheduled tracks go
+  back to review, submitted_by cannot be forged (027); preview-token
+  lifetime capped; covers bucket raster-only server-side.
+- Song protection: in-flight signed URLs can no longer re-enter the cache
+  after sign-out (generation counter); pinned fallback re-checks sign-in.
+- Privacy: sign-out clears the previous user's likes/follows/playlists/
+  recents (no cross-account merge); analytics sends origin+path only;
+  Sentry breadcrumbs + transactions scrubbed.
+- Auth: /reset-password opens only from a real recovery link; Turnstile
+  token reset after each attempt; blocked Turnstile script fails open.
+- Admin: "new" album/artist/playlist never overwrites an existing one;
+  scheduled time saved as local (IST) -> UTC; CSV formula injection.
+- ErrorBoundary key kept in sync; smoke test accepts CI provenance
+  (deploys no longer roll themselves back); Cloudflare token scoped to
+  deploy steps.
+
+- Last batch: signed-in non-owners can no longer read track review
+  columns (migration 029 + tracks_review_info RPC for admin/owner);
+  get-audio-url refuses admin uploads that would overwrite another
+  track's audio (409 slug_in_use); delete-account removes the user's
+  Tigris submissions; CSP pins the production Supabase host; Tamil and
+  Hindi strings for device-only settings; Privacy updated 10 Dec 2026.
+
+- delete-account: deleteTigrisSubmissions is now called (it was defined
+  but never invoked); legacy Supabase submission files are removed too,
+  both before the auth user is deleted.
+- Review follow-up: non-admins cannot take another track's old redirect
+  slug (migration 030); admin, Submit Track and admin banners no longer
+  show raw database error text; CSP img-src limited to self, data:,
+  blob: and the project host; safe deploy order documented in
+  docs/DEPLOY_ORDER_1.2.9.md (026 and 029 run AFTER the 1.2.9 deploy).
+
+- Remaining items: search shows no stale results for a new query and
+  clears instantly; unfollows can no longer come back after sign-in;
+  future releases are hidden and get no audio (app + get-audio-url),
+  record_play uses the IST date (migration 032); sitemap lists only
+  public routes; lyrics highlight/language/timestamp fixes (app and
+  redis-cache verify kept in sync); Privacy and Cookies now name every
+  service actually used (Supabase, Cloudflare Pages + Turnstile,
+  Sentry, PostHog EU, Upstash, Tigris) and the session-storage keys;
+  footer no longer hidden under the bottom bars; Tamil nav labels wrap;
+  fans' no-result searches stored server-side for the admin (migration
+  031); Royalties explains what is counted.
+
+- Guest preview clips: the admin's browser cuts the first 5 s of an
+  uploaded MP3 at frame level (no re-encode) and uploads it to the
+  preview location get-audio-url reads (new admin-only "preview" upload
+  kind); a failed clip never blocks the track save and the editor says so.
+- Site Settings and Song of the Day are now global (migration 034:
+  public read, admin write, audited); device copy only as fallback.
+
+## [1.2.8] - 2026-12-08
+
+### Fixed
+
+- Pages Function publish failure: the v1.2.7 deploy failed with
+  `No such module "node:stream"` from the compiled functions
+  worker because `wrangler.toml` declared no compatibility
+  settings. Added `compatibility_date = "2026-12-08"` and
+  `compatibility_flags = ["nodejs_compat"]` (Cloudflare Pages
+  Wrangler configuration), regression-tested so they cannot be
+  removed silently. Deploy must still run wrangler from the repo
+  root so `./functions` is uploaded.
+
+## [1.2.7] - 2026-12-08
+
+### Fixed (P2 pending batch)
+
+- Redis Home cache: non-admin SET now also verifies cover, coverOg,
+  audio128 and audio320 against the published DB row (before, only
+  slug + titles were checked, so arbitrary cover/audio URLs could be
+  poisoned into the shared cache). Deploy the updated redis-cache
+  Edge Function after merge.
+- CSP reports: `/api/csp-report` is a real Cloudflare Pages Function
+  (`functions/api/csp-report.js`, 204 + bounded log) instead of a
+  404 placeholder. Deploy must run wrangler from the repo root so
+  `./functions` is uploaded.
+- Home tap targets under 44px fixed: account avatar 40→44px,
+  track-card title link and streak Settings link get layout-neutral
+  44px targets.
+- publish-scheduled response now includes `remaining` (approved
+  scheduled tracks still waiting; null if the count fails). Deploy
+  the updated publish-scheduled Edge Function after merge.
+
+## [1.2.6] - 2026-12-08
+
+### Fixed
+
+- Edge Function Deno tests (redis-cache, publish-scheduled,
+  get-audio-url, delete-account) now run in CI (`deno` job in
+  ci.yml) instead of never running.
+- Mint limit: only successful mints count toward 60/hr and a
+  same-track repeat within 60 s is deduped (migration 025
+  `record_audio_mint`); failed/skip/prefetch attempts no longer
+  cause 429 for real listeners. Apply migration 025 before
+  deploying the updated get-audio-url function.
+
+## [1.2.5] - 2026-12-08
+
+### Fixed (P1 follow-up)
+
+- Root cause of "no Turnstile on live signup" (1.2.4 verified live: no
+  widget on sign-in or sign-up): the production build was made without
+  `VITE_TURNSTILE_SITE_KEY`, and the app is intentionally fail-open without
+  it. `deploy.yml` now runs `scripts/check-production-config.mjs` and refuses a
+  build whose bundle lacks EXACTLY the Supabase URL and Turnstile site key
+  declared in the deploy secrets, or that contains a Turnstile test key (no
+  CLI path argument; 7 regression tests in `productionConfigCheck.test.js`).
+  Manual deploys: `PREDEPLOY_PRODUCTION=1 bash scripts/pre-deploy-check.sh`.
+  A hand-run `wrangler pages deploy` can still bypass it (see
+  docs/signup-security.md); the check does not prove the key is valid in
+  Cloudflare or that the Supabase dashboard enforces CAPTCHA.
+- Still needs the owner: set the key in deploy secrets, redeploy, then enable
+  CAPTCHA + Confirm email in the Supabase dashboard (docs/signup-security.md).
+
 ## [1.2.4] - 2026-12-07
 
 ### Fixed / hardened (P1 batch, no new features)
@@ -233,3 +385,4 @@ version is invented for them. Newest first.
 - Fixed: signed-in playback 500 error codified in migration 021
   (service-role grants for profiles, audio mint log and security
   events) with SQL + CI regression tests.
+

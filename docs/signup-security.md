@@ -14,6 +14,25 @@ Turnstile script + site key. Secrets for the workflow: `SUPABASE_URL`,
 `SUPABASE_ANON_KEY` (both public values).
 It never creates an account.
 
+## 1b. Deploy gate (deploy.yml / manual deploys)
+`scripts/check-production-config.mjs` (no CLI arguments; always scans
+`dist/assets`) fails the deploy unless the bundle contains EXACTLY the
+Supabase URL and Turnstile site key declared in the `production` Environment
+secrets (`EXPECTED_*` = the `VITE_*` secrets), the declared key is a
+production key (`0x4...`), and no Turnstile test key is present. The app is
+fail-open without the key (dev/CI), so without this gate v1.2.4 shipped with
+no CAPTCHA widget (verified live 8 Dec 2026).
+
+Limits, stated plainly:
+- It proves the bundle matches what you declared, not that the key is valid in
+  Cloudflare or that the Supabase dashboard enforces CAPTCHA (section 2).
+- It protects `deploy.yml` and `PREDEPLOY_PRODUCTION=1 bash
+  scripts/pre-deploy-check.sh` only. Nothing technical stops someone with a
+  Cloudflare token from running `wrangler pages deploy` by hand and skipping
+  it. Mitigation: keep the Cloudflare API token ONLY in the GitHub
+  `production` Environment (not on laptops), and let `monitor.yml` flag a
+  live site that lacks the Turnstile key within 15 minutes.
+
 ## 2. Manual (dashboard — cannot be read from outside)
 - [ ] Supabase -> Authentication -> Sign In / Providers -> Email:
       **Confirm email = ON**.

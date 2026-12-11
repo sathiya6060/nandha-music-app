@@ -343,7 +343,7 @@
         "status": "unverified"
       },
       {
-        "evidence": "P1-8 any signed-in SET poison up to 24h; P2-7 TTL reset on hit",
+        "evidence": "1.2.7: non-admin SET verifies slug/titles/cover/audio vs DB (Deno tests); live Edge deploy proof pending; P2-7 TTL reset on hit",
         "feature": "Redis cache poisoning / TTL",
         "id": 51,
         "knownGap": "See core checklist evidence/next batch; not PASS",
@@ -417,7 +417,7 @@
         "status": "verified"
       },
       {
-        "evidence": "Live-verified on deploy `8244401e`; CSP report endpoint dead P2-18",
+        "evidence": "Live-verified on deploy `8244401e`; CSP report collector added 1.2.7 (Pages Function, live proof pending deploy)",
         "feature": "Headers/CSP/HSTS live",
         "id": 62,
         "status": "verified"
@@ -1294,13 +1294,6 @@
       },
       {
         "category": "Lib services",
-        "evidence": "Unit tested for saved System/Light/Dark preference and device color-scheme resolution",
-        "id": "themePreference.js",
-        "knownGap": "Browser-level appearance behavior is not live-proved",
-        "status": "unverified"
-      },
-      {
-        "category": "Lib services",
         "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
         "id": "toast.jsx",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
@@ -1710,6 +1703,104 @@
         "evidence": "Written 7 Dec 2026; allows scheduled_publish security event",
         "id": "024_security_events_cron_publish.sql",
         "knownGap": "Not applied/verified; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 8 Dec 2026; SQL test supabase/tests/025_mint_success_only_dedupe.test.sql",
+        "id": "025_mint_success_only_dedupe.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 9 Dec 2026; anon column grants; client 42501 fallback in catalogFetch.js",
+        "id": "026_hide_internal_track_columns.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; playlists cascade, mint lock, artist requeue, submitter guard, preview TTL, covers MIME",
+        "id": "027_review_fixes.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; SQL test supabase/tests/028_review_columns_authenticated.test.sql",
+        "id": "028_review_columns_authenticated.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; SQL test supabase/tests/029_revoke_review_columns_authenticated.test.sql",
+        "id": "029_revoke_review_columns_authenticated.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; slug_reserved guard trigger",
+        "id": "030_slug_hijack_guard.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; server-side no-result search log + record_search_miss() definer RPC; SQL test supabase/tests/031_search_misses.test.sql; grant contract rows in grantPolicyContract.test.js",
+        "id": "031_search_misses.sql",
+        "knownGap": "Not applied/verified on production; no retention/cleanup job yet; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; same record_play body as 023 with Asia/Kolkata date",
+        "id": "032_release_date_ist.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 10 Dec 2026; SQL test supabase/tests/034_site_settings.test.sql",
+        "id": "034_site_settings.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/signup",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/press",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/artist",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Routes",
+        "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
+        "id": "/about",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "nativePlayback.test.js; device proof pending",
+        "id": "nativePlayback.js",
+        "knownGap": "Android device background playback proof pending",
         "status": "unverified"
       }
     ],
@@ -2261,6 +2352,30 @@
         "id": "users",
         "knownGap": "Individual route live proof pending",
         "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/signup",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/press",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/artist",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
+      },
+      {
+        "evidence": "Route mapped; role/viewport live proof tracked in journey matrix",
+        "id": "/about",
+        "knownGap": "Individual route live proof pending",
+        "status": "unverified"
       }
     ]
   },
@@ -2268,14 +2383,14 @@
     "categories": {
       "Admin screens": 15,
       "Edge Functions": 4,
-      "Lib services": 54,
+      "Lib services": 53,
       "Migrations": 22,
       "Pages": 24,
       "Player modules": 19,
       "Routes": 37,
       "Workflows": 1
     },
-    "total": 176
+    "total": 175
   },
   "rows": [
     {
@@ -2406,5 +2521,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.4"
+  "updatedForVersion": "1.2.11"
 }
