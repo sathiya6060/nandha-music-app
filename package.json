@@ -13,12 +13,21 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:edge": "npx --yes deno@2.9.9 test --no-check --allow-env --allow-net supabase/functions/get-audio-url/index.test.ts",
     "test:e2e": "PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/e2e-results.json playwright test --reporter=list,json && node scripts/check-e2e-no-skips.mjs",
     "check:bundle-size": "node scripts/check-bundle-size.js",
     "lighthouse": "lhci autorun --config=lighthouserc.cjs",
-    "predeploy": "bash scripts/pre-deploy-check.sh"
+    "predeploy": "bash scripts/pre-deploy-check.sh",
+    "android:assets": "capacitor-assets generate --android && node scripts/sync-android-splash-icon.mjs",
+    "android:sync": "node scripts/check-android-env.mjs && npm run build && cap sync android",
+    "android:open": "cap open android",
+    "android:build:debug": "node scripts/check-android-env.mjs && npm run build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/splash-screen": "^8.0.2",
     "@sentry/react": "^11.20.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.4",
@@ -28,6 +37,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.6.3",
     "@lhci/cli": "^0.16.1",
     "@playwright/test": "^1.65.1",
     "@sentry/vite-plugin": "^11.20.0",

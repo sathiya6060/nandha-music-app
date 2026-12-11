@@ -5,6 +5,7 @@
 // mock backend (e2e/mock-backend.js) — no secrets, no skips. Live
 // signed-in proof is the synthetic config, fail-loud without secrets.
 import { test, expect, LISTENER } from './gate.js'
+import { MOCK_TIGRIS_URL } from './mock-backend.js'
 import { TRACK_TA, detectMode, dismissCookies } from './mode.js'
 import { signIn, signOut, expectSignedInAs } from './auth.js'
 
@@ -72,6 +73,48 @@ test('listener signs in with the test account', async ({ page }) => {
   const creds = await signInAsListener(page)
   await expectSignedInAs(page, creds.email)
   await expect(page).toHaveURL(/\/$/)
+})
+
+test('signing in upgrades the active guest preview to full-track playback', async ({ page }) => {
+  const mintActions = []
+  page.on('request', (request) => {
+    if (!request.url().includes('/functions/v1/get-audio-url')) return
+    try {
+      mintActions.push(request.postDataJSON()?.action || 'full')
+    } catch {
+      mintActions.push('unknown')
+    }
+  })
+  // Use the repository's tiny silent MP3 fixture so the test exercises
+  // source selection without depending on the real audio object store.
+  await page.route(`${MOCK_TIGRIS_URL}/**`, (route) =>
+    route.fulfill({
+      path: 'public/assets/vaazhvinil-orumurayenum.mp3',
+      contentType: 'audio/mpeg',
+    }),
+  )
+
+  await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })
+  await page.getByRole('button', { name: TRACK_TA }).first().click()
+  const audio = page.locator('audio').first()
+  await expect.poll(() => audio.evaluate((element) => element.src), { timeout: 30000 }).toContain('/previews/')
+  // Keep the short fixture from ending while the test navigates to sign-in.
+  await audio.evaluate((element) => element.pause())
+
+  // Use the in-app link (not page.goto) so the player provider remains
+  // mounted and the regression covers its guest -> authenticated swap.
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await page.locator('#login-email').fill(LISTENER.email)
+  await page.locator('#login-password').fill(LISTENER.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login$/, { timeout: 15000 })
+
+  await expect.poll(() => mintActions, { timeout: 15000 }).toContain('full')
+  await expect.poll(() => audio.evaluate((element) => element.src), { timeout: 15000 }).toContain('/audio/')
+  expect(mintActions).toContain('preview')
+  expect(mintActions.at(-1)).toBe('full')
+  await expect(page.locator('.player-bar')).toContainText(TRACK_TA)
 })
 
 test('listener can like a track and see it in Liked Songs', async ({ page }) => {

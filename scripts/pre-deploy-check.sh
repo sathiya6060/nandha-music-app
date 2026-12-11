@@ -17,6 +17,9 @@ echo "== lint (oxlint, max 0 warnings — see docs/lint-baseline.md) =="
 echo "== tests (vitest) =="
 npm test
 
+echo "== Edge Function tests (Deno) =="
+npm run test:edge
+
 echo "== build (vite) =="
 npm run build
 

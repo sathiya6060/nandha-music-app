@@ -337,6 +337,7 @@ export function PlayerProvider({ children }) {
   // the sync effect above, which runs in the same commit's effect
   // flush, before any audio handler can read the ref.
   const [prevUserForGate, setPrevUserForGate] = useState(user)
+  const previousUserForAudioRef = useRef(user)
   if (prevUserForGate !== user) {
     setPrevUserForGate(user)
     if (user) setPreviewEnded(false)
@@ -370,6 +371,60 @@ export function PlayerProvider({ children }) {
     setIsLoading,
     showNotice,
   })
+
+  // A guest track is minted as a short preview. Signing in must replace
+  // that source (or supersede a preview mint that is still in flight),
+  // otherwise the active audio element keeps the 5-second clip even
+  // though the guest gate has been lifted. Keep the current position
+  // and continue playback only when a play was already underway.
+  useEffect(() => {
+    const wasGuest = !previousUserForAudioRef.current
+    previousUserForAudioRef.current = user
+    if (!user || !wasGuest) return
+
+    const audio = audioRef.current
+    const activeTrack = trackRef.current
+    if (!audio || !activeTrack || !isSignedTrack(activeTrack)) return
+
+    const currentSource = audio.currentSrc || audio.src || ''
+    const needsUpgrade =
+      currentSource.includes('/previews/') ||
+      isLoadingRef.current ||
+      !currentSource
+    if (!needsUpgrade) return
+
+    const resumeAt = Number.isFinite(audio.currentTime)
+      ? Math.max(0, audio.currentTime)
+      : 0
+    const resumePlayback =
+      !audio.paused || isPlayingRef.current || isLoadingRef.current
+
+    // Invalidate an older guest preview mint before starting the full
+    // authenticated request, so a late preview response cannot win.
+    loadSeqRef.current += 1
+    const requestSeq = loadSeqRef.current
+    audio.pause()
+    setIsPlaying(false)
+    setIsLoading(true)
+
+    void attachSrc(audio, activeTrack, {
+      autoplay: resumePlayback,
+      startAt: resumeAt,
+    })
+      .then((attached) => {
+        if (requestSeq !== loadSeqRef.current || !attached) return
+        // attachSrc clears loading once autoplay starts; when the user
+        // was paused, no play event will arrive to clear it for us.
+        if (!resumePlayback) setIsLoading(false)
+      })
+      .catch(() => {
+        if (requestSeq !== loadSeqRef.current) return
+        setIsPlaying(false)
+        setIsLoading(false)
+        showNotice(UNPLAYABLE_NOTICE)
+      })
+  }, [user, attachSrc, showNotice])
+
   const {
     pickNextIndex,
     playFromUserQueue,
@@ -1133,4 +1188,3 @@ export function PlayerProvider({ children }) {
     </PlayerContext.Provider>
   )
 }
-

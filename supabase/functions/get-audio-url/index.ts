@@ -86,11 +86,19 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 // Production origin only. http://localhost:5173 is allowlisted ONLY
 // when the function secret ALLOW_LOCAL_DEV is set to "true" (A4-1) —
 // a production deployment must not trust a dev origin.
+// Capacitor Android loads bundled app content from this exact origin when
+// androidScheme is "https". CORS is not authorization; full mints still
+// require a verified user JWT below.
+const CAPACITOR_ANDROID_ORIGIN = "https://localhost";
 const ALLOW_LOCAL_DEV = Deno.env.get("ALLOW_LOCAL_DEV") === "true";
 const ALLOWED_ORIGINS = new Set(
   ALLOW_LOCAL_DEV
-    ? ["https://nandhamusic.pages.dev", "http://localhost:5173"]
-    : ["https://nandhamusic.pages.dev"],
+    ? [
+      "https://nandhamusic.pages.dev",
+      CAPACITOR_ANDROID_ORIGIN,
+      "http://localhost:5173",
+    ]
+    : ["https://nandhamusic.pages.dev", CAPACITOR_ANDROID_ORIGIN],
 );
 
 // Candidate object paths inside the legacy Supabase bucket "audio".

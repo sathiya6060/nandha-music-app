@@ -304,6 +304,17 @@ Deno.test("authenticated mint for a published track succeeds with a 60s URL", as
   assert(fetchCalls.some((u) => u.includes("/rest/v1/audio_mint_log")));
 });
 
+Deno.test("Capacitor Android origin receives CORS on authenticated full mint", async () => {
+  setupEnv();
+  stubFetch();
+  const res = await handleRequest(post({ track: TRACK }, {
+    ...authedHeaders(),
+    Origin: "https://localhost",
+  }));
+  assertEquals(res.status, 200);
+  assertEquals(res.headers.get("Access-Control-Allow-Origin"), "https://localhost");
+});
+
 Deno.test("authenticated mint for a missing/draft track is still rejected with 403", async () => {
   setupEnv();
   stubFetch();
@@ -315,9 +326,29 @@ Deno.test("authenticated mint for a missing/draft track is still rejected with 4
 
 Deno.test("OPTIONS preflight stays unauthenticated by design (A4-3)", async () => {
   const res = await handleRequest(
-    new Request(FUNCTION_URL, { method: "OPTIONS", headers: noAuthHeaders() }),
+    new Request(FUNCTION_URL, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://localhost",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "authorization, apikey, content-type",
+      },
+    }),
   );
   assertEquals(res.status, 200);
+  assertEquals(res.headers.get("Access-Control-Allow-Origin"), "https://localhost");
+  assertEquals(res.headers.get("Access-Control-Allow-Methods"), "POST, OPTIONS");
+});
+
+Deno.test("unknown browser origin receives no CORS allow-origin header", async () => {
+  const res = await handleRequest(
+    new Request(FUNCTION_URL, {
+      method: "OPTIONS",
+      headers: { Origin: "https://untrusted.example" },
+    }),
+  );
+  assertEquals(res.status, 200);
+  assertEquals(res.headers.get("Access-Control-Allow-Origin"), null);
 });
 
 // --- Task 3: email-confirmation gate --------------------------------------

@@ -64,3 +64,10 @@ mobile-verify/
 # ARE committed — do not ignore them.
 test-results/
 playwright-report/
+
+# Android Studio / Gradle local state (keep native project sources tracked)
+android/.gradle/
+android/local.properties
+android/**/build/
+android/.idea/
+android/captures/
