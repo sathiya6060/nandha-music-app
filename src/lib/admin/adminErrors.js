@@ -56,6 +56,16 @@ export function supabaseWritesEnabled() {
 }
 
 /** Classify a Supabase/storage error for the admin UI. */
+// An error WE threw with a user-facing sentence (plain Error, no
+// PostgREST/Postgres code/details) is safe to show; anything from the
+// database or storage API is not.
+export function isAppMessage(error) {
+  if (!error || typeof error !== 'object') return false
+  if (error.code || error.details || error.hint || error.statusCode || error.status) return false
+  const message = String(error.message || '')
+  return message.length > 0 && message.length <= 200 && !/relation|column|policy|constraint|violates|syntax|function|permission/i.test(message)
+}
+
 function classifySupabaseError(error) {
   const message = String(error?.message || error || '')
   const code = String(error?.code || '')
@@ -104,9 +114,12 @@ export function adminErrorMessage(error, t) {
   if (kind === 'covers-bucket') return t('admin.coversBucketMissing')
   if (kind === 'audio-bucket') return t('admin.audioBucketMissing')
   if (kind === 'permissions') return t('admin.dbPermissionsMissing')
-  if (kind === 'storage') return message ? `${t('admin.saveFailed')} — ${message}` : t('admin.saveFailed')
-  if (kind === 'network') return `${t('admin.saveFailed')} — ${message}`
-  return message ? `${t('admin.saveFailed')} — ${message}` : t('admin.saveFailed')
+  // SECURITY FIX (review): raw DB/storage text (table names, policy
+  // names, constraint details) is no longer shown in the UI. The full
+  // error still goes to reportError above for debugging; known app
+  // errors (plain sentences we throw ourselves) are still shown.
+  if (isAppMessage(error)) return `${t('admin.saveFailed')} — ${message}`
+  return t('admin.saveFailed')
 }
 
 export function adminDeleteErrorMessage(error, t) {
@@ -115,7 +128,8 @@ export function adminDeleteErrorMessage(error, t) {
   reportError(error, { source: 'supabaseAdmin', op: 'delete', kind })
   if (kind === 'rls') return t('admin.roleNotSetup')
   if (kind === 'permissions') return t('admin.dbPermissionsMissing')
-  return message ? `${t('admin.deleteFailed')} — ${message}` : t('admin.deleteFailed')
+  if (isAppMessage(error)) return `${t('admin.deleteFailed')} — ${message}`
+  return t('admin.deleteFailed')
 }
 
 /** Invalidate public + admin caches after a successful write. */

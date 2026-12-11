@@ -6,7 +6,7 @@ import { supabase, isSupabaseConfigured } from '../supabase.js'
 import { reportError } from '../monitoring.js'
 import { setCatalogSource, fetchArtistsRows, fetchAlbumsRows } from './catalogState.js'
 import { isUuid, registerTrackDbIds } from './catalogIds.js'
-import { mapArtist, mapAlbum, mapTrack, mapPlaylist } from './catalogMappers.js'
+import { mapArtist, mapAlbum, mapTrack, mapPlaylist, filterReleased } from './catalogMappers.js'
 
 // ---------------------------------------------------------------------------
 // Raw fetchers — Supabase only. Each returns { rows, source } internally;
@@ -24,8 +24,13 @@ import { mapArtist, mapAlbum, mapTrack, mapPlaylist } from './catalogMappers.js'
 // keeps serving Supabase data instead of erroring. Writes do NOT
 // retry: a missing column on save must fail loudly (see
 // supabaseAdmin.js), never silently drop fields.
+// Migration 029 (review #6): the internal review columns
+// (review_note, submitted_by, reviewed_by, reviewed_at) are granted to
+// neither anon (026) nor authenticated, so FULL is the public column
+// list only. Admins and owner artists get the review fields from the
+// tracks_review_info() RPC (attachReviewInfo below).
 const TRACK_COLUMNS_FULL =
-  'id, slug, title_en, title_ta, artist_id, album_id, composer, lyricist, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date, hook_start_sec, hook_duration_sec, description, story, scheduled_at, review_status, review_note, submitted_by'
+  'id, slug, title_en, title_ta, artist_id, album_id, composer, lyricist, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date, hook_start_sec, hook_duration_sec, description, story, scheduled_at, review_status'
 const TRACK_COLUMNS_LEGACY =
   'id, slug, title_en, title_ta, artist_id, album_id, composer, genre, language, duration_sec, audio_128_url, audio_320_url, cover_url, status, plays, release_date'
 
@@ -36,6 +41,42 @@ async function queryTracks(build) {
     return build(TRACK_COLUMNS_LEGACY)
   }
   return first
+}
+
+/**
+ * Migration 029: merge review_note / submitted_by / reviewed_by /
+ * reviewed_at into track rows from public.tracks_review_info(), which
+ * returns them only for rows the caller administers or owns (admin,
+ * owner artist). Only called with a signed-in session — guests never
+ * need it. Never throws: on any error the rows come back unchanged and
+ * the fields stay empty. Accepts an array of rows or one row.
+ */
+async function attachReviewInfo(rows) {
+  const list = Array.isArray(rows) ? rows : rows ? [rows] : []
+  const ids = [...new Set(list.map((r) => r?.id).filter(Boolean))]
+  if (ids.length === 0 || !supabase || typeof supabase.rpc !== 'function') return rows
+  try {
+    if (typeof supabase.auth?.getSession !== 'function') return rows
+    const { data: sessionData } = await supabase.auth.getSession()
+    if (!sessionData?.session?.user) return rows
+    const { data, error } = await supabase.rpc('tracks_review_info', { p_tracks: ids })
+    if (error || !Array.isArray(data) || data.length === 0) return rows
+    const byId = new Map(data.filter((info) => info?.id).map((info) => [info.id, info]))
+    const merge = (row) => {
+      const info = row ? byId.get(row.id) : null
+      if (!info) return row
+      return {
+        ...row,
+        review_note: info.review_note ?? null,
+        submitted_by: info.submitted_by ?? null,
+        reviewed_by: info.reviewed_by ?? null,
+        reviewed_at: info.reviewed_at ?? null,
+      }
+    }
+    return Array.isArray(rows) ? rows.map(merge) : merge(rows)
+  } catch {
+    return rows
+  }
 }
 
 const tracksRowsPromises = new Map()
@@ -78,7 +119,11 @@ async function loadTracksRows({ publishedOnly = true } = {}) {
     setCatalogSource('error')
     throw error || new Error('tracks read returned no data')
   }
-  return { rows: data, source: 'supabase' }
+  // 029: the unfiltered list feeds the admin screens and the artist's
+  // My submissions — merge the review fields there (admin/owner rows
+  // only). Published lists never need them.
+  const rows = publishedOnly ? data : await attachReviewInfo(data)
+  return { rows, source: 'supabase' }
 }
 
 /** Shared join context (artists + albums) for track/playlist mapping. */
@@ -131,7 +176,12 @@ export async function fetchTracks({ publishedOnly = true } = {}) {
   const { artistsById, albumsById } = await getJoinContext()
   const { rows, source } = await fetchTracksRows({ publishedOnly })
   setCatalogSource(source)
-  const list = rows.map((r) => mapTrack(r, artistsById, albumsById))
+  const mapped = rows.map((r) => mapTrack(r, artistsById, albumsById))
+  // P2-21: a published row whose release_date / scheduled_at is still
+  // in the future is not released yet — keep it out of every listener
+  // list (and so out of the player queue). The unfiltered admin list
+  // (publishedOnly: false) keeps it.
+  const list = publishedOnly ? filterReleased(mapped) : mapped
   registerTrackDbIds(list)
   // H17: fetchTrack attached lyrics, fetchTracks did not — so the
   // player (which plays list tracks) showed "Lyrics coming soon"
@@ -283,6 +333,8 @@ export async function fetchTrack(idOrSlug) {
     return null
   }
   setCatalogSource('supabase')
+  // 029: review fields for an admin / the owner artist (RPC, signed-in only).
+  row = await attachReviewInfo(row)
   const track = mapTrack(row, artistsById, albumsById)
   registerTrackDbIds([track])
   // Lyrics (empty is fine — the lists stay empty).
@@ -299,28 +351,57 @@ export async function fetchTrack(idOrSlug) {
   return track
 }
 
+/** A lyrics line's start time in seconds, or null when missing/invalid. */
+function lineStartSec(line) {
+  const raw = line && typeof line === 'object' ? line.startSec : null
+  if (raw === null || raw === undefined || raw === '') return null
+  const sec = typeof raw === 'number' ? raw : Number(raw)
+  return Number.isFinite(sec) && sec >= 0 ? sec : null
+}
+
+/** A lyrics line's text ('' when missing). */
+function lineText(line) {
+  if (typeof line === 'string') return line
+  return typeof line?.text === 'string' ? line.text : ''
+}
+
 /** Shape raw lyrics rows (one track, any langs) into { ta, en, synced }.
  * Shared with LyricsAdmin.jsx (fetchLyricsOrThrow) — the same shaping
  * used to live in both files; keep it here once. */
 export function shapeLyricsRows(rows) {
   const byLang = {}
-  for (const row of rows || []) byLang[row.lang] = row
+  for (const row of rows || []) {
+    if (row && typeof row === 'object') byLang[row.lang] = row
+  }
   const toTexts = (row) =>
     (Array.isArray(row?.lines) ? row.lines : [])
-      .map((l) => (typeof l === 'string' ? l : l?.text || ''))
+      .map(lineText)
       .filter(Boolean)
   const ta = toTexts(byLang.ta)
   const en = toTexts(byLang.en)
   let synced = null
-  const syncedRow = byLang.ta || byLang.en
-  if (syncedRow?.synced) {
+  // 10 Dec 2026 (lyrics review): the synced shape was built from the
+  // Tamil row only, keyed on the Tamil row's flag — an English-only
+  // synced track (or one whose Tamil row was saved unsynced) lost
+  // every timestamp. Either row's flag counts, lines pair by index
+  // across both rows (saveLyricsToSupabase keeps both rows aligned),
+  // and a line's time comes from whichever row carries one. A
+  // non-numeric / negative startSec reads as "no time" (null), never
+  // NaN.
+  if (byLang.ta?.synced || byLang.en?.synced) {
     const taLines = Array.isArray(byLang.ta?.lines) ? byLang.ta.lines : []
     const enLines = Array.isArray(byLang.en?.lines) ? byLang.en.lines : []
-    synced = taLines.map((l, i) => ({
-      t: typeof l?.startSec === 'number' ? l.startSec : null,
-      ta: typeof l === 'string' ? l : l?.text || '',
-      en: typeof enLines[i] === 'string' ? enLines[i] : enLines[i]?.text || null,
-    })).filter((l) => l.ta || l.en)
+    const count = Math.max(taLines.length, enLines.length)
+    synced = []
+    for (let i = 0; i < count; i += 1) {
+      const taStart = lineStartSec(taLines[i])
+      synced.push({
+        t: taStart === null ? lineStartSec(enLines[i]) : taStart,
+        ta: lineText(taLines[i]),
+        en: lineText(enLines[i]) || null,
+      })
+    }
+    synced = synced.filter((l) => l.ta || l.en)
     if (synced.length === 0) synced = null
   }
   return { ta, en, synced }

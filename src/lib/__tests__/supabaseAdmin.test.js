@@ -13,7 +13,7 @@ const { tableResults, fakeSupabase, queryLog, storageState, logCalls } = vi.hois
   const queryLog = []
   // Storage upload behaviour is swappable per test (hanging upload
   // for the C6 timeout test, capturing impl for the downscale test).
-  const storageState = { uploadImpl: async () => ({ error: null }) }
+  const storageState = { uploadImpl: async () => ({ error: null }), buckets: [] }
 
   function makeQuery(table, result) {
     const q = {}
@@ -56,12 +56,20 @@ const { tableResults, fakeSupabase, queryLog, storageState, logCalls } = vi.hois
       return makeQuery(table, result)
     },
     storage: {
-      from: () => ({
-        upload: (...args) => storageState.uploadImpl(...args),
+      // P1-3: the bucket of every upload is recorded so the guest
+      // preview fallback can be asserted to hit "previews".
+      from: (bucket) => ({
+        upload: (...args) => {
+          storageState.buckets.push(bucket)
+          return storageState.uploadImpl(...args)
+        },
         getPublicUrl: () => ({ data: { publicUrl: 'https://cdn.example/covers/x.webp' } }),
       }),
     },
-    auth: { getUser: async () => ({ data: { user: null } }) },
+    auth: {
+      getUser: async () => ({ data: { user: null } }),
+      getSession: async () => ({ data: { session: { access_token: 'test-user-jwt' } } }),
+    },
   }
 
   return { tableResults, fakeSupabase, queryLog, storageState, logCalls }
@@ -113,6 +121,8 @@ import {
   NO_ROWS_ERROR,
   UPLOAD_TIMEOUT_MS,
 } from '../supabaseAdmin.js'
+import { uploadPreviewClip } from '../admin/adminUploads.js'
+import { config } from '../config.js'
 
 describe('M5 — publish without audio is blocked', () => {
   it('throws before any DB work when publishing with no audio', async () => {
@@ -302,14 +312,18 @@ describe('M3 — lyrics save failure is reported, not swallowed', () => {
       data: null,
       error: { message: 'new row violates row-level security policy' },
     })
-    const saved = await saveTrackToSupabase({
-      titleEn: 'Lyrics Fail',
-      artistId: ARTIST_UUID,
-      status: 'draft',
-      durationSec: 200,
-      lyricsTa: ['line one'],
-      lyricsEn: [],
-    })
+    const saved = await saveTrackToSupabase(
+      {
+        titleEn: 'Lyrics Fail',
+        artistId: ARTIST_UUID,
+        status: 'draft',
+        durationSec: 200,
+        lyricsTa: ['line one'],
+        lyricsEn: [],
+      },
+      // H2 (review fix 10 Dec 2026): lyrics are written only on request.
+      { writeLyrics: true },
+    )
     expect(saved.lyricsOk).toBe(false)
     expect(saved.lyricsError).toMatch(/row-level security/)
     // The track itself still saved — the caller shows a warning, not a failure.
@@ -394,6 +408,7 @@ function resetAdminMocks() {
   queryLog.length = 0
   logCalls.length = 0
   storageState.uploadImpl = async () => ({ error: null })
+  storageState.buckets.length = 0
 }
 
 describe('C3 — row-count checks: never report success for a 0-row write', () => {
@@ -717,16 +732,20 @@ describe('Item #14 — admin writes are audit-logged (best-effort, after the wri
   it('a draft track save logs track.create + lyrics.update', async () => {
     tableResults.set('tracks', { data: { ...publishedRow, status: 'draft' }, error: null })
     tableResults.set('lyrics', { data: null, error: null })
-    await saveTrackToSupabase({
-      titleEn: 'Audit Track',
-      artistId: ARTIST_UUID,
-      status: 'draft',
-      durationSec: 200,
-      audio128: 'audio/audit-track.mp3',
-      audio320: 'audio/audit-track.mp3',
-      lyricsTa: [],
-      lyricsEn: [],
-    })
+    await saveTrackToSupabase(
+      {
+        titleEn: 'Audit Track',
+        artistId: ARTIST_UUID,
+        status: 'draft',
+        durationSec: 200,
+        audio128: 'audio/audit-track.mp3',
+        audio320: 'audio/audit-track.mp3',
+        lyricsTa: [],
+        lyricsEn: [],
+      },
+      // H2 (review fix 10 Dec 2026): lyrics are written only on request.
+      { writeLyrics: true },
+    )
     expect(logCalls).toContainEqual([
       'track.create',
       'track',
@@ -780,5 +799,371 @@ describe('Item #14 — admin writes are audit-logged (best-effort, after the wri
       }),
     ).rejects.toThrow('Add an audio file before publishing')
     expect(logCalls).toHaveLength(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Admin review fixes (10 Dec 2026): H1, H2, M1, M2, M8.
+// ---------------------------------------------------------------------------
+const AUDIO_FILE = { name: 'song.mp3', type: 'audio/mpeg', size: 1024 }
+
+describe('H1 — a new track never uploads over an existing slug', () => {
+  beforeEach(resetAdminMocks)
+
+  it('throws the duplicate error BEFORE any upload when the slug is taken', async () => {
+    const upload = vi.fn(async () => ({ error: null }))
+    storageState.uploadImpl = upload
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    try {
+      // The slug pre-check finds the existing track.
+      tableResults.set('tracks', { data: { id: TRACK_UUID }, error: null })
+      await expect(
+        saveTrackToSupabase(
+          { titleEn: 'Marakka Mudiyuma', artistId: ARTIST_UUID, status: 'draft', durationSec: 200 },
+          { audioFile: AUDIO_FILE },
+        ),
+      ).rejects.toThrow('A track with this title already exists (slug "marakka-mudiyuma")')
+      expect(upload).not.toHaveBeenCalled()
+      expect(fetchSpy).not.toHaveBeenCalled()
+      expect(queryLog.some((c) => c.table === 'tracks' && c.method === 'insert')).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('a failed slug check stops the save instead of uploading blind', async () => {
+    const upload = vi.fn(async () => ({ error: null }))
+    storageState.uploadImpl = upload
+    tableResults.set('tracks', { data: null, error: { code: '500', message: 'db down' } })
+    await expect(
+      saveTrackToSupabase(
+        { titleEn: 'New Song', artistId: ARTIST_UUID, status: 'draft', durationSec: 200 },
+        { audioFile: AUDIO_FILE },
+      ),
+    ).rejects.toMatchObject({ message: 'db down' })
+    expect(upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('H2 — status-only / metadata saves never touch the lyrics rows', () => {
+  beforeEach(resetAdminMocks)
+
+  it('a save without writeLyrics makes no lyrics query and logs no lyrics.update', async () => {
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW, status: 'draft', review_status: 'approved' }, error: null },
+      { data: { ...SAVED_ROW, status: 'draft' }, error: null },
+    ])
+    const saved = await saveTrackToSupabase({
+      id: TRACK_UUID,
+      dbId: TRACK_UUID,
+      slug: 'test-track',
+      titleEn: 'Test Track',
+      artistId: ARTIST_UUID,
+      status: 'draft',
+      durationSec: 200,
+      audio128: 'audio/test-track.mp3',
+      audio320: 'audio/test-track.mp3',
+      // A failed lyrics read comes back empty — must NOT delete.
+      lyricsTa: [],
+      lyricsEn: [],
+    })
+    expect(saved.lyricsOk).toBe(true)
+    expect(queryLog.some((c) => c.table === 'lyrics')).toBe(false)
+    expect(logCalls.some((c) => c[0] === 'lyrics.update')).toBe(false)
+  })
+})
+
+describe('M1 — synced lyrics keep Tamil/English paired by line index', () => {
+  beforeEach(resetAdminMocks)
+
+  it('keeps one-language lines in both rows and drops only lines empty in both', async () => {
+    tableResults.set('lyrics', { data: [{ track_id: TRACK_UUID }], error: null })
+    await saveLyricsToSupabase(TRACK_UUID, {
+      lines: [
+        { time: '00:01', ta: 'ஒன்று', en: '' },
+        { time: '00:05', ta: '', en: 'Two' },
+        { time: '00:09', ta: '', en: '' },
+        { time: '00:12', ta: 'மூன்று', en: 'Three' },
+      ],
+      synced: true,
+    })
+    const upserts = queryLog.filter((c) => c.table === 'lyrics' && c.method === 'upsert')
+    expect(upserts).toHaveLength(2)
+    const byLang = Object.fromEntries(upserts.map((c) => [c.args[0].lang, c.args[0].lines]))
+    expect(byLang.ta.map((l) => l.text)).toEqual(['ஒன்று', '', 'மூன்று'])
+    expect(byLang.en.map((l) => l.text)).toEqual(['', 'Two', 'Three'])
+    expect(byLang.en.map((l) => l.startSec)).toEqual([1, 5, 12])
+    expect(queryLog.some((c) => c.table === 'lyrics' && c.method === 'delete')).toBe(false)
+  })
+})
+
+describe('M2 — a pending/rejected submission cannot be published', () => {
+  beforeEach(resetAdminMocks)
+
+  it('refuses to publish an edit whose STORED review_status is pending (no update runs)', async () => {
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW, status: 'draft', review_status: 'pending' }, error: null },
+      { data: { ...SAVED_ROW, status: 'published' }, error: null },
+    ])
+    await expect(
+      saveTrackToSupabase({
+        id: TRACK_UUID,
+        dbId: TRACK_UUID,
+        slug: 'test-track',
+        titleEn: 'Test Track',
+        artistId: ARTIST_UUID,
+        status: 'published',
+        // Stale list row says approved — the stored value wins.
+        reviewStatus: 'approved',
+        durationSec: 200,
+        audio128: 'audio/test-track.mp3',
+        audio320: 'audio/test-track.mp3',
+      }),
+    ).rejects.toThrow(/not been approved/)
+    expect(queryLog.some((c) => c.table === 'tracks' && c.method === 'update')).toBe(false)
+    expect(logCalls).toHaveLength(0)
+  })
+
+  it('refuses to schedule a rejected submission from the payload status', async () => {
+    tableResults.set('tracks', { data: null, error: null })
+    await expect(
+      saveTrackToSupabase({
+        titleEn: 'Rejected Song',
+        artistId: ARTIST_UUID,
+        status: 'scheduled',
+        reviewStatus: 'rejected',
+        durationSec: 200,
+        audio128: 'audio/rejected-song.mp3',
+        audio320: 'audio/rejected-song.mp3',
+      }),
+    ).rejects.toThrow(/not been approved/)
+  })
+})
+
+describe('M8 — publish/unpublish are logged only on a real status change', () => {
+  beforeEach(resetAdminMocks)
+
+  const editPayload = (status) => ({
+    id: TRACK_UUID,
+    dbId: TRACK_UUID,
+    slug: 'test-track',
+    titleEn: 'Test Track',
+    artistId: ARTIST_UUID,
+    status,
+    durationSec: 200,
+    audio128: 'audio/test-track.mp3',
+    audio320: 'audio/test-track.mp3',
+  })
+
+  it('editing an already-published track logs track.update, not track.publish', async () => {
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW, status: 'published', review_status: 'approved' }, error: null },
+      { data: { ...SAVED_ROW, status: 'published' }, error: null },
+    ])
+    await saveTrackToSupabase(editPayload('published'))
+    expect(logCalls.map((c) => c[0])).toEqual(['track.update'])
+  })
+
+  it('draft -> published logs track.publish', async () => {
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW, status: 'draft', review_status: 'approved' }, error: null },
+      { data: { ...SAVED_ROW, status: 'published' }, error: null },
+    ])
+    await saveTrackToSupabase(editPayload('published'))
+    expect(logCalls.map((c) => c[0])).toEqual(['track.publish'])
+  })
+
+  it('published -> draft logs an unpublish event with the previous status', async () => {
+    tableResults.set('tracks', [
+      { data: { ...SAVED_ROW, status: 'published', review_status: 'approved' }, error: null },
+      { data: { ...SAVED_ROW, status: 'draft' }, error: null },
+    ])
+    await saveTrackToSupabase(editPayload('draft'))
+    expect(logCalls).toContainEqual([
+      'track.update',
+      'track',
+      TRACK_UUID,
+      { slug: 'test-track', title: 'Test Track', status: 'draft', event: 'unpublish', previous_status: 'published' },
+    ])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// P1-3 (10 Dec 2026): guest 5 s preview clip, cut in the admin browser
+// and uploaded to previews/<slug>-preview.mp3 (Tigris "preview" kind,
+// or the public Supabase "previews" bucket during migration).
+// ---------------------------------------------------------------------------
+// 300 synthetic MPEG-1 Layer III 128 kbps / 44.1 kHz frames (417/418 B).
+function mp3Bytes(frameCount = 300) {
+  const parts = []
+  for (let i = 0; i < frameCount; i++) {
+    const padded = i % 2 === 1
+    const frame = new Uint8Array(padded ? 418 : 417)
+    frame.set([0xff, 0xfb, padded ? 0x92 : 0x90, 0x64])
+    parts.push(frame)
+  }
+  return parts
+}
+function audioBlob(type = 'audio/mpeg', name = 'song.mp3') {
+  return Object.assign(new Blob(mp3Bytes(), { type }), { name })
+}
+
+// fetch stub for get-audio-url: `grants` maps "<action>:<kind>" to the
+// JSON answer; a PUT (direct Tigris upload) answers ok. Every call is
+// recorded with its parsed JSON body.
+function stubAudioFunction(grants) {
+  const calls = []
+  vi.stubGlobal('fetch', vi.fn(async (url, opts = {}) => {
+    if (opts.method === 'PUT') {
+      calls.push({ url, method: 'PUT' })
+      return { ok: true, status: 200, json: async () => ({}) }
+    }
+    const body = JSON.parse(opts.body)
+    calls.push({ url, method: 'POST', body })
+    const answer = grants[`${body.action}:${body.kind}`]
+    if (!answer) return { ok: false, status: 403, json: async () => ({ error: 'forbidden' }) }
+    if (answer.status) return { ok: false, status: answer.status, json: async () => ({}) }
+    return { ok: true, status: 200, json: async () => answer }
+  }))
+  return calls
+}
+
+describe('P1-3 — uploadPreviewClip stores the clip where get-audio-url reads it', () => {
+  const realUrl = config.supabaseUrl
+  beforeEach(() => {
+    resetAdminMocks()
+    config.supabaseUrl = 'https://example.supabase.co'
+  })
+  afterEach(() => {
+    config.supabaseUrl = realUrl
+    vi.unstubAllGlobals()
+  })
+
+  it('Tigris: upload-url kind "preview" (with trackId) -> signed PUT -> verify', async () => {
+    const calls = stubAudioFunction({
+      'upload-url:preview': {
+        provider: 'tigris',
+        path: 'previews/test-track-preview.mp3',
+        url: 'https://nandha-music-audio.t3.tigrisfiles.io/previews/test-track-preview.mp3?sig',
+        contentType: 'audio/mpeg',
+      },
+      'verify-upload:preview': { ok: true, path: 'previews/test-track-preview.mp3' },
+    })
+    const clip = new Blob([new Uint8Array([0xff, 0xfb, 0x90, 0x64])], { type: 'audio/mpeg' })
+    const path = await uploadPreviewClip(clip, 'test-track', TRACK_UUID)
+    expect(path).toBe('previews/test-track-preview.mp3')
+    expect(calls.map((c) => c.method)).toEqual(['POST', 'PUT', 'POST'])
+    expect(calls[0].body).toMatchObject({
+      action: 'upload-url',
+      kind: 'preview',
+      slug: 'test-track',
+      size: 4,
+      contentType: 'audio/mpeg',
+      trackId: TRACK_UUID,
+    })
+    expect(calls[1].url).toContain('/previews/test-track-preview.mp3')
+    expect(storageState.buckets).toEqual([])
+  })
+
+  it('Supabase fallback: upserts <slug>-preview.mp3 into the public "previews" bucket', async () => {
+    stubAudioFunction({
+      'upload-url:preview': { provider: 'supabase', path: 'previews/test-track-preview.mp3' },
+    })
+    const upload = vi.fn(async () => ({ error: null }))
+    storageState.uploadImpl = upload
+    const clip = new Blob([new Uint8Array([0xff, 0xfb, 0x90, 0x64])], { type: 'audio/mpeg' })
+    const path = await uploadPreviewClip(clip, 'test-track', TRACK_UUID)
+    expect(path).toBe('previews/test-track-preview.mp3')
+    expect(storageState.buckets).toEqual(['previews'])
+    expect(upload.mock.calls[0][0]).toBe('test-track-preview.mp3')
+    expect(upload.mock.calls[0][2]).toEqual({ upsert: true, contentType: 'audio/mpeg' })
+  })
+
+  it('refuses an empty or > 1 MB clip before any request', async () => {
+    const calls = stubAudioFunction({})
+    await expect(uploadPreviewClip(new Blob([]), 'test-track', TRACK_UUID)).rejects.toThrow()
+    await expect(
+      uploadPreviewClip(new Blob([new Uint8Array(1024 * 1024 + 1)], { type: 'audio/mpeg' }), 'test-track', TRACK_UUID),
+    ).rejects.toThrow(/too large/)
+    expect(calls).toEqual([])
+  })
+})
+
+describe('P1-3 — saveTrackToSupabase creates the guest preview clip best-effort', () => {
+  const realUrl = config.supabaseUrl
+  beforeEach(() => {
+    resetAdminMocks()
+    config.supabaseUrl = 'https://example.supabase.co'
+  })
+  afterEach(() => {
+    config.supabaseUrl = realUrl
+    vi.unstubAllGlobals()
+  })
+
+  const editPayload = {
+    id: TRACK_UUID,
+    dbId: TRACK_UUID,
+    slug: 'test-track',
+    titleEn: 'Test Track',
+    artistId: ARTIST_UUID,
+    status: 'draft',
+    durationSec: 200,
+  }
+  const editRows = () => [
+    { data: { ...SAVED_ROW, review_status: null }, error: null },
+    { data: { ...SAVED_ROW }, error: null },
+  ]
+  const audioGrant = { provider: 'supabase', path: 'audio/test-track.mp3' }
+
+  it('an MP3 upload cuts a 5 s clip and stores it after the row save', async () => {
+    tableResults.set('tracks', editRows())
+    const calls = stubAudioFunction({
+      'upload-url:admin': audioGrant,
+      'upload-url:preview': { provider: 'supabase', path: 'previews/test-track-preview.mp3' },
+    })
+    const upload = vi.fn(async () => ({ error: null }))
+    storageState.uploadImpl = upload
+    const saved = await saveTrackToSupabase(editPayload, { audioFile: audioBlob() })
+    expect(saved.previewClipOk).toBe(true)
+    expect(storageState.buckets).toEqual(['audio', 'previews'])
+    const previewCall = calls.find((c) => c.body?.kind === 'preview')
+    expect(previewCall.body).toMatchObject({ slug: 'test-track', trackId: TRACK_UUID, contentType: 'audio/mpeg' })
+    // 192 frames reach 5 s: 96 * 417 + 96 * 418 bytes, frames only.
+    expect(previewCall.body.size).toBe(96 * 417 + 96 * 418)
+    const clip = upload.mock.calls[1][1]
+    expect(clip.type).toBe('audio/mpeg')
+    expect(clip.size).toBe(96 * 417 + 96 * 418)
+    // The row was saved BEFORE the clip upload (the server needs it).
+    expect(queryLog.some((c) => c.table === 'tracks' && c.method === 'update')).toBe(true)
+  })
+
+  it('a failed clip upload is reported and the track save still succeeds', async () => {
+    tableResults.set('tracks', editRows())
+    stubAudioFunction({ 'upload-url:admin': audioGrant, 'upload-url:preview': { status: 403 } })
+    const saved = await saveTrackToSupabase(editPayload, { audioFile: audioBlob() })
+    expect(saved.dbId).toBe(TRACK_UUID)
+    expect(saved.previewClipOk).toBe(false)
+    expect(storageState.buckets).toEqual(['audio'])
+  })
+
+  it('a non-MP3 upload saves the track but reports previewClipOk false (no clip request)', async () => {
+    tableResults.set('tracks', editRows())
+    const calls = stubAudioFunction({ 'upload-url:admin': audioGrant })
+    const saved = await saveTrackToSupabase(editPayload, { audioFile: audioBlob('audio/wav', 'song.wav') })
+    expect(saved.previewClipOk).toBe(false)
+    expect(calls.some((c) => c.body?.kind === 'preview')).toBe(false)
+  })
+
+  it('a save without a new audio file never touches the preview (previewClipOk null)', async () => {
+    tableResults.set('tracks', editRows())
+    const calls = stubAudioFunction({})
+    const saved = await saveTrackToSupabase({
+      ...editPayload,
+      audio128: 'audio/test-track.mp3',
+      audio320: 'audio/test-track.mp3',
+    })
+    expect(saved.previewClipOk).toBeNull()
+    expect(calls).toEqual([])
   })
 })

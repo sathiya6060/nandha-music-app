@@ -8,8 +8,9 @@ import { getDaypart, REAL_TRACK_ID } from '../../data/catalog.js'
 // ---------------------------------------------------------------------------
 // List helpers over an already-loaded track list (same rules as
 // catalog.js, but parameterised so pages use Supabase data, not the
-// static module list). Song of the Day honours the admin localStorage
-// override, exactly like catalog.js getSongOfTheDay.
+// static module list). Song of the Day honours the admin override
+// (global since migration 034 — passed in by the caller; see
+// getSongOfTheDayFrom), like catalog.js getSongOfTheDay.
 // ---------------------------------------------------------------------------
 export function searchTracksIn(list, query, { limit = 20 } = {}) {
   if (!foldForSearch(query)) return []
@@ -59,11 +60,17 @@ export function getDailyMixFrom(list, date = new Date(), limit = 20) {
   return mix
 }
 
-export function getSongOfTheDayFrom(list, date = new Date()) {
+// `override` (migration 034): the GLOBAL admin override, as read by
+// adminStore.js fetchSongOfDay — { date, trackId } or null (no
+// override: automatic pick). Left undefined (old callers), the
+// browser's cached copy in localStorage is read as before.
+export function getSongOfTheDayFrom(list, date = new Date(), override) {
   try {
-    const override = JSON.parse(localStorage.getItem('nandha-song-of-day') || 'null')
-    if (override && override.date === date.toDateString()) {
-      const t = (list || []).find((tr) => tr.id === override.trackId)
+    const pick = override === undefined
+      ? JSON.parse(localStorage.getItem('nandha-song-of-day') || 'null')
+      : override
+    if (pick && typeof pick === 'object' && pick.date === date.toDateString()) {
+      const t = (list || []).find((tr) => tr.id === pick.trackId)
       if (t) return t
     }
   } catch { /* ignore */ }

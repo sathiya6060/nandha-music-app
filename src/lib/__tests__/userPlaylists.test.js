@@ -5,9 +5,12 @@
 // mocked Supabase session where no real account is available).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../userLibrary.js', () => ({ syncPlaylists: vi.fn(async () => ({ ok: true })) }))
+vi.mock('../userLibrary.js', () => ({
+  syncPlaylists: vi.fn(async () => ({ ok: true })),
+  deleteRemotePlaylist: vi.fn(async () => ({ ok: true })),
+}))
 
-import { syncPlaylists } from '../userLibrary.js'
+import { syncPlaylists, deleteRemotePlaylist } from '../userLibrary.js'
 import {
   USER_PLAYLISTS_KEY,
   getUserPlaylists,
@@ -223,7 +226,8 @@ describe('deletePlaylist', () => {
   it('syncs the delete for signed-in users', () => {
     const id = getUserPlaylists()[0].id
     deletePlaylist(id)
-    expect(syncPlaylists).toHaveBeenCalled()
+    // 9 Dec 2026 fix (P1-9): delete writes through to the remote row.
+    expect(deleteRemotePlaylist).toHaveBeenCalledWith(id)
   })
 })
 
