@@ -92,6 +92,8 @@ function seedDb() {
     slug_redirects: [],
     track_preview_tokens: [],
     admin_audit_log: [],
+    site_settings: [],
+    search_misses: [],
     users: [
       { id: LISTENER_ID, email: LISTENER.email, password: LISTENER.password, role: 'listener', blocked: false, created_at: '2026-11-01T00:00:00.000Z' },
       { id: ADMIN_ID, email: ADMIN.email, password: ADMIN.password, role: 'admin', blocked: false, created_at: '2026-11-01T00:00:00.000Z' },
