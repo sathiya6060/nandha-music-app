@@ -79,7 +79,9 @@ export async function checkDatabaseHealth(client, { timeoutMs = HEALTH_PROBE_TIM
   const timeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : HEALTH_PROBE_TIMEOUT_MS
   let timer = null
   try {
-    const probe = client.from('tracks').select('*', { count: 'exact', head: true })
+    // 'id', not '*': since migration 029 authenticated has column-level
+    // SELECT on tracks only, and '*' would be refused with 42501.
+    const probe = client.from('tracks').select('id', { count: 'exact', head: true })
     const timedOut = new Promise((resolve) => {
       timer = setTimeout(() => resolve({ __adminHealthTimeout: true }), timeout)
     })

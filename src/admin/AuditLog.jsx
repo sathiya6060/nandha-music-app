@@ -31,8 +31,8 @@ export default function AuditLog() {
     }
     try {
       setEntries(await fetchAuditLog({ limit: AUDIT_LOG_LIMIT }))
-    } catch (err) {
-      setError(`${t('admin.auditLogLoadFailed')} — ${err?.message || err?.code || 'failed'}`)
+    } catch {
+      setError(t('admin.auditLogLoadFailed'))
       setEntries([])
     }
     setLoading(false)
@@ -47,9 +47,9 @@ export default function AuditLog() {
       .then((rows) => {
         if (!cancelled) setEntries(rows)
       })
-      .catch((err) => {
+      .catch(() => {
         if (!cancelled) {
-          setError(`${t('admin.auditLogLoadFailed')} — ${err?.message || err?.code || 'failed'}`)
+          setError(t('admin.auditLogLoadFailed'))
           setEntries([])
         }
       })

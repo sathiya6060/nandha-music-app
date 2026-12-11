@@ -21,7 +21,7 @@ const SOCIAL_LINKS = [
   { href: 'https://www.instagram.com/nandhamusic.official/', label: 'Instagram — @nandhamusic.official' },
   { href: 'https://www.facebook.com/profile.php?id=61596981507074', label: 'Facebook Page' },
   { href: 'https://youtube.com/@officialnandhamusic', label: 'YouTube — @officialnandhamusic' },
-  { href: 'https://www.threads.com/@officialnandhamusic', label: 'Threads — @officialnandhamusic' },
+  { href: 'https://www.threads.com/@nandhamusic.official', label: 'Threads — @nandhamusic.official' },
 ]
 
 const CONTENT_ROUTES = ['/admin/tracks', '/admin/albums', '/admin/artists', '/admin/lyrics', '/admin/playlists']

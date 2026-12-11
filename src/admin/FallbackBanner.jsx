@@ -60,7 +60,8 @@ export default function FallbackBanner({ loading, onRetry }) {
   if (notConfigured) {
     message = t('admin.fallbackNotConfigured')
   } else if (currentProbe?.error) {
-    const detail = currentProbe.error.message || currentProbe.error.code || String(currentProbe.error)
+    // SECURITY FIX (review): show only the error CODE, never raw DB text.
+    const detail = currentProbe.error.code || 'error'
     message = `${t('admin.fallbackBanner')} — ${detail}`
   } else if (currentProbe && !currentProbe.ok) {
     message = t('admin.fallbackBanner')

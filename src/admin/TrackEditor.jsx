@@ -27,6 +27,7 @@ import {
   withTimeout,
   SAVE_TIMEOUT_MS,
 } from '../lib/supabaseAdmin.js'
+import { slugify } from '../lib/admin/adminDb.js'
 import {
   getMergedTracks,
   logActivity,
@@ -62,6 +63,7 @@ import {
   readFileAsDataUrl,
   formFromTrack,
   buildTrackPayload,
+  lyricsChanged,
 } from './lib/trackEditorForm.js'
 import './editor.css'
 
@@ -112,6 +114,10 @@ export default function TrackEditor() {
   const [warning, setWarning] = useState('')
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
+  // P1-3: true when the last save uploaded audio but the guest 5 s
+  // preview clip could not be cut/stored (saved.previewClipOk ===
+  // false). Shown as one small status line; nothing when it worked.
+  const [previewClipFailed, setPreviewClipFailed] = useState(false)
   const [draftPrompt, setDraftPrompt] = useState(null)
   const [autosavedAt, setAutosavedAt] = useState(null)
   const [audioDragOver, setAudioDragOver] = useState(false)
@@ -139,6 +145,11 @@ export default function TrackEditor() {
   const hookAudioRef = useRef(null)
   const hookTimerRef = useRef(null)
   const previewUrlRef = useRef({ url: '', at: 0 })
+  // Review fix (10 Dec 2026, M4): a new track's slug is generated ONCE
+  // per editor session (per title). slugify() falls back to
+  // track-<time> for Tamil-only titles, so every Retry used to get a
+  // fresh slug and insert another duplicate row.
+  const newSlugRef = useRef(null) // { title, slug } | null
   const formRefLatest = useRef(form)
   formRefLatest.current = form
 
@@ -550,6 +561,7 @@ export default function TrackEditor() {
     if (e) e.preventDefault()
     setSaveError('')
     setWarning('')
+    setPreviewClipFailed(false)
     // H3: defense in depth — RLS is the real gate.
     if (!isAdmin) {
       setSaveError(t('admin.notAdmin'))
@@ -593,6 +605,17 @@ export default function TrackEditor() {
         coverDataUrl,
         audioFile,
       })
+      if (isNew) {
+        const titleKey = `${track.titleEn}\n${track.titleTa}`
+        if (!newSlugRef.current || newSlugRef.current.title !== titleKey) {
+          newSlugRef.current = { title: titleKey, slug: slugify(track.titleEn || track.titleTa) }
+        }
+        track.slug = newSlugRef.current.slug
+      }
+      // Review fix (10 Dec 2026, H2): lyrics are written only when the
+      // lyrics fields changed — a metadata edit never rewrites (or,
+      // after a failed lyrics read, deletes) the stored lyrics.
+      const writeLyrics = lyricsChanged(form, initialFormRef.current)
 
       // Supabase write path (B1): audio -> private "audio" bucket,
       // cover -> "covers" bucket, row + lyrics -> tables. A failed
@@ -604,7 +627,7 @@ export default function TrackEditor() {
           // overall timeout — a stalled upload used to hang the form
           // on "Saving…" forever with no error.
           const saved = await withTimeout(
-            saveTrackToSupabase(track, { audioFile, coverFile: cover.file }),
+            saveTrackToSupabase(track, { audioFile, coverFile: cover.file, writeLyrics }),
             SAVE_TIMEOUT_MS,
             'Track save',
           )
@@ -613,6 +636,8 @@ export default function TrackEditor() {
             action: isNew ? 'Created track' : 'Updated track',
             detail: saved.titleTa || saved.titleEn || saved.id,
           })
+          // P1-3: the track saved; only the guest preview clip failed.
+          if (saved.previewClipOk === false) setPreviewClipFailed(true)
           // H6: the toast is shown ONLY after the lyrics check —
           // one authoritative message, never success + lyrics-failure
           // together. M3: the track saved but the lyrics did not —
@@ -621,6 +646,18 @@ export default function TrackEditor() {
           // all is saved.
           if (saved.lyricsOk === false) {
             setWarning(t('admin.lyricsSaveFailed'))
+            // Review fix (10 Dec 2026, M4): the row now EXISTS. A new
+            // track switches to its edit page right away, so Retry
+            // updates this row (lyrics still differ from the initial
+            // form, so Retry rewrites them) instead of re-uploading
+            // and inserting a duplicate. The init effect must not
+            // reset the typed form when the DB row arrives.
+            if (isNew) {
+              setAudioFile(null)
+              cover.clearFile()
+              initializedRef.current = { id: saved.id, fromDb: true }
+              navigate(`/admin/tracks/${saved.id}/edit`, { replace: true })
+            }
             return
           }
           showToast(t('admin.editorSavedRow'))
@@ -722,6 +759,7 @@ export default function TrackEditor() {
             displayDurationSec={displayDurationSec}
             audioFile={audioFile}
             removeAudioFile={removeAudioFile}
+            previewClipFailed={previewClipFailed}
             cover={cover}
             removeCoverFile={removeCoverFile}
           />
@@ -799,6 +837,11 @@ export default function TrackEditor() {
         </div>
       )}
       {warning && <div className="admin-notice admin-notice-warn" role="status" aria-live="polite">{warning}</div>}
+      {previewClipFailed && step !== 1 && (
+        <p className="admin-field-hint track-editor__preview-clip-failed" role="status" aria-live="polite">
+          {t('admin.editorPreviewClipFailed')}
+        </p>
+      )}
 
       <FallbackBanner
         loading={trackLoading || albumsLoading || artistsLoading}

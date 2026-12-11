@@ -91,6 +91,9 @@ function headersFor(path) {
       headers[name] =
         name.toLowerCase() === 'content-security-policy'
           ? value
+              // Production pins the real project host (10 Dec 2026);
+              // the e2e build talks to the mock host instead.
+              .replaceAll('https://qldhyzgpxuzpsymongvf.supabase.co', 'https://e2e.supabase.co')
               .split(';')
               .map((directive) => directive.trim())
               .filter(
