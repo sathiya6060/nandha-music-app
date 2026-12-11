@@ -13,6 +13,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import { useToast } from '../lib/toast.jsx'
 import { useToday } from './lib/useToday.js'
+import { isAppMessage } from '../lib/admin/adminErrors.js'
 
 export default function ReviewQueue() {
   const { t, lang } = useI18n()
@@ -47,7 +48,7 @@ export default function ReviewQueue() {
       setNote('')
       await refetch()
     } catch (err) {
-      setError(err?.message || t('admin.reviewFailed'))
+      setError(isAppMessage(err) ? err.message : t('admin.reviewFailed'))
     } finally {
       setBusyId(null)
     }

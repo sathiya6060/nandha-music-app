@@ -7,20 +7,29 @@
 // preview card shows title, description and preview image exactly as
 // saved. One Save carries a diff summary ("N changes — fields") vs
 // the loaded settings, in the button area and in the success toast.
-// Settings stay localStorage-backed (loadSiteSettings /
-// saveSiteSettings) — they are not moved to the DB.
+// Migration 034 (10 Dec 2026): settings and the Song of the Day are
+// GLOBAL — stored in public.site_settings through adminStore.js
+// (useSiteSettings / saveSiteSettings, useSongOfDayOverride /
+// saveSongOfDay). The "saved on this device only" copy is shown ONLY
+// when the value really is device-only (Supabase unconfigured, or the
+// server read failed); a server save failure is an honest error.
 // Social links are NOT editable here: the sidebar links are
 // hardcoded in AdminLayout (another agent's file) with no shared
 // read path, so there is nothing for a settings field to read or write.
 import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { REAL_TRACK_ID } from '../data/catalog.js'
 import { useTracks, getSongOfTheDayFrom } from '../lib/supabaseCatalog.js'
 import {
   getMergedTracks,
   loadSiteSettings,
+  loadLocalSiteSettings,
   saveSiteSettings,
-  loadSongOfDay,
+  useSiteSettings,
+  SITE_SETTINGS_QUERY_KEY,
   saveSongOfDay,
+  useSongOfDayOverride,
+  SONG_OF_DAY_QUERY_KEY,
   logActivity,
   invalidateCaches,
 } from '../lib/adminStore.js'
@@ -34,6 +43,7 @@ import { useToday } from './lib/useToday.js'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
 import FallbackBanner from './FallbackBanner.jsx'
 import './dashboard.css'
+import { isAppMessage, adminErrorMessage } from '../lib/admin/adminErrors.js'
 
 // Brand colours are fixed (user-provided 23 Nov 2026) — shown
 // read-only in the Branding section, never edited here.
@@ -59,29 +69,55 @@ export default function SiteSettings() {
   const { user, isAdmin } = useAuth()
   const { t, lang } = useI18n()
   const showToast = useToast()
+  const queryClient = useQueryClient()
   // Supabase read layer (B1, all statuses for admin); local overrides
   // merge over the DB list — no static fallback (28 Nov 2026). Site
-  // settings themselves stay localStorage-backed (no DB table for
-  // them in this phase).
+  // settings are read from public.site_settings (migration 034).
   const { data: sbTracks, isLoading: tracksLoading, refetch: refetchTracks } = useTracks({ publishedOnly: false })
   const adminTracks = useMemo(
     () => getMergedTracks(sbTracks ?? []).filter((tr) => tr.status !== 'deleted'),
     [sbTracks],
   )
+  const settingsQuery = useSiteSettings()
+  const settingsLoading = settingsQuery.isLoading
   const [form, setForm] = useState(() => loadSiteSettings())
   // Snapshot of the loaded settings — the diff summary compares
   // the live form against this, never against a re-read.
   const [savedForm, setSavedForm] = useState(() => loadSiteSettings())
+  // Where the shown settings live: 'server' (global) or 'local'
+  // (device-only fallback). Null until the read settles.
+  const [settingsSource, setSettingsSource] = useState(null)
+  const [saving, setSaving] = useState(false)
+  // When the server read settles, show its value — unless the admin
+  // already started editing (their edits are never overwritten).
+  // State adjusted during render (React's "store info from previous
+  // renders" pattern), not in an effect.
+  const [settingsLoadedFrom, setSettingsLoadedFrom] = useState(null)
+  if (settingsQuery.data && settingsQuery.data !== settingsLoadedFrom) {
+    setSettingsLoadedFrom(settingsQuery.data)
+    setSettingsSource(settingsQuery.data.source)
+    if (changedFieldKeys(savedForm, form).length === 0) {
+      const { settings, source, hasRow } = settingsQuery.data
+      setSavedForm(settings)
+      // Nothing saved globally yet: offer this device's pre-034 values
+      // as UNSAVED changes (the diff summary lists them), so one Save
+      // publishes them — never silently dropped, never auto-published.
+      setForm(source === 'server' && hasRow === false ? loadLocalSiteSettings() : settings)
+    }
+  }
   const [pressPhotoInput, setPressPhotoInput] = useState('')
   const [error, setError] = useState('')
   const [pressPhotoUploading, setPressPhotoUploading] = useState(false)
   const [pressPhotoError, setPressPhotoError] = useState('')
   const [pendingPhotoIndex, setPendingPhotoIndex] = useState(null)
-  // Item 10 (29 Nov 2026): the Song of the Day override lives in
-  // state, so the effective-pick memo below depends on data it
-  // actually reads (react-hooks/exhaustive-deps) instead of on a
-  // version counter.
-  const [sotdOverride, setSotdOverride] = useState(() => loadSongOfDay())
+  // Item 10 (29 Nov 2026) / migration 034: the Song of the Day
+  // override comes from the global read (null = none -> automatic
+  // pick), so the effective-pick memo below depends on data it
+  // actually reads.
+  const sotdQuery = useSongOfDayOverride()
+  const sotdOverride = sotdQuery.data ? sotdQuery.data.override : null
+  const sotdSource = sotdQuery.data ? sotdQuery.data.source : null
+  const [sotdSaving, setSotdSaving] = useState(false)
 
   // Song of the Day pick: devotional tracks first; default Vaazhvinil Orumurayenum.
   const sotdOptions = useMemo(
@@ -91,19 +127,25 @@ export default function SiteSettings() {
       ),
     [adminTracks],
   )
-  const [sotdTrackId, setSotdTrackId] = useState(() => {
-    const override = loadSongOfDay()
-    if (override && override.date === new Date().toDateString() && override.trackId) {
-      return override.trackId
-    }
-    return REAL_TRACK_ID
-  })
-
-  // Currently effective pick (override for today wins, else the automatic pick).
-  const effectiveSotd = useMemo(() => getSongOfTheDayFrom(adminTracks, undefined, sotdOverride), [sotdOverride, adminTracks])
-  // Date label, computed from the state-held date (item 10, 29 Nov
+  // Date, computed from the state-held date (item 10, 29 Nov
   // 2026 — useToday keeps the render pure; see useToday.js).
   const today = useToday()
+  const [sotdTrackId, setSotdTrackId] = useState(REAL_TRACK_ID)
+  // Preselect today's global override once it loads (never over a
+  // pick the admin already changed).
+  const [sotdTouched, setSotdTouched] = useState(false)
+  const [sotdLoadedFrom, setSotdLoadedFrom] = useState(null)
+  if (sotdQuery.data && sotdQuery.data !== sotdLoadedFrom) {
+    setSotdLoadedFrom(sotdQuery.data)
+    const o = sotdQuery.data.override
+    if (!sotdTouched && o && o.date === today.toDateString() && o.trackId) {
+      setSotdTrackId(o.trackId)
+    }
+  }
+
+  // Currently effective pick (override for today wins, else the automatic pick).
+  const effectiveSotd = useMemo(() => getSongOfTheDayFrom(adminTracks, today, sotdOverride), [sotdOverride, adminTracks, today])
+  // Date label for the state-held date (see useToday above).
   const todayLabel = today.toLocaleDateString(lang, {
     weekday: 'long',
     day: 'numeric',
@@ -112,6 +154,19 @@ export default function SiteSettings() {
   })
 
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
+
+  // Review fix (10 Dec 2026, L2) / migration 034: the "this device
+  // only" copy is shown ONLY when the value really is device-only
+  // (source 'local': Supabase unconfigured or the server read
+  // failed). Locale keys may not exist yet: English fallback.
+  const tOr = (key, fallback, vars) => {
+    const text = t(key, vars)
+    return text && text !== key ? text : fallback
+  }
+  const localOnlyNote = tOr(
+    'admin.settingsLocalOnlyNote',
+    'These settings are saved on this device only — visitors on other devices will not see them.',
+  )
 
   // Diff vs the loaded settings, for the summary near Save and in
   // the success toast. Field names come from the existing labels.
@@ -134,7 +189,7 @@ export default function SiteSettings() {
       const url = await uploadCover(file, 'press-photo')
       setForm((f) => ({ ...f, pressPhotos: [...(f.pressPhotos || []), url] }))
     } catch (err) {
-      setPressPhotoError(t('admin.pressPhotoUploadFailed', { detail: err?.message || String(err) }))
+      setPressPhotoError(t('admin.pressPhotoUploadFailed', { detail: isAppMessage(err) ? err.message : '' }))
     } finally {
       setPressPhotoUploading(false)
       e.target.value = ''
@@ -150,27 +205,45 @@ export default function SiteSettings() {
 
   const handleSave = async (e) => {
     e.preventDefault()
-    // H3: defense in depth — settings are localStorage-backed, but
-    // only an admin may change them.
+    // H3: defense in depth — RLS refuses non-admin writes server-side
+    // (migration 034); the UI refuses them too.
     if (!isAdmin) {
       setError(t('admin.notAdmin'))
       return
     }
     setError('')
-    const saved = saveSiteSettings({
-      bioTa: form.bioTa,
-      bioEn: form.bioEn,
-      announcement: form.announcement,
-      artistPickTrackId: form.artistPickTrackId,
-      pressPhotos: form.pressPhotos || [],
-      contactEmail: form.contactEmail,
-      previewImage: form.previewImage || '/assets/nandha-og.jpg',
-    })
-    logActivity({ actor: user?.email || 'Admin', action: 'Updated site settings', detail: 'EPK / announcement / Artist Pick' })
-    await invalidateCaches()
-    showToast(t('admin.settingsSaved', { summary: diffSummary }))
-    setSavedForm(saved)
-    setForm(saved)
+    setSaving(true)
+    try {
+      const { settings: saved, source } = await saveSiteSettings({
+        bioTa: form.bioTa,
+        bioEn: form.bioEn,
+        announcement: form.announcement,
+        artistPickTrackId: form.artistPickTrackId,
+        pressPhotos: form.pressPhotos || [],
+        contactEmail: form.contactEmail,
+        previewImage: form.previewImage || '/assets/nandha-og.jpg',
+      })
+      setSavedForm(saved)
+      setForm(saved)
+      setSettingsSource(source)
+      queryClient.setQueryData(SITE_SETTINGS_QUERY_KEY, { settings: saved, source })
+      logActivity({ actor: user?.email || 'Admin', action: 'Updated site settings', detail: 'EPK / announcement / Artist Pick' })
+      await invalidateCaches()
+      showToast(
+        source === 'server'
+          ? t('admin.settingsSaved', { summary: diffSummary })
+          : tOr(
+              'admin.settingsSavedLocal',
+              `Saved on this device only (${diffSummary}) — visitors on other devices will not see these changes.`,
+              { summary: diffSummary },
+            ),
+      )
+    } catch (err) {
+      // Honest failure: nothing was saved. No raw DB text in the UI.
+      setError(adminErrorMessage(err, t))
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleSaveSotd = async () => {
@@ -180,15 +253,29 @@ export default function SiteSettings() {
       return
     }
     setError('')
-    saveSongOfDay(sotdTrackId)
-    logActivity({
-      actor: user?.email || 'Admin',
-      action: 'Set Song of the Day',
-      detail: sotdTrackId,
-    })
-    await invalidateCaches()
-    showToast(t('admin.saved'))
-    setSotdOverride(loadSongOfDay())
+    setSotdSaving(true)
+    try {
+      const { override, source } = await saveSongOfDay(sotdTrackId)
+      queryClient.setQueryData(SONG_OF_DAY_QUERY_KEY, { override, source })
+      logActivity({
+        actor: user?.email || 'Admin',
+        action: 'Set Song of the Day',
+        detail: sotdTrackId,
+      })
+      await invalidateCaches()
+      showToast(
+        source === 'server'
+          ? t('admin.songOfDaySaved')
+          : tOr(
+              'admin.songOfDaySavedLocal',
+              'Saved on this device only — visitors on other devices still see the automatic Song of the Day.',
+            ),
+      )
+    } catch (err) {
+      setError(adminErrorMessage(err, t))
+    } finally {
+      setSotdSaving(false)
+    }
   }
 
   const artistPick = adminTracks.find((tr) => tr.id === form.artistPickTrackId)
@@ -351,11 +438,13 @@ export default function SiteSettings() {
           </div>
         </section>
 
+        {settingsSource === 'local' && <p className="admin-muted">{localOnlyNote}</p>}
+        {settingsSource === 'server' && <p className="admin-muted">{t('admin.settingsGlobalNote')}</p>}
         <div className="admin-form-actions">
           <p className="dash-diff" aria-live="polite">
             {changedKeys.length > 0 ? diffSummary : t('admin.noChanges')}
           </p>
-          <button type="submit" className="admin-btn admin-btn-primary" disabled={changedKeys.length === 0}>
+          <button type="submit" className="admin-btn admin-btn-primary" disabled={changedKeys.length === 0 || settingsLoading || saving}>
             {t('admin.saveSettings')}
           </button>
         </div>
@@ -365,9 +454,11 @@ export default function SiteSettings() {
         <h2 className="admin-panel-title" id="admin-sotd-title">{t('home.songOfTheDay')}</h2>
         <p className="admin-muted">{todayLabel}</p>
         <p className="admin-muted">{t('admin.songOfDayHint')}</p>
+        {sotdSource === 'local' && <p className="admin-muted">{localOnlyNote}</p>}
+        {sotdSource === 'server' && <p className="admin-muted">{t('admin.settingsGlobalNote')}</p>}
         <label className="admin-field">
           <span>{t('home.songOfTheDay')}</span>
-          <select name="sitesettings-select-9" className="admin-input" value={sotdTrackId} onChange={(e) => setSotdTrackId(e.target.value)}>
+          <select name="sitesettings-select-9" className="admin-input" value={sotdTrackId} onChange={(e) => { setSotdTouched(true); setSotdTrackId(e.target.value) }}>
             {sotdOptions.map((tr) => (
               <option key={tr.id} value={tr.id}>
                 {tr.titleTa || tr.titleEn} — {tr.artist || ''}
@@ -382,7 +473,7 @@ export default function SiteSettings() {
           </p>
         )}
         <div className="admin-form-actions">
-          <button type="button" className="admin-btn admin-btn-primary" onClick={handleSaveSotd}>
+          <button type="button" className="admin-btn admin-btn-primary" onClick={handleSaveSotd} disabled={sotdSaving || sotdQuery.isLoading}>
             {t('common.save')}
           </button>
         </div>

@@ -8,7 +8,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTracks } from '../lib/supabaseCatalog.js'
 import { supabase } from '../lib/supabase.js'
-import { aggregateRoyalties, toRoyaltiesCsv, defaultRoyaltyRange } from '../lib/royalties.js'
+import {
+  aggregateRoyalties,
+  toRoyaltiesCsv,
+  defaultRoyaltyRange,
+  royaltyQueryBounds,
+  fetchAllPages,
+} from '../lib/royalties.js'
 import { useI18n } from '../lib/i18n.js'
 
 export default function RoyaltiesAdmin() {
@@ -23,15 +29,29 @@ export default function RoyaltiesAdmin() {
   useEffect(() => {
     if (!supabase) return undefined
     let cancelled = false
-    void supabase
-      .from('play_events')
-      .select('played_at, count, track_id')
-      .gte('played_at', `${range.from}T00:00:00.000Z`)
-      .lte('played_at', `${range.to}T23:59:59.999Z`)
-      .then(({ data, error: fetchError }) => {
+    // Review fix (10 Dec 2026, M6): local-midnight bounds (the same
+    // local days aggregateRoyalties buckets by) and every page of
+    // play_events, not just the first 1000 rows.
+    const { fromIso, toIso } = royaltyQueryBounds(range)
+    void fetchAllPages((from, to) =>
+      supabase
+        .from('play_events')
+        .select('played_at, count, track_id')
+        .gte('played_at', fromIso)
+        .lte('played_at', toIso)
+        .order('id', { ascending: true })
+        .range(from, to),
+    )
+      .then(({ data, error: fetchError, truncated }) => {
         if (cancelled) return
         if (fetchError) {
-          setError(fetchError.message || t('admin.royaltiesFailed'))
+          setError(t('admin.royaltiesFailed'))
+          setPlayEvents([])
+          return
+        }
+        if (truncated) {
+          // PR #79 guard: never show a payout total from a partial read.
+          setError(t('admin.royaltiesTooManyPlays'))
           setPlayEvents([])
           return
         }
@@ -98,6 +118,9 @@ export default function RoyaltiesAdmin() {
         <div>
           <h1 className="admin-title">{t('admin.royalties')}</h1>
           <p className="admin-subtitle">{t('admin.royaltiesHint')}</p>
+          {/* Honest scope (10 Dec 2026): guest 5 s previews are not
+              counted by design — say so instead of implying all plays. */}
+          <p className="admin-muted" data-testid="royalties-count-note">{t('admin.royaltiesCountNote')}</p>
         </div>
       </div>
 

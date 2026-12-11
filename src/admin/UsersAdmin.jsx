@@ -38,7 +38,8 @@ async function fetchAdminUsers() {
 }
 
 function csvCell(value) {
-  const text = String(value ?? '')
+  let text = String(value ?? '')
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
   return `"${text.replace(/"/g, '""')}"`
 }
 
@@ -73,7 +74,7 @@ export default function UsersAdmin() {
     }
     const { data, error: rpcError } = await fetchAdminUsers()
     if (rpcError) {
-      setError(`${t('admin.usersLoadFailed')} — ${rpcError.message || rpcError.code || 'RPC failed'}`)
+      setError(t('admin.usersLoadFailed'))
       setUsers([])
     } else {
       setUsers(Array.isArray(data) ? data : [])
@@ -89,7 +90,7 @@ export default function UsersAdmin() {
     void fetchAdminUsers().then(({ data, error: rpcError }) => {
       if (cancelled) return
       if (rpcError) {
-        setError(`${t('admin.usersLoadFailed')} — ${rpcError.message || rpcError.code || 'RPC failed'}`)
+        setError(t('admin.usersLoadFailed'))
         setUsers([])
       } else {
         setUsers(Array.isArray(data) ? data : [])
@@ -145,7 +146,7 @@ export default function UsersAdmin() {
     if (rpcError || !Array.isArray(data) || data.length === 0) {
       setError(
         rpcError
-          ? `${t('admin.saveFailed')} — ${rpcError.message || rpcError.code || 'RPC failed'}`
+          ? t('admin.saveFailed')
           : t('admin.saveFailed'),
       )
       return
