@@ -225,7 +225,6 @@ Identity, role, input, rate limit, error handling.
 
 ## Workflows (.github/workflows) (1)
 CI, Lighthouse, Sonar. Synthetic workflow removed after owner decline.
-- [ ] `android.yml` — Android APK CI (v1.2.12)
 - [ ] `ci.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `deploy.yml` — manual approval-gated deploy + smoke test + auto-rollback; unverified
 - [ ] `monitor.yml` — 15-minute uptime + signup-settings monitor; unverified

@@ -1809,13 +1809,6 @@
         "knownGap": "APK device song-play proof pending",
         "status": "unverified",
         "category": "Lib services"
-      },
-      {
-        "evidence": "workflow added v1.2.12; first CI run pending",
-        "id": "android.yml",
-        "knownGap": "APK CI first run + repo variables pending",
-        "status": "unverified",
-        "category": "Workflows"
       }
     ],
     "journeyMatrix": [
