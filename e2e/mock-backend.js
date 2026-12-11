@@ -379,6 +379,7 @@ async function handleRpc(db, route, url) {
         submitted_by: t.submitted_by, reviewed_by: t.reviewed_by ?? null, reviewed_at: t.reviewed_at ?? null,
       })))
   }
+  if (name === 'record_search_miss') { db.search_misses.push({ id: newUuid(), query: args.p_query ?? '', created_at: new Date().toISOString() }); return json(route, 200, null) }
   if (name === 'validate_preview_token') return json(route, 200, [])
   if (name === 'log_admin_action') return json(route, 200, null)
   if (name === 'admin_list_users') {

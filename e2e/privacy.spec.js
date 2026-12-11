@@ -107,7 +107,7 @@ test.describe('Settings data export', () => {
     expect(parsed.version).toBe(1)
     expect(Date.parse(parsed.exportedAt)).not.toBeNaN()
     expect(parsed.account).toBeNull()
-    expect(parsed.library).toEqual({ likedTracks: [], followedArtists: [], playlists: [] })
+    expect(parsed.library).toEqual({ likedTracks: [], followedArtists: [], playlists: [], recentSearches: [] })
     expect(parsed.local).toBeTruthy()
     expect(parsed.playHistory.available).toBe(false)
     await expect(page.getByText('Your data has been downloaded.')).toBeVisible()
