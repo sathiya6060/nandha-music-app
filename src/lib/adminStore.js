@@ -17,6 +17,7 @@ import { recordSearchMissServer } from './serverSearch.js'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from './supabase.js'
 import { setSitePreviewImage } from './pageMeta.js'
+import { kolkataDateKey } from './catalog/catalogMappers.js'
 
 // A3-6 (28 Nov 2026): validate stored overrides before merging — a
 // tampered stored object must not smuggle unchecked fields into a
@@ -489,7 +490,7 @@ export async function fetchSongOfDay() {
  * saveSiteSettings); with no Supabase it saves to this device only.
  */
 export async function saveSongOfDay(trackId, date = new Date()) {
-  const value = sanitizeSongOfDay({ date: date.toDateString(), trackId: String(trackId || '') })
+  const value = sanitizeSongOfDay({ date: kolkataDateKey(date), trackId: String(trackId || '') })
   if (!value) throw new Error('Choose a song first.')
   if (!supabase) {
     writeJson(KEYS.songOfDay, value)

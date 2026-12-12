@@ -177,13 +177,14 @@ export function getDaypart(date = new Date()) {
 export function getSongOfTheDay(date = new Date()) {
   try {
     const override = JSON.parse(localStorage.getItem('nandha-song-of-day') || 'null');
-    if (override && override.date === date.toDateString()) {
+    const istKey = new Date(date.getTime() + 330*60*1000).toISOString().slice(0,10);
+    if (override && (override.date === istKey || override.date === date.toDateString())) {
       const t = getTrack(override.trackId);
       if (t) return t;
     }
   } catch { /* ignore */ }
   const devotionals = tracks.filter((t) => t.status === 'published' && t.genre === 'Devotional');
-  const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000);
+  const ist = new Date(date.getTime() + 330*60*1000); const dayOfYear = Math.floor((Date.UTC(ist.getUTCFullYear(),ist.getUTCMonth(),ist.getUTCDate()) - Date.UTC(ist.getUTCFullYear(),0,0)) / 86400000);
   return devotionals[dayOfYear % devotionals.length] || realTrack;
 }
 

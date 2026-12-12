@@ -28,8 +28,6 @@ jobs:
     env:
       CF_PROJECT: ${{ vars.CF_PAGES_PROJECT || 'nandhamusic' }}
       SITE_URL: ${{ vars.SITE_URL || 'https://nandhamusic.pages.dev' }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -40,6 +38,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Record the currently live deployment (rollback target)
         id: prev
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           id=$(curl --fail -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
@@ -64,15 +65,21 @@ jobs:
           EXPECTED_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
         run: node scripts/check-production-config.mjs
       - name: Deploy to Cloudflare Pages
-        run: npx --yes wrangler@4 pages deploy dist --project-name "$CF_PROJECT" --branch main --commit-hash "${{ github.sha }}" --commit-dirty=false
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.54.0 pages deploy dist --project-name "$CF_PROJECT" --branch main --commit-hash "${{ github.sha }}" --commit-dirty=false
       - name: Smoke test live site
         id: smoke
         run: node scripts/smoke-test.mjs "$SITE_URL" "${{ github.sha }}"
       - name: Roll back to the previous deployment if smoke failed
         if: failure() && steps.smoke.outcome == 'failure' && steps.prev.outputs.id != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          curl -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+          curl --fail -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$CF_PROJECT/deployments/${{ steps.prev.outputs.id }}/rollback"
           echo
           echo "Rolled back to ${{ steps.prev.outputs.id }}. Re-run: node scripts/smoke-test.mjs $SITE_URL"

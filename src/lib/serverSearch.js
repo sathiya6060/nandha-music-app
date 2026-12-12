@@ -32,6 +32,7 @@
 // pretending the server answered.
 import { supabase, isSupabaseConfigured } from './supabase.js'
 import { foldForSearch } from './searchMatch.js'
+import { isReleased } from './catalog/catalogMappers.js'
 import {
   addRecentSearch as addLocalRecent,
   getRecentSearches as getLocalRecents,
@@ -134,7 +135,9 @@ export function mapServerTrackRow(row) {
  * above an exact one.
  */
 export function rankServerResults(rows) {
-  const mapped = (rows || []).map(mapServerTrackRow).filter(Boolean)
+  // Future-dated published rows must never surface (migration 035
+  // filters server-side too; this guards pre-035 servers).
+  const mapped = (rows || []).map(mapServerTrackRow).filter((t) => t && t.status === 'published' && isReleased(t))
   mapped.sort((a, b) => {
     if (b.rank !== a.rank) return b.rank - a.rank
     if (b.plays !== a.plays) return b.plays - a.plays
@@ -153,7 +156,7 @@ export function pickSuggestions(serverRows, catalogTracks) {
   const fromServer = rankServerResults(serverRows)
   if (fromServer.length > 0) return fromServer.slice(0, SUGGESTION_CAP)
   const popular = (catalogTracks || [])
-    .filter((t) => t?.status === 'published')
+    .filter((t) => t?.status === 'published' && isReleased(t))
     .sort((a, b) => (Number(b.plays) || 0) - (Number(a.plays) || 0))
     .slice(0, SUGGESTION_CAP)
   return popular

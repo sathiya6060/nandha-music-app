@@ -26,6 +26,17 @@ describe('PR #71 Sonar fixes stay fixed', () => {
     expect(script).toContain('const autoConfirm = s.mailer_autoconfirm === true')
   })
 
+  it('auth-settings check scans lazy chunks for Turnstile (monitor false-fail gate)', () => {
+    // Site key is in the entry bundle; the Turnstile script URL is in
+    // the lazy TurnstileWidget chunk. Requiring both in the entry file
+    // false-failed the Monitor workflow while live CAPTCHA was wired.
+    const script = read('scripts/check-auth-settings.mjs')
+    expect(script).toContain('foundScript')
+    expect(script).toContain('foundKey')
+    expect(script).toContain('const found = foundScript && foundKey')
+    expect(script).not.toContain("js.includes('challenges.cloudflare.com/turnstile') && hasTurnstileSiteKey(js)")
+  })
+
   it('smoke test sanitizes remote values before logging them', () => {
     const script = read('scripts/smoke-test.mjs')
     expect(script).toContain('function safeLogValue(value)')

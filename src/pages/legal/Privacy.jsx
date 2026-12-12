@@ -24,7 +24,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="Last updated: 10 December 2026"
+      updated="Last updated: 12 December 2026"
       tamilSummary="இந்தச் செயலி கணக்குக்காக உங்கள் மின்னஞ்சல் மற்றும் கடவுச்சொல்லை மட்டுமே சேமிக்கிறது. உள்நுழைந்திருந்தால், நீங்கள் விரும்பும் பாடல்கள், பின்தொடர்வுகள், பட்டியல்கள் மற்றும் சமீபத்திய தேடல்கள் சேவையகத்தில் ஒத்திசைக்கப்படும் — விருந்தினராக இருந்தால் அவை உங்கள் சாதனத்தில் மட்டுமே இருக்கும். விளம்பர குக்கீகள் இல்லை, உங்கள் தகவல் யாருக்கும் விற்கப்படுவதில்லை. உங்கள் தகவலை அமைப்புகளில் இருந்து பதிவிறக்கலாம், உங்கள் கணக்கை சுயவிவரப் பக்கத்தில் இருந்து நீக்கலாம் — அல்லது officialnandhamusic@gmail.com என்ற முகவரிக்கு மின்னஞ்சல் அனுப்பலாம். செயலியை இயக்க Supabase (கணக்கு, தரவுத்தளம்), Cloudflare (இணையதள ஹோஸ்டிங் மற்றும் உள்நுழைவுப் படிவங்களில் Turnstile தானியங்கி-நிரல் சரிபார்ப்பு), Tigris (பாடல் ஒலிக் கோப்புகள்), Upstash Redis (முகப்புப் பக்கத் தற்காலிகச் சேமிப்பு), Sentry (மின்னஞ்சல், கடவுச்சொல் நீக்கப்பட்ட பிழை அறிக்கைகள்) ஆகிய சேவைகளைப் பயன்படுத்துகிறோம்; நீங்கள் குக்கீ பேனரை ஏற்றுக்கொண்டால் மட்டுமே PostHog (EU) அநாமதேய பயன்பாட்டு எண்ணிக்கைகளைப் பெறும்."
     >
       <h2>What we collect</h2>
@@ -51,6 +51,15 @@ export default function Privacy() {
           anonymous totals per song (how many times a song was played
           overall); they carry no account, email or device information
           and cannot be traced back to you.
+        </li>
+        <li>
+          <strong>Searches with no results:</strong> when a search finds
+          nothing, the search text itself (lowercased, up to 100
+          characters) is stored on our server (Supabase) so we can see
+          what listeners looked for and add missing songs. It is stored
+          with only a timestamp — no account, email, IP address or device
+          identifier is attached, so it cannot be traced back to you.
+          These records are automatically deleted after 90 days.
         </li>
         <li>
           <strong>On your device only:</strong> your language choice,

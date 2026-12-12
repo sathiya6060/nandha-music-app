@@ -555,6 +555,55 @@ export function isReleasedRow(
   return true;
 }
 
+// Server-side guest preview clip (review-approve + old-track backfill):
+// cut first 5s of MP3 frames (same rules as src/lib/admin/previewClip.js,
+// compact port). Exported for Deno tests.
+export function cutMp3Preview(bytes: Uint8Array, seconds = 5): Uint8Array | null {
+  const BR1 = [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320];
+  const BR2 = [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160];
+  const SR: Record<number, number[]> = {0:[11025,12000,8000],2:[22050,24000,16000],3:[44100,48000,32000]};
+  const hdr = (o: number) => {
+    if (o + 4 > bytes.length || bytes[o] !== 0xff || (bytes[o+1] & 0xe0) !== 0xe0) return null;
+    const v = (bytes[o+1] >> 3) & 3; if (v === 1 || ((bytes[o+1] >> 1) & 3) !== 1) return null;
+    const bi = (bytes[o+2] >> 4) & 15, ri = (bytes[o+2] >> 2) & 3;
+    if (!bi || bi === 15 || ri === 3) return null;
+    const br = (v === 3 ? BR1 : BR2)[bi] * 1000, sr = SR[v][ri], samples = v === 3 ? 1152 : 576;
+    const len = Math.floor((samples / 8) * br / sr) + ((bytes[o+2] >> 1) & 1);
+    return len >= 4 ? { v, sr, samples, len } : null;
+  };
+  let off = 0;
+  if (bytes.length >= 10 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    const s = bytes.subarray(6, 10);
+    if (!(s[0]|s[1]|s[2]|s[3]) || !((s[0]|s[1]|s[2]|s[3]) & 0x80)) {
+      off = 10 + ((s[0]<<21)|(s[1]<<14)|(s[2]<<7)|s[3]) + (bytes[3] >= 4 && (bytes[5] & 0x10) ? 10 : 0);
+    }
+  }
+  // find first confirmed frame
+  let first = null as ReturnType<typeof hdr>;
+  for (let i = off; i + 4 <= Math.min(bytes.length, off + 65536); i++) {
+    const h = hdr(i);
+    if (h && i + h.len <= bytes.length && (i + h.len === bytes.length || hdr(i + h.len))) { first = h; off = i; break; }
+  }
+  if (!first) return null;
+  const parts: Uint8Array[] = []; let dur = 0, total = 0;
+  while (dur < seconds && off + 4 <= bytes.length) {
+    const h = hdr(off);
+    if (!h || h.v !== first.v || h.sr !== first.sr || off + h.len > bytes.length) break;
+    if (total + h.len > MAX_PREVIEW_BYTES) break;
+    parts.push(bytes.subarray(off, off + h.len)); total += h.len; dur += h.samples / h.sr; off += h.len;
+  }
+  if (!parts.length) return null;
+  const out = new Uint8Array(total); let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+export function id3TagSize(bytes: Uint8Array): number {
+  if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return 0;
+  const s = bytes.subarray(6, 10);
+  if ((s[0]|s[1]|s[2]|s[3]) & 0x80) return 0;
+  return 10 + ((s[0]<<21)|(s[1]<<14)|(s[2]<<7)|s[3]) + (bytes[3] >= 4 && (bytes[5] & 0x10) ? 10 : 0);
+}
+
 // Exported for tests (supabase/functions/get-audio-url/index.test.ts):
 // importing this module must NOT start a server — serve() only runs
 // when the file is the Deno entrypoint.
@@ -752,6 +801,35 @@ export async function handleRequest(req: Request): Promise<Response> {
     return null;
   }
 
+
+  // Make guest preview clip server-side from stored audio/<slug>.mp3
+  // (review approve + old tracks without re-upload). Best-effort bool.
+  async function makePreviewClipServer(slug: string): Promise<boolean> {
+    const read = tigrisCredentials("read"); const write = tigrisCredentials("write");
+    if (!read || !write || tigrisMode() === "off") return false;
+    const key = `previews/${slug}-preview.mp3`;
+    try {
+      const existing = await headTigrisObject(key, read);
+      if (existing.ok) return true;
+      const headRes = await tigrisRequest({ method: "GET", key: `audio/${slug}.mp3`, credentials: read, headers: { range: "bytes=0-65535" } });
+      if (!headRes.ok && headRes.status !== 206) return false;
+      const headBytes = new Uint8Array(await headRes.arrayBuffer());
+      const skip = id3TagSize(headBytes);
+      let bytes = headBytes;
+      if (skip > 0 || headBytes.length >= 65536) {
+        const start = skip;
+        const res = await tigrisRequest({ method: "GET", key: `audio/${slug}.mp3`, credentials: read, headers: { range: `bytes=${start}-${start + MAX_PREVIEW_BYTES + 65536}` } });
+        if (!res.ok && res.status !== 206) return false;
+        bytes = new Uint8Array(await res.arrayBuffer());
+      }
+      const clip = cutMp3Preview(bytes);
+      if (!clip) return false;
+      const put = await tigrisRequest({ method: "PUT", key, credentials: write, headers: { "content-length": String(clip.length), "content-type": "audio/mpeg" }, body: clip.buffer as ArrayBuffer });
+      if (put.ok) tigrisExistsCache.set(key, Date.now() + 60_000);
+      return put.ok;
+    } catch { return false; }
+  }
+
   // Binary upload proxy fallback. Direct browser -> Tigris PUT is the
   // primary path; this authenticated proxy exists only so a missing
   // bucket CORS rule cannot force future audio back to Supabase.
@@ -907,7 +985,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
   if (
     action === "upload-url" || action === "verify-upload" ||
-    action === "move-submission"
+    action === "move-submission" || action === "make-preview" || action === "delete-orphan"
   ) {
     const userError = await verifyUser();
     if (userError) return userError;
@@ -916,6 +994,34 @@ export async function handleRequest(req: Request): Promise<Response> {
     const isAdmin = roles.includes("admin");
     const isArtist = isAdmin || roles.includes("artist");
     const mode = tigrisMode();
+
+
+    if (action === "make-preview" || action === "delete-orphan") {
+      if (!isAdmin) return json({ error: "forbidden" }, 403, headers);
+      if (!consumeRate(`${action}:${userId}`, 120, 60 * 60 * 1000)) return json({ error: "rate_limited" }, 429, headers);
+      const slug = payload.slug;
+      if (typeof slug !== "string" || !SLUG_RE.test(slug)) return json({ error: "track_not_allowed" }, 403, headers);
+      if (action === "make-preview") {
+        const guardError = await previewOwnerGuard(slug, payload.trackId);
+        if (guardError) return guardError;
+        const ok = await makePreviewClipServer(slug);
+        return json({ ok, previewClipOk: ok }, ok ? 200 : 503, headers);
+      }
+      // delete-orphan: remove audio/<slug>.mp3 only when NO track owns
+      // the slug/path (failed-save cleanup; never deletes live audio).
+      const { data: owners, error } = await supabase.from("tracks").select("id")
+        .or(`slug.eq.${slug},audio_128_url.eq.audio/${slug}.mp3,audio_320_url.eq.audio/${slug}.mp3`).limit(1);
+      if (error || !Array.isArray(owners)) return json({ error: "db_check_failed" }, 500, headers);
+      if (owners.length > 0) return json({ error: "slug_in_use" }, 409, headers);
+      const write = tigrisCredentials("write");
+      if (!write || tigrisMode() === "off") return json({ ok: true, provider: "supabase" }, 200, headers);
+      try {
+        const del = await tigrisRequest({ method: "DELETE", key: `audio/${slug}.mp3`, credentials: write });
+        if (!del.ok && del.status !== 404) return json({ error: "delete_failed" }, 502, headers);
+        tigrisExistsCache.delete(`audio/${slug}.mp3`);
+        return json({ ok: true, provider: "tigris" }, 200, headers);
+      } catch { return json({ error: "delete_failed" }, 502, headers); }
+    }
 
     if (action === "move-submission") {
       if (!isAdmin) return json({ error: "forbidden" }, 403, headers);
@@ -989,7 +1095,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
       tigrisExistsCache.delete(source);
       tigrisExistsCache.set(dest, Date.now() + 60_000);
-      return json({ ok: true, provider: "tigris", path: dest }, 200, headers);
+      const previewClipOk = await makePreviewClipServer(row.slug);
+      return json({ ok: true, provider: "tigris", path: dest, previewClipOk }, 200, headers);
     }
 
     const kind = payload.kind;

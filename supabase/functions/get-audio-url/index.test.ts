@@ -25,7 +25,7 @@ import {
   assert,
   assertEquals,
 } from "https://deno.land/std@0.168.0/testing/asserts.ts";
-import { handleRequest, isReleasedRow } from "./index.ts";
+import { cutMp3Preview, handleRequest, isReleasedRow } from "./index.ts";
 
 const FUNCTION_URL = "https://example.supabase.co/functions/v1/get-audio-url";
 const TRACK = "malaiyoram-veesiya-kaatre.mp3";
@@ -639,7 +639,8 @@ Deno.test("admin move-submission copies then deletes inside Tigris", async () =>
   const body = await res.json() as { provider: string; path: string };
   assertEquals(body.provider, "tigris");
   assertEquals(body.path, "audio/artist-song.mp3");
-  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "PUT", "DELETE"]);
+  // + HEAD: make-preview checks for an existing guest clip after move.
+  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "PUT", "DELETE", "HEAD"]);
 });
 
 // --- Admin overwrite guard (10 Dec 2026) ----------------------------------
@@ -920,4 +921,15 @@ Deno.test("isReleasedRow: future IST release_date or scheduled_at is not release
   assert(isReleasedRow({ scheduled_at: "2026-12-10T11:00:00Z" }, now));
   // 00:10 IST on 11 Dec = 18:40 UTC on 10 Dec: the IST date is 11 Dec.
   assert(isReleasedRow({ release_date: "2026-12-11" }, Date.parse("2026-12-10T18:40:00Z")));
+});
+
+// v1.2.11: server-side preview cutter (review approve / backfill).
+Deno.test("cutMp3Preview cuts ~5s of MPEG1 L3 frames, rejects garbage", () => {
+  // MPEG1 L3 128kbps 44.1kHz frame: header FF FB 90 00, len 417
+  const frame = new Uint8Array(417); frame.set([0xff, 0xfb, 0x90, 0x00]);
+  const many = new Uint8Array(417 * 400);
+  for (let i = 0; i < 400; i++) many.set(frame, i * 417);
+  const clip = cutMp3Preview(many);
+  assert(clip && clip.length > 417 * 150 && clip.length < 417 * 250);
+  assertEquals(cutMp3Preview(new Uint8Array([1, 2, 3, 4, 5])), null);
 });

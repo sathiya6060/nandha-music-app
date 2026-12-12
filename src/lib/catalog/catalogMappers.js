@@ -81,6 +81,11 @@ export function isReleased(item, now = new Date()) {
   return true
 }
 
+/** Asia/Kolkata calendar day key 'YYYY-MM-DD' (Song of the Day). */
+export function kolkataDateKey(now = new Date()) {
+  return kolkataToday(now)
+}
+
 /** The released subset of a list, in input order (non-arrays pass through). */
 export function filterReleased(list, now = new Date()) {
   if (!Array.isArray(list)) return list
@@ -195,12 +200,12 @@ export function mapTrack(row, artistsById = new Map(), albumsById = new Map()) {
   return track
 }
 
-export function mapPlaylist(row, tracksByDbId = new Map()) {
+export function mapPlaylist(row, tracksByDbId = new Map(), { releasedOnly = false } = {}) {
   if (!row) return null
   const trackIds = []
   for (const link of row.playlist_tracks || []) {
     const tr = tracksByDbId.get(link.track_id)
-    if (tr) trackIds.push(tr.id)
+    if (tr && (!releasedOnly || (tr.status === 'published' && isReleased(tr)))) trackIds.push(tr.id)
   }
   return {
     id: row.id,

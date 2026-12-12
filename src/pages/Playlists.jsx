@@ -7,6 +7,7 @@ import { createPlaylist } from '../lib/userPlaylists.js'
 import { useToast } from '../lib/toast.jsx'
 import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
 import EmptyState from '../components/EmptyState.jsx'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 /**
  * Route '/playlists' — curated playlists from the catalog plus
@@ -15,6 +16,7 @@ import EmptyState from '../components/EmptyState.jsx'
  */
 export default function Playlists() {
   const { t, tp, lang } = useI18n()
+  useEffect(() => { setPageMeta({ title: t('playlists.title'), url: '/playlists' }); return resetPageMeta }, [t])
   const showToast = useToast()
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   const { data: sbPlaylists, isError: playlistsError, refetch: refetchPlaylists } = usePlaylists()

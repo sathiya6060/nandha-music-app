@@ -6,6 +6,7 @@ import TrackRow from '../components/TrackRow.jsx'
 import { Skeleton } from '../components/EmptyState.jsx'
 import PageEmptyState from '../components/PageEmptyState.jsx'
 import { usePlayer } from '../player/usePlayer.js'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 /**
  * Route '/liked' — tracks in the localStorage liked set ('nandha-liked').
@@ -18,6 +19,7 @@ const EMPTY_LIST = []
 export default function Liked() {
   const { t, tp } = useI18n()
   const player = usePlayer()
+  useEffect(() => { setPageMeta({ title: t('liked.title'), url: '/liked' }); return resetPageMeta }, [t])
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   const { data: sbTracks, isLoading, isError, refetch } = useTracks()
   const allTracks = sbTracks ?? EMPTY_LIST
