@@ -639,7 +639,8 @@ Deno.test("admin move-submission copies then deletes inside Tigris", async () =>
   const body = await res.json() as { provider: string; path: string };
   assertEquals(body.provider, "tigris");
   assertEquals(body.path, "audio/artist-song.mp3");
-  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "PUT", "DELETE"]);
+  // + HEAD: make-preview checks for an existing guest clip after move.
+  assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "PUT", "DELETE", "HEAD"]);
 });
 
 // --- Admin overwrite guard (10 Dec 2026) ----------------------------------
