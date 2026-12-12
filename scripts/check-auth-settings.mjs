@@ -59,14 +59,29 @@ if (signupDisabled) problems.push('signup is disabled (expected open)')
 console.log(`auth: email=${emailEnabled} autoconfirm=${autoConfirm} disable_signup=${signupDisabled}`)
 
 if (site) {
+  // The site key is inlined in the entry bundle, but the Turnstile
+  // script URL lives in the lazily loaded TurnstileWidget chunk, so
+  // both markers must be aggregated across the whole bundle graph —
+  // requiring them in the entry file alone false-fails the monitor.
   const html = await (await fetch(PRODUCTION_SITE)).text()
-  const m = html.match(/src="(\/assets\/[^"]+\.js)"/g) || []
-  let found = false
-  for (const tag of m) {
-    const js = await (await fetch(PRODUCTION_SITE + tag.slice(5, -1))).text()
-    if (js.includes('challenges.cloudflare.com/turnstile') && hasTurnstileSiteKey(js)) { found = true; break }
+  const queue = [...html.matchAll(/src="(\/assets\/[A-Za-z0-9_.-]+\.js)"/g)].map((m) => m[1])
+  const seen = new Set()
+  let foundScript = false
+  let foundKey = false
+  while (queue.length > 0 && seen.size < 200 && !(foundScript && foundKey)) {
+    const path = queue.shift()
+    if (seen.has(path)) continue
+    seen.add(path)
+    const js = await (await fetch(PRODUCTION_SITE + path)).text()
+    if (js.includes('challenges.cloudflare.com/turnstile')) foundScript = true
+    if (hasTurnstileSiteKey(js)) foundKey = true
+    for (const m of js.matchAll(/(?:^|["'`(/])((?:assets\/|\.\/)[A-Za-z0-9_.-]+\.js)/g)) {
+      const chunk = '/assets/' + m[1].split('/').pop()
+      if (!seen.has(chunk)) queue.push(chunk)
+    }
   }
-  console.log(`turnstile in bundle: ${found}`)
+  const found = foundScript && foundKey
+  console.log(`turnstile in bundle: ${found} (script=${foundScript} key=${foundKey} files=${seen.size})`)
   if (!found) problems.push('Turnstile script + site key not found in the live bundle')
 }
 if (problems.length) { console.error('FAILED:\n- ' + problems.join('\n- ')); process.exit(1) }
