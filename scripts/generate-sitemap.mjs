@@ -37,7 +37,8 @@ async function fetchRows(base, key, path) {
   return res.json()
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const base = (process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '')
+  let base = process.env.VITE_SUPABASE_URL || ''
+  while (base.endsWith('/')) base = base.slice(0, -1)
   const key = process.env.VITE_SUPABASE_ANON_KEY || ''
   if (!base || !key) {
     console.log('[sitemap] no Supabase env — keeping static sitemap')
@@ -51,7 +52,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       writeFileSync(new URL('../public/sitemap.xml', import.meta.url), buildSitemapXml({ tracks, artists, albums }))
       console.log(`[sitemap] generated with ${tracks.length} tracks, ${artists.length} artists, ${albums.length} albums`)
     } catch (e) {
-      console.log(`[sitemap] generation failed (${e.message}) — keeping static sitemap`)
+      const msg = String(e?.message || e).replace(/[\x0d\x0a]+/g, ' ')
+      console.log(`[sitemap] generation failed (${msg}) — keeping static sitemap`)
     }
   }
 }
