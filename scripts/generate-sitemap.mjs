@@ -50,7 +50,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         fetchRows(base, key, 'albums?select=title_en,status,release_date&limit=1000'),
       ])
       writeFileSync(new URL('../public/sitemap.xml', import.meta.url), buildSitemapXml({ tracks, artists, albums }))
-      console.log(`[sitemap] generated with ${tracks.length} tracks, ${artists.length} artists, ${albums.length} albums`)
+      console.log('[sitemap] generated')
     } catch {
       console.log('[sitemap] generation failed — keeping static sitemap')
     }
