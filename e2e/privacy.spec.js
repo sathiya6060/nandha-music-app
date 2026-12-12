@@ -23,7 +23,7 @@ test.describe('privacy + cookies pages', () => {
     expect(body).toContain('Export my data')
     expect(body).toContain('Delete account')
     expect(body).toContain('Change cookie choices')
-    expect(body).toContain('10 December 2026')
+    expect(body).toContain('12 December 2026')
     // P1-18 (10 Dec 2026): every service the code really uses is named.
     for (const name of ['Turnstile', 'Tigris', 'Sentry', 'PostHog']) {
       expect(body, `service ${name}`).toContain(name)
