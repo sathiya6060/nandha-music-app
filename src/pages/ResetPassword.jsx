@@ -9,6 +9,7 @@ import {
   validateNewPassword,
 } from '../lib/authHelpers.js'
 import { useAuth } from '../lib/auth.jsx'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 // Route '/reset-password' — item 06, 29 Nov 2026.
 //
@@ -29,6 +30,7 @@ import { useAuth } from '../lib/auth.jsx'
 // recovery session would fail anyway, so the page says so up front.
 export default function ResetPassword() {
   const { t } = useI18n()
+  useEffect(() => { setPageMeta({ title: 'Reset password', url: '/reset-password' }); return resetPageMeta }, [])
   const { loading, configError, updatePassword } = useAuth()
   // A dead link announces itself in the URL hash
   // (#error=access_denied&error_code=otp_expired) — read it once, up

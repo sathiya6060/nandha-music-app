@@ -1155,7 +1155,7 @@ describe('P1-3 — saveTrackToSupabase creates the guest preview clip best-effor
     expect(calls.some((c) => c.body?.kind === 'preview')).toBe(false)
   })
 
-  it('a save without a new audio file never touches the preview (previewClipOk null)', async () => {
+  it('a save without a new audio file backfills preview server-side (no re-upload)', async () => {
     tableResults.set('tracks', editRows())
     const calls = stubAudioFunction({})
     const saved = await saveTrackToSupabase({
@@ -1163,7 +1163,7 @@ describe('P1-3 — saveTrackToSupabase creates the guest preview clip best-effor
       audio128: 'audio/test-track.mp3',
       audio320: 'audio/test-track.mp3',
     })
-    expect(saved.previewClipOk).toBeNull()
-    expect(calls).toEqual([])
+    expect(typeof saved.previewClipOk).toBe('boolean')
+    expect(calls.some((c) => c.body?.action === 'make-preview')).toBe(true)
   })
 })

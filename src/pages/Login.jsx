@@ -7,6 +7,7 @@ import { turnstileRequired } from '../lib/turnstile.js'
 import { useAuth } from '../lib/auth.jsx'
 import TurnstileWidget from '../components/TurnstileWidget.jsx'
 import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 /**
  * Route '/login' — deliberately NOT linked anywhere in the public UI.
@@ -23,6 +24,7 @@ import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
  */
 export default function Login() {
   const { t } = useI18n()
+  useEffect(() => { setPageMeta({ title: 'Sign in', url: '/login' }); return resetPageMeta }, [])
   const navigate = useNavigate()
   const { user, isAdmin, loading, configError, blocked, signInEmail, signUpEmail, resendConfirmation } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()

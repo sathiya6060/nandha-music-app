@@ -31,6 +31,7 @@ import TrackRow from '../components/TrackRow.jsx'
 import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
 import { DiscoverFeed } from './Discover.jsx'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 const EMPTY_LIST = []
 
@@ -280,6 +281,7 @@ export default function Home() {
   const { t, tp } = useI18n()
   const navigate = useNavigate()
   const [tab, setTab] = useState('home')
+  useEffect(() => { setPageMeta({ url: '/' }); return resetPageMeta }, [])
 
   // Home feed through the Supabase catalog read layer (B1), with the
   // Redis guard (high priority) on the tracks query: memory ->

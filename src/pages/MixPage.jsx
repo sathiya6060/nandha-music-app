@@ -10,6 +10,7 @@ import { usePlayer } from '../player/usePlayer.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 const MIX_META = {
   [MIX_IDS.WEEKLY]: { titleKey: 'mixes.weekly', icon: 'calendar', tone: 'gold' },
@@ -29,6 +30,7 @@ export default function MixPage() {
   const { id } = useParams()
   const player = usePlayer()
   const meta = MIX_META[id]
+  useEffect(() => { setPageMeta({ title: meta ? t(meta.titleKey) : 'Mix', url: `/mix/${id}` }); return resetPageMeta }, [id, meta, t])
   const tracksQuery = useTracks({ publishedOnly: true })
   const tracksList = tracksQuery.data || []
 

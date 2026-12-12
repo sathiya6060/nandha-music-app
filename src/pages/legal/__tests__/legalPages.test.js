@@ -47,7 +47,7 @@ describe('legal pages (item 15)', () => {
       expect(text).toContain('Export my data')
       expect(text).toContain('Delete account')
       expect(text).toContain('Change cookie choices')
-      expect(text).toContain('10 December 2026')
+      expect(text).toContain('12 December 2026')
       // Review #10 (10 Dec 2026): synced search history is disclosed
       // (what we collect, Supabase, export).
       expect(text).toMatch(/recent searches are kept on your device[\s\S]*signed in[\s\S]*saved to our servers/)

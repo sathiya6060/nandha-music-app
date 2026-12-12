@@ -191,7 +191,7 @@ describe('reviewTrack', () => {
       { data: [{ id: TRACK_UUID }], error: null },
     ])
     const result = await reviewTrack(TRACK_UUID, 'approved', { reviewerId: USER_UUID })
-    expect(result).toEqual({ dbId: TRACK_UUID, decision: 'approved', audioMoved: true })
+    expect(result).toMatchObject({ dbId: TRACK_UUID, decision: 'approved', audioMoved: true })
     expect(storageCalls).toContainEqual(
       expect.objectContaining({
         bucket: 'audio',

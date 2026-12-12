@@ -154,8 +154,11 @@ async function audioFunctionRequest(body) {
     'Audio upload authorization',
   )
   if (!response.ok) {
-    const err = new Error(`Audio upload authorization failed (${response.status})`)
-    err.code = response.status === 403 ? 'storage-rls' : 'audio-upload-failed'
+    const err = new Error(response.status === 409
+      ? 'A track or leftover audio file with this title/slug already exists. Change the title, edit the existing track, or retry — a failed save now cleans up its orphan file.'
+      : `Audio upload authorization failed (${response.status})`)
+    err.code = response.status === 409 ? 'slug-in-use' : response.status === 403 ? 'storage-rls' : 'audio-upload-failed'
+    err.status = response.status
     throw err
   }
   return response.json()
@@ -253,6 +256,12 @@ async function uploadAudioToTigris(file, kind, slug, trackId = null) {
  * Returns { provider, path }; provider="supabase" means the caller
  * must use the legacy Supabase Storage move during migration.
  */
+export async function makePreviewClipOnServer(slug, trackId) {
+  try { const r = await audioFunctionRequest({ action: 'make-preview', slug, trackId }); return r?.previewClipOk === true } catch { return false }
+}
+export async function deleteOrphanAudio(slug) {
+  try { const r = await audioFunctionRequest({ action: 'delete-orphan', slug }); return r?.ok === true } catch { return false }
+}
 export async function moveSubmissionAudio(trackId) {
   return audioFunctionRequest({ action: 'move-submission', trackId })
 }

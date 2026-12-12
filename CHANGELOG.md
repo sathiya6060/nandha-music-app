@@ -14,6 +14,18 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.11] - 2026-12-12
+
+- Workflow security: Cloudflare token scoped to deploy steps only, wrangler pinned 4.54.0, rollback curl --fail, publish-scheduled no longer logs response body.
+- Future releases no longer leak via Artist albums, server search (client + migration 035 IST gate) or curated playlists.
+- Guest preview clip: created server-side on review approve and backfilled on edit/save of old tracks without re-upload; failed-save orphan audio cleaned up; slug 409 shows a specific message.
+- Song of the Day uses Asia/Kolkata day for every listener.
+- search_misses 90-day retention (migration 035 cleanup RPC/cron) + Privacy disclosure.
+- delete-account paginates Tigris/Supabase submission cleanup beyond 1000 files.
+- Page titles for Home, Liked, Playlists, Login, Forgot/Reset password, Mix.
+- Soft-404: unknown routes/assets return real 404 (Pages middleware); build-time sitemap adds released track/artist/album URLs when Supabase env is present.
+- Gold ::selection on web.
+
 ## [1.2.10] - 2026-12-11
 
 - Fixed route aliases: /signup, /press, /artist and /about no longer 404; Library page title/meta; Threads handle updated to @nandhamusic.official; sitemap lastmod refreshed.

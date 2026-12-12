@@ -37,6 +37,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import { useToast } from '../lib/toast.jsx'
 import { SITE_URL } from '../lib/pageMeta.js'
+import { kolkataDateKey } from '../lib/catalog/catalogMappers.js'
 import { uploadCover } from '../lib/supabaseAdmin.js'
 import { changedFieldKeys } from './lib/analytics.js'
 import { useToday } from './lib/useToday.js'
@@ -138,7 +139,7 @@ export default function SiteSettings() {
   if (sotdQuery.data && sotdQuery.data !== sotdLoadedFrom) {
     setSotdLoadedFrom(sotdQuery.data)
     const o = sotdQuery.data.override
-    if (!sotdTouched && o && o.date === today.toDateString() && o.trackId) {
+    if (!sotdTouched && o && (o.date === kolkataDateKey(today) || o.date === today.toDateString()) && o.trackId) {
       setSotdTrackId(o.trackId)
     }
   }

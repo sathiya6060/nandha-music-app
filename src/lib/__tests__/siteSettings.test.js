@@ -286,9 +286,9 @@ describe('Song of the Day — global override', () => {
     mocks.client = makeClient()
     const { override, source } = await saveSongOfDay('love-1', day)
     expect(source).toBe('server')
-    expect(override).toEqual({ date: day.toDateString(), trackId: 'love-1' })
+    expect(override).toEqual({ date: '2026-12-10', trackId: 'love-1' })
     const { row, options } = mocks.client.calls.upserts[0]
-    expect(row).toEqual({ key: 'song_of_day', value: { date: day.toDateString(), trackId: 'love-1' } })
+    expect(row).toEqual({ key: 'song_of_day', value: { date: '2026-12-10', trackId: 'love-1' } })
     expect(options).toEqual({ onConflict: 'key' })
     expect(loadSongOfDay()).toEqual(override)
   })
@@ -307,7 +307,7 @@ describe('Song of the Day — global override', () => {
   })
 
   it('getSongOfTheDayFrom without an override argument keeps the old device-copy behaviour', () => {
-    store.set(LS_SOTD, JSON.stringify({ date: day.toDateString(), trackId: 'love-1' }))
+    store.set(LS_SOTD, JSON.stringify({ date: '2026-12-10', trackId: 'love-1' }))
     expect(getSongOfTheDayFrom(tracks, day).id).toBe('love-1')
     expect(DEFAULT_IMAGE).toBe(`${SITE_URL}/assets/nandha-og.jpg`)
   })

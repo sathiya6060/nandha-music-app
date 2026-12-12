@@ -11,6 +11,7 @@ import { useToast } from '../lib/toast.jsx'
 import { shareLink } from '../lib/share.js'
 import { syncFollow } from '../lib/userLibrary.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
+import { isReleased } from '../lib/catalog/catalogMappers.js'
 
 function toggleFollow(artistId) {
   const followed = getFollowedArtistIds()
@@ -93,8 +94,11 @@ export default function Artist() {
   const artistTracks = tracks
     .filter((tr) => String(tr.artistId) === String(artist.id) || tr.artist === artist.name)
     .sort((a, b) => (b.plays || 0) - (a.plays || 0))
+  // Future/draft albums must not leak on the artist page (Home/Album
+  // already gate; this list did not).
   const artistAlbums = albums.filter(
-    (al) => String(al.artistId) === String(artist.id) || al.artist === artist.name,
+    (al) => al.status === 'published' && isReleased(al)
+      && (String(al.artistId) === String(artist.id) || al.artist === artist.name),
   )
   const socials = artist.socials || artist.links || {}
   // L17: social links come from the DB — only https: URLs may render

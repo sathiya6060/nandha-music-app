@@ -6,7 +6,7 @@ import { supabase } from '../supabase.js'
 import { reportError } from '../monitoring.js'
 import { isUuid } from '../catalog/catalogIds.js'
 import { slugify, dbStatus, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
-import { uploadAudio, uploadCover, getAudioDurationSec, uploadSubmissionAudio, uploadSubmissionCover, moveSubmissionAudio, uploadPreviewClip } from './adminUploads.js'
+import { uploadAudio, uploadCover, getAudioDurationSec, uploadSubmissionAudio, uploadSubmissionCover, moveSubmissionAudio, uploadPreviewClip, makePreviewClipOnServer, deleteOrphanAudio } from './adminUploads.js'
 import { makePreviewClip, PREVIEW_SECONDS } from './previewClip.js'
 import { resolveArtistId, resolveAlbumId } from './adminResolve.js'
 import { invalidateAfterWrite } from './adminErrors.js'
@@ -66,6 +66,12 @@ async function assertSlugAvailable(slug) {
   const { data, error } = await supabase.from('tracks').select('id').eq('slug', slug).maybeSingle()
   if (error) throw error
   if (data) throw duplicateSlugError(slug)
+}
+
+/** Failed CREATE after audio upload: remove orphan audio/<slug>.mp3
+ * (server refuses if any track owns it) so retry is not blocked 409. */
+async function cleanupOrphan(slug, isEdit, audioFile) {
+  if (!isEdit && audioFile) await deleteOrphanAudio(slug).catch(() => false)
 }
 
 /**
@@ -176,6 +182,7 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
   const wantPublish = targetStatus === 'published'
   const hasAudio = Boolean(audioPath128 || audioPath320)
   if (wantPublish && !hasAudio) {
+    await cleanupOrphan(slug, isEdit, audioFile)
     throw new Error('Add an audio file before publishing')
   }
 
@@ -184,7 +191,9 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     // Data/blob URLs cannot be stored; re-upload instead.
     coverUrl = null
   }
-  if (coverFile) coverUrl = await uploadCover(coverFile, slug)
+  if (coverFile) {
+    try { coverUrl = await uploadCover(coverFile, slug) } catch (e) { await cleanupOrphan(slug, isEdit, audioFile); throw e }
+  }
 
   // Prefer a uuid id; a fallback string id ('nandha-music') is NOT a
   // DB id — resolve by display name instead.
@@ -205,6 +214,7 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
   if (!durationSec && wantPublish) {
     // Published and no duration could be read from the file or the
     // stored row — never show a fabricated duration to listeners.
+    await cleanupOrphan(slug, isEdit, audioFile)
     throw new Error('Could not read the audio duration — try another audio file')
   }
   if (!durationSec) durationSec = 180 // Draft-only placeholder (see M5 note above).
@@ -245,6 +255,7 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     ...(uiTrack.reviewStatus && uiTrack.submittedBy ? { submitted_by: uiTrack.submittedBy } : {}),
   }
   if (!row.artist_id) {
+    await cleanupOrphan(slug, isEdit, audioFile)
     throw new Error('Artist not found in Supabase — pick an artist that exists in the database')
   }
 
@@ -284,9 +295,11 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
         .select(TRACK_SELECT)
         .single()
     } catch (err) {
+      await cleanupOrphan(slug, isEdit, audioFile)
       if (err?.code === '23505') throw duplicateSlugError(row.slug)
       throw err
     }
+    if (insertResult?.error) await cleanupOrphan(slug, isEdit, audioFile)
     if (insertResult?.error?.code === '23505') throw duplicateSlugError(row.slug)
     saved = singleRowOrThrow(insertResult)
   }
@@ -324,6 +337,10 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
   // not attempted; false = failed (the editor shows a warning line).
   let previewClipOk = null
   if (audioFile) previewClipOk = await createGuestPreviewClip(audioFile, saved)
+  else if (saved.audio_128_url === `audio/${saved.slug}.mp3` || saved.audio_320_url === `audio/${saved.slug}.mp3`) {
+    // Old tracks: backfill guest clip server-side, no re-upload needed.
+    previewClipOk = await makePreviewClipOnServer(saved.slug, saved.id)
+  }
 
   await invalidateAfterWrite(slug)
   // Item #14: audit the save. Best-effort: logAdminAction never
@@ -493,11 +510,13 @@ export async function reviewTrack(dbId, decision, { note = '', reviewerId = null
   }
   const audioPath = row.audio_128_url || row.audio_320_url || null
   let newAudio = null
+  let movedPreviewOk = false
   if (audioPath && String(audioPath).startsWith('audio/submissions/')) {
     const dest = `audio/${row.slug}.mp3`
     const moved = await moveSubmissionAudio(dbId)
     if (moved?.provider === 'tigris') {
       newAudio = moved.path || dest
+      movedPreviewOk = moved.previewClipOk === true
     } else if (moved?.provider === 'supabase') {
       const { error } = await supabase.storage.from('audio').move(audioPath, dest)
       if (error) {
@@ -540,13 +559,15 @@ export async function reviewTrack(dbId, decision, { note = '', reviewerId = null
     slug: row.slug,
     audio_moved: Boolean(newAudio),
   })
-  // P1-3: no guest preview clip is cut here. The submission audio is
+  let previewClipOk = movedPreviewOk
+  if (!previewClipOk) previewClipOk = await makePreviewClipOnServer(row.slug, dbId)
+  // P1-3: guest preview clip now cut server-side (make-preview). The submission audio is
   // not available in the admin's browser (it lives in the private
   // bucket and get-audio-url never mints a draft/pending track), so
   // the clip cannot be made client-side and is skipped: the
   // approved track keeps no guest preview until the admin re-uploads
   // the MP3 in the track editor (which cuts and stores the clip).
-  return { dbId, decision, audioMoved: Boolean(newAudio) }
+  return { dbId, decision, audioMoved: Boolean(newAudio), previewClipOk }
 }
 
 export async function deleteTrackFromSupabase(uiTrack) {

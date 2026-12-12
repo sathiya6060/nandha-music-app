@@ -228,38 +228,40 @@ async function deleteTigrisSubmissions(userId: string): Promise<void> {
   if (!credentials) return;
   const prefix = `audio/submissions/${userId}/`;
   try {
-    const list = await tigrisSignedRequest({
-      method: "GET",
-      key: "",
-      credentials,
-      query: {
+    let continuation: string | null = null;
+    // Paginate ListObjectsV2 (>1000 keys): follow continuation-token
+    // until IsTruncated is false; cap pages to bound runtime.
+    for (let page = 0; page < 100; page++) {
+      const query: Record<string, string> = {
         "list-type": "2",
         "max-keys": String(TIGRIS_MAX_DELETE),
         prefix,
-      },
-    });
-    if (!list.ok) {
-      console.warn(`delete-account: ${TIGRIS_BUCKET} list failed`, list.status);
-      return;
-    }
-    const xml = await list.text();
-    const keys = [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)]
-      .map((match) => decodeXmlText(match[1]))
-      .filter((key) => key.startsWith(prefix) && !key.includes(".."))
-      .slice(0, TIGRIS_MAX_DELETE);
-    for (const key of keys) {
-      try {
-        const removed = await tigrisSignedRequest({
-          method: "DELETE",
-          key,
-          credentials,
-        });
-        if (!removed.ok && removed.status !== 404) {
-          console.warn("delete-account: tigris delete failed", removed.status);
-        }
-      } catch (e) {
-        console.warn("delete-account: tigris delete failed", String(e));
+      };
+      if (continuation) query["continuation-token"] = continuation;
+      const list = await tigrisSignedRequest({ method: "GET", key: "", credentials, query });
+      if (!list.ok) {
+        console.warn(`delete-account: ${TIGRIS_BUCKET} list failed`, list.status);
+        return;
       }
+      const xml = await list.text();
+      const keys = [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)]
+        .map((match) => decodeXmlText(match[1]))
+        .filter((key) => key.startsWith(prefix) && !key.includes(".."))
+        .slice(0, TIGRIS_MAX_DELETE);
+      for (const key of keys) {
+        try {
+          const removed = await tigrisSignedRequest({ method: "DELETE", key, credentials });
+          if (!removed.ok && removed.status !== 404) {
+            console.warn("delete-account: tigris delete failed", removed.status);
+          }
+        } catch (e) {
+          console.warn("delete-account: tigris delete failed", String(e));
+        }
+      }
+      const truncated = /<IsTruncated>true<\/IsTruncated>/.test(xml);
+      const token = xml.match(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/);
+      if (!truncated || !token) break;
+      continuation = decodeXmlText(token[1]);
     }
   } catch (e) {
     console.warn("delete-account: tigris cleanup failed", String(e));
@@ -340,9 +342,13 @@ export async function handleRequest(req: Request): Promise<Response> {
   // deleteTigrisSubmissions was defined but never called.)
   try {
     const prefix = `audio/submissions/${userId}`;
-    const { data: files } = await admin.storage.from("audio").list(prefix, { limit: 1000 });
-    const paths = (files || []).map((f: { name: string }) => `${prefix}/${f.name}`);
-    if (paths.length > 0) await admin.storage.from("audio").remove(paths);
+    for (let page = 0; page < 100; page++) {
+      const { data: files } = await admin.storage.from("audio").list(prefix, { limit: 1000, offset: 0 });
+      const paths = (files || []).map((f: { name: string }) => `${prefix}/${f.name}`);
+      if (paths.length === 0) break;
+      await admin.storage.from("audio").remove(paths);
+      if (paths.length < 1000) break;
+    }
   } catch (e) {
     console.warn("delete-account: submission cleanup failed", String(e));
   }

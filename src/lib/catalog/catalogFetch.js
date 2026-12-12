@@ -232,7 +232,7 @@ export async function fetchPlaylists({ admin = false } = {}) {
   setCatalogSource('supabase')
   return data.map((row) => {
     const ordered = [...(row.playlist_tracks || [])].sort((a, b) => (a.position || 0) - (b.position || 0))
-    return mapPlaylist({ ...row, playlist_tracks: ordered }, tracksByDbId)
+    return mapPlaylist({ ...row, playlist_tracks: ordered }, tracksByDbId, { releasedOnly: !admin })
   })
 }
 

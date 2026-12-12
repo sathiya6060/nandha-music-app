@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { authErrorKind, mapAuthError } from '../lib/authHelpers.js'
@@ -6,6 +6,7 @@ import { config } from '../lib/config.js'
 import { turnstileRequired } from '../lib/turnstile.js'
 import { useAuth } from '../lib/auth.jsx'
 import TurnstileWidget from '../components/TurnstileWidget.jsx'
+import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 // Route '/forgot-password' — item 06, 29 Nov 2026.
 //
@@ -18,6 +19,7 @@ import TurnstileWidget from '../components/TurnstileWidget.jsx'
 // distinct message via mapAuthError.
 export default function ForgotPassword() {
   const { t } = useI18n()
+  useEffect(() => { setPageMeta({ title: 'Forgot password', url: '/forgot-password' }); return resetPageMeta }, [])
   const { configError, requestPasswordReset } = useAuth()
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')

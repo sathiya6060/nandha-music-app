@@ -4,6 +4,7 @@
 
 import { foldForSearch, trackMatchesQuery } from '../searchMatch.js'
 import { getDaypart, REAL_TRACK_ID } from '../../data/catalog.js'
+import { kolkataDateKey } from './catalogMappers.js'
 
 // ---------------------------------------------------------------------------
 // List helpers over an already-loaded track list (same rules as
@@ -69,13 +70,15 @@ export function getSongOfTheDayFrom(list, date = new Date(), override) {
     const pick = override === undefined
       ? JSON.parse(localStorage.getItem('nandha-song-of-day') || 'null')
       : override
-    if (pick && typeof pick === 'object' && pick.date === date.toDateString()) {
+    if (pick && typeof pick === 'object' && (pick.date === kolkataDateKey(date) || pick.date === date.toDateString())) {
       const t = (list || []).find((tr) => tr.id === pick.trackId)
       if (t) return t
     }
   } catch { /* ignore */ }
   const devotionals = (list || []).filter((t) => t.status === 'published' && t.genre === 'Devotional')
-  const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000)
+  // IST day number: same pick for every listener, flips at IST midnight.
+  const ist = new Date(date.getTime() + 330 * 60 * 1000)
+  const dayOfYear = Math.floor((Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - Date.UTC(ist.getUTCFullYear(), 0, 0)) / 86400000)
   return devotionals[dayOfYear % devotionals.length]
     || (list || []).find((t) => t.id === REAL_TRACK_ID)
     || null
