@@ -51,9 +51,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ])
       writeFileSync(new URL('../public/sitemap.xml', import.meta.url), buildSitemapXml({ tracks, artists, albums }))
       console.log(`[sitemap] generated with ${tracks.length} tracks, ${artists.length} artists, ${albums.length} albums`)
-    } catch (e) {
-      const msg = String(e?.message || e).replace(/[\x0d\x0a]+/g, ' ')
-      console.log(`[sitemap] generation failed (${msg}) — keeping static sitemap`)
+    } catch {
+      console.log('[sitemap] generation failed — keeping static sitemap')
     }
   }
 }
