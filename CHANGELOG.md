@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.14] - 2026-12-13
+
+- Google Search Console site-verification meta tag added for indexing submission.
+
 ## [1.2.13] - 2026-12-13
 
 - Edge SEO middleware gets public Supabase vars via wrangler.toml so dynamic sitemap/per-route meta run on direct-upload deploys; artist meta query fixed.
