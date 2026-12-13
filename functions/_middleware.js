@@ -15,7 +15,9 @@ const KNOWN = [
   /^\/(playlist|artist|album|track|mix)\/[^/]+\/?$/,
   /^\/admin(\/.*)?$/,
 ]
-export function isKnownRoute(pathname) { return KNOWN.some((re) => re.test(pathname)) }
+// React Router matches case-insensitively (/Library renders), so the
+// 404-status gate must too, or a valid page gets a false 404.
+export function isKnownRoute(pathname) { return KNOWN.some((re) => re.test(String(pathname).toLowerCase())) }
 
 // Alias routes (App.jsx Navigate targets) served as real 301s so
 // crawlers and shares land on the canonical page, not a JS redirect.

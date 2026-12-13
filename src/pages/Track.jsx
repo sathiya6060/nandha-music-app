@@ -290,8 +290,8 @@ export default function Track() {
             <p className="detail-head__meta">{track.titleEn}</p>
           )}
           <p className="detail-head__meta">
-            {track.artistId ? <Link to={`/artist/${track.artistId}`}>{track.artist}</Link> : (track.artist || 'Nandha Music')}
-            {track.albumId ? <> · <Link to={`/album/${track.albumId}`}>{track.album}</Link></> : ''}
+            {track.artistId ? <Link className="tap-area" to={`/artist/${track.artistId}`}>{track.artist}</Link> : (track.artist || 'Nandha Music')}
+            {track.albumId ? <> · <Link className="tap-area" to={`/album/${track.albumId}`}>{track.album}</Link></> : ''}
             {track.genre ? ` · ${track.genre}` : ''}
             {track.durationSec ? ` · ${formatTime(track.durationSec)}` : ''}
           </p>

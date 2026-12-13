@@ -48,6 +48,8 @@ describe('v1.2.11 batch', () => {
   })
   it('soft-404 known routes', () => {
     for (const p of ['/', '/discover', '/track/abc', '/artist/nandha-music', '/admin/tracks', '/mix/daily']) expect(isKnownRoute(p)).toBe(true)
+    // Router is case-insensitive: /Library renders, so it must not 404.
+    for (const p of ['/Library', '/Admin/Tracks', '/TRACK/abc']) expect(isKnownRoute(p)).toBe(true)
     for (const p of ['/nope', '/track', '/unknown/deep', '/assets/missing.js']) expect(isKnownRoute(p)).toBe(false)
   })
   it('sitemap generator filters future/draft', () => {

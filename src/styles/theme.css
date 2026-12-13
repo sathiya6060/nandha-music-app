@@ -2181,3 +2181,25 @@ span.pinned-row__main { cursor: default; }
     display: none;
   }
 }
+
+/* WCAG 2.5.8 (target size, AA): standalone text links must be at least
+   24x24 CSS px. Found by the 13 Dec 2026 UI sweep: "Forgot password?",
+   and "Back to sign in" links were 20px
+   tall. Padding grows the hit area without changing the layout. */
+.tap-link {
+  display: inline-block;
+  padding-block: 4px;
+  min-height: 24px;
+}
+
+/* Inline links inside a text line (Track meta: artist · album) keep their
+   layout, but get a >=24px hit area (WCAG 2.5.8) from an invisible
+   pseudo-element, so nothing shifts and visual baselines stay valid. */
+.tap-area {
+  position: relative;
+}
+.tap-area::after {
+  content: '';
+  position: absolute;
+  inset: -2px -2px;
+}

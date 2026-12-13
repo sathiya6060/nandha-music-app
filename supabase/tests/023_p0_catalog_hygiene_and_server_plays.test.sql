@@ -67,6 +67,7 @@ begin
    where track_id = v_t and user_id = v_u;
 
   -- Future release date/time never counts, even if status is published.
+  -- IST day (migration 032 gate). A UTC date here fails every day after 18:30 UTC.
   update public.tracks
      set release_date = (now() at time zone 'Asia/Kolkata')::date + 1
    where id = v_t;

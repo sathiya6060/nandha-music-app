@@ -61,6 +61,7 @@ export const STORAGE_INVENTORY = [
   ls('nandha-pinned-expired', 'Offline pins that expired after 7 days, so Library can show “Expired — download again” instead of the song silently disappearing.', 'src/lib/pwa.js'),
   ls('nandha-now-playing-id', 'The track that was playing, so the mini-player can show it again after a reload.', 'src/lib/pwa.js'),
   ls('nandha-follow-tombstones', 'Signed-in only: artists you unfollowed whose removal has not reached our servers yet, so a sync does not re-follow them.', 'src/lib/userLibrary.js'),
+  ls('nandha-like-tombstones', 'Signed-in only: songs you unliked whose removal has not reached our servers yet, so a sync does not re-like them.', 'src/lib/userLibrary.js'),
   ls('nandha-play-queue-v1', 'Anonymous play counts (song id + count) recorded while offline, sent as anonymous totals when you are back online.', 'src/lib/playSync.js'),
   ls('nandha-sleep-default', 'Your default sleep-timer choice from Settings.', 'src/lib/sleepTimer.js'),
   ls('nandha-hidden-tracks', 'Tracks you hid from your library.', 'src/lib/hiddenTracks.js'),

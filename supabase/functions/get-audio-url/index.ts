@@ -985,7 +985,8 @@ export async function handleRequest(req: Request): Promise<Response> {
 
   if (
     action === "upload-url" || action === "verify-upload" ||
-    action === "move-submission" || action === "make-preview" || action === "delete-orphan"
+    action === "move-submission" || action === "make-preview" || action === "delete-orphan" ||
+    action === "delete-submission-orphan"
   ) {
     const userError = await verifyUser();
     if (userError) return userError;
@@ -995,6 +996,29 @@ export async function handleRequest(req: Request): Promise<Response> {
     const isArtist = isAdmin || roles.includes("artist");
     const mode = tigrisMode();
 
+
+    if (action === "delete-submission-orphan") {
+      // Artist/admin failed-submit cleanup: remove ONLY the caller's own
+      // audio/submissions/<jwt uid>/<slug>.mp3, and only when no track
+      // row references it (a pending submission is never deleted).
+      if (!isArtist) return json({ error: "forbidden" }, 403, headers);
+      if (!consumeRate(`delete-sub:${userId}`, 60, 60 * 60 * 1000)) return json({ error: "rate_limited" }, 429, headers);
+      const slug = payload.slug;
+      if (typeof slug !== "string" || !SLUG_RE.test(slug)) return json({ error: "track_not_allowed" }, 403, headers);
+      const key = `audio/submissions/${userId}/${slug}.mp3`;
+      const { data: owners, error } = await supabase.from("tracks").select("id")
+        .or(`audio_128_url.eq.${key},audio_320_url.eq.${key}`).limit(1);
+      if (error || !Array.isArray(owners)) return json({ error: "db_check_failed" }, 500, headers);
+      if (owners.length > 0) return json({ error: "slug_in_use" }, 409, headers);
+      const write = tigrisCredentials("write");
+      if (!write || mode === "off") return json({ ok: true, provider: "supabase", path: key }, 200, headers);
+      try {
+        const del = await tigrisRequest({ method: "DELETE", key, credentials: write });
+        if (!del.ok && del.status !== 404) return json({ error: "delete_failed" }, 502, headers);
+        tigrisExistsCache.delete(key);
+        return json({ ok: true, provider: "tigris", path: key }, 200, headers);
+      } catch { return json({ error: "delete_failed" }, 502, headers); }
+    }
 
     if (action === "make-preview" || action === "delete-orphan") {
       if (!isAdmin) return json({ error: "forbidden" }, 403, headers);

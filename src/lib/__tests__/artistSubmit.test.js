@@ -52,6 +52,10 @@ const { tableResults, fakeSupabase, queryLog, storageCalls, storageState, logCal
           storageCalls.push({ bucket, method: 'upload', path, opts })
           return { error: null }
         },
+        remove: async (paths) => {
+          storageCalls.push({ bucket, method: 'remove', paths })
+          return { error: null }
+        },
         move: async (from, to) => {
           storageCalls.push({ bucket, method: 'move', from, to })
           return { error: storageState.moveError }
@@ -176,6 +180,46 @@ describe('submitTrackForReview', () => {
     })
   })
 
+  it('removes the just-uploaded audio when the DB save fails (no orphan)', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (_url, opts) => {
+      const body = JSON.parse(opts.body)
+      calls.push(body.action)
+      const path = `audio/submissions/${USER_UUID}/${body.slug}.mp3`
+      return { ok: true, status: 200, json: async () => ({ ok: true, provider: 'supabase', path }) }
+    }))
+    const failure = { data: null, error: { message: 'insert blocked' } }
+    tableResults.set('tracks', { ...failure, single: failure })
+    tableResults.set('lyrics', { data: [], error: null })
+    await expect(
+      submitTrackForReview(
+        { titleEn: 'New Song', titleTa: '', artistId: ARTIST_UUID, genre: 'Melody' },
+        { audioFile: AUDIO_FILE, userId: USER_UUID },
+      ),
+    ).rejects.toThrow()
+    expect(calls).toContain('delete-submission-orphan')
+    // Supabase-bucket fallback: the legacy object is removed too.
+    expect(storageCalls).toContainEqual(
+      expect.objectContaining({ bucket: 'audio', method: 'remove', paths: [`audio/submissions/${USER_UUID}/new-song.mp3`] }),
+    )
+  })
+
+  it('does not call the cleanup on a successful submit', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (_url, opts) => {
+      const body = JSON.parse(opts.body)
+      calls.push(body.action)
+      return { ok: true, status: 200, json: async () => ({ ok: true, provider: 'supabase', path: `audio/submissions/${USER_UUID}/${body.slug}.mp3` }) }
+    }))
+    tableResults.set('tracks', { data: SAVED_ROW, error: null, single: { data: SAVED_ROW, error: null } })
+    tableResults.set('lyrics', { data: [], error: null })
+    await submitTrackForReview(
+      { titleEn: 'New Song', titleTa: '', artistId: ARTIST_UUID, genre: 'Melody' },
+      { audioFile: AUDIO_FILE, userId: USER_UUID },
+    )
+    expect(calls).not.toContain('delete-submission-orphan')
+  })
+
   it('rejects an incomplete submission before any upload starts', async () => {
     await expect(
       submitTrackForReview({ titleEn: '', artistId: '' }, { audioFile: null, userId: USER_UUID }),
@@ -226,6 +270,13 @@ describe('reviewTrack', () => {
     expect(storageCalls).toEqual([])
     const update = queryLog.find((c) => c.table === 'tracks' && c.method === 'update')
     expect(update.args[0]).toMatchObject({ review_status: 'rejected', review_note: 'Audio is clipped' })
+  })
+
+  it('trims and caps the reject note at 500 characters', async () => {
+    tableResults.set('tracks', { data: [{ id: TRACK_UUID }], error: null })
+    await reviewTrack(TRACK_UUID, 'rejected', { note: `  ${'x'.repeat(900)}  `, reviewerId: USER_UUID })
+    const update = queryLog.find((c) => c.table === 'tracks' && c.method === 'update')
+    expect(update.args[0].review_note).toBe('x'.repeat(500))
   })
 
   it('throws on an unknown decision', async () => {

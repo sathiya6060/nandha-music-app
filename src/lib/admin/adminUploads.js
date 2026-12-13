@@ -262,6 +262,26 @@ export async function makePreviewClipOnServer(slug, trackId) {
 export async function deleteOrphanAudio(slug) {
   try { const r = await audioFunctionRequest({ action: 'delete-orphan', slug }); return r?.ok === true } catch { return false }
 }
+/**
+ * Failed-submit cleanup: remove the caller's own unreferenced
+ * audio/submissions/<uid>/<slug>.mp3. The server derives the key from
+ * the verified JWT and refuses (409) when a track row references it,
+ * so this can never delete a pending submission. When the server says
+ * the legacy Supabase bucket still serves it, remove it there.
+ * Best-effort: resolves true/false, never throws.
+ */
+export async function deleteSubmissionOrphanAudio(slug, userId) {
+  try {
+    const r = await audioFunctionRequest({ action: 'delete-submission-orphan', slug })
+    if (r?.provider === 'supabase' && userId) {
+      const { error } = await supabase.storage.from('audio').remove([`audio/submissions/${userId}/${slug}.mp3`])
+      return !error
+    }
+    return r?.ok === true
+  } catch {
+    return false
+  }
+}
 export async function moveSubmissionAudio(trackId) {
   return audioFunctionRequest({ action: 'move-submission', trackId })
 }
