@@ -19,6 +19,9 @@ export async function onRequestPost({ request }) {
   if (logged >= LOG_LIMIT_PER_MIN) return new Response(null, { status: 204 })
   logged += 1
   try {
+    // Reject oversized bodies before buffering them.
+    const declared = Number(request.headers.get('content-length') || 0)
+    if (declared > 16384) return new Response(null, { status: 204 })
     const text = await request.text();
     if (text.length <= 16384) {
       const parsed = JSON.parse(text);

@@ -249,7 +249,7 @@ export default function Login() {
       {/* Item 06: forgot password (sign-in mode only). */}
       {mode === 'signin' && (
         <p style={{ marginTop: 12 }}>
-          <Link to="/forgot-password">{t('auth.forgotPassword')}</Link>
+          <Link className="tap-link" to="/forgot-password">{t('auth.forgotPassword')}</Link>
         </p>
       )}
 

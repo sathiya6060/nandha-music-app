@@ -6,7 +6,7 @@ import { supabase } from '../supabase.js'
 import { reportError } from '../monitoring.js'
 import { isUuid } from '../catalog/catalogIds.js'
 import { slugify, dbStatus, singleRowOrThrow, rowsOrThrow } from './adminDb.js'
-import { uploadAudio, uploadCover, getAudioDurationSec, uploadSubmissionAudio, uploadSubmissionCover, moveSubmissionAudio, uploadPreviewClip, makePreviewClipOnServer, deleteOrphanAudio } from './adminUploads.js'
+import { uploadAudio, uploadCover, getAudioDurationSec, uploadSubmissionAudio, uploadSubmissionCover, moveSubmissionAudio, uploadPreviewClip, makePreviewClipOnServer, deleteOrphanAudio, deleteSubmissionOrphanAudio } from './adminUploads.js'
 import { makePreviewClip, PREVIEW_SECONDS } from './previewClip.js'
 import { resolveArtistId, resolveAlbumId } from './adminResolve.js'
 import { invalidateAfterWrite } from './adminErrors.js'
@@ -428,25 +428,34 @@ export async function submitTrackForReview(uiTrack, { audioFile = null, coverFil
   if (!userId) throw new Error('Sign in to submit a track')
   const slug = slugify(uiTrack.titleEn || uiTrack.titleTa)
   const audioPath = await uploadSubmissionAudio(audioFile, slug, userId)
-  let coverUrl = null
-  if (coverFile) coverUrl = await uploadSubmissionCover(coverFile, slug, userId)
-  const durationSec = (await getAudioDurationSec(audioFile)) || 0
-  return saveTrackToSupabase(
-    {
-      ...uiTrack,
-      slug,
-      status: 'draft',
-      reviewStatus: 'pending',
-      submittedBy: userId,
-      audio128: audioPath,
-      audio320: audioPath,
-      cover: coverUrl,
-      durationSec,
-    },
-    // A brand-new row: writing its lyrics can never destroy stored
-    // lyrics, so the submit path keeps saving them (H2).
-    { audioFile: null, coverFile: null, writeLyrics: true },
-  )
+  // Anything after the audio upload can fail (cover upload, duration
+  // probe, DB insert). Remove the just-uploaded audio then, or the
+  // free-tier bucket slowly fills with files no track points at. The
+  // server refuses when a track already references the object.
+  try {
+    let coverUrl = null
+    if (coverFile) coverUrl = await uploadSubmissionCover(coverFile, slug, userId)
+    const durationSec = (await getAudioDurationSec(audioFile)) || 0
+    return await saveTrackToSupabase(
+      {
+        ...uiTrack,
+        slug,
+        status: 'draft',
+        reviewStatus: 'pending',
+        submittedBy: userId,
+        audio128: audioPath,
+        audio320: audioPath,
+        cover: coverUrl,
+        durationSec,
+      },
+      // A brand-new row: writing its lyrics can never destroy stored
+      // lyrics, so the submit path keeps saving them (H2).
+      { audioFile: null, coverFile: null, writeLyrics: true },
+    )
+  } catch (e) {
+    await deleteSubmissionOrphanAudio(slug, userId)
+    throw e
+  }
 }
 
 /** true / false when the storage listing answers, null when unknown. */
@@ -480,7 +489,12 @@ async function storageObjectExists(bucket, path) {
  * fallback checks source gone + destination present) and the retry
  * just completes the row update. M8: both decisions are audited.
  */
+/** Max length of an admin review note (also the input's maxLength). */
+export const REVIEW_NOTE_MAX = 500
+
 export async function reviewTrack(dbId, decision, { note = '', reviewerId = null } = {}) {
+  // Bounded + trimmed: the note is shown to the artist and copied into the audit log.
+  note = String(note ?? '').trim().slice(0, REVIEW_NOTE_MAX)
   if (decision !== 'approved' && decision !== 'rejected') {
     throw new Error('Unknown review decision')
   }

@@ -5,7 +5,9 @@ const KNOWN = [
   /^\/(playlist|artist|album|track|mix)\/[^/]+\/?$/,
   /^\/admin(\/.*)?$/,
 ]
-export function isKnownRoute(pathname) { return KNOWN.some((re) => re.test(pathname)) }
+// React Router matches case-insensitively (/Library renders), so the
+// 404-status gate must too, or a valid page gets a false 404.
+export function isKnownRoute(pathname) { return KNOWN.some((re) => re.test(String(pathname).toLowerCase())) }
 export function slugify(v) { return String(v || '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '-').split('-').filter(Boolean).join('-') }
 export function istToday(now = new Date()) { return new Date(now.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10) }
 function released(row, today, nowMs) {

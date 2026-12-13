@@ -63,6 +63,9 @@ export function registerTrackDbIds(list) {
  *  Review #11: when the REST lookup itself failed (offline / error),
  *  the returned Map carries `lookupFailed = true`, so callers can tell
  *  "no such track" from "could not ask" and retry instead of dropping. */
+/** Max ids per `.in()` lookup (keeps the request URL well under limits). */
+export const ID_LOOKUP_CHUNK = 100
+
 export async function resolveTrackDbIds(ids) {
   const out = new Map()
   const needLookup = []
@@ -76,22 +79,28 @@ export async function resolveTrackDbIds(ids) {
     else needLookup.push(id)
   }
   if (needLookup.length > 0 && supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('tracks')
-        .select('id, slug')
-        .in('slug', needLookup)
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          slugToDbId.set(row.slug, row.id)
-          out.set(row.slug, row.id)
+    // `.in()` goes into the request URL: a library of a few hundred
+    // likes overflows the URL limit in one call and every id would come
+    // back unresolved. Look up in chunks; one failed chunk only marks
+    // the lookup retryable, it never discards the chunks that worked.
+    for (let i = 0; i < needLookup.length; i += ID_LOOKUP_CHUNK) {
+      try {
+        const { data, error } = await supabase
+          .from('tracks')
+          .select('id, slug')
+          .in('slug', needLookup.slice(i, i + ID_LOOKUP_CHUNK))
+        if (!error && Array.isArray(data)) {
+          for (const row of data) {
+            slugToDbId.set(row.slug, row.id)
+            out.set(row.slug, row.id)
+          }
+        } else {
+          out.lookupFailed = true
         }
-      } else {
+      } catch {
+        /* offline — unresolved ids stay null (and the lookup is retryable) */
         out.lookupFailed = true
       }
-    } catch {
-      /* offline — unresolved ids stay null (and the lookup is retryable) */
-      out.lookupFailed = true
     }
   }
   for (const id of ids || []) {

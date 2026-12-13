@@ -32,6 +32,10 @@ const PLAYLIST_REMOTE_IDS_KEY = 'nandha-playlist-remote-ids' // local id -> remo
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v)
+// Max ids per `.in()` request (keeps the URL under proxy limits).
+const ID_LOOKUP_CHUNK = 100
+// PostgREST returns at most this many rows per request (max-rows).
+const REMOTE_ROW_CAP = 1000
 
 let currentUserId = null
 let remoteOff = false // set when a table is missing; stays off for the session
@@ -117,23 +121,77 @@ async function resolveTrackSlugs(uuids) {
   const out = new Map()
   const list = [...new Set((uuids || []).filter(Boolean))]
   if (list.length === 0 || !supabase) return out
-  try {
-    const { data, error } = await supabase
-      .from('tracks')
-      .select('id, slug')
-      .in('id', list)
-    if (!error && Array.isArray(data)) {
-      for (const row of data) out.set(row.id, row.slug || row.id)
+  // Chunked: a long `.in()` list overflows the request URL, which used
+  // to leave every liked track as a raw uuid that matches nothing.
+  for (let i = 0; i < list.length; i += ID_LOOKUP_CHUNK) {
+    try {
+      const { data, error } = await supabase
+        .from('tracks')
+        .select('id, slug')
+        .in('id', list.slice(i, i + ID_LOOKUP_CHUNK))
+      if (!error && Array.isArray(data)) {
+        for (const row of data) out.set(row.id, row.slug || row.id)
+      }
+    } catch {
+      // offline — callers fall back to the uuids themselves
     }
-  } catch {
-    // offline — callers fall back to the uuids themselves
   }
   return out
+}
+
+// Like tombstones (13 Dec 2026): same bug class as follows/playlists/
+// recents. An unlike whose remote delete did not land (offline, flaky
+// network, or the track id could not be resolved yet) was resurrected by
+// the next sign-in merge, which unions remote + local likes. Every
+// signed-in unlike is recorded per user (by slug) until the remote
+// delete is confirmed; the merge never re-adds a tombstoned like and
+// retries its delete instead.
+const LIKE_TOMBSTONES_KEY = 'nandha-like-tombstones' // { [userId]: slug[] }
+const unlikedThisSession = new Set() // `${userId}:${slug}`
+const sessionLikeKey = (userId, slug) => `${userId}:${slug}`
+
+function readLikeTombstoneMap() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LIKE_TOMBSTONES_KEY) || '{}')
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function readLikeTombstones(userId) {
+  const list = readLikeTombstoneMap()[userId]
+  return new Set(Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [])
+}
+
+function setLikeTombstone(userId, slug, on) {
+  if (!isUuid(userId) || typeof slug !== 'string' || !slug) return
+  const all = readLikeTombstoneMap()
+  const set = readLikeTombstones(userId)
+  if (on === set.has(slug)) return
+  if (on) set.add(slug)
+  else set.delete(slug)
+  if (set.size > 0) all[userId] = [...set]
+  else delete all[userId]
+  try {
+    if (Object.keys(all).length > 0) localStorage.setItem(LIKE_TOMBSTONES_KEY, JSON.stringify(all))
+    else localStorage.removeItem(LIKE_TOMBSTONES_KEY)
+  } catch { /* ignore */ }
 }
 
 /** Write one like through to liked_tracks (fire-and-forget). */
 export async function syncLike(trackId, liked) {
   if (!isRemoteSyncOn() || !supabase) return { ok: false, reason: 'local-only' }
+  const userId = currentUserId
+  // Record the intent synchronously, before any await, so a merge that
+  // is already running sees it (and so an unresolved id still counts).
+  if (liked) {
+    unlikedThisSession.delete(sessionLikeKey(userId, trackId))
+    setLikeTombstone(userId, trackId, false)
+  } else {
+    unlikedThisSession.add(sessionLikeKey(userId, trackId))
+    setLikeTombstone(userId, trackId, true)
+  }
   try {
     const resolved = await resolveTrackDbIds([trackId])
     const uuid = resolved.get(trackId)
@@ -141,7 +199,7 @@ export async function syncLike(trackId, liked) {
     if (liked) {
       const { error } = await supabase
         .from('liked_tracks')
-        .upsert({ user_id: currentUserId, track_id: uuid }, { onConflict: 'user_id,track_id' })
+        .upsert({ user_id: userId, track_id: uuid }, { onConflict: 'user_id,track_id' })
       if (error) {
         if (tableMissing(error)) remoteOff = true
         return { ok: false, reason: 'failed' }
@@ -150,12 +208,14 @@ export async function syncLike(trackId, liked) {
       const { error } = await supabase
         .from('liked_tracks')
         .delete()
-        .eq('user_id', currentUserId)
+        .eq('user_id', userId)
         .eq('track_id', uuid)
       if (error) {
         if (tableMissing(error)) remoteOff = true
         return { ok: false, reason: 'failed' }
       }
+      // Confirmed: the unlike can no longer be resurrected.
+      setLikeTombstone(userId, trackId, false)
     }
     return { ok: true }
   } catch {
@@ -456,7 +516,12 @@ export async function syncAllOnSignIn(user) {
     const remoteLikeSlugs = new Set(
       [...remoteLikeUuids].map((u) => slugByUuid.get(u) || u),
     )
-    const mergedLikes = new Set([...localLikes, ...remoteLikeSlugs])
+    const likeTombstones = readLikeTombstones(user.id)
+    const isUnliked = (slug) =>
+      likeTombstones.has(slug) || unlikedThisSession.has(sessionLikeKey(user.id, slug))
+    // Unliked tracks (tombstoned) are NOT pulled back in.
+    const remoteLikesKept = [...remoteLikeSlugs].filter((slug) => !isUnliked(slug))
+    const mergedLikes = new Set([...localLikes, ...remoteLikesKept])
     if (mergedLikes.size !== localLikes.size) {
       // M13: re-check the user immediately before every local write.
       throwIfMergeStale(signal.signal, user.id)
@@ -464,9 +529,26 @@ export async function syncAllOnSignIn(user) {
       window.dispatchEvent(new CustomEvent('nandha-liked-changed'))
     }
     summary.likes = mergedLikes.size
+    // Retry the remote delete of every tombstoned like the server still
+    // lists; a like made again locally since makes the tombstone obsolete.
+    for (const slug of remoteLikeSlugs) {
+      throwIfMergeStale(signal.signal, user.id)
+      if (!isUnliked(slug)) continue
+      if (!readJsonSet(LIKED_KEY).has(slug)) await syncLike(slug, false)
+      else setLikeTombstone(user.id, slug, false)
+    }
+    // A tombstone the server no longer lists is moot (the delete landed
+    // some other way). Only trust that when the listing was not capped.
+    if ((remoteLikes || []).length < REMOTE_ROW_CAP) {
+      for (const slug of likeTombstones) {
+        if (!remoteLikeSlugs.has(slug)) setLikeTombstone(user.id, slug, false)
+      }
+    }
     const localResolved = await resolveTrackDbIds([...localLikes])
     for (const [slug, uuid] of localResolved) {
       throwIfMergeStale(signal.signal, user.id)
+      // Re-read: the user may have unliked it while we awaited.
+      if (!readJsonSet(LIKED_KEY).has(slug)) continue
       if (uuid && !remoteLikeUuids.has(uuid)) await syncLike(slug, true)
     }
 

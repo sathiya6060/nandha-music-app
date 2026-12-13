@@ -23,6 +23,11 @@ test.beforeEach(async ({ page }) => {
 
 async function signInAsAdmin(page) {
   await signIn(page, ADMIN)
+  // The app may land on / first and then redirect to /admin once the
+  // admin role resolves. Wait for that redirect to finish, otherwise a
+  // following page.goto() races it and the test ends on the Dashboard.
+  await expect(page).toHaveURL(/\/admin(\/|$)/, { timeout: 30000 })
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30000 })
   return ADMIN
 }
 
