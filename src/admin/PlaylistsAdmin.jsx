@@ -300,7 +300,7 @@ export default function PlaylistsAdmin() {
               <td>
                 <input name="playlistsadmin-input-4" type="checkbox" checked={list.selected.has(p.id)} onChange={() => list.toggleSelect(p.id)} aria-label={playlistName(p) || p.id} />
               </td>
-              <td>{p.cover ? <img src={p.cover} alt="" className="admin-thumb" /> : <img src="/assets/nandha-logo.png" alt="" className="admin-thumb admin-thumb-logo" />}</td>
+              <td>{p.cover ? <img src={p.cover} alt="" className="admin-thumb" /> : <img src="/assets/nandha-logo-192.png" alt="" className="admin-thumb admin-thumb-logo" />}</td>
               <td><span className="admin-cell-main">{p.name || p.titleTa || p.titleEn || '—'}</span></td>
               <td className="admin-cell-truncate">{p.description || p.descriptionEn || p.descriptionTa || '—'}</td>
               <td>{Array.isArray(p.trackIds) ? p.trackIds.length : 0}</td>
@@ -318,7 +318,7 @@ export default function PlaylistsAdmin() {
                 p.cover ? (
                   <img src={p.cover} alt="" className="list-card-thumb" />
                 ) : (
-                  <img src="/assets/nandha-logo.png" alt="" className="list-card-thumb" />
+                  <img src="/assets/nandha-logo-192.png" alt="" className="list-card-thumb" />
                 )
               }
               title={playlistName(p) || '—'}

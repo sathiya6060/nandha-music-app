@@ -145,7 +145,7 @@ function SongOfTheDay({ tracksList }) {
       </div>
       <div className="sotd-card">
         {song.cover ? (
-          <img src={song.cover} alt={`${song.titleTa || song.titleEn || song.title} cover`} width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="lazy" />
+          <img src={song.cover} alt={`${song.titleTa || song.titleEn || song.title} cover`} width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="eager" fetchPriority="high" />
         ) : (
           <span className="cover-placeholder" aria-hidden="true" style={{ width: 96, height: 96, fontSize: '2.5rem', borderRadius: 16 }}>N</span>
         )}

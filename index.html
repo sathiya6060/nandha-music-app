@@ -32,12 +32,14 @@
     {
       "@context": "https://schema.org",
       "@type": "MusicGroup",
+      "@id": "https://nandhamusic.pages.dev/#musicgroup",
       "name": "Nandha Music",
       "url": "https://nandhamusic.pages.dev/",
       "genre": ["Tamil", "Devotional", "Melody"],
       "sameAs": [
+        "https://open.spotify.com/artist/13EYpk5XD5u1uAWQbQhrpv",
+        "https://www.youtube.com/@officialnandhamusic",
         "https://www.instagram.com/nandhamusic.official",
-        "https://youtube.com/@officialnandhamusic",
         "https://www.facebook.com/profile.php?id=61596981507074",
         "https://www.threads.com/@nandhamusic.official"
       ]
@@ -49,6 +51,7 @@
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
+      "@id": "https://nandhamusic.pages.dev/#website",
       "name": "Nandha Music",
       "alternateName": "Nandha Music Official",
       "url": "https://nandhamusic.pages.dev/"
@@ -66,12 +69,13 @@
     <meta name="twitter:image" content="https://nandhamusic.pages.dev/assets/nandha-og.jpg" />
     <meta name="twitter:image:alt" content="Nandha Music | Tamil Devotional, Love & Melody Songs" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/assets/nandha-logo.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/assets/nandha-logo-192.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <!-- Fonts are self-hosted (public/fonts/, item #13): no Google Fonts
          CDN links anywhere in the app. -->
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/fonts/fonts.css" />
     <!-- Boot-guard fallback styles live in /boot-guard.css (external file,
          loaded below) — NOT in an inline <style> block: Vite minifies

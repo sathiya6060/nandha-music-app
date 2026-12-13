@@ -1,14 +1,14 @@
 {
   "name": "nandha-music-app",
   "private": true,
-  "version": "1.2.16",
+  "version": "1.2.17",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/write-version.mjs && node scripts/generate-sitemap.mjs",
+    "prebuild": "node scripts/write-version.mjs && node scripts/generate-sitemap.mjs && node scripts/generate-icons.mjs",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",

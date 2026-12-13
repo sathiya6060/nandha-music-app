@@ -318,7 +318,7 @@ export default function AlbumsAdmin() {
                 <td>
                   <input name="albumsadmin-input-6" type="checkbox" checked={list.selected.has(a.id)} onChange={() => list.toggleSelect(a.id)} aria-label={a.titleTa || a.titleEn || a.id} />
                 </td>
-                <td>{a.cover ? <img src={a.cover} alt="" className="admin-thumb" /> : <img src="/assets/nandha-logo.png" alt="" className="admin-thumb admin-thumb-logo" />}</td>
+                <td>{a.cover ? <img src={a.cover} alt="" className="admin-thumb" /> : <img src="/assets/nandha-logo-192.png" alt="" className="admin-thumb admin-thumb-logo" />}</td>
                 <td>
                   <span className="admin-cell-main">{a.titleTa || '—'}</span>
                   <span className="admin-cell-sub">{a.titleEn || ''}</span>
@@ -340,7 +340,7 @@ export default function AlbumsAdmin() {
                 a.cover ? (
                   <img src={a.cover} alt="" className="list-card-thumb" />
                 ) : (
-                  <img src="/assets/nandha-logo.png" alt="" className="list-card-thumb" />
+                  <img src="/assets/nandha-logo-192.png" alt="" className="list-card-thumb" />
                 )
               }
               title={a.titleTa || a.titleEn || '—'}

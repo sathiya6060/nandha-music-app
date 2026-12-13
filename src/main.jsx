@@ -15,9 +15,22 @@ import { initMonitoring, getMonitoringStatus } from './lib/monitoring.js'
 // same list for code (smoke tests / debugging).
 installErrorHooks()
 // Sentry (item #4): inert with no VITE_SENTRY_DSN — init never throws
-// and never blocks boot. Fire-and-forget on purpose: monitoring must
-// not delay first paint.
-void initMonitoring()
+// and never blocks boot. v1.2.17 speed: the SDK chunk (~155 KB gz,
+// measured) loads only after window load + idle so it never competes
+// with first paint/LCP; errors before then still land in the ring
+// buffer (installErrorHooks above).
+function scheduleMonitoring() {
+  const start = () => { void initMonitoring() }
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(start, { timeout: 3000 })
+  } else {
+    setTimeout(start, 1500)
+  }
+}
+if (typeof window !== 'undefined') {
+  if (document.readyState === 'complete') scheduleMonitoring()
+  else window.addEventListener('load', scheduleMonitoring, { once: true })
+}
 if (typeof window !== 'undefined') {
   window.nandhaMonitoring = { getStatus: getMonitoringStatus }
 }
@@ -33,6 +46,11 @@ if (typeof window !== 'undefined') {
   // B1: which source served the catalog ('supabase' | 'error' | 'unknown').
   window.nandhaCatalog = { getSource: getCatalogSource }
 }
+
+// v1.2.17 SEO prerender (edge middleware): visible DB-true content in
+// the raw HTML for crawlers/no-JS. Remove it synchronously before
+// React mounts so users see only the app (no duplicate content).
+document.getElementById('seo-prerender')?.remove()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

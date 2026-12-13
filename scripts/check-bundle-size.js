@@ -43,7 +43,7 @@ const BUDGETS = {
   totalCssGzip: 21_000, // baseline 19,116 + ~10%
   // Whole dist/ (JS + CSS + images + manifest). Guards against a
   // large unoptimised asset landing in public/.
-  totalDist: 3_970_000, // v1.2.9
+  totalDist: 3_985_000, // v1.2.17: +15 KB for required 192/512 manifest icons (generated, ~14.6 KB); runtime bytes down ~184 KB (Sentry deferred + 192px UI logo)
 };
 
 function dirSizeBytes(dir) {

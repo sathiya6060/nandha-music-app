@@ -9,3 +9,16 @@
 .boot-guard-title { font-size: 20px; font-weight: 700; }
 .boot-guard-text { font-size: 14px; opacity: .85; }
 .boot-guard-reload { background: #F59E0B; color: #1E293B; border: 0; border-radius: 999px; padding: 12px 28px; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 44px; }
+
+/* v1.2.17 SEO prerender: visible DB-true content served in raw HTML
+   on home/track/album/artist (functions/_middleware.js), removed by
+   main.jsx before React mounts. Same brand colours; external file so
+   it renders pre-JS under style-src 'self' with no inline styles. */
+.seo-prerender { background: #1E293B; color: #FEF3C7; font-family: Inter, 'Noto Sans Tamil', system-ui, sans-serif; padding: 24px 20px 40px; max-width: 880px; margin: 0 auto; box-sizing: border-box; line-height: 1.6; overflow-wrap: break-word; }
+.seo-prerender h1 { font-size: 28px; line-height: 1.25; margin: 16px 0 8px; }
+.seo-prerender h2 { font-size: 20px; margin: 28px 0 8px; }
+.seo-prerender p { margin: 8px 0; }
+.seo-prerender ul { margin: 8px 0; padding-left: 20px; }
+.seo-prerender li { margin: 6px 0; }
+.seo-prerender a { color: #F59E0B; }
+.seo-prerender nav { font-size: 14px; }
