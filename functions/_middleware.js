@@ -239,6 +239,60 @@ export function prerenderHome({ tracks = [], albums = [], artists = [] } = {}) {
     + `</main>`
 }
 
+
+// Static indexable routes (v1.2.18 re-audit): /discover, /epk and the
+// legal pages used to serve the homepage title/canonical in raw HTML
+// (duplicate-title + wrong canonical). Each now gets its own
+// title/description/canonical + prerendered visible body + breadcrumb.
+export const STATIC_PAGES = {
+  '/discover': {
+    title: 'Discover Tamil Songs | Nandha Music',
+    description: 'Discover Tamil devotional, love and melody songs on Nandha Music — stream the full catalog free from the official Tamil music label.',
+    heading: 'Discover Tamil Songs on Nandha Music',
+    intro: 'Discover Tamil devotional, love and melody songs from Nandha Music, the official Tamil music label. Stream every song free.',
+    catalog: true,
+  },
+  '/epk': {
+    title: 'Press Kit | Nandha Music',
+    description: 'Nandha Music press kit — bio, photos, streaming links and contact for the official Tamil music label.',
+    heading: 'Nandha Music Press Kit',
+    intro: 'Nandha Music is the official Tamil music label for devotional, love and melody songs. Press and playlist enquiries: officialnandhamusic@gmail.com.',
+    catalog: true,
+  },
+  '/privacy': {
+    title: 'Privacy Policy | Nandha Music',
+    description: 'Nandha Music privacy policy — what the free Tamil music app collects, which services it uses, and how to download or delete your data.',
+    heading: 'Privacy Policy',
+    intro: 'The Nandha Music app is free, has no advertising trackers, and does not sell data. This page explains what is collected and which services the app uses.',
+  },
+  '/terms': {
+    title: 'Terms & Conditions | Nandha Music',
+    description: 'Nandha Music terms and conditions for streaming Tamil devotional, love and melody songs on the official label app.',
+    heading: 'Terms & Conditions',
+    intro: 'Terms for using Nandha Music, the official Tamil music label app for devotional, love and melody songs.',
+  },
+  '/cookies': {
+    title: 'Cookie Policy | Nandha Music',
+    description: 'Nandha Music cookie policy — the cookies and local storage the free Tamil music app uses, and how to control them.',
+    heading: 'Cookie Policy',
+    intro: 'How Nandha Music uses cookies and local storage. There are no advertising cookies.',
+  },
+  '/refund': {
+    title: 'Refund Policy | Nandha Music',
+    description: 'Nandha Music refund policy for the official Tamil music label app.',
+    heading: 'Refund Policy',
+    intro: 'Refund policy for Nandha Music, the official Tamil music label.',
+  },
+}
+export function prerenderStaticPage(path, page, catalog = {}) {
+  const lists = page.catalog
+    ? linkList('Tamil songs on Nandha Music', (catalog.tracks || []).map(trackLink))
+      + linkList('Nandha Music albums', (catalog.albums || []).map(albumLink))
+    : ''
+  return `<main class="seo-prerender" id="seo-prerender"><nav aria-label="Breadcrumb"><a href="/">Nandha Music home</a></nav>`
+    + `<h1>${esc(page.heading)}</h1><p>${esc(page.intro)}</p>${lists}</main>`
+}
+
 function supabaseEnv(env) {
   const base = String(env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/+$/, '')
   const key = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || ''
@@ -322,7 +376,7 @@ async function homePage(cfg) {
     fetchRows(cfg, 'artists?select=id,name&limit=1000'),
   ])
   const albums = albumRows.filter((al) => slugify(al.title_en) && released(al, today, nowMs))
-  return { bodyHtml: prerenderHome({ tracks, albums, artists: artists.filter((a) => slugify(a.name)) }) }
+  return { bodyHtml: prerenderHome({ tracks, albums, artists: artists.filter((a) => slugify(a.name)) }), catalog: { tracks, albums } }
 }
 async function shellResponse(context, url, transform, cacheControl) {
   const shell = await context.env.ASSETS.fetch(new URL('/index.html', url))
@@ -348,6 +402,20 @@ export async function onRequest(context) {
     try {
       const home = await homePage(cfg)
       return await shellResponse(context, url, (html) => injectPrerender(html, home), 'public, max-age=300')
+    } catch { /* fall through to the plain shell */ }
+  }
+  const staticPage = STATIC_PAGES[pathname.replace(/\/$/, '')]
+  if (staticPage) {
+    try {
+      const catalog = staticPage.catalog && cfg ? (await homePage(cfg)).catalog : {}
+      const page = {
+        title: staticPage.title, description: staticPage.description,
+        url: `${SITE}${pathname.replace(/\/$/, '')}`, type: 'website',
+        jsonLd: [breadcrumbJsonLd([['Nandha Music', '/'], [staticPage.heading, pathname.replace(/\/$/, '')]])],
+        bodyHtml: prerenderStaticPage(pathname, staticPage, catalog),
+      }
+      return await shellResponse(context, url,
+        (html) => injectPrerender(injectMeta(html, page), page), 'public, max-age=300')
     } catch { /* fall through to the plain shell */ }
   }
   const detail = pathname.match(/^\/(track|album|artist)\/([^/]+)\/?$/)
