@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="google-site-verification" content="5f-V5c5eAmdq9eBlZiwjPFxNAQTbUPL5yS6psI6Az7w" />
-    <link rel="icon" type="image/png" href="/assets/nandha-logo.png" />
+    <link rel="icon" type="image/png" sizes="1080x1080" href="/assets/nandha-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- CSP lives only in public/_headers (wrangler applies it on every
          deploy). No meta CSP here: SonarQube S7039 flags a meta tag's
@@ -41,6 +41,18 @@
         "https://www.facebook.com/profile.php?id=61596981507074",
         "https://www.threads.com/@nandhamusic.official"
       ]
+    }
+    </script>
+    <!-- WebSite structured data: tells Google the site name is
+         "Nandha Music" (search results showed the pages.dev host
+         name "Cloudflare" without it). -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Nandha Music",
+      "alternateName": "Nandha Music Official",
+      "url": "https://nandhamusic.pages.dev/"
     }
     </script>
     <meta property="og:site_name" content="Nandha Music" />
