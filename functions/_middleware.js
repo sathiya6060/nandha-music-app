@@ -1,7 +1,8 @@
 // SEO/speed P0 (v1.2.12): dynamic sitemap + per-route meta at the edge.
 // v1.2.16 small-gap batch: brand-title dedupe, real sitemap lastmod,
 // richer track meta + absolute og:image, noindex app routes, alias 301s.
-const SITE = 'https://nandhamusic.pages.dev'
+import { SITE, slugify, istToday, released, buildSitemapXml } from './_sitemap.js'
+export { slugify, istToday, buildSitemapXml }
 const BRAND = 'Nandha Music'
 const KNOWN = [
   /^\/$/, /^\/(discover|search|library|liked|playlists|epk|profile|submit|settings|login|signup|press|artist|about|forgot-password|reset-password|privacy|terms|cookies|refund)\/?$/,
@@ -9,8 +10,6 @@ const KNOWN = [
   /^\/admin(\/.*)?$/,
 ]
 export function isKnownRoute(pathname) { return KNOWN.some((re) => re.test(pathname)) }
-export function slugify(v) { return String(v || '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '-').split('-').filter(Boolean).join('-') }
-export function istToday(now = new Date()) { return new Date(now.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10) }
 
 // Alias routes (App.jsx Navigate targets) served as real 301s so
 // crawlers and shares land on the canonical page, not a JS redirect.
@@ -47,34 +46,6 @@ export function trackDescription(t, name) {
   return `Listen to ${name} on Nandha Music — ${genre} song${credits ? ` ${credits}` : ''}${year ? ` (${year})` : ''}. Stream Tamil devotional, love and melody songs on the official Nandha Music label.`
 }
 
-function released(row, today, nowMs) {
-  if (row.status && row.status !== 'published') return false
-  if (row.scheduled_at && new Date(row.scheduled_at).getTime() > nowMs) return false
-  if (row.release_date && String(row.release_date).slice(0, 10) > today) return false
-  return true
-}
-// lastmod = real significant change only (seo-sitemap skill): row
-// updated_at, else release_date, else omitted — never fake "today".
-function lastmodOf(row, today) {
-  for (const v of [row.updated_at, row.release_date]) {
-    const d = v ? String(v).slice(0, 10) : ''
-    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today) return d
-  }
-  return null
-}
-// Static pages last significantly changed with the 13 Dec 2026 SEO
-// releases; bump this date only when their content really changes.
-const STATIC_LASTMOD = '2026-12-13'
-const STATIC = [['/', 'daily', '1.0'], ['/discover', 'weekly', '0.8'], ['/epk', 'monthly', '0.9'], ['/privacy', 'monthly', '0.3'], ['/terms', 'monthly', '0.3'], ['/cookies', 'monthly', '0.3'], ['/refund', 'monthly', '0.3']]
-export function buildSitemapXml({ tracks = [], artists = [], albums = [] } = {}, now = new Date()) {
-  const today = istToday(now); const urls = STATIC.map(([p, f, pr]) => [p, f, pr, STATIC_LASTMOD])
-  for (const t of tracks) if (t.slug && released(t, today, now.getTime())) urls.push([`/track/${t.slug}`, 'weekly', '0.9', lastmodOf(t, today)])
-  for (const a of artists) { const s = slugify(a.name); if (s) urls.push([`/artist/${s}`, 'weekly', '0.8', lastmodOf(a, today)]) }
-  for (const al of albums) { const s = slugify(al.title_en); if (s && released(al, today, now.getTime())) urls.push([`/album/${s}`, 'weekly', '0.8', lastmodOf(al, today)]) }
-  const seen = new Set()
-  const body = urls.filter(([p]) => !seen.has(p) && seen.add(p)).map(([p, f, pr, lm]) => `  <url><loc>${SITE}${p}</loc>${lm ? `<lastmod>${lm}</lastmod>` : ''}<changefreq>${f}</changefreq><priority>${pr}</priority></url>`).join('\n')
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`
-}
 function esc(s) { return String(s || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;') }
 export function injectMeta(html, { title, description, url, image, type }) {
   const t = esc(title), d = esc(description), u = esc(url), img = esc(absoluteImage(image))
