@@ -120,6 +120,9 @@ let stubTigrisSize = 1234;
 let stubTigrisMagic = true;
 // Overwrite guard: tracks rows that already use the admin slug/key.
 let stubSlugOwners: Array<{ id: string }> = [];
+// HLS (migration 037): the track's AES key row and the stored playlist.
+let stubAudioKeyHex: string | null = null;
+let stubPlaylist = "";
 const OWNER_TRACK_ID = "33333333-4444-4555-8666-777777777777";
 
 function stubResponse(body: unknown, status = 200): Response {
@@ -153,6 +156,8 @@ function stubFetch() {
   stubTigrisSize = 1234;
   stubTigrisMagic = true;
   stubSlugOwners = [];
+  stubAudioKeyHex = null;
+  stubPlaylist = "";
   globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = String(
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
@@ -172,6 +177,16 @@ function stubFetch() {
           json: async () => ({}),
           text: async () => "",
           arrayBuffer: async () => new ArrayBuffer(0),
+        } as unknown as Response;
+      }
+      if (method === "GET" && url.includes("/hls/") && url.includes("index.m3u8")) {
+        return {
+          ok: stubPlaylist !== "",
+          status: stubPlaylist !== "" ? 200 : 404,
+          headers: new Headers({ "content-type": "application/vnd.apple.mpegurl" }),
+          json: async () => ({}),
+          text: async () => stubPlaylist,
+          arrayBuffer: async () => new TextEncoder().encode(stubPlaylist).buffer,
         } as unknown as Response;
       }
       if (method === "GET") {
@@ -227,6 +242,12 @@ function stubFetch() {
     }
     if (url.includes("/rest/v1/user_roles")) {
       return stubResponse(stubRoles.map((role) => ({ role })));
+    }
+    if (url.includes("/rest/v1/audio_keys")) {
+      // maybeSingle() on a GET reads a JSON array: [] = no row.
+      return stubResponse(
+        stubAudioKeyHex === null ? [] : [{ key_hex: stubAudioKeyHex, track_id: "track-id" }],
+      );
     }
     if (url.includes("/rest/v1/tracks")) {
       // Overwrite-guard lookup: or=(slug.eq.<slug>,audio_128_url.eq...).
@@ -641,6 +662,120 @@ Deno.test("admin move-submission copies then deletes inside Tigris", async () =>
   assertEquals(body.path, "audio/artist-song.mp3");
   // + HEAD: make-preview checks for an existing guest clip after move.
   assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "PUT", "DELETE", "HEAD"]);
+});
+
+// --- Encrypted HLS playback (13 Dec 2026, migration 037) -------------------
+
+const HLS_KEY_HEX = "00112233445566778899aabbccddeeff";
+const HLS_PLAYLIST = [
+  "#EXTM3U",
+  "#EXT-X-VERSION:3",
+  "#EXT-X-TARGETDURATION:6",
+  "#EXT-X-MEDIA-SEQUENCE:0",
+  "#EXT-X-PLAYLIST-TYPE:VOD",
+  `#EXT-X-KEY:METHOD=AES-128,URI="hls-key://track",IV=0x${"ab".repeat(16)}`,
+  "#EXTINF:6.0,",
+  "seg-000.ts",
+  "#EXTINF:3.0,",
+  "seg-001.ts",
+  "#EXT-X-ENDLIST",
+  "",
+].join("\n");
+
+Deno.test("hls-manifest returns signed segments + the key, counts the mint, never the plain mp3", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubAudioKeyHex = HLS_KEY_HEX;
+  stubPlaylist = HLS_PLAYLIST;
+  const res = await handleRequest(post({ action: "hls-manifest", track: "artist-song.mp3" }, authedHeaders()));
+  assertEquals(res.status, 200);
+  const body = await res.json() as { manifest: string; key: string; keyUri: string; provider: string };
+  assertEquals(body.provider, "tigris-hls");
+  assertEquals(body.keyUri, "hls-key://track");
+  const keyBytes = Uint8Array.from(atob(body.key), (c) => c.charCodeAt(0));
+  assertEquals(keyBytes.length, 16);
+  assertEquals(keyBytes[0], 0x00);
+  assertEquals(keyBytes[15], 0xff);
+  const lines = body.manifest.split("\n").filter((l) => l !== "");
+  const segmentLines = lines.filter((l) => !l.startsWith("#"));
+  assertEquals(segmentLines.length, 2);
+  for (const l of segmentLines) {
+    assert(l.startsWith("https://nandha-music-audio.t3.tigrisfiles.io/hls/artist-song/seg-00"));
+    assert(l.includes("X-Amz-Signature="));
+    assert(l.includes("X-Amz-Expires=1200"));
+  }
+  assert(!body.manifest.includes("audio/artist-song.mp3"));
+  assert(!body.manifest.includes(HLS_KEY_HEX));
+  assert(fetchCalls.some((u) => u.includes("/rest/v1/rpc/record_audio_mint")));
+});
+
+Deno.test("hls-manifest is 404 hls_unavailable (and uncounted) when the track has no key row", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubPlaylist = HLS_PLAYLIST;
+  const res = await handleRequest(post({ action: "hls-manifest", track: "artist-song.mp3" }, authedHeaders()));
+  assertEquals(res.status, 404);
+  assertEquals((await res.json() as { error: string }).error, "hls_unavailable");
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/rpc/record_audio_mint")));
+});
+
+Deno.test("hls-manifest rejects anonymous callers and unpublished tracks", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubAudioKeyHex = HLS_KEY_HEX;
+  stubPlaylist = HLS_PLAYLIST;
+  const anon = await handleRequest(post({ action: "hls-manifest", track: "artist-song.mp3" }, noAuthHeaders()));
+  assertEquals(anon.status, 401);
+  trackExists = false;
+  const missing = await handleRequest(post({ action: "hls-manifest", track: "artist-song.mp3" }, authedHeaders()));
+  assertEquals(missing.status, 403);
+});
+
+Deno.test("hls-manifest refuses a playlist with a non-segment line (no path escape)", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubAudioKeyHex = HLS_KEY_HEX;
+  stubPlaylist = HLS_PLAYLIST.replace("seg-001.ts", "../audio/other.mp3");
+  const res = await handleRequest(post({ action: "hls-manifest", track: "artist-song.mp3" }, authedHeaders()));
+  assertEquals(res.status, 404);
+});
+
+Deno.test("hls-manifest honours the mint limit (429) without leaking the key", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubAudioKeyHex = HLS_KEY_HEX;
+  stubPlaylist = HLS_PLAYLIST;
+  stubRateAllowed = false;
+  const res = await handleRequest(post({ action: "hls-manifest", track: "artist-song.mp3" }, authedHeaders()));
+  assertEquals(res.status, 429);
+  const text = await res.text();
+  assert(!text.includes("key\":"));
+});
+
+Deno.test("HLS_ENFORCE=true refuses the plain mp3 mint for an HLS-protected track", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubAudioKeyHex = HLS_KEY_HEX;
+  Deno.env.set("HLS_ENFORCE", "true");
+  try {
+    const res = await handleRequest(post({ action: "full", track: TRACK }, authedHeaders()));
+    assertEquals(res.status, 409);
+    assertEquals((await res.json() as { error: string }).error, "use_hls");
+    assert(!fetchCalls.some((u) => u.includes("/rest/v1/rpc/record_audio_mint")));
+  } finally {
+    Deno.env.delete("HLS_ENFORCE");
+  }
+  // Flag off again: the same track mints normally.
+  stubFetch();
+  stubAudioKeyHex = HLS_KEY_HEX;
+  const ok = await handleRequest(post({ action: "full", track: TRACK }, authedHeaders()));
+  assertEquals(ok.status, 200);
 });
 
 // --- Failed-submit orphan cleanup (13 Dec 2026) --------------------------

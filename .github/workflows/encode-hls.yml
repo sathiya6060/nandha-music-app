@@ -1,0 +1,50 @@
+# Encode published tracks to AES-128 HLS (anti-download protection).
+# Manual only: run it, check the log, then flip HLS on in the app.
+# Secrets (repo Settings -> Secrets -> Actions): SUPABASE_URL,
+# SUPABASE_SERVICE_ROLE_KEY, TIGRIS_ACCESS_KEY_ID, TIGRIS_SECRET_ACCESS_KEY.
+# Optional repo variable TIGRIS_ENDPOINT (default https://t3.storage.dev).
+name: Encode HLS
+on:
+  workflow_dispatch:
+    inputs:
+      track_slug:
+        description: 'Encode only this slug (empty = next batch of unencoded tracks)'
+        required: false
+        default: ''
+      max_tracks:
+        description: 'Batch size'
+        required: false
+        default: '5'
+      dry_run:
+        description: 'Dry run (1 = list only)'
+        required: false
+        default: '1'
+permissions:
+  contents: read
+concurrency:
+  group: encode-hls
+  cancel-in-progress: false
+jobs:
+  encode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ensure ffmpeg
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Install S3 client (not a runtime dependency of the app)
+        run: npm install --no-save --no-package-lock @aws-sdk/client-s3@3.700.0
+      - name: Encode
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TIGRIS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
+          TIGRIS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
+          TIGRIS_ENDPOINT: ${{ vars.TIGRIS_ENDPOINT }}
+          TRACK_SLUG: ${{ inputs.track_slug }}
+          MAX_TRACKS: ${{ inputs.max_tracks }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: node scripts/encode-hls.mjs
