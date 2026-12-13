@@ -89,7 +89,8 @@ function removeMeta(selector) {
  */
 export function setPageMeta({ title, description, image, url, type } = {}) {
   if (typeof document === 'undefined') return
-  const fullTitle = title ? `${title} | Nandha Music` : DEFAULT_TITLE
+  const cleanTitle = title ? String(title).trim().replace(/\s*[|—–-]\s*Nandha Music\s*$/i, '').trim() : ''
+  const fullTitle = !cleanTitle ? DEFAULT_TITLE : cleanTitle.toLowerCase() === 'nandha music' ? 'Nandha Music' : `${cleanTitle} | Nandha Music`
   const desc = description || DEFAULT_DESCRIPTION
   const img = absoluteUrl(image)
   const pageUrl = url ? absoluteUrl(url) : SITE_URL
