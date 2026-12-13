@@ -4,13 +4,21 @@
 // Every key falls back to English when missing in the active locale.
 import { createContext, createElement, useContext, useEffect, useMemo, useState } from 'react';
 import en from '../locales/en.js';
-import ta from '../locales/ta.js';
-import hi from '../locales/hi.js';
+
+// v1.2.19 speed: Tamil/Hindi string tables (~150 KB source) are lazy
+// chunks — the default English first paint never downloads them.
+// They load on demand when the user picks (or previously saved) that
+// language; until the chunk lands, t() falls back to English.
+const LOCALE_LOADERS = {
+  ta: () => import('../locales/ta.js'),
+  hi: () => import('../locales/hi.js'),
+};
+const loadedStrings = { en };
 
 export const LOCALES = {
-  en: { label: 'English', strings: en, font: "'Inter', 'Noto Sans Tamil', system-ui, sans-serif" },
-  ta: { label: 'தமிழ்', strings: ta, font: "'Noto Sans Tamil', 'Inter', system-ui, sans-serif" },
-  hi: { label: 'हिन्दी', strings: hi, font: "'Inter', 'Noto Sans Tamil', system-ui, sans-serif" },
+  en: { label: 'English', font: "'Inter', 'Noto Sans Tamil', system-ui, sans-serif" },
+  ta: { label: 'தமிழ்', font: "'Noto Sans Tamil', 'Inter', system-ui, sans-serif" },
+  hi: { label: 'हिन्दी', font: "'Inter', 'Noto Sans Tamil', system-ui, sans-serif" },
 };
 
 const DEFAULT_LANG = 'en';
@@ -56,13 +64,24 @@ export function LanguageProvider({ children }) {
     try { localStorage.setItem(STORAGE_KEY, code); } catch { /* ignore */ }
   };
 
+  const [stringsTick, setStringsTick] = useState(0);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.style.setProperty('--font-ui', LOCALES[lang].font);
+    if (!loadedStrings[lang] && LOCALE_LOADERS[lang]) {
+      let live = true;
+      LOCALE_LOADERS[lang]()
+        .then((mod) => {
+          loadedStrings[lang] = mod.default || {};
+          if (live) setStringsTick((n) => n + 1);
+        })
+        .catch(() => { /* keep English fallback */ });
+      return () => { live = false; };
+    }
   }, [lang]);
 
   const value = useMemo(() => {
-    const strings = LOCALES[lang]?.strings || {};
+    const strings = loadedStrings[lang] || {};
     const t = (key, vars) => interpolate(strings[key] ?? en[key] ?? key, vars);
     // Plural-aware lookup (N1): tp('playlists.tracks', n) picks the
     // `<key>_one` form for n === 1 and `<key>_other` otherwise, falling
@@ -78,7 +97,9 @@ export function LanguageProvider({ children }) {
       );
     };
     return { lang, setLang, t, tp, locales: Object.keys(LOCALES) };
-  }, [lang]);
+    // stringsTick: recompute once a lazy locale chunk lands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, stringsTick]);
 
   return createElement(LanguageContext.Provider, { value }, children);
 }

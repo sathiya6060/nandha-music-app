@@ -68,7 +68,7 @@ begin
 
   -- Future release date/time never counts, even if status is published.
   update public.tracks
-     set release_date = (now() at time zone 'utc')::date + 1
+     set release_date = (now() at time zone 'Asia/Kolkata')::date + 1
    where id = v_t;
   assert not public.record_play(v_t), 'future release_date must not count';
   update public.tracks

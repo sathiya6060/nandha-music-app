@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/theme.css'
 import './player/player.css'
-import './admin/admin.css'
+// v1.2.19 speed: admin.css is imported by AdminLayout (lazy chunk),
+// not here — guests never download admin styles on first paint.
 import App from './App.jsx'
 import { getRedisGuardStatus } from './lib/redisGuard.js'
 import { getCatalogSource } from './lib/supabaseCatalog.js'

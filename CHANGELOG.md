@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.19] - 2026-12-13
+
+- SEO pending batch: speed code-splitting (Tamil/Hindi locale tables, Search page, MobilePlayer and Aarti watcher are lazy chunks; admin CSS no longer rides the guest shell), richer album prerender (per-track credits, total playing time, other-album links) and Tamil brand text on the artist prerender. Release-date schema stays DB-true only — no invented dates.
+
 ## [1.2.18] - 2026-12-13
 
 - Static-route SEO (v1.2.17 re-audit find): /discover, /epk, /privacy, /terms, /cookies, /refund now serve their own raw-HTML title/description/canonical + prerendered body + BreadcrumbList instead of the homepage title/canonical.

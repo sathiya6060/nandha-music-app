@@ -155,6 +155,35 @@ describe('SEO prerender + schema v1.2.17', () => {
     }
   })
 
+  it('v1.2.19: album prerender has track credits + total time + other albums', () => {
+    const html = prerenderAlbum(album, {
+      tracks: [track], artistName: 'Nandha Music',
+      otherAlbums: [album, { title_en: 'Annamalaiyar' }],
+    })
+    expect(html).toContain('Composed by Siddha Guruji')
+    expect(html).toContain('Total playing time 4:14 across 1 song')
+    expect(html).toContain('href="/album/annamalaiyar"')
+    expect(html).not.toContain('More Nandha Music albums</h2><ul><li><a href="/album/marakka-mudiyuma"')
+  })
+
+  it('v1.2.19: artist prerender carries Tamil brand text', () => {
+    const html = prerenderArtist({ name: 'Nandha Music' }, { tracks: [track], albums: [album] })
+    expect(html).toContain('lang="ta"')
+    expect(html).toContain('நந்தா மியூசிக்')
+    expect(html).toContain('பக்தி')
+  })
+
+  it('v1.2.19 speed: lazy locales/Search/MobilePlayer, no admin CSS in shell', () => {
+    const i18n = read('../i18n.js')
+    expect(i18n).toContain("import('../locales/ta.js')")
+    expect(i18n).toContain("import('../locales/hi.js')")
+    expect(i18n).not.toContain("from '../locales/ta.js'")
+    const app = read('../../App.jsx')
+    expect(app).toContain("lazy(() => import('./pages/Search.jsx'))")
+    expect(app).toContain("lazy(() => import('./player/MobilePlayer.jsx'))")
+    expect(mainJsx).not.toContain("import './admin/admin.css'")
+  })
+
   it('speed: prerender removed pre-mount, Sentry deferred, small UI logo', () => {
     expect(mainJsx).toContain("document.getElementById('seo-prerender')?.remove()")
     expect(mainJsx.indexOf('seo-prerender')).toBeLessThan(mainJsx.indexOf("createRoot(document.getElementById('root'))"))

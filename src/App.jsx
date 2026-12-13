@@ -22,15 +22,17 @@ import ConsentBanner from './components/ConsentBanner.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { Skeleton } from './components/EmptyState.jsx'
 import PlayerBar from './player/PlayerBar.jsx'
-import MobilePlayer from './player/MobilePlayer.jsx'
-import AartiAlarmWatcher from './components/AartiAlarmWatcher.jsx'
 import { ToastProvider } from './lib/ToastProvider.jsx'
 import { syncAllOnSignIn, clearSyncUser } from './lib/userLibrary.js'
 import { syncRecentSearchesOnSignIn, clearRecentSyncUser } from './lib/serverSearch.js'
-// Search is imported eagerly (not lazy): it is the most-visited route
-// from the top bar, and a lazy chunk made every search flash a bare
-// "Loading…" before the page's own skeleton appeared.
-import Search from './pages/Search.jsx'
+// v1.2.19 speed: Search, MobilePlayer and the Aarti watcher are lazy
+// chunks. Search used to be eager because the old fallback flashed a
+// bare "Loading…"; the page-shaped LoadingFallback below removed that
+// flash, so the chunk no longer needs to ride the first paint.
+// MobilePlayer only opens on tap; the watcher only schedules alarms.
+const Search = lazy(() => import('./pages/Search.jsx'))
+const MobilePlayer = lazy(() => import('./player/MobilePlayer.jsx'))
+const AartiAlarmWatcher = lazy(() => import('./components/AartiAlarmWatcher.jsx'))
 
 // Code-split pages (default exports, so React.lazy works).
 const Home = lazy(() => import('./pages/Home.jsx'))
@@ -328,11 +330,15 @@ function AppShell() {
         </div>
         <BottomNav />
         <PlayerBar />
-        <MobilePlayer />
+        <Suspense fallback={null}>
+          <MobilePlayer />
+        </Suspense>
         <ConsentBanner />
         {/* Item 7: the Aarti alarm watches from the shell, on every
             route — it used to live in Home's hero and only fired there. */}
-        <AartiAlarmWatcher />
+        <Suspense fallback={null}>
+          <AartiAlarmWatcher />
+        </Suspense>
       </div>
     </>
   )

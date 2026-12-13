@@ -74,13 +74,13 @@ Run by `scripts/pre-deploy-check.sh` after the build, and by CI
 
 | Check | Budget | Baseline | Headroom |
 |---|---|---|---|
-| index chunk (raw) | 890,000 B | 885,620 B (v1.2.9) | +0.5% |
-| index chunk (gzip) | 245,000 B | 243,350 B (v1.2.9) | +0.7% |
+| index chunk (raw) | 720,000 B | 690,211 B (v1.2.19) | +4.3% |
+| index chunk (gzip) | 210,000 B | 201,251 B (v1.2.19) | +4.3% |
 | any single JS chunk (raw) | 890,000 B | 885,620 B (v1.2.9) | +0.5% |
 | total JS (raw) | 1,700,000 B | 1,539,173 B | +10% |
-| total JS (gzip) | 515,000 B | 464,786 B | +11% |
+| total JS (gzip) | 520,000 B | ~516,000 B (v1.2.19) | +0.8% |
 | total CSS (raw) | 107,000 B | 101,123 B | +6% |
-| total CSS (gzip) | 21,000 B | 19,640 B | +7% |
+| total CSS (gzip) | 22,000 B | ~21,000 B (v1.2.19) | +5% |
 | total `dist/` | 3,985,000 B (v1.2.17 manifest icons) | ~3,956,000 B (v1.2.9) | +0.4% |
 
 Baselines in this table are the PR #30 re-baseline above (29 Nov
@@ -258,3 +258,5 @@ proxy-free (`LHCI_PROXY` unset).
 
 
 v1.2.9 (11 Dec 2026): index/dist budgets re-based to measured build; growth from security/preview/site-settings batch, ratchet down next split.
+
+v1.2.19 (13 Dec 2026): code-split batch — Tamil/Hindi locales, Search, MobilePlayer, Aarti watcher lazy; admin CSS out of guest shell. Index JS 886,685 → 690,211 B raw, 242,837 → 201,251 B gzip; shell CSS 84,753 → 63,922 B. Index budgets ratcheted down; total gzip budgets +5k/+1k for chunk-split overhead.

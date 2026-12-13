@@ -210,20 +210,28 @@ export function prerenderTrack(t, { album = null, artistName = BRAND, lyrics = [
     + linkList('More Tamil songs on Nandha Music', moreTracks.filter((x) => x.slug !== t.slug).map(trackLink))
     + `</main>`
 }
-export function prerenderAlbum(al, { tracks = [], artistName = BRAND } = {}) {
+export function prerenderAlbum(al, { tracks = [], artistName = BRAND, otherAlbums = [] } = {}) {
   const name = al.title_en || al.title_ta
   const pub = isoDate(al.release_date)
+  const totalSec = tracks.reduce((sum, t) => sum + (Number(t.duration_sec) || 0), 0)
+  const total = totalSec ? ` Total playing time ${Math.floor(totalSec / 60)}:${String(Math.round(totalSec % 60)).padStart(2, '0')} across ${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}.` : ''
+  const trackItems = tracks.map((t) => {
+    const credits = creditsLine(t)
+    return `<li><a href="/track/${esc(t.slug)}">${esc(t.title_en || t.title_ta || t.slug)} — Tamil song by Nandha Music</a>${credits ? ` — ${esc(credits)}` : ''}</li>`
+  })
   return `<main class="seo-prerender" id="seo-prerender"><nav aria-label="Breadcrumb"><a href="/">Nandha Music home</a> · <a href="/artist/${esc(slugify(artistName))}">${esc(artistName)} artist page</a></nav>`
     + `<h1>${esc(name)} | Nandha Music</h1>`
     + (al.title_ta && al.title_ta !== name ? `<p lang="ta">${esc(al.title_ta)}</p>` : '')
-    + `<p>Listen to the ${esc(name)} album by ${esc(artistName)} on Nandha Music, the official Tamil music label${al.genre ? ` — ${esc(al.genre)} songs` : ''}${pub ? `, released ${pub}` : ''}.</p>`
-    + linkList(`${name} album track list`, tracks.map(trackLink))
+    + `<p>Listen to the ${esc(name)} album by ${esc(artistName)} on Nandha Music, the official Tamil music label for devotional, love and melody songs${al.genre ? ` — ${esc(al.genre)} songs` : ''}${pub ? `, released ${pub}` : ''}.${esc(total)} Stream every song free on Nandha Music.</p>`
+    + linkList(`${name} album track list`, trackItems)
+    + linkList('More Nandha Music albums', otherAlbums.filter((x) => slugify(x.title_en) !== slugify(al.title_en)).map(albumLink))
     + `</main>`
 }
 export function prerenderArtist(a, { tracks = [], albums = [] } = {}) {
   return `<main class="seo-prerender" id="seo-prerender"><nav aria-label="Breadcrumb"><a href="/">Nandha Music home</a></nav>`
     + `<h1>${esc(a.name)}</h1>`
-    + `<p>${esc(a.name)} is the official Tamil music label for devotional, love and melody songs. Stream the full ${esc(a.name)} catalog free.</p>`
+    + `<p>${esc(a.name)} is the official Tamil music label for devotional, love and melody songs. Stream the full ${esc(a.name)} catalog free — every Tamil song on this page plays on Nandha Music.</p>`
+    + `<p lang="ta">நந்தா மியூசிக் — தமிழ் பக்தி, காதல் மற்றும் மெலடி பாடல்களுக்கான அதிகாரப்பூர்வ தமிழ் இசை நிறுவனம். எல்லாப் பாடல்களையும் இலவசமாகக் கேளுங்கள்.</p>`
     + linkList(`${a.name} Tamil songs`, tracks.map(trackLink))
     + linkList(`${a.name} albums`, albums.map(albumLink))
     + `</main>`
@@ -348,7 +356,7 @@ async function catalogPage(cfg, kind, slug) {
       url: `${SITE}/album/${slug}`, image: al.cover_url || undefined, type: 'music.album',
       jsonLd: [albumJsonLd(al, { tracks, artistName }),
         breadcrumbJsonLd([['Nandha Music', '/'], [artistName, `/artist/${slugify(artistName)}`], [name, `/album/${slug}`]])],
-      bodyHtml: prerenderAlbum(al, { tracks, artistName }),
+      bodyHtml: prerenderAlbum(al, { tracks, artistName, otherAlbums: rows.filter((r) => slugify(r.title_en) && released(r, today, nowMs)) }),
     }
   }
   const rows = await fetchRows(cfg, 'artists?select=id,name&limit=1000')
