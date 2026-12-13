@@ -9,6 +9,7 @@ import {
   MUSIC_GROUP_ID, isoDuration, isoDate, trackJsonLd, albumJsonLd,
   artistJsonLd, breadcrumbJsonLd, injectPrerender, lyricLines,
   prerenderTrack, prerenderAlbum, prerenderArtist, prerenderHome,
+  STATIC_PAGES, prerenderStaticPage,
 } from '../../../functions/_middleware.js'
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
@@ -139,6 +140,19 @@ describe('SEO prerender + schema v1.2.17', () => {
       'https://www.facebook.com/profile.php?id=61596981507074',
       'https://www.threads.com/@nandhamusic.official',
     ]) expect(group.sameAs).toContain(url)
+  })
+
+  it('static indexable routes have own title/canonical body (v1.2.18)', () => {
+    expect(Object.keys(STATIC_PAGES).sort()).toEqual(
+      ['/cookies', '/discover', '/epk', '/privacy', '/refund', '/terms'])
+    for (const [path, page] of Object.entries(STATIC_PAGES)) {
+      expect(page.title, path).toContain('Nandha Music')
+      expect(page.title, path).not.toBe('Nandha Music | Tamil Devotional, Love & Melody Songs')
+      expect(page.description.length, path).toBeGreaterThan(60)
+      const html = prerenderStaticPage(path, page, { tracks: [track], albums: [album] })
+      expect(html).toContain(`<h1>${page.heading.replaceAll('&', '&amp;')}</h1>`)
+      if (page.catalog) expect(html).toContain('href="/track/marakka-mudiyuma"')
+    }
   })
 
   it('speed: prerender removed pre-mount, Sentry deferred, small UI logo', () => {
