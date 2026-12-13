@@ -260,6 +260,7 @@ Ordered, applied live, grant/policy contract.
 - [ ] `030_slug_hijack_guard.sql` — non-admins cannot take another track's old (redirect) slug; unverified until applied
 - [ ] `032_release_date_ist.sql` — record_play compares release_date with the IST date (was UTC); unverified until applied
 - [ ] `035_search_release_gate_and_misses_retention.sql` — server search IST release gate + search_misses 90-day cleanup; unverified until applied
+- [ ] `036_marakka_release_date.sql` — fills Marakka Mudiyuma release_date 2026-06-19 (Spotify for Artists source) for SEO datePublished; unverified until applied
 - [ ] `034_site_settings.sql` — global site settings + Song of the Day (public read, admin write, audit via log_admin_action); unverified until applied
 - [ ] `026_hide_internal_track_columns.sql` — anon column-level SELECT on tracks (hides review_note/submitted_by/reviewed_*); unverified until applied
 - [ ] `023_p0_catalog_hygiene_and_server_plays.sql` — TEST-track publish guard + record_play/record_plays RPC (direct play_events INSERT revoked); needs SQL test run on staging
@@ -267,7 +268,7 @@ Ordered, applied live, grant/policy contract.
 
 ## Coverage count
 
-Inventoried code items: 175 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 1, migrations 22), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
+Inventoried code items: 176 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 1, migrations 23), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
 
 ## Test-mapping gaps (gapless audit, 6 Dec 2026)
 Before this audit: 175 code items had no inventory row and the

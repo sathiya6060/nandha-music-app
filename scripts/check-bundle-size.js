@@ -30,17 +30,17 @@ const assetsDir = join(distDir, 'assets');
 const BUDGETS = {
   // Main entry chunk (React + router + Supabase + app shell). The
   // single biggest perf lever; the ratchet plan is to split it.
-  indexChunkRaw: 890_000, // v1.2.9 re-baseline
-  indexChunkGzip: 245_000, // v1.2.9
+  indexChunkRaw: 720_000, // v1.2.19 split: measured 690,211
+  indexChunkGzip: 210_000, // v1.2.19 split: measured 201,251
   // No single JS chunk may exceed the index-chunk cap.
   anyJsChunkRaw: 890_000,
   // All JS shipped by the app (route chunks are lazy-loaded, but the
   // total is the ceiling on creeping shared code).
   totalJsRaw: 1_700_000, // baseline 1,539,173 + ~10% (PR #30 re-baseline)
-  totalJsGzip: 515_000, // baseline 464,786 + ~10% (PR #30 re-baseline)
+  totalJsGzip: 520_000, // v1.2.19: +5k chunk-split overhead, index gzip -42k
   // All CSS.
   totalCssRaw: 107_000, // baseline 97,331 + ~10%
-  totalCssGzip: 21_000, // baseline 19,116 + ~10%
+  totalCssGzip: 22_000, // v1.2.19: admin CSS split chunk overhead; shell CSS -21k raw
   // Whole dist/ (JS + CSS + images + manifest). Guards against a
   // large unoptimised asset landing in public/.
   totalDist: 3_985_000, // v1.2.17: +15 KB for required 192/512 manifest icons (generated, ~14.6 KB); runtime bytes down ~184 KB (Sentry deferred + 192px UI logo)
