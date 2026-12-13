@@ -40,7 +40,7 @@ describe('SEO static files (full audit, batch 2)', () => {
     expect(jsonLd.name).toBe('Nandha Music')
     expect(jsonLd.url).toBe('https://nandhamusic.pages.dev/')
     expect(jsonLd.sameAs).toContain('https://www.instagram.com/nandhamusic.official')
-    expect(jsonLd.sameAs).toContain('https://youtube.com/@officialnandhamusic')
+    expect(jsonLd.sameAs).toContain('https://www.youtube.com/@officialnandhamusic')
   })
 
   // 13 Dec 2026: Google search showed the pages.dev host name
@@ -75,7 +75,7 @@ describe('SEO static files (full audit, batch 2)', () => {
     expect(manifest.name).toBe('Nandha Music')
     expect(manifest.short_name).toBe('Nandha Music')
     expect(manifest.icons.length).toBeGreaterThan(0)
-    for (const icon of manifest.icons) expect(icon.src).toBe('/assets/nandha-logo.png')
+    for (const icon of manifest.icons) expect(icon.src).toMatch(/^\/assets\/nandha-logo-(192|512)\.png$/) // v1.2.17 truthful sizes
   })
 
   it('P-L1: static sitemap URLs carry a real lastmod, catalog omits it', () => {

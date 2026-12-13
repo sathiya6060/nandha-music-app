@@ -81,7 +81,7 @@ Run by `scripts/pre-deploy-check.sh` after the build, and by CI
 | total JS (gzip) | 515,000 B | 464,786 B | +11% |
 | total CSS (raw) | 107,000 B | 101,123 B | +6% |
 | total CSS (gzip) | 21,000 B | 19,640 B | +7% |
-| total `dist/` | 3,970,000 B | ~3,956,000 B (v1.2.9) | +0.4% |
+| total `dist/` | 3,985,000 B (v1.2.17 manifest icons) | ~3,956,000 B (v1.2.9) | +0.4% |
 
 Baselines in this table are the PR #30 re-baseline above (29 Nov
 2026, merged tree); the original 29 Nov 2026 baseline is kept in the

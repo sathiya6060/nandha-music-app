@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.17] - 2026-12-13
+
+- SEO prerender + schema + speed batch: raw-HTML MusicRecording/MusicAlbum/BreadcrumbList JSON-LD (stable @ids, DB-true facts only), crawler-visible prerendered body on home/track/album/artist (credits, DB Tamil lyrics, descriptive internal links), complete MusicGroup sameAs (Spotify/YouTube/Instagram/Facebook/Threads), real 192x192 + 512x512 manifest icons, speed fixes (192px UI logo, Sentry SDK deferred to idle, eager Song-of-the-Day cover, font preload).
+
 ## [1.2.16] - 2026-12-13
 
 - Small SEO gap batch: no duplicate brand in artist/album titles, sitemap lastmod from real updated/release dates (never fake today), richer track meta + absolute og:image without wrong size hints, brand homepage H1, noindex app/private routes, alias 301 redirects, fallback sitemap synced to 14 URLs without /search, meaningful Home image alt text.

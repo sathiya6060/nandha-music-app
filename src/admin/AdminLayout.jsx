@@ -160,7 +160,7 @@ function AdminLayoutInner() {
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <Link to="/" className="admin-brand">
-          <img src="/assets/nandha-logo.png" alt="Nandha Music" className="admin-brand-logo" />
+          <img src="/assets/nandha-logo-192.png" alt="Nandha Music" className="admin-brand-logo" />
           <span>
             <span className="admin-brand-text">NANDHA MUSIC</span>
             <span className="admin-brand-tagline">{t('app.tagline')}</span>

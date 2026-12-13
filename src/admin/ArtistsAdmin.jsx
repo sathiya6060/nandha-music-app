@@ -359,7 +359,7 @@ export default function ArtistsAdmin() {
                 {a.photo || a.image ? (
                   <img src={a.photo || a.image} alt="" className="admin-thumb" />
                 ) : (
-                  <img src="/assets/nandha-logo.png" alt="" className="admin-thumb admin-thumb-logo" />
+                  <img src="/assets/nandha-logo-192.png" alt="" className="admin-thumb admin-thumb-logo" />
                 )}
               </td>
               <td>
@@ -381,7 +381,7 @@ export default function ArtistsAdmin() {
                 a.photo || a.image ? (
                   <img src={a.photo || a.image} alt="" className="list-card-thumb" />
                 ) : (
-                  <img src="/assets/nandha-logo.png" alt="" className="list-card-thumb" />
+                  <img src="/assets/nandha-logo-192.png" alt="" className="list-card-thumb" />
                 )
               }
               title={a.nameTa || a.name || '—'}
