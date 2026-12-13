@@ -63,9 +63,9 @@ async function catalogMeta(cfg, kind, slug) {
     const name = al.title_en || al.title_ta || slug
     return { title: `${name} | Nandha Music`, description: `Listen to the ${name} album on Nandha Music.`, url: `${SITE}/album/${slug}`, image: al.cover_url || undefined, type: 'music.album' }
   }
-  const rows = await fetchRows(cfg, 'artists?select=name,photo_url&limit=1000')
+  const rows = await fetchRows(cfg, 'artists?select=name&limit=1000')
   const a = rows.find((r) => slugify(r.name) === slug); if (!a) return null
-  return { title: `${a.name} | Nandha Music`, description: `${a.name} — Tamil devotional, love and melody songs on Nandha Music.`, url: `${SITE}/artist/${slug}`, image: a.photo_url || undefined, type: 'profile' }
+  return { title: `${a.name} | Nandha Music`, description: `${a.name} — Tamil devotional, love and melody songs on Nandha Music.`, url: `${SITE}/artist/${slug}`, type: 'profile' }
 }
 export async function onRequest(context) {
   const url = new URL(context.request.url); const { pathname } = url

@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.13] - 2026-12-13
+
+- Edge SEO middleware gets public Supabase vars via wrangler.toml so dynamic sitemap/per-route meta run on direct-upload deploys; artist meta query fixed.
+
 ## [1.2.12] - 2026-12-13
 
 - SEO/speed P0: dynamic edge sitemap with released catalog URLs, per-route prerendered title/meta/canonical/OG for track/album/artist, keyword home title, transliteration-first track titles, smaller logo variant, descriptive cover alt text.
