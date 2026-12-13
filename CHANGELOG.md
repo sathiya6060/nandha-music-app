@@ -27,6 +27,7 @@ Simple maintenance history: which version fixed which issue.
 - Audio anti-scraping (migration 036, free, no new service): `record_audio_mint` now also refuses a NEW distinct track once a user has minted 40 distinct tracks in an hour or 150 in 24 h, so walking the catalogue to download it stops quickly; replays and normal listening are unaffected. Apply 036 on production. See docs/audio-security.md for the layers and the honest limits.
 - Admin review: the reject note is trimmed and capped at 500 characters (input maxLength + `reviewTrack`), so an unbounded note can no longer be stored and copied into the audit log. Royalties CSV export re-audited: formula injection already neutralised, truncation guarded.
 - Track page artist/album links get a 24px hit area via a layout-neutral pseudo-element (`.tap-area`).
+- SEO: album and artist pages declared a uuid canonical/og:url while the sitemap lists slug URLs (Google would canonicalise the sitemap URL away); they now use the slug. Their titles repeated the brand ("X — Nandha Music | Nandha Music") and the album description was just the title; titles carry the name once and descriptions are real sentences clipped to 155 characters.
 - Bug hunt result: no XSS sinks, no unsanitised external hrefs, no horizontal overflow, console errors, unlabeled controls or missing h1 on 19 routes at 390 and 1440 px (mock backend).
 
 ## [1.2.14] - 2026-12-13

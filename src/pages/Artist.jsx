@@ -10,7 +10,8 @@ import { usePlayer } from '../player/usePlayer.js'
 import { useToast } from '../lib/toast.jsx'
 import { shareLink } from '../lib/share.js'
 import { syncFollow } from '../lib/userLibrary.js'
-import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
+import { setPageMeta, resetPageMeta, clipDescription } from '../lib/pageMeta.js'
+import { slugify } from '../lib/supabaseCatalog.js'
 import { isReleased } from '../lib/catalog/catalogMappers.js'
 
 function toggleFollow(artistId) {
@@ -56,11 +57,13 @@ export default function Artist() {
   // Per-route title + OG tags (S7). Cleanup restores site defaults.
   useEffect(() => {
     if (!artist) return undefined
+    // Canonical = the slug URL the sitemap lists (never the uuid).
+    const slug = slugify(artist.name)
     setPageMeta({
       title: artist.name,
-      description: `${artist.name} — ${artist.bioEn || artist.bioTa || 'Nandha Music'} | Nandha Music`,
+      description: clipDescription(`${artist.name} — ${artist.bioEn || artist.bioTa || 'Tamil songs on Nandha Music'}`),
       image: artist.photo,
-      url: `/artist/${artist.id}`,
+      url: slug ? `/artist/${slug}` : `/artist/${artist.id}`,
       type: 'profile',
     })
     return resetPageMeta

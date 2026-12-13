@@ -64,6 +64,13 @@ export function absoluteUrl(path) {
   return `${SITE_URL}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
+/** Meta descriptions are cut by search engines near 155 characters. */
+export function clipDescription(text, max = 155) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim()
+  if (clean.length <= max) return clean
+  return `${clean.slice(0, max - 1).trimEnd()}…`
+}
+
 function setMeta(selector, content) {
   if (typeof document === 'undefined' || content == null) return
   let el = document.querySelector(selector)

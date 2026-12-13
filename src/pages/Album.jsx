@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { useEffect, useMemo } from 'react'
 import { useI18n } from '../lib/i18n.js'
-import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
+import { setPageMeta, resetPageMeta, clipDescription } from '../lib/pageMeta.js'
 import { useAlbums, useTracks, findByIdOrSlug, slugify } from '../lib/supabaseCatalog.js'
 import { isReleased } from '../lib/catalog/catalogMappers.js'
 import TrackRow from '../components/TrackRow.jsx'
@@ -39,12 +39,17 @@ export default function Album() {
   useEffect(() => {
     if (!album) return undefined
     const name = album.titleTa || album.title || album.titleEn || ''
+    // Canonical = the slug URL the sitemap lists (never the uuid), and the
+    // title carries the album once (setPageMeta appends the brand).
+    const slug = slugify(album.titleEn || album.title || '')
     setPageMeta({
-      title: `${name} — ${album.artist || 'Nandha Music'}`,
-      description: `${name} — ${album.artist || 'Nandha Music'} | Nandha Music`,
+      title: name,
+      description: clipDescription(
+        `Listen to ${name}${album.artist ? ` by ${album.artist}` : ''} on Nandha Music — Tamil songs, streaming free.`,
+      ),
       // M1: OG/social gets the original full-size cover.
       image: album.coverOg || album.cover,
-      url: `/album/${album.id}`,
+      url: slug ? `/album/${slug}` : `/album/${album.id}`,
       type: 'music.album',
     })
     return resetPageMeta
