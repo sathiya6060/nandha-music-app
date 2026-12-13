@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.12] - 2026-12-13
+
+- SEO/speed P0: dynamic edge sitemap with released catalog URLs, per-route prerendered title/meta/canonical/OG for track/album/artist, keyword home title, transliteration-first track titles, smaller logo variant, descriptive cover alt text.
+
 ## [1.2.11] - 2026-12-12
 
 - Workflow security: Cloudflare token scoped to deploy steps only, wrangler pinned 4.54.0, rollback curl --fail, publish-scheduled no longer logs response body.

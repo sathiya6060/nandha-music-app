@@ -113,7 +113,7 @@ describe('legal pages (item 15)', () => {
       await rendered.cleanup()
     }
     // Leaving the page restores the site default title.
-    expect(document.title).toBe('Nandha Music — YOUR BEAT. YOUR ECHO.')
+    expect(document.title).toBe('Nandha Music | Tamil Devotional, Love & Melody Songs')
   })
 
   it('/cookies lists the audited keys and no HTTP cookies of our own', async () => {

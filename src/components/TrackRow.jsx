@@ -120,7 +120,7 @@ export default function TrackRow({ track, index, queue, onPlay }) {
         aria-label={isThisLoading ? t('common.loading') : `${t('common.play')}: ${title}`}
       >
         {track.cover ? (
-          <img className="track-row__cover" src={track.cover} alt="" loading="lazy" width={800} height={800} />
+          <img className="track-row__cover" src={track.cover} alt={`${track.titleEn || track.titleTa || 'Song'} cover`} decoding="async" loading="lazy" width={800} height={800} />
         ) : (
           <span className="cover-placeholder track-row__cover" aria-hidden="true">N</span>
         )}
