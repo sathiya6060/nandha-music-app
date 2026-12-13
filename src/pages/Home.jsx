@@ -145,7 +145,7 @@ function SongOfTheDay({ tracksList }) {
       </div>
       <div className="sotd-card">
         {song.cover ? (
-          <img src={song.cover} alt="" width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="lazy" />
+          <img src={song.cover} alt={`${song.titleTa || song.titleEn || song.title} cover`} width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="lazy" />
         ) : (
           <span className="cover-placeholder" aria-hidden="true" style={{ width: 96, height: 96, fontSize: '2.5rem', borderRadius: 16 }}>N</span>
         )}
@@ -366,7 +366,8 @@ export default function Home() {
   return (
     <div>
       <div className="page-head">
-        <h1 className="page-head__title">{t('home.greeting')}</h1>
+        <h1 className="sr-only">Nandha Music — Tamil Devotional, Love &amp; Melody Songs</h1>
+        <p className="page-head__title">{t('home.greeting')}</p>
         <p className="tagline">{t('app.tagline')}</p>
       </div>
 
@@ -487,7 +488,7 @@ export default function Home() {
                     <article className="track-card" key={album.id}>
                       <Link to={`/album/${album.slug || album.id}`} className="card-link">
                         {album.cover ? (
-                          <img className="track-card__cover" src={album.cover} alt="" loading="lazy" width={800} height={800} />
+                          <img className="track-card__cover" src={album.cover} alt={`${album.titleTa || album.title || album.titleEn} album cover`} loading="lazy" width={800} height={800} />
                         ) : (
                           <span className="cover-placeholder track-card__cover" aria-hidden="true" style={{ fontSize: '3rem', aspectRatio: '1', width: '100%', height: 'auto' }}>N</span>
                         )}
@@ -533,7 +534,7 @@ export default function Home() {
                 <section className="section" aria-label={t('home.featuredArtist')}>
                   <div className="hero-card">
                     {featuredArtist.photo ? (
-                      <img src={featuredArtist.photo} alt="" width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="lazy" />
+                      <img src={featuredArtist.photo} alt={`${featuredArtist.name} photo`} width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="lazy" />
                     ) : (
                       <span className="cover-placeholder" aria-hidden="true" style={{ width: 96, height: 96, fontSize: '2.5rem', borderRadius: 16 }}>N</span>
                     )}

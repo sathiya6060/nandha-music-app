@@ -78,11 +78,18 @@ describe('SEO static files (full audit, batch 2)', () => {
     for (const icon of manifest.icons) expect(icon.src).toBe('/assets/nandha-logo.png')
   })
 
-  it('P-L1: every sitemap URL carries a lastmod', () => {
+  it('P-L1: static sitemap URLs carry a real lastmod, catalog omits it', () => {
+    // v1.2.16: lastmod must reflect a real change, never fake
+    // freshness. The fallback file knows the static change date;
+    // catalog dates live in the DB, so those entries omit lastmod.
     const urls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)]
-    expect(urls.length).toBeGreaterThan(0)
+    expect(urls.length).toBe(14)
     for (const [, block] of urls) {
-      expect(block).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
+      if (block.includes('/track/') || block.includes('/album/') || block.includes('/artist/')) {
+        expect(block).not.toContain('<lastmod>')
+      } else {
+        expect(block).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
+      }
     }
   })
 
@@ -91,25 +98,27 @@ describe('SEO static files (full audit, batch 2)', () => {
   // It is static with no generator, so a renamed / unpublished /
   // deleted track left a 404 in it and a future-dated release could be
   // indexed early. It now lists exactly the static public routes.
-  const STATIC_PUBLIC_ROUTES = ['/', '/discover', '/search', '/epk', '/privacy', '/terms', '/cookies', '/refund']
+  const STATIC_PUBLIC_ROUTES = ['/', '/discover', '/epk', '/privacy', '/terms', '/cookies', '/refund', '/track/marakka-mudiyuma', '/track/vaazhvinil-orumurayenum', '/track/malaiyoram-veesiya-kaatre', '/artist/nandha-music', '/album/annamalaiyar', '/album/marakka-mudiyuma', '/album/malaiyoram-veesiya-kaatre']
 
-  it('the sitemap lists exactly the static public routes', () => {
+  it('fallback sitemap syncs with dynamic 14 URLs, no /search (v1.2.16)', () => {
     const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, loc]) => loc)
     expect(locs).toEqual(STATIC_PUBLIC_ROUTES.map((route) => `https://nandhamusic.pages.dev${route}`))
   })
 
-  it('the sitemap hardcodes no DB-driven or private URLs that can 404', () => {
-    expect(sitemap).not.toMatch(/\/(track|album|artist|playlist|mix)\//)
-    for (const route of ['/library', '/liked', '/playlists', '/profile', '/settings', '/submit', '/admin']) {
+  it('the sitemap lists no private/noindex URLs', () => {
+    expect(sitemap).not.toMatch(/\/(playlist|mix)\//)
+    for (const route of ['/search', '/library', '/liked', '/playlists', '/profile', '/settings', '/submit', '/admin', '/login']) {
       expect(sitemap).not.toContain(`https://nandhamusic.pages.dev${route}<`)
     }
   })
 
-  it('P-L5: robots.txt disallows the admin and auth routes', () => {
+  it('P-L5: robots.txt disallows admin only; auth routes are noindex', () => {
+    // v1.2.16: noindexed routes must stay crawlable or Google never
+    // sees the noindex tag. /admin/ stays disallowed (security).
     expect(robots).toMatch(/^Disallow: \/admin\/$/m)
-    expect(robots).toMatch(/^Disallow: \/login$/m)
-    expect(robots).toMatch(/^Disallow: \/reset-password$/m)
-    expect(robots).toMatch(/^Disallow: \/forgot-password$/m)
+    expect(robots).not.toMatch(/^Disallow: \/login$/m)
+    expect(robots).not.toMatch(/^Disallow: \/reset-password$/m)
+    expect(robots).not.toMatch(/^Disallow: \/forgot-password$/m)
     expect(robots).toContain('Sitemap: https://nandhamusic.pages.dev/sitemap.xml')
   })
 

@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.16] - 2026-12-13
+
+- Small SEO gap batch: no duplicate brand in artist/album titles, sitemap lastmod from real updated/release dates (never fake today), richer track meta + absolute og:image without wrong size hints, brand homepage H1, noindex app/private routes, alias 301 redirects, fallback sitemap synced to 14 URLs without /search, meaningful Home image alt text.
+
 ## [1.2.15] - 2026-12-13
 
 - WebSite JSON-LD (name "Nandha Music") + explicit square favicon size so Google search shows the Nandha Music name and orange N logo instead of the pages.dev host name.
