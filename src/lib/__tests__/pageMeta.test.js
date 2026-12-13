@@ -94,7 +94,7 @@ describe('setPageMeta canonical + JSON-LD (P-M1/P-M4, full audit batch 2)', () =
     expect(document.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(
       `${SITE_URL}`,
     )
-    expect(document.title).toBe('Nandha Music — YOUR BEAT. YOUR ECHO.')
+    expect(document.title).toBe('Nandha Music | Tamil Devotional, Love & Melody Songs')
   })
 
   it('creates the canonical link when the document has none', () => {

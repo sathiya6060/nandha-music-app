@@ -94,10 +94,10 @@ export default function Track() {
   // absolute og:url + the track cover. Cleanup restores site defaults.
   useEffect(() => {
     if (!track) return undefined
-    const name = track.titleTa || track.titleEn || ''
+    const name = track.titleEn || track.titleTa || ''
     setPageMeta({
-      title: `${name} — ${track.artist || 'Nandha Music'}`,
-      description: `${name} — ${track.artist || 'Nandha Music'} | Nandha Music`,
+      title: name,
+      description: `Listen to ${name} by ${track.artist || 'Nandha Music'} — Tamil song on Nandha Music.`,
       // M1: OG/social gets the original full-size cover, not the
       // 800px card variant.
       image: track.coverOg || track.cover,
