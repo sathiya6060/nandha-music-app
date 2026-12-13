@@ -43,6 +43,41 @@ describe('SEO static files (full audit, batch 2)', () => {
     expect(jsonLd.sameAs).toContain('https://youtube.com/@officialnandhamusic')
   })
 
+  // 13 Dec 2026: Google search showed the pages.dev host name
+  // ("Cloudflare") + a generic globe instead of "Nandha Music" +
+  // the orange N logo. WebSite JSON-LD carries the site name; the
+  // favicon logo is square and larger than 48px (Google favicon
+  // guideline), now declared with its explicit size.
+  it('index.html ships WebSite JSON-LD naming the site Nandha Music', () => {
+    const blocks = [...indexHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+      .map(([, body]) => JSON.parse(body))
+    const website = blocks.find((block) => block['@type'] === 'WebSite')
+    expect(website).toBeTruthy()
+    expect(website.name).toBe('Nandha Music')
+    expect(website.url).toBe('https://nandhamusic.pages.dev/')
+    expect(indexHtml).toContain('<meta property="og:site_name" content="Nandha Music" />')
+  })
+
+  it('favicon link points at the square orange N logo and manifest names the site', () => {
+    expect(indexHtml).toContain(
+      '<link rel="icon" type="image/png" sizes="1080x1080" href="/assets/nandha-logo.png" />',
+    )
+    const bytes = readFileSync(fileURLToPath(
+      new URL('../../../public/assets/nandha-logo.png', import.meta.url),
+    ))
+    // PNG IHDR width/height are big-endian uint32 at bytes 16/20.
+    // Square and larger than 48px: Google favicon guideline.
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1080, 1080])
+    const manifest = JSON.parse(readFileSync(
+      fileURLToPath(new URL('../../../public/manifest.webmanifest', import.meta.url)),
+      'utf8',
+    ))
+    expect(manifest.name).toBe('Nandha Music')
+    expect(manifest.short_name).toBe('Nandha Music')
+    expect(manifest.icons.length).toBeGreaterThan(0)
+    for (const icon of manifest.icons) expect(icon.src).toBe('/assets/nandha-logo.png')
+  })
+
   it('P-L1: every sitemap URL carries a lastmod', () => {
     const urls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)]
     expect(urls.length).toBeGreaterThan(0)
