@@ -210,7 +210,7 @@ export function makeIconPng(sourceBuf, size) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const source = readFileSync(new URL('../public/assets/nandha-logo.png', import.meta.url))
-  for (const size of [192, 512]) {
+  for (const size of [48, 192, 512]) {
     const png = makeIconPng(source, size)
     writeFileSync(new URL(`../public/assets/nandha-logo-${size}.png`, import.meta.url), png)
     console.log(`[icons] nandha-logo-${size}.png ${size}x${size} ${png.length} bytes`)

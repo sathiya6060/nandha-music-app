@@ -62,6 +62,9 @@ describe('SEO static files (full audit, batch 2)', () => {
     expect(indexHtml).toContain(
       '<link rel="icon" type="image/png" sizes="1080x1080" href="/assets/nandha-logo.png" />',
     )
+    // Google needs a multiple-of-48 favicon: 48 and 192 are declared too.
+    expect(indexHtml).toContain('sizes="48x48" href="/assets/nandha-logo-48.png"')
+    expect(indexHtml).toContain('sizes="192x192" href="/assets/nandha-logo-192.png"')
     const bytes = readFileSync(fileURLToPath(
       new URL('../../../public/assets/nandha-logo.png', import.meta.url),
     ))
