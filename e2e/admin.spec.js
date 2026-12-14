@@ -26,6 +26,33 @@ async function signInAsAdmin(page) {
   return ADMIN
 }
 
+async function openAdminList(page, listPath, heading) {
+  await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: heading, exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`${listPath}/?$`))
+  await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible({ timeout: 15000 })
+}
+
+async function openTracksList(page) {
+  await openAdminList(page, '/admin/tracks', 'Tracks')
+}
+
+async function openNewTrackForm(page) {
+  await page.locator('.admin-page-head').getByRole('link', { name: 'New Track', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/tracks\/new$/)
+  await expect(page.getByRole('heading', { name: 'New Track', exact: true })).toBeVisible()
+}
+
+async function expectDashboardTrackStatus(page, title, status) {
+  await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/?$/)
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  const topTracks = page.locator('section[aria-labelledby="admin-top-tracks"]')
+  await expect(topTracks.getByRole('heading', { name: 'Top 5 tracks' })).toBeVisible()
+  const row = topTracks.locator('tbody tr', { hasText: title }).first()
+  await expect(row).toBeVisible()
+  await expect(row.getByText(status, { exact: true })).toBeVisible()
+}
+
 /**
  * Confirm the admin delete dialog (role=alertdialog) and wait for the
  * row to go. The dialog body differs per list: tracks / artists /
@@ -57,9 +84,9 @@ async function fillTrackTitleAndArtist(page, title) {
 // differ.
 async function createAndDeleteNamedRow(
   page,
-  { listPath, newButton, label, saveButton, name, deleteBody },
+  { listPath, listHeading, newButton, label, saveButton, name, deleteBody },
 ) {
-  await page.goto(listPath)
+  await openAdminList(page, listPath, listHeading)
   await page.getByRole('button', { name: newButton }).click()
   await page.locator('form.admin-form').getByLabel(label).fill(name)
   const artistSelect = page.locator('form.admin-form select')
@@ -95,17 +122,16 @@ test('admin creates a track draft, edits it, and deletes it', async ({ page }) =
   const edited = `${title} (edited)`
 
   // Create: title + artist are the only required fields for a draft.
-  await page.goto('/admin/tracks/new')
-  await expect(page.getByRole('heading', { name: 'New Track' })).toBeVisible()
+  await openNewTrackForm(page)
   await fillTrackTitleAndArtist(page, title)
   await page.getByRole('button', { name: 'Save draft' }).click()
   await expect(page.getByText('Saved · 1 row')).toBeVisible({ timeout: 30000 })
-  // A new save navigates to the edit route for the saved row.
   await expect(page).toHaveURL(/\/admin\/tracks\/[^/]+\/edit$/)
+  await expectDashboardTrackStatus(page, title, 'Draft')
 
-  // It is listed as a draft.
-  await page.goto('/admin/tracks')
-  const row = page.locator('tr', { hasText: title }).first()
+  // It is listed as a draft on the Tracks page.
+  await openTracksList(page)
+  const row = page.locator('.admin-content .admin-page tr', { hasText: title }).first()
   await expect(row).toBeVisible({ timeout: 15000 })
   await expect(row.getByText('Draft')).toBeVisible()
 
@@ -117,7 +143,7 @@ test('admin creates a track draft, edits it, and deletes it', async ({ page }) =
   await expect(page.getByText('Saved · 1 row')).toBeVisible({ timeout: 30000 })
 
   // Delete: row Delete -> confirm dialog -> gone from the list.
-  await page.goto('/admin/tracks')
+  await openTracksList(page)
   await deleteRowByName(page, edited)
 })
 
@@ -125,7 +151,7 @@ test('admin publishes a track with audio, then unpublishes and deletes it', asyn
   await signInAsAdmin(page)
   const title = `E2E Publish Track ${Date.now()}`
 
-  await page.goto('/admin/tracks/new')
+  await openNewTrackForm(page)
   await fillTrackTitleAndArtist(page, title)
   // Audio lives on the Media step (a tab in the step tablist); the
   // file input is hidden (the dropzone opens it), but setInputFiles
@@ -136,11 +162,12 @@ test('admin publishes a track with audio, then unpublishes and deletes it', asyn
 
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Saved · 1 row')).toBeVisible({ timeout: 30000 })
+  await expectDashboardTrackStatus(page, title, 'Published')
 
   // Published: the admin list shows the Published badge. (The track
   // is publicly visible from here until the Unpublish below — seconds.)
-  await page.goto('/admin/tracks')
-  const row = page.locator('tr', { hasText: title }).first()
+  await openTracksList(page)
+  const row = page.locator('.admin-content .admin-page tr', { hasText: title }).first()
   await expect(row).toBeVisible({ timeout: 15000 })
   await expect(row.getByText('Published')).toBeVisible()
 
@@ -149,7 +176,7 @@ test('admin publishes a track with audio, then unpublishes and deletes it', asyn
   // audio bucket; deleteTrack does not remove Storage objects.)
   await row.getByRole('button', { name: 'Unpublish' }).click()
   await expect(page.getByText(`“${title}” unpublished.`)).toBeVisible({ timeout: 30000 })
-  await page.goto('/admin/tracks')
+  await openTracksList(page)
   await deleteRowByName(page, title)
 })
 
@@ -157,6 +184,7 @@ test('admin creates and deletes an album', async ({ page }) => {
   await signInAsAdmin(page)
   await createAndDeleteNamedRow(page, {
     listPath: '/admin/albums',
+    listHeading: 'Albums',
     newButton: 'New Album',
     label: 'Title (Tamil)',
     saveButton: 'Save Album',
@@ -169,6 +197,7 @@ test('admin creates and deletes an artist', async ({ page }) => {
   await signInAsAdmin(page)
   await createAndDeleteNamedRow(page, {
     listPath: '/admin/artists',
+    listHeading: 'Artists',
     newButton: 'New Artist',
     label: 'Name (English)',
     saveButton: 'Save Artist',
@@ -180,6 +209,7 @@ test('admin creates and deletes a curated playlist', async ({ page }) => {
   await signInAsAdmin(page)
   await createAndDeleteNamedRow(page, {
     listPath: '/admin/playlists',
+    listHeading: 'Playlists',
     newButton: 'New Playlist',
     label: 'Title',
     saveButton: 'Save Playlist',
