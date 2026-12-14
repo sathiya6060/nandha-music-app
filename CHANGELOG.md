@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.20] - 2026-12-14
+
+- Favicon for Google: build now also generates a real 48x48 icon and index.html declares 48x48 + 192x192 (multiples of 48 px, Google's rule) next to the 1080 original, so search results can show the orange N instead of the generic globe.
+
 ## [1.2.19] - 2026-12-13
 
 - SEO pending batch: speed code-splitting (Tamil/Hindi locale tables, Search page, MobilePlayer and Aarti watcher are lazy chunks; admin CSS no longer rides the guest shell), richer album prerender (per-track credits, total playing time, other-album links) and Tamil brand text on the artist prerender. Release-date schema stays DB-true only — no invented dates.
