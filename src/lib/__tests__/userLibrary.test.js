@@ -32,7 +32,7 @@ vi.mock('../supabaseCatalog.js', () => ({
   resolveTrackDbIds: async () => new Map(),
 }))
 
-import { syncAllOnSignIn, clearSyncUser, pruneLikedIds, syncPlaylists, syncFollow } from '../userLibrary.js'
+import { syncAllOnSignIn, clearSyncUser, pruneLikedIds, syncPlaylists, syncFollow, syncLike } from '../userLibrary.js'
 
 function stubStorage() {
   const store = new Map()
@@ -47,6 +47,74 @@ function stubStorage() {
   vi.stubGlobal('window', { dispatchEvent: () => {} })
   return store
 }
+
+describe('like tombstones + chunked id lookups (13 Dec 2026)', () => {
+  const USER = { id: '11111111-2222-3333-4444-555555555555' }
+  const SLUG = 'song-one'
+  const SONG_UUID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+  beforeEach(() => {
+    calls.length = 0
+    results.clear()
+    clearSyncUser()
+  })
+
+  async function signIn(remoteLikes) {
+    results.set('liked_tracks', { data: remoteLikes, error: null })
+    results.set('followed_artists', { data: [], error: null })
+    results.set('playlists', { data: [], error: null })
+    results.set('tracks', { data: [{ id: SONG_UUID, slug: SLUG }], error: null })
+    return syncAllOnSignIn(USER)
+  }
+
+  it('an unlike whose remote delete never landed is not pulled back on the next sign-in', async () => {
+    const store = stubStorage()
+    store.set('nandha-liked', JSON.stringify([SLUG]))
+    await signIn([{ track_id: SONG_UUID }])
+
+    // Unlike locally, remote cannot resolve/delete (offline).
+    store.set('nandha-liked', JSON.stringify([]))
+    const res = await syncLike(SLUG, false)
+    expect(res.ok).toBe(false)
+    expect(JSON.parse(store.get('nandha-like-tombstones'))[USER.id]).toEqual([SLUG])
+
+    // Next sign-in: the server still lists the like.
+    clearSyncUser()
+    calls.length = 0
+    const summary = await signIn([{ track_id: SONG_UUID }])
+    expect(summary.ok).toBe(true)
+    expect(JSON.parse(store.get('nandha-liked') || '[]')).not.toContain(SLUG)
+  })
+
+  it('liking again clears the tombstone', async () => {
+    const store = stubStorage()
+    await signIn([])
+    await syncLike(SLUG, false)
+    expect(store.has('nandha-like-tombstones')).toBe(true)
+    await syncLike(SLUG, true)
+    expect(store.has('nandha-like-tombstones')).toBe(false)
+  })
+
+  it('tombstones are per user', async () => {
+    const store = stubStorage()
+    store.set('nandha-like-tombstones', JSON.stringify({ '99999999-2222-3333-4444-555555555555': [SLUG] }))
+    store.set('nandha-liked', JSON.stringify([]))
+    await signIn([{ track_id: SONG_UUID }])
+    expect(JSON.parse(store.get('nandha-liked') || '[]')).toContain(SLUG)
+  })
+
+  it('looks up remote like slugs in chunks of at most 100 ids', async () => {
+    const store = stubStorage()
+    store.set('nandha-liked', JSON.stringify([]))
+    const many = Array.from({ length: 250 }, (_, i) => ({
+      track_id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    }))
+    await signIn(many)
+    const inCalls = calls.filter(([t, m, col]) => t === 'tracks' && m === 'in' && col === 'id')
+    expect(inCalls.length).toBe(3)
+    for (const c of inCalls) expect(c[3] === undefined ? c[2] : c[3]).toBeDefined()
+    expect(inCalls.every((c) => c[3].length <= 100)).toBe(true)
+  })
+})
 
 describe('syncAllOnSignIn playlist pull', () => {
   beforeEach(() => {

@@ -14,6 +14,21 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.21] - 2026-12-14
+
+- UI/UX: the standalone links "Forgot password?" and "Back to sign in" were 20px tall; now at least 24px (WCAG 2.5.8) via `.tap-link`.
+- Soft-404 middleware matches routes case-insensitively, like React Router, so `/Library` no longer gets a false 404 status.
+- `/api/csp-report` rejects bodies over 16 KB by Content-Length before buffering them.
+- SQL test 023 used a UTC date for the future-release check while the gate is IST (migration 032), so CI failed daily after 18:30 UTC; the test now uses the IST day.
+- delete-account: storage cleanup (Supabase + Tigris) now has a 45 s total budget, so a slow or hung bucket can no longer stop `auth.admin.deleteUser` and trap the user in an account they asked to delete. Source-contract test added.
+- E2E: the admin sign-in helper waits for the /admin redirect to settle before `page.goto`, removing a post-login redirect race (app deep-link reload verified 8/8 correct).
+- Artist submit: if the cover upload, duration probe or DB insert fails after the audio upload, the orphan `audio/submissions/<uid>/<slug>.mp3` is removed through a new `delete-submission-orphan` Edge action (caller's own key only, 409 when a track references it); 3 Deno + 2 vitest tests.
+- Likes sync: unlikes now have tombstones (like follows/playlists), so an unlike whose remote delete never landed is no longer resurrected by the sign-in merge. Remote id/slug lookups are chunked (100) so large libraries no longer overflow the request URL and silently stay unresolved.
+- Audio anti-scraping (migration 036, free, no new service): `record_audio_mint` now also refuses a NEW distinct track once a user has minted 40 distinct tracks in an hour or 150 in 24 h, so walking the catalogue to download it stops quickly; replays and normal listening are unaffected. Apply 036 on production. See docs/audio-security.md for the layers and the honest limits.
+- Admin review: the reject note is trimmed and capped at 500 characters (input maxLength + `reviewTrack`), so an unbounded note can no longer be stored and copied into the audit log. Royalties CSV export re-audited: formula injection already neutralised, truncation guarded.
+- Track page artist/album links get a 24px hit area via a layout-neutral pseudo-element (`.tap-area`).
+- Bug hunt result: no XSS sinks, no unsanitised external hrefs, no horizontal overflow, console errors, unlabeled controls or missing h1 on 19 routes at 390 and 1440 px (mock backend).
+
 ## [1.2.20] - 2026-12-14
 
 - Favicon for Google: build now also generates a real 48x48 icon and index.html declares 48x48 + 192x192 (multiples of 48 px, Google's rule) next to the 1080 original, so search results can show the orange N instead of the generic globe.

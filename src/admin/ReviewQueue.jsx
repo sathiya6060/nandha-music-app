@@ -132,6 +132,7 @@ export default function ReviewQueue() {
                           id={`reject-note-${tr.dbId || tr.id}`}
                           className="admin-input"
                           value={note}
+                          maxLength={500}
                           onChange={(e) => setNote(e.target.value)}
                           placeholder={t('admin.reviewNotePlaceholder')}
                         />

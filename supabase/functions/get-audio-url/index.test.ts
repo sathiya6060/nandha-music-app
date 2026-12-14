@@ -643,6 +643,46 @@ Deno.test("admin move-submission copies then deletes inside Tigris", async () =>
   assertEquals(tigrisCalls.map((call) => call.method), ["HEAD", "PUT", "DELETE", "HEAD"]);
 });
 
+// --- Failed-submit orphan cleanup (13 Dec 2026) --------------------------
+
+Deno.test("artist delete-submission-orphan removes only the caller's own unreferenced object", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubRoles = ["artist"];
+  trackExists = false;
+  const res = await handleRequest(post({ action: "delete-submission-orphan", slug: "artist-song" }, authedHeaders()));
+  assertEquals(res.status, 200);
+  const body = await res.json() as { provider: string; path: string };
+  assertEquals(body.provider, "tigris");
+  assertEquals(body.path, "audio/submissions/11111111-1111-4111-8111-111111111111/artist-song.mp3");
+  assertEquals(tigrisCalls.map((c) => c.method), ["DELETE"]);
+});
+
+Deno.test("delete-submission-orphan refuses 409 when a track references the object", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubRoles = ["artist"];
+  trackExists = true;
+  const res = await handleRequest(post({ action: "delete-submission-orphan", slug: "artist-song" }, authedHeaders()));
+  assertEquals(res.status, 409);
+  assertEquals(tigrisCalls.length, 0);
+});
+
+Deno.test("delete-submission-orphan is forbidden for plain listeners and rejects bad slugs", async () => {
+  setupEnv();
+  setupTigrisEnv();
+  stubFetch();
+  stubRoles = [];
+  const listener = await handleRequest(post({ action: "delete-submission-orphan", slug: "artist-song" }, authedHeaders()));
+  assertEquals(listener.status, 403);
+  stubRoles = ["artist"];
+  const bad = await handleRequest(post({ action: "delete-submission-orphan", slug: "../other/evil" }, authedHeaders()));
+  assertEquals(bad.status, 403);
+  assertEquals(tigrisCalls.length, 0);
+});
+
 // --- Admin overwrite guard (10 Dec 2026) ----------------------------------
 function adminUploadUrl(extra: Record<string, unknown> = {}): Request {
   return post({

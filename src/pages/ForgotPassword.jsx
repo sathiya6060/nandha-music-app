@@ -86,7 +86,7 @@ export default function ForgotPassword() {
         <>
           <p role="status" className="topbar__notice">{t('auth.resetLinkSent')}</p>
           <p style={{ marginTop: 16 }}>
-            <Link to="/login">{t('auth.backToSignIn')}</Link>
+            <Link className="tap-link" to="/login">{t('auth.backToSignIn')}</Link>
           </p>
         </>
       ) : (
@@ -126,7 +126,7 @@ export default function ForgotPassword() {
 
       {!sent && (
         <p style={{ marginTop: 16 }}>
-          <Link to="/login">{t('auth.backToSignIn')}</Link>
+          <Link className="tap-link" to="/login">{t('auth.backToSignIn')}</Link>
         </p>
       )}
     </div>

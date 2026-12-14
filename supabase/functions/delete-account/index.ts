@@ -75,6 +75,12 @@ const TIGRIS_BUCKET = "nandha-music-audio";
 const TIGRIS_HOST = "nandha-music-audio.t3.tigrisfiles.io";
 const TIGRIS_REGION = "auto";
 const TIGRIS_MAX_DELETE = 1000;
+// Total wall-clock budget for best-effort storage cleanup. Each Tigris
+// call can wait 15 s, so a slow/hung bucket could otherwise run the
+// whole function past the Edge limit BEFORE auth.admin.deleteUser —
+// trapping the user in an account they asked to delete. After the
+// budget the remaining orphans are skipped (logged), the account goes.
+const CLEANUP_BUDGET_MS = 45_000;
 
 type TigrisCredentials = { accessKeyId: string; secretAccessKey: string };
 
@@ -223,7 +229,7 @@ function decodeXmlText(value: string): string {
 // audio/submissions/<userId>/ in TIGRIS_BUCKET. Skips silently when no
 // credentials are configured; never throws (errors are logged as a
 // warning without any secret or signed value).
-async function deleteTigrisSubmissions(userId: string): Promise<void> {
+async function deleteTigrisSubmissions(userId: string, deadline: number): Promise<void> {
   const credentials = tigrisWriteCredentials();
   if (!credentials) return;
   const prefix = `audio/submissions/${userId}/`;
@@ -232,6 +238,10 @@ async function deleteTigrisSubmissions(userId: string): Promise<void> {
     // Paginate ListObjectsV2 (>1000 keys): follow continuation-token
     // until IsTruncated is false; cap pages to bound runtime.
     for (let page = 0; page < 100; page++) {
+      if (Date.now() > deadline) {
+        console.warn("delete-account: tigris cleanup budget exhausted");
+        return;
+      }
       const query: Record<string, string> = {
         "list-type": "2",
         "max-keys": String(TIGRIS_MAX_DELETE),
@@ -249,6 +259,10 @@ async function deleteTigrisSubmissions(userId: string): Promise<void> {
         .filter((key) => key.startsWith(prefix) && !key.includes(".."))
         .slice(0, TIGRIS_MAX_DELETE);
       for (const key of keys) {
+        if (Date.now() > deadline) {
+          console.warn("delete-account: tigris cleanup budget exhausted");
+          return;
+        }
         try {
           const removed = await tigrisSignedRequest({ method: "DELETE", key, credentials });
           if (!removed.ok && removed.status !== 404) {
@@ -340,9 +354,10 @@ export async function handleRequest(req: Request): Promise<Response> {
   // logged, they must not trap the user in the account. (Restored
   // 10 Dec 2026: an earlier edit accidentally dropped this block, so
   // deleteTigrisSubmissions was defined but never called.)
+  const deadline = Date.now() + CLEANUP_BUDGET_MS;
   try {
     const prefix = `audio/submissions/${userId}`;
-    for (let page = 0; page < 100; page++) {
+    for (let page = 0; page < 100 && Date.now() <= deadline; page++) {
       const { data: files } = await admin.storage.from("audio").list(prefix, { limit: 1000, offset: 0 });
       const paths = (files || []).map((f: { name: string }) => `${prefix}/${f.name}`);
       if (paths.length === 0) break;
@@ -352,7 +367,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   } catch (e) {
     console.warn("delete-account: submission cleanup failed", String(e));
   }
-  await deleteTigrisSubmissions(userId);
+  await deleteTigrisSubmissions(userId, deadline);
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
   if (deleteError) {
