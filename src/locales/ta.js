@@ -83,6 +83,7 @@ export default {
   'playlists.nameTooLong': 'பெயரை 80 எழுத்துகளுக்குள் வைக்கவும்.',
   'playlists.create': 'பட்டியல் உருவாக்கு',
   'playlists.namePlaceholder': 'பட்டியல் பெயர்',
+  'playlists.noSongs': 'இந்தப் பட்டியலில் இன்னும் பாடல்கள் இல்லை',
   'playlists.empty': 'இன்னும் பட்டியல்கள் இல்லை',
   'playlists.curatedOrder': 'தேர்ந்த பட்டியல்களின் வரிசை லேபிளுடையது — உங்கள் பட்டியல்களில் மட்டுமே வரிசையை மாற்றலாம்.',
   'playlists.tracks': '{{n}} பாடல்கள்',

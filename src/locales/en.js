@@ -84,6 +84,7 @@ export default {
   'playlists.nameTooLong': 'Keep the name under 80 characters.',
   'playlists.create': 'Create playlist',
   'playlists.namePlaceholder': 'Playlist name',
+  'playlists.noSongs': 'No songs in this playlist yet',
   'playlists.empty': 'No playlists yet',
   'playlists.curatedOrder': 'Curated playlists keep the label’s order — reordering is only available on your own playlists.',
   'playlists.tracks': '{{n}} songs',
