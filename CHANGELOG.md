@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.26] - 2026-12-15
+
+- Library playlist header counts total songs (was playlist count labelled songs); empty playlist says "No songs in this playlist yet".
+- Permanent build env gate in pre-deploy (real Supabase URL, no placeholder) + repo deploy script always fresh dist via wrangler.
+
 ## [1.2.25] - 2026-12-14
 
 - Fast play: Home idle-prefetches signed-URL mints for first tracks (click no longer waits 1.2-1.8 s mint), HLS try capped at 800 ms before MP3 fallback, preview mint DB+Tigris HEAD parallel with 60 s HEAD cache.

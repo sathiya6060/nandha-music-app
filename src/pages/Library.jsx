@@ -294,7 +294,7 @@ export default function Library() {
         <div className="section-head">
           <div>
             <h2 className="section-title">{t('playlists.title')}</h2>
-            <p className="section-subtitle">{tp('playlists.tracks', userPlaylists.length)}</p>
+            <p className="section-subtitle">{tp('playlists.tracks', userPlaylists.reduce((n,pl)=>n+allTracks.filter((tr)=>(pl.trackIds||[]).includes(tr.id)).length,0))}</p>
           </div>
           <Link className="section-link" to="/playlists">{t('common.seeAll')} →</Link>
         </div>

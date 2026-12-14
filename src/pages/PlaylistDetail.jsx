@@ -324,7 +324,7 @@ export default function PlaylistDetail() {
 
       {orderedTracks.length === 0 ? (
         <EmptyState
-          title={t('playlists.empty')}
+          title={t('playlists.noSongs')}
           message={t('library.emptyHint')}
           action={<Link className="btn btn-primary" to="/search">{t('search.browse')}</Link>}
         />

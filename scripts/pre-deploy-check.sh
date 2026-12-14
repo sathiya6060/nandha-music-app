@@ -35,4 +35,9 @@ if [ "${PREDEPLOY_PRODUCTION:-}" = "1" ]; then
   node scripts/check-production-config.mjs
 fi
 
+if [[ -n "${VITE_SUPABASE_URL:-}" || "${PREDEPLOY_PRODUCTION:-}" = "1" ]]; then
+  echo "== build env gate (real Supabase URL, no placeholder) =="
+  node scripts/check-build-env.mjs
+fi
+
 echo "pre-deploy check: OK"

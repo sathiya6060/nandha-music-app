@@ -83,6 +83,7 @@ export default {
   'playlists.nameTooLong': 'नाम 80 अक्षरों से कम रखें।',
   'playlists.create': 'प्लेलिस्ट बनाएं',
   'playlists.namePlaceholder': 'प्लेलिस्ट का नाम',
+  'playlists.noSongs': 'इस प्लेलिस्ट में अभी कोई गाना नहीं है',
   'playlists.empty': 'अभी कोई प्लेलिस्ट नहीं',
   'playlists.curatedOrder': 'क्यूरेटेड प्लेलिस्ट का क्रम लेबल का रहता है — क्रम बदलना सिर्फ आपकी प्लेलिस्ट में संभव है।',
   'playlists.tracks': '{{n}} गाने',
