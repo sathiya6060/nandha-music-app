@@ -111,19 +111,47 @@ test('axe: home with the mini player bar open has zero serious/critical violatio
   })
   expect(overlap.barHeight, `player bar ${overlap.barHeight}px exceeds reserved --playerbar-h ${overlap.reserved}px`).toBeLessThanOrEqual(overlap.reserved)
   expect(overlap.straddling, 'tap targets straddling the player bar at page end').toBe(0)
-  // Same height contract on mobile, where the bar stacks above the
-  // bottom nav inside the reserved --chrome-bottom.
-  await page.setViewportSize({ width: 390, height: 844 })
-  const mobile = await page.evaluate(() => {
-    const bar = document.querySelector('.player-bar').getBoundingClientRect()
-    const nav = document.querySelector('.bottom-nav').getBoundingClientRect()
-    const reserved = parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue('--playerbar-h'),
-    )
-    return { barHeight: bar.height, gap: nav.top - bar.bottom, reserved }
-  })
-  expect(mobile.barHeight, `mobile player bar ${mobile.barHeight}px exceeds reserved ${mobile.reserved}px`).toBeLessThanOrEqual(mobile.reserved)
-  expect(Math.abs(mobile.gap), 'mobile player bar must sit flush above the bottom nav').toBeLessThanOrEqual(1)
+  // The installed APK uses this same WebView layout. Check both the
+  // minimum supported phone width and the common 390px width while the
+  // fixed player and bottom navigation are visible.
+  for (const { width, height } of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize({ width, height })
+    const mobile = await page.evaluate(() => {
+      const bar = document.querySelector('.player-bar').getBoundingClientRect()
+      const nav = document.querySelector('.bottom-nav').getBoundingClientRect()
+      const reserved = parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--playerbar-h'),
+      )
+      const clientWidth = document.documentElement.clientWidth
+      const scrollWidth = Math.max(
+        document.documentElement.scrollWidth,
+        document.body.scrollWidth,
+      )
+      const tapTargets = [
+        ...document.querySelectorAll('.bottom-nav__link, .player-bar-controls button'),
+      ]
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => {
+          const rect = el.getBoundingClientRect()
+          return { label: el.getAttribute('aria-label') || el.textContent.trim(), width: rect.width, height: rect.height }
+        })
+      return {
+        barHeight: bar.height,
+        gap: nav.top - bar.bottom,
+        reserved,
+        clientWidth,
+        scrollWidth,
+        undersizedTargets: tapTargets.filter((target) => target.width < 44 || target.height < 44),
+      }
+    })
+    expect(mobile.barHeight, `${width}px player bar exceeds reserved ${mobile.reserved}px`).toBeLessThanOrEqual(mobile.reserved)
+    expect(Math.abs(mobile.gap), `${width}px player bar must sit flush above bottom navigation`).toBeLessThanOrEqual(1)
+    expect(mobile.scrollWidth, `${width}px layout must not overflow horizontally`).toBeLessThanOrEqual(mobile.clientWidth)
+    expect(mobile.undersizedTargets, `${width}px navigation/player targets must be at least 44px`).toEqual([])
+  }
   await page.setViewportSize({ width: 1280, height: 720 })
   await assertNoBlockingViolations(page, 'home-player-bar')
 })

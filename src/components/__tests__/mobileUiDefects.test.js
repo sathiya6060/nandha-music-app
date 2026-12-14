@@ -74,14 +74,15 @@ function ruleBlocks(css, selector) {
 }
 
 describe('mobile UI defects (30 Nov 2026)', () => {
-  it('D2: topbar stays one row at ≤360px and hides Sign up only', () => {
+  it('D2: topbar stays one row at ≤360px, Sign up CTA stays, ghost hides', () => {
     const blocks = mediaBlocks(themeCss, '@media (max-width: 360px)')
     expect(blocks.length).toBeGreaterThan(0)
-    const topbar = blocks.find((b) => b.includes('.topbar__auth .btn-primary'))
+    const topbar = blocks.find((b) => b.includes('.topbar__auth .btn-ghost'))
     expect(topbar).toBeTruthy()
     expect(topbar).toMatch(/\.topbar\s*\{\s*flex-wrap:\s*nowrap/)
     expect(topbar).toMatch(/\.topbar__actions\s*\{\s*flex-wrap:\s*nowrap/)
-    expect(topbar).toMatch(/\.topbar__auth\s+\.btn-primary\s*\{\s*display:\s*none/)
+    expect(topbar).toMatch(/\.topbar__auth\s+\.btn-ghost\s*\{\s*display:\s*none/)
+    expect(topbar).not.toMatch(/btn-primary[^}]*display:\s*none/)
   })
 
   it('D2: no ≤339px Discover-feed rule hardcodes a 116px topbar', () => {

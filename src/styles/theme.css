@@ -494,7 +494,8 @@ input[type="search"]::-webkit-search-decoration {
 .track-row__queue:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 .track-card {
-  width: 160px;
+  /* 42vw keeps the same ~2.2-card peek at 320px and 390px. */
+  width: min(160px, 42vw);
   padding: 12px;
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -1418,15 +1419,16 @@ input[type="search"]::-webkit-search-decoration {
   .streak-hero__alarm-row .btn { justify-content: center; }
 }
 
-/* Mobile UI fix (30 Nov 2026, D2): at 320px the wrapped topbar was
-   two rows (113px). At ≤360px keep one row: no wrap, and hide Sign up
-   only — Sign in stays, and signup is reachable from the /login mode
-   switch (Login.jsx). At 44px buttons (D5) the 390 row still fits
-   (44 + 16 padding = 60px = --topbar-h). */
+/* Mobile UI fix (30 Nov 2026, D2; revised 14 Dec 2026): at 320px the
+   wrapped topbar was two rows (113px). At ≤360px keep one row: no
+   wrap, hide the ghost Sign in only — the primary Sign up CTA stays
+   visible at every width (Emil review), compact padding, and sign-in
+   is reachable from the /login mode switch (Login.jsx). */
 @media (max-width: 360px) {
   .topbar { flex-wrap: nowrap; }
   .topbar__actions { flex-wrap: nowrap; }
-  .topbar__auth .btn-primary { display: none; }
+  .topbar__auth .btn-ghost { display: none; }
+  .topbar__auth-btn { padding: 8px 10px; }
 }
 
 /* ---------- Discover swipe feed ---------- */
@@ -1765,6 +1767,9 @@ input[type="search"]::-webkit-search-decoration {
      property (not `transform`) so it never fights the translateX(-50%)
      centring applied at >= 640px below. */
   animation: nm-consent-in 0.32s var(--nm-ease);
+  /* Never cover the bottom nav/content: capped + scrollable. */
+  max-height: min(40dvh, 220px);
+  overflow-y: auto;
 }
 @keyframes nm-consent-in {
   from { opacity: 0; translate: 0 14px; }
