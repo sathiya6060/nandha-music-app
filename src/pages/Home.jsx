@@ -152,7 +152,7 @@ function SongOfTheDay({ tracksList }) {
         <div style={{ minWidth: 0, flex: 1 }}>
           {lyric && <p className="sotd-card__lyric" lang="ta">{lyric}</p>}
           <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>
-            {song.titleEn || ''} · {song.artist || 'Nandha Music'}
+            {[song.titleEn, song.artist || 'Nandha Music'].filter(Boolean).join(' · ')}
           </p>
           <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
             <button
@@ -244,6 +244,8 @@ function MadeForYou({ tracksList }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracksList, mixVersion, t, tp])
 
+  const visibleMixes = mixes.filter((mix) => mix.tracks.length > 0)
+  if (visibleMixes.length === 0) return null
   return (
     <section className="section" aria-label={t('mixes.title')}>
       <div className="section-head">
@@ -252,7 +254,7 @@ function MadeForYou({ tracksList }) {
         </div>
       </div>
       <div className="mix-grid">
-        {mixes.map((mix) => (
+        {visibleMixes.map((mix) => (
           <article key={mix.id} className={`mix-card mix-card--${mix.tone}`}>
             <Link to={`/mix/${mix.id}`} className="mix-card__link">
               <span className="mix-card__glyph" aria-hidden="true">
@@ -493,7 +495,7 @@ export default function Home() {
                           <span className="cover-placeholder track-card__cover" aria-hidden="true" style={{ fontSize: '3rem', aspectRatio: '1', width: '100%', height: 'auto' }}>N</span>
                         )}
                         <h3 className="track-card__title">{album.titleTa || album.title || album.titleEn}</h3>
-                        <p className="track-card__artist">{album.artist || 'Nandha Music'} · {album.releaseDate || ''}</p>
+                        <p className="track-card__artist">{[album.artist || 'Nandha Music', album.releaseDate].filter(Boolean).join(' · ')}</p>
                       </Link>
                     </article>
                   ))
