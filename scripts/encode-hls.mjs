@@ -16,7 +16,7 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import { encodeHls } from './lib/hlsEncode.mjs'
 
 const env = (name, fallback = '') => (process.env[name] ?? fallback).trim()
-const SUPABASE_URL = env('SUPABASE_URL').replace(/\/+$/, '')
+const SUPABASE_URL = env('SUPABASE_URL').replace(/\/{1,8}$/, '')
 const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY')
 const BUCKET = env('TIGRIS_BUCKET', 'nandha-music-audio')
 const MAX_TRACKS = Math.max(1, Number.parseInt(env('MAX_TRACKS', '5'), 10) || 5)
@@ -61,7 +61,7 @@ async function pendingTracks() {
   const keyed = await rest('audio_keys?select=track_id&limit=1000')
   const have = new Set((keyed || []).map((r) => r.track_id))
   return (tracks || [])
-    .filter((t) => SLUG_RE.test(String(t.slug || '')) && /^audio\/[a-z0-9-]+\.mp3$/.test(String(t.audio_128_url || '')) && !have.has(t.id))
+    .filter((t) => SLUG_RE.test(String(t.slug || '')) && /^audio\/[a-z0-9-]{1,80}\.mp3$/.test(String(t.audio_128_url || '')) && !have.has(t.id))
     .slice(0, MAX_TRACKS)
 }
 

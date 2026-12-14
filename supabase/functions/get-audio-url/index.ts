@@ -1331,7 +1331,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       return json({ error: "rate_limited" }, 429, headers);
     }
     const keyBytes = new Uint8Array(
-      (keyRow.key_hex as string).match(/../g)!.map((h) => parseInt(h, 16)),
+      (keyRow.key_hex as string).match(/../g)!.map((h) => Number.parseInt(h, 16)),
     );
     return json(
       {

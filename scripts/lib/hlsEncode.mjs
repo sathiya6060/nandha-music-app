@@ -22,7 +22,7 @@ export function buildKeyInfo(keyFilePath, ivHex) {
 
 function runFfmpeg(args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn('ffmpeg', args, { cwd, stdio: ['ignore', 'ignore', 'pipe'] })
+    const child = spawn('/usr/bin/ffmpeg', args, { cwd, stdio: ['ignore', 'ignore', 'pipe'] })
     let stderr = ''
     child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-4000) })
     child.on('error', reject)
