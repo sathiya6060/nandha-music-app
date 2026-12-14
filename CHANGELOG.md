@@ -470,7 +470,3 @@ version is invented for them. Newest first.
 - Fixed: signed-in playback 500 error codified in migration 021
   (service-role grants for profiles, audio mint log and security
   events) with SQL + CI regression tests.
-
-## [1.2.27] - 2026-12-15
-
-- HLS encoder: blank/whitespace env vars now fall back to defaults, and empty Supabase REST bodies (return=minimal) no longer fail a successful encode; 
