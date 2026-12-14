@@ -105,6 +105,10 @@ const ALLOWED_ORIGINS = new Set(
 // Candidate object paths inside the legacy Supabase bucket "audio".
 const BUCKET = "audio";
 const SIGNED_URL_EXPIRY_AUTH_SECONDS = 60;
+// HLS segments are AES-128 encrypted and useless without the key, which is
+// only handed out with the manifest, so their URLs live for the whole play.
+const HLS_SEGMENT_EXPIRY_SECONDS = 1200;
+const HLS_KEY_PLACEHOLDER_URI = "hls-key://track";
 const PREVIEW_URL_EXPIRY_SECONDS = 30;
 const UPLOAD_URL_EXPIRY_SECONDS = 180;
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
@@ -1242,6 +1246,106 @@ export async function handleRequest(req: Request): Promise<Response> {
     }, 200, headers);
   }
 
+  if (action === "hls-manifest") {
+    // Encrypted HLS playback (migration 037). Same gates and the same
+    // mint accounting as "full"; returns the playlist with presigned
+    // segment URLs plus the AES-128 key (base64), never the plain mp3.
+    const track = payload.track;
+    if (!validTrack(track)) {
+      return json({ error: "track_not_allowed" }, 403, headers);
+    }
+    const userError = await verifyUser();
+    if (userError) return userError;
+    const { data: rows, error: dbError } = await publishedTrack(track);
+    if (dbError) return json({ error: "db_check_failed" }, 500, headers);
+    if (!rows || rows.length === 0) {
+      return json({ error: "track_not_allowed" }, 403, headers);
+    }
+    const slug = track.replace(/\.mp3$/i, "");
+    const readCredentials = tigrisCredentials("read");
+    if (!SLUG_RE.test(slug) || tigrisMode() === "off" || !readCredentials) {
+      return json({ error: "hls_unavailable" }, 404, headers);
+    }
+    const { data: keyRow, error: keyError } = await supabase
+      .from("audio_keys")
+      .select("key_hex")
+      .eq("track_id", rows[0].id)
+      .maybeSingle();
+    if (keyError) return json({ error: "db_check_failed" }, 500, headers);
+    if (!keyRow || !/^[0-9a-f]{32}$/.test(String(keyRow.key_hex))) {
+      return json({ error: "hls_unavailable" }, 404, headers);
+    }
+    let playlist: string;
+    try {
+      const res = await tigrisRequest({
+        method: "GET",
+        key: `hls/${slug}/index.m3u8`,
+        credentials: readCredentials,
+      });
+      if (!res.ok) return json({ error: "hls_unavailable" }, 404, headers);
+      playlist = await res.text();
+    } catch {
+      return json({ error: "hls_unavailable" }, 404, headers);
+    }
+    if (
+      playlist.length > 65536 || !playlist.startsWith("#EXTM3U") ||
+      !playlist.includes(`URI="${HLS_KEY_PLACEHOLDER_URI}"`)
+    ) {
+      return json({ error: "hls_unavailable" }, 404, headers);
+    }
+    const out: string[] = [];
+    for (const raw of playlist.split("\n")) {
+      const line = raw.trim();
+      if (line === "") continue;
+      if (line.startsWith("#")) {
+        out.push(line);
+        continue;
+      }
+      // A segment line: only plain seg-NNN.ts names are ever signed.
+      if (!/^seg-\d{3,}\.ts$/.test(line)) {
+        return json({ error: "hls_unavailable" }, 404, headers);
+      }
+      out.push(
+        await presignTigrisUrl({
+          method: "GET",
+          key: `hls/${slug}/${line}`,
+          expiresIn: HLS_SEGMENT_EXPIRY_SECONDS,
+          credentials: readCredentials,
+          query: { "response-cache-control": "private, no-store" },
+        }),
+      );
+    }
+    const { data: rateData, error: rateError } = await supabase.rpc(
+      "record_audio_mint",
+      {
+        p_user_id: userId,
+        p_track_id: rows[0].id,
+        p_file_name: track,
+        p_expires_in_seconds: HLS_SEGMENT_EXPIRY_SECONDS,
+      },
+    );
+    if (rateError) return json({ error: "rate_check_failed" }, 500, headers);
+    const rateRow = Array.isArray(rateData) ? rateData[0] : null;
+    if (!rateRow || rateRow.allowed !== true) {
+      await logRateLimited(userId);
+      return json({ error: "rate_limited" }, 429, headers);
+    }
+    const keyBytes = new Uint8Array(
+      (keyRow.key_hex as string).match(/../g)!.map((h) => Number.parseInt(h, 16)),
+    );
+    return json(
+      {
+        manifest: `${out.join("\n")}\n`,
+        key: btoa(String.fromCharCode(...keyBytes)),
+        keyUri: HLS_KEY_PLACEHOLDER_URI,
+        expiresIn: HLS_SEGMENT_EXPIRY_SECONDS,
+        provider: "tigris-hls",
+      },
+      200,
+      headers,
+    );
+  }
+
   if (action !== "full") {
     return json({ error: "action_not_allowed" }, 403, headers);
   }
@@ -1257,6 +1361,19 @@ export async function handleRequest(req: Request): Promise<Response> {
   if (dbError) return json({ error: "db_check_failed" }, 500, headers);
   if (!rows || rows.length === 0) {
     return json({ error: "track_not_allowed" }, 403, headers);
+  }
+
+  // Optional enforcement (HLS_ENFORCE=true): once a track has an encrypted
+  // HLS copy, the single-file mp3 mint is refused so the protection cannot
+  // be bypassed. Off by default; flip it after HLS playback is proven live.
+  if (Deno.env.get("HLS_ENFORCE") === "true") {
+    const { data: hlsRow, error: hlsError } = await supabase
+      .from("audio_keys")
+      .select("track_id")
+      .eq("track_id", rows[0].id)
+      .maybeSingle();
+    if (hlsError) return json({ error: "db_check_failed" }, 500, headers);
+    if (hlsRow) return json({ error: "use_hls" }, 409, headers);
   }
 
   const expirySeconds = SIGNED_URL_EXPIRY_AUTH_SECONDS;

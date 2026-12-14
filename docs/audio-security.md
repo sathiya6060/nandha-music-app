@@ -30,12 +30,24 @@ hard and noisy, using only the free tier.
 - A signed-in user can still capture what they play (screen/audio capture,
   dev tools on the 60 s URL). Per-track watermarking would make a leak
   traceable; it is not implemented.
-- HLS + AES-128 (encrypted segments, key behind the auth gate) would remove
-  the single-file `Save as`. It needs an ffmpeg encode step for every
-  track (a GitHub Actions job can do this for free) and a player change,
-  so it is a separate, larger change.
+- HLS + AES-128 (v1.2.22) is implemented but OFF until the owner runs the
+  setup below. The key reaches the signed-in browser, so it removes the
+  single-file `Save as` and bulk scraping, not recording of playback.
 
 ## Owner setup
 
 - Apply migration `037_audio_mint_distinct_caps.sql` on production.
 - Restrict the Tigris bucket CORS to `https://nandhamusic.pages.dev`.
+- HLS setup, in order (nothing is relied on until step 5 passes):
+  1. Apply migration `038_audio_keys.sql`, then deploy get-audio-url.
+  2. Add GitHub secrets SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+     TIGRIS_ACCESS_KEY_ID, TIGRIS_SECRET_ACCESS_KEY.
+  3. Tigris bucket CORS: allow GET from `https://nandhamusic.pages.dev`
+     (segments are fetched by XHR).
+  4. Run the `encode-hls` workflow with TRACK_SLUG for ONE song (DRY_RUN
+     first).
+  5. Sign in, play that song; Network tab must show `seg-*.ts` requests and
+     audio must play. Other songs keep using the MP3 path automatically.
+  6. Only after every song is encoded and proven, set `HLS_ENFORCE=true`
+     (the offline pin uses the MP3 mint, so pinning stops for protected
+     tracks — decide first).

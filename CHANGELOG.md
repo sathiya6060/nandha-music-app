@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.22] - 2026-12-14
+
+- Encrypted HLS (AES-128) for protected songs, free tier: migration `038_audio_keys` (service_role-only keys), `encode-hls` manual workflow + `scripts/encode-hls.mjs`, `hls-manifest` action in get-audio-url (same auth/rate/mint accounting as `full`), lazy hls.js player (`src/lib/hlsPlayback.js`) with automatic fallback to the signed MP3 path, optional `HLS_ENFORCE`. CSP `connect-src` gained `blob:` for the playlist/key. Stops casual single-file download; not DRM. Needs owner setup + live proof before it is relied on (docs/audio-security.md).
+
 ## [1.2.21] - 2026-12-14
 
 - UI/UX: the standalone links "Forgot password?" and "Back to sign in" were 20px tall; now at least 24px (WCAG 2.5.8) via `.tap-link`.

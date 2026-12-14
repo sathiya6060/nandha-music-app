@@ -40,7 +40,7 @@
       },
       {
         "evidence": "P1-11: gate clears, source not re-minted",
-        "feature": "Guest\u2192signed-in resume full song",
+        "feature": "Guest→signed-in resume full song",
         "id": 6,
         "knownGap": "See core checklist evidence/next batch; not PASS",
         "status": "broken"
@@ -1349,6 +1349,13 @@
         "status": "unverified"
       },
       {
+        "category": "Lib services",
+        "evidence": "Written 14 Dec 2026; vitest src/lib/__tests__/hlsPlayback.test.js (helpers + wiring contracts)",
+        "id": "hlsPlayback.js",
+        "knownGap": "No live HLS playback proof yet; needs encode job + Tigris CORS; listing is not PASS",
+        "status": "unverified"
+      },
+      {
         "category": "Player modules",
         "evidence": "Mapped in feature inventory; individual live proof not recorded in deployment manifest",
         "id": "LyricsPanel.jsx",
@@ -1535,6 +1542,13 @@
         "evidence": "Written 7 Dec 2026 (1.2.4)",
         "id": "monitor.yml",
         "knownGap": "Not yet run on GitHub; needs SUPABASE_URL/SUPABASE_ANON_KEY secrets",
+        "status": "unverified"
+      },
+      {
+        "category": "Workflows",
+        "evidence": "Written 14 Dec 2026; ffmpeg encrypt/decrypt proven by src/lib/__tests__/hlsEncode.test.js",
+        "id": "encode-hls.yml",
+        "knownGap": "Never run against real Tigris; needs 4 secrets; listing is not PASS",
         "status": "unverified"
       },
       {
@@ -1814,6 +1828,13 @@
         "category": "Migrations",
         "evidence": "Written 13 Dec 2026; source Spotify for Artists Releases tab (19 Jun 2026)",
         "id": "036_marakka_release_date.sql",
+        "knownGap": "Not applied/verified on production; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 14 Dec 2026; SQL test supabase/tests/038_audio_keys.test.sql",
+        "id": "038_audio_keys.sql",
         "knownGap": "Not applied/verified on production; listing is not PASS",
         "status": "unverified"
       }
@@ -2553,5 +2574,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.21"
+  "updatedForVersion": "1.2.22"
 }

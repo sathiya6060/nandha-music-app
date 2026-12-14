@@ -105,6 +105,7 @@ const TABLE_MATRIX = [
   ['service_role', 'user_roles', ['select']],
   ['service_role', 'tracks', ['select', 'update']],
   ['service_role', 'audio_mint_log', ['insert']],
+  ['service_role', 'audio_keys', ['select', 'insert', 'update']],
   ['service_role', 'security_events', ['insert']],
   ['service_role', 'admin_audit_log', ['insert']],
   ['service_role', 'liked_tracks', ['delete']],

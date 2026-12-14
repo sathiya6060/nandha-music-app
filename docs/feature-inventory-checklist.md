@@ -177,6 +177,7 @@ Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `serverSearch.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `share.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `shareCard.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `hlsPlayback.js` — lazy hls.js AES-128 playback for protected tracks, falls back to signed MP3; needs live proof after encode job
 - [ ] `signedAudio.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `sleepTimer.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `streak.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -226,6 +227,7 @@ CI, Lighthouse, Sonar. Synthetic workflow removed after owner decline.
 - [ ] `ci.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `deploy.yml` — manual approval-gated deploy + smoke test + auto-rollback; unverified
 - [ ] `monitor.yml` — 15-minute uptime + signup-settings monitor; unverified
+- [ ] `encode-hls.yml` — manual job encoding tracks to AES-128 HLS in Tigris; needs 4 secrets; not run against real Tigris; unverified
 - [ ] `publish-scheduled.yml` — 5-minute cron calling publish-scheduled with x-cron-secret; needs secrets; unverified
 
 ## Migrations (supabase/migrations) (22)
@@ -261,6 +263,7 @@ Ordered, applied live, grant/policy contract.
 - [ ] `032_release_date_ist.sql` — record_play compares release_date with the IST date (was UTC); unverified until applied
 - [ ] `035_search_release_gate_and_misses_retention.sql` — server search IST release gate + search_misses 90-day cleanup; unverified until applied
 - [ ] `036_marakka_release_date.sql` — fills Marakka Mudiyuma release_date 2026-06-19 (Spotify for Artists source) for SEO datePublished; unverified until applied
+- [ ] `038_audio_keys.sql` — service_role-only AES-128 content keys for HLS tracks; unverified until applied
 - [ ] `037_audio_mint_distinct_caps.sql` — anti-scraping: 40 distinct tracks/hour and 150/24 h mint caps; unverified until applied
 - [ ] `034_site_settings.sql` — global site settings + Song of the Day (public read, admin write, audit via log_admin_action); unverified until applied
 - [ ] `026_hide_internal_track_columns.sql` — anon column-level SELECT on tracks (hides review_note/submitted_by/reviewed_*); unverified until applied
