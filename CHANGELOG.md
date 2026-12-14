@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.27] - 2026-12-15
+
+- HLS encoder: blank env vars use defaults; empty REST bodies no longer fail encodes. Helper + tests.
+  
 ## [1.2.26] - 2026-12-15
 
 - Library playlist header counts total songs (was playlist count labelled songs); empty playlist says "No songs in this playlist yet".
@@ -467,3 +471,6 @@ version is invented for them. Newest first.
   (service-role grants for profiles, audio mint log and security
   events) with SQL + CI regression tests.
 
+## [1.2.27] - 2026-12-15
+
+- HLS encoder: blank/whitespace env vars now fall back to defaults, and empty Supabase REST bodies (return=minimal) no longer fail a successful encode; 
