@@ -673,33 +673,12 @@ export function PlayerProvider({ children }) {
   )
 
   const clearQueue = useCallback(() => {
-    const audio = audioRef.current
-    if (audio) {
-      audio.pause()
-      audio.removeAttribute('src')
-      audio.load()
-    }
-    // Review #4: cancel the in-flight load like stopPlayback does.
-    cancelPendingLoad()
-    // L6: stopPlayback drops cached signed URLs — clearQueue did not,
-    // so a cleared queue left short-lived signed URLs cached.
-    dropAllSignedAudioUrls()
-    setQueue([])
-    setQueueIndex(0)
-    queueRef.current = []
-    queueIndexRef.current = 0
-    // The user queue goes with it — "clear" means nothing is up next.
-    setUserQueue([])
-    userQueueRef.current = []
-    previewEndedRef.current = false
-    setPreviewEnded(false)
-    setIsPlaying(false)
-    setIsLoading(false)
-    setCurrentTime(0)
-    setDuration(0)
-    setIsPlayerOpen(false)
-    playCountedRef.current = null
-  }, [cancelPendingLoad, previewEndedRef, setPreviewEnded])
+    // Clear = up-next only; current track keeps playing.
+    const current = queueRef.current[queueIndexRef.current]
+    const kept = current ? [current] : []
+    setQueue(kept); setQueueIndex(0); queueRef.current = kept; queueIndexRef.current = 0
+    setUserQueue([]); userQueueRef.current = []
+  }, [])
 
   const openPlayer = useCallback(() => setIsPlayerOpen(true), [])
   const closePlayer = useCallback(() => setIsPlayerOpen(false), [])

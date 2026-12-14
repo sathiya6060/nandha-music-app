@@ -1,4 +1,5 @@
 import { useI18n } from '../lib/i18n.js'
+import { useEffect, useRef } from 'react'
 import './player.css'
 
 /**
@@ -10,6 +11,8 @@ import './player.css'
  */
 export default function StoryCard({ track, onClose }) {
   const { t } = useI18n()
+  const ref = useRef(null)
+  useEffect(() => { ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [])
 
   if (!track) return null
 
@@ -19,7 +22,7 @@ export default function StoryCard({ track, onClose }) {
   const hasStory = Boolean(storyTa || storyEn)
 
   return (
-    <section className="story-card" aria-label={t('player.aboutSong')}>
+    <section ref={ref} className="story-card" aria-label={t('player.aboutSong')}>
       <div className="story-card-head">
         <h3>{t('player.aboutSong')}</h3>
         {onClose && (
@@ -34,6 +37,7 @@ export default function StoryCard({ track, onClose }) {
         )}
       </div>
 
+      {!hasStory && <p className="story-card-story-en">{t('player.noStory') || 'Story coming soon.'}</p>}
       {hasStory && (
         <>
           {storyTa && (

@@ -302,6 +302,19 @@ describe('resolvePlayableUrl — guest preview (private Tigris)', () => {
   })
 })
 
+describe('fast play prefetch (v1.2.25 regression)', () => {
+  it('prefetch warms cache so click resolve makes no second mint fetch', async () => {
+    setGuest()
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/preview.mp3', expiresIn: 30 }) })
+    await signedAudio.prefetchPlayableUrl(SIGNED)
+    const started = Date.now()
+    const url = await signedAudio.resolvePlayableUrl(SIGNED)
+    expect(url).toBe('https://signed.example/preview.mp3')
+    expect(Date.now() - started).toBeLessThan(50)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('resolvePlayableUrl — no Supabase configured', () => {
   it('falls back to the local silent mp3 for the signed track instead of an empty src', async () => {
     // No Supabase configured: config.supabaseUrl is '' so
@@ -324,3 +337,4 @@ describe('resolvePlayableUrl — no Supabase configured', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+

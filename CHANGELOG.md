@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.25] - 2026-12-14
+
+- Fast play: Home idle-prefetches signed-URL mints for first tracks (click no longer waits 1.2-1.8 s mint), HLS try capped at 800 ms before MP3 fallback, preview mint DB+Tigris HEAD parallel with 60 s HEAD cache.
+
 ## [1.2.24] - 2026-12-14
 
 - Home/Discover polish: no trailing "·" when release date/album/title is missing; empty mixes (0 songs, e.g. Daylist outside its window) are hidden instead of showing a disabled Play button.

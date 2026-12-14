@@ -949,17 +949,23 @@ export async function handleRequest(req: Request): Promise<Response> {
       await logRateLimited(null);
       return json({ error: "rate_limited" }, 429, headers);
     }
-    const { data: rows, error: dbError } = await publishedTrack(track);
-    if (dbError) return json({ error: "db_check_failed" }, 500, headers);
-    if (!rows || rows.length === 0) {
-      return json({ error: "track_not_allowed" }, 403, headers);
-    }
     const previewFile = track.replace(/\.mp3$/i, "-preview.mp3");
     const key = `previews/${previewFile}`;
     const mode = tigrisMode();
     const credentials = tigrisCredentials("read");
-    if (mode !== "off" && credentials) {
-      const head = await headTigrisObject(key, credentials, mode === "fallback");
+    // Fast play: DB gate and Tigris HEAD in parallel, HEAD cached 60 s.
+    const [published, head] = await Promise.all([
+      publishedTrack(track),
+      mode !== "off" && credentials
+        ? headTigrisObject(key, credentials, true)
+        : Promise.resolve(null),
+    ]);
+    const { data: rows, error: dbError } = published;
+    if (dbError) return json({ error: "db_check_failed" }, 500, headers);
+    if (!rows || rows.length === 0) {
+      return json({ error: "track_not_allowed" }, 403, headers);
+    }
+    if (mode !== "off" && credentials && head) {
       if (head.ok) {
         return json({
           url: await signedPlaybackUrl(

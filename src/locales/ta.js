@@ -115,6 +115,7 @@ export default {
   'player.canvasPlay': 'கேன்வாஸ் அசைவைத் தொடர்',
   'player.story': 'கதை',
   'player.aboutSong': 'பாடலைப் பற்றி',
+  'player.noStory': 'கதை விரைவில் வரும்.',
   'player.composer': 'இசையமைப்பாளர்',
   'player.album': 'ஆல்பம்',
   'player.genre': 'வகை',

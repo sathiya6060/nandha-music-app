@@ -192,3 +192,10 @@ export async function resolvePlayableUrl(track) {
     return null
   }
 }
+
+/** Warm the mint cache so a click plays without the mint round-trip.
+ * Deduped by mintSignedAudioUrl; failures are silent (click retries). */
+export function prefetchPlayableUrl(track) {
+  if (!track || !isSignedTrack(track)) return Promise.resolve(null)
+  return resolvePlayableUrl(track).catch(() => null)
+}
