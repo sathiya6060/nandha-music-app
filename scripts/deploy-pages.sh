@@ -7,4 +7,4 @@ cd "$(dirname "$0")/.."
 : "${VITE_SUPABASE_ANON_KEY:?set VITE_SUPABASE_ANON_KEY before deploy}"
 PREDEPLOY_PRODUCTION=1 EXPECTED_SUPABASE_URL="$VITE_SUPABASE_URL" EXPECTED_TURNSTILE_SITE_KEY="${VITE_TURNSTILE_SITE_KEY:-}" bash scripts/pre-deploy-check.sh
 node scripts/check-build-env.mjs
-npx -y wrangler@4 pages deploy dist --project-name nandhamusic
+./node_modules/.bin/wrangler pages deploy dist --project-name nandhamusic
