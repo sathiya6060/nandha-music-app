@@ -14,8 +14,9 @@
 // half-uploaded track is never served.
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { encodeHls } from './lib/hlsEncode.mjs'
+import { envValue, parseRestBodyText } from './lib/encodeHlsHelpers.mjs'
 
-const env = (name, fallback = '') => (process.env[name] ?? fallback).trim()
+const env = (name, fallback = '') => envValue(process.env[name], fallback)
 const SUPABASE_URL = env('SUPABASE_URL').replace(/\/{1,8}$/, '')
 const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY')
 const BUCKET = env('TIGRIS_BUCKET', 'nandha-music-audio')
@@ -51,8 +52,11 @@ async function rest(path, init = {}) {
       ...(init.headers || {}),
     },
   })
+  // Text first: return=minimal writes can succeed with an empty body,
+  // where res.json() would throw and mark the track failed.
+  const text = await res.text()
   if (!res.ok) throw new Error(`supabase ${path.split('?')[0]} -> ${res.status}`)
-  return res.status === 204 ? null : res.json()
+  return parseRestBodyText(text)
 }
 
 async function pendingTracks() {
