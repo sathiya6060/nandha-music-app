@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.23] - 2026-12-14
+
+- Admin Dashboard Top 5 tracks now show Draft/Published status badges (cherry-picked from the APK branch) + narrow-WebView mobile E2E checks.
+- Mobile UI (Emil review): Sign up CTA stays visible at 320px (ghost Sign in hides instead), track/skeleton cards keep a consistent ~2.2-card peek at 320/390px, consent banner height-capped so it never covers the bottom nav.
+
 ## [1.2.22] - 2026-12-14
 
 - Encrypted HLS (AES-128) for protected songs, free tier: migration `038_audio_keys` (service_role-only keys), `encode-hls` manual workflow + `scripts/encode-hls.mjs`, `hls-manifest` action in get-audio-url (same auth/rate/mint accounting as `full`), lazy hls.js player (`src/lib/hlsPlayback.js`) with automatic fallback to the signed MP3 path, optional `HLS_ENFORCE`. CSP `connect-src` gained `blob:` for the playlist/key. Stops casual single-file download; not DRM. Needs owner setup + live proof before it is relied on (docs/audio-security.md).

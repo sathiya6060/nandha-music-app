@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTracks, useAlbums, useArtists } from '../lib/supabaseCatalog.js'
 import { supabase } from '../lib/supabase.js'
-import { getMergedTracks, getActivityLog } from '../lib/adminStore.js'
+import { getMergedTracks, getActivityLog, STATUS_LABEL_KEYS, normalizeStatus } from '../lib/adminStore.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.js'
 import { SITE_URL } from '../lib/pageMeta.js'
@@ -343,21 +343,31 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {topTracks.map((tr, i) => (
-                  <tr key={tr.id}>
-                    <td>{i + 1}</td>
-                    <td>
-                      <Link to={`/admin/tracks/${tr.id}/edit`} className="admin-link">
-                        {tr.titleTa || tr.titleEn || tr.id}
-                      </Link>
-                      {tr.titleEn && tr.titleTa ? (
-                        <span className="admin-cell-sub">{tr.titleEn}</span>
-                      ) : null}
-                    </td>
-                    <td>{tr.artist || '—'}</td>
-                    <td>{formatNumber(tr.plays)}</td>
-                  </tr>
-                ))}
+                {topTracks.map((tr, i) => {
+                  const status = normalizeStatus(tr.status)
+                  const statusLabel = t(STATUS_LABEL_KEYS[status] || STATUS_LABEL_KEYS.draft)
+                  return (
+                    <tr key={tr.id}>
+                      <td>{i + 1}</td>
+                      <td>
+                        <Link to={`/admin/tracks/${tr.id}/edit`} className="admin-link">
+                          {tr.titleTa || tr.titleEn || tr.id}
+                        </Link>
+                        {tr.titleEn && tr.titleTa ? (
+                          <span className="admin-cell-sub">{tr.titleEn}</span>
+                        ) : null}
+                        <span
+                          className={`admin-badge admin-badge-${status}`}
+                        >
+                          <span className="sr-only">{t('admin.status')}: </span>
+                          <span>{statusLabel}</span>
+                        </span>
+                      </td>
+                      <td>{tr.artist || '—'}</td>
+                      <td>{formatNumber(tr.plays)}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
