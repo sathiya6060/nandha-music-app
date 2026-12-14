@@ -143,6 +143,9 @@ test('guest play uses only a signed private preview and never a full-song mint',
     if (url.includes('nandha-music-audio.t3.tigrisfiles.io/audio/')) fullCalls.push(url)
     if (url.includes('/storage/v1/object/public/previews/')) publicPreviewCalls.push(url)
   })
+  // Reload so the fast-play prefetch mint is captured too (beforeEach
+  // already loaded Home, warming the cache before this listener).
+  await page.reload()
   await expect(page.getByRole('button', { name: TRACK_TA }).first()).toBeVisible({ timeout: 30000 })
   await page.getByRole('button', { name: TRACK_TA }).first().click()
   const bar = page.locator('.player-bar')

@@ -221,6 +221,7 @@ function ResettableBoundary({ children }) {
 
 function AppShell() {
   const location = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
   const { role, user } = useAuth()
   // Item 8 (27 Nov 2026): sync the user's library (likes, follows,
   // playlists) to Supabase once per sign-in; forget the sync user on

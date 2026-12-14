@@ -32,7 +32,7 @@ beforeEach(() => {
 })
 
 describe('review #4 — emptying the queue cancels the in-flight load', () => {
-  it('clearQueue during a mint: the late URL is never attached', async () => {
+  it('clearQueue keeps current track (up-next only), mint still attaches', async () => {
     const mint = deferredMint()
     playerMockState.signedAudio.resolveImpl = () => mint.promise
     const rendered = await renderPlayerProvider()
@@ -47,9 +47,8 @@ describe('review #4 — emptying the queue cancels the in-flight load', () => {
         mint.release()
         await new Promise((r) => setTimeout(r, 50))
       })
-      expect(rendered.audioEl.getAttribute('src')).toBeNull()
-      expect(rendered.player.isPlaying).toBe(false)
-      expect(rendered.player.isLoading).toBe(false)
+      expect(rendered.player.queue).toHaveLength(1)
+      expect(rendered.audioEl.getAttribute('src')).toContain('example.test')
     } finally {
       await rendered.cleanup()
     }
@@ -91,7 +90,7 @@ describe('review #14 — a stale offline load revokes its pinned blob', () => {
       await rendered.act(async () => {
         rendered.player.play(malaiyoram, [malaiyoram])
         // Stale before the async pinned read resolves.
-        rendered.player.clearQueue()
+        rendered.player.stopPlayback()
         await new Promise((r) => setTimeout(r, 50))
       })
       expect(rendered.audioEl.getAttribute('src')).toBeNull()

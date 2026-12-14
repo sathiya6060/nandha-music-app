@@ -117,6 +117,7 @@ export default function TrackRow({ track, index, queue, onPlay }) {
         onClick={handlePlay}
         disabled={isThisLoading}
         aria-busy={isThisLoading || undefined}
+        aria-pressed={isThisPlaying}
         aria-label={isThisLoading ? t('common.loading') : `${t('common.play')}: ${title}`}
       >
         {track.cover ? (
@@ -223,6 +224,7 @@ export default function TrackRow({ track, index, queue, onPlay }) {
           className="track-row__play"
           onClick={handlePlay}
           disabled={isThisLoading}
+          aria-pressed={isThisPlaying}
           aria-label={
             isThisLoading
               ? t('common.loading')

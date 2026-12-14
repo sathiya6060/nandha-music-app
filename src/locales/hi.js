@@ -115,6 +115,7 @@ export default {
   'player.canvasPlay': 'कैनवास मोशन फिर से चलाएं',
   'player.story': 'कहानी',
   'player.aboutSong': 'गाने के बारे में',
+  'player.noStory': 'कहानी जल्द आएगी।',
   'player.composer': 'संगीतकार',
   'player.album': 'एल्बम',
   'player.genre': 'शैली',

@@ -24,7 +24,7 @@ import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
  */
 export default function Login() {
   const { t } = useI18n()
-  useEffect(() => { setPageMeta({ title: 'Sign in', url: '/login' }); return resetPageMeta }, [])
+
   const navigate = useNavigate()
   const { user, isAdmin, loading, configError, blocked, signInEmail, signUpEmail, resendConfirmation } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -34,6 +34,7 @@ export default function Login() {
   // here used to leave the Sign-in form showing). switchMode only
   // updates the URL; the render derives the new mode from it.
   const mode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin' // 'signin' | 'signup'
+  useEffect(() => { setPageMeta({ title: mode === 'signup' ? 'Sign up' : 'Sign in', url: '/login' }); return resetPageMeta }, [mode])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')

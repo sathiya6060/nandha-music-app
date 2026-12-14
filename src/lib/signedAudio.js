@@ -192,3 +192,13 @@ export async function resolvePlayableUrl(track) {
     return null
   }
 }
+
+/** Warm the mint cache so a click plays without the mint round-trip.
+ * Deduped by mintSignedAudioUrl; failures are silent (click retries). */
+export async function prefetchPlayableUrl(track) {
+  if (!track || !isSignedTrack(track)) return null
+  // Guest preview only: speculative full-song mints with a stale/
+  // seeded token 401 and break the zero-console gate (offline E2E).
+  if (await getAccessToken()) return null
+  return resolvePlayableUrl(track).catch(() => null)
+}

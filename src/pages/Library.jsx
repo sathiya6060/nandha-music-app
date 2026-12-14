@@ -307,7 +307,7 @@ export default function Library() {
                 <Link to={`/playlist/${p.id}`} className="card-link">
                   <span className="cover-placeholder track-card__cover" aria-hidden="true" style={{ fontSize: '3rem', aspectRatio: '1', width: '100%', height: 'auto' }}>N</span>
                   <h3 className="track-card__title">{p.title}</h3>
-                  <p className="track-card__artist">{tp('playlists.tracks', (p.trackIds || []).length)}</p>
+                  <p className="track-card__artist">{tp('playlists.tracks', allTracks.filter((tr) => (p.trackIds || []).includes(tr.id)).length)}</p>
                 </Link>
               </article>
             ))}

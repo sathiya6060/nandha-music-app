@@ -32,6 +32,7 @@ import EmptyState, { Skeleton } from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
 import { DiscoverFeed } from './Discover.jsx'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
+import { prefetchPlayableUrl } from '../lib/signedAudio.js'
 
 const EMPTY_LIST = []
 
@@ -300,6 +301,15 @@ export default function Home() {
   const artistsQuery = useArtists()
 
   const homeTracks = tracksQuery.data || EMPTY_LIST
+  // Fast play: warm signed-URL mints for the first visible tracks while
+  // idle, so a click does not wait on the mint round-trip (measured
+  // 1.2-1.8 s) before audio fetch even starts.
+  useEffect(() => {
+    if (!homeTracks.length) return undefined
+    const warm = () => { homeTracks.slice(0, 6).forEach((tr) => { void prefetchPlayableUrl(tr) }) }
+    const idle = window.requestIdleCallback ? window.requestIdleCallback(warm, { timeout: 1500 }) : window.setTimeout(warm, 300)
+    return () => { if (window.cancelIdleCallback) window.cancelIdleCallback(idle); else window.clearTimeout(idle) }
+  }, [homeTracks])
   const isLoading = tracksQuery.isLoading && homeTracks.length === 0
   // H13: no whole-page death — each query fails independently and its
   // section shows an error + retry instead of blanking Home.

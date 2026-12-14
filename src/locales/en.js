@@ -118,6 +118,7 @@ export default {
   'player.canvasPlay': 'Resume canvas motion',
   'player.story': 'Story',
   'player.aboutSong': 'About the song',
+  'player.noStory': 'Story coming soon.',
   'player.composer': 'Composer',
   'player.album': 'Album',
   'player.genre': 'Genre',

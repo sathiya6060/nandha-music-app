@@ -99,13 +99,20 @@ export function useAudioEngine({
       if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
       let hlsAttached = false
       if (!url && isSignedTrack(trackToLoad) && !guestRef.current) {
-        const handle = await attachHls(audio, fileNameOf(trackToLoad), {
+        // HLS must never delay play: cap the try at 800 ms, then fall
+        // back to MP3 (a late HLS handle is destroyed, never attached).
+        const hlsTry = attachHls(audio, fileNameOf(trackToLoad), {
           onFatal: () => {
             if (seq !== loadSeqRef.current) return
             if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
             void attachSrcImpl(audio, trackToLoad, { autoplay: true, startAt: audio.currentTime || 0, silent: true })
           },
         })
+        const handle = await Promise.race([
+          hlsTry,
+          new Promise((resolve) => { setTimeout(() => resolve(null), 800) }),
+        ])
+        if (!handle) hlsTry.then((late) => { if (late) late.destroy() }).catch(() => {})
         if (seq !== loadSeqRef.current) {
           if (handle) handle.destroy()
           return false

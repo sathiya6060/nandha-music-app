@@ -188,6 +188,8 @@ export default function Settings() {
                 id="aarti-time"
                 className="input"
                 type="time"
+                required
+                aria-invalid={!isValidAlarmTime(alarmTime)}
                 value={alarmTime}
                 onChange={(e) => setAlarmTime(e.target.value)}
               />
