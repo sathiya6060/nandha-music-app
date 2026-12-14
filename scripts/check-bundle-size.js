@@ -36,14 +36,15 @@ const BUDGETS = {
   anyJsChunkRaw: 890_000,
   // All JS shipped by the app (route chunks are lazy-loaded, but the
   // total is the ceiling on creeping shared code).
-  totalJsRaw: 1_700_000, // baseline 1,539,173 + ~10% (PR #30 re-baseline)
-  totalJsGzip: 520_000, // v1.2.19: +5k chunk-split overhead, index gzip -42k
+  totalJsRaw: 2_250_000, // v1.2.22: +hls.js lazy chunk (signed-in protected play only, never guest shell); measured 2,143.6 kB
+  totalJsGzip: 690_000, // v1.2.22: hls.js lazy chunk; measured 656.0 kB
   // All CSS.
   totalCssRaw: 107_000, // baseline 97,331 + ~10%
   totalCssGzip: 22_000, // v1.2.19: admin CSS split chunk overhead; shell CSS -21k raw
   // Whole dist/ (JS + CSS + images + manifest). Guards against a
   // large unoptimised asset landing in public/.
-  totalDist: 3_985_000, // v1.2.17: +15 KB for required 192/512 manifest icons (generated, ~14.6 KB); runtime bytes down ~184 KB (Sentry deferred + 192px UI logo)
+  totalDist: 4_600_000, // v1.2.22: hls.js lazy chunk; measured 4,387.5 kB
+  // was 3_985_000, // v1.2.17: +15 KB for required 192/512 manifest icons (generated, ~14.6 KB); runtime bytes down ~184 KB (Sentry deferred + 192px UI logo)
 };
 
 function dirSizeBytes(dir) {
