@@ -313,6 +313,12 @@ describe('fast play prefetch (v1.2.25 regression)', () => {
     expect(Date.now() - started).toBeLessThan(50)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('prefetch never speculatively mints a full song for signed-in users', async () => {
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/full.mp3' }) })
+    await expect(signedAudio.prefetchPlayableUrl(SIGNED)).resolves.toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('resolvePlayableUrl — no Supabase configured', () => {
