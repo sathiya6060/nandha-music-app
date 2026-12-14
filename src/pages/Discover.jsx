@@ -78,7 +78,7 @@ function DiscoverCard({ track, index, isActive, onPrev, onNext, isFirst, isLast,
       <div className="discover-card__body">
         {lyric && <p className="discover-card__lyric" lang="ta">{lyric}</p>}
         <h3 className="discover-card__title">{title}</h3>
-        <p className="discover-card__artist">{track.artist || 'Nandha Music'} · {track.album || ''}</p>
+        <p className="discover-card__artist">{[track.artist || 'Nandha Music', track.album].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="discover-card__actions">
         <button
