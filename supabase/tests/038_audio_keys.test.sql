@@ -1,4 +1,4 @@
--- 037: audio_keys is service_role-only; key format enforced; cascades.
+-- 038: audio_keys is service_role-only; key format enforced; cascades.
 begin;
 do $$
 declare

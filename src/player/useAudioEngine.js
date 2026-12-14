@@ -8,11 +8,16 @@ import { getPinnedAudioBlobUrl } from '../lib/pwa.js'
 import {
   dropSignedAudioUrl,
   fileNameOf,
+  isSignedTrack,
   resolvePlayableUrl,
 } from '../lib/signedAudio.js'
+import { attachHls } from '../lib/hlsPlayback.js'
 import { PREVIEW_SECONDS, UNPLAYABLE_NOTICE } from './playerConstants.js'
 import { isPlayable } from './playerUtils.js'
 import { canPlayOfflinePinned } from './playerHelpers.js'
+
+// One shared <audio> element -> one live HLS session at a time.
+let hlsHandle = null
 
 /**
  * @param {Object} deps provider refs + stable setters/callbacks
@@ -70,11 +75,11 @@ export function useAudioEngine({
    * was being minted, the late result is discarded.
    */
   const attachSrc = useCallback(
-    async (
+    async function attachSrcImpl(
       audio,
       trackToLoad,
       { autoplay = true, startAt = 0, silent = false } = {},
-    ) => {
+    ) {
       const seq = loadSeqRef.current
       // Offline + pinned (PT-019): play the cached copy instead of
       // minting a signed URL the network cannot serve. The blob URL is
@@ -88,14 +93,33 @@ export function useAudioEngine({
           userId: userIdRef ? userIdRef.current : null,
         })
       }
-      if (!url) url = await resolvePlayableUrl(trackToLoad)
+      // Encrypted HLS first for protected tracks (signed-in, online). Any
+      // miss (no HLS copy, unsupported, failure) falls back to the signed
+      // MP3 path below, so playback never depends on HLS being set up.
+      if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
+      let hlsAttached = false
+      if (!url && isSignedTrack(trackToLoad) && !guestRef.current) {
+        const handle = await attachHls(audio, fileNameOf(trackToLoad), {
+          onFatal: () => {
+            if (seq !== loadSeqRef.current) return
+            if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
+            void attachSrcImpl(audio, trackToLoad, { autoplay: true, startAt: audio.currentTime || 0, silent: true })
+          },
+        })
+        if (seq !== loadSeqRef.current) {
+          if (handle) handle.destroy()
+          return false
+        }
+        if (handle) { hlsHandle = handle; hlsAttached = true }
+      }
+      if (!url && !hlsAttached) url = await resolvePlayableUrl(trackToLoad)
       if (seq !== loadSeqRef.current) {
         // Review #14: a discarded pinned blob URL holds the whole song
         // in memory — revoke it instead of leaking one per fast skip.
         if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url)
         return false
       }
-      if (!url) {
+      if (!url && !hlsAttached) {
         // H15: a failed mint used to leave the PREVIOUS track's src
         // attached — it kept playing under the new track's UI. Clear
         // the element first, so a failure is silence, not a wrong song.
@@ -112,9 +136,11 @@ export function useAudioEngine({
         URL.revokeObjectURL(pinnedBlobRef.current)
         pinnedBlobRef.current = null
       }
-      if (url.startsWith('blob:')) pinnedBlobRef.current = url
-      audio.src = url
-      audio.load()
+      if (!hlsAttached) {
+        if (url.startsWith('blob:')) pinnedBlobRef.current = url
+        audio.src = url
+        audio.load()
+      }
 
       // Clamp the hook start inside the track; 0 = normal start.
       const hookAt =
@@ -145,6 +171,7 @@ export function useAudioEngine({
           // stale signed URL and retry once with a fresh mint; only a
           // second failure surfaces the notice.
           if (attempt === 0 && !silent) {
+            if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
             dropSignedAudioUrl(fileNameOf(trackToLoad))
             const freshUrl = await resolvePlayableUrl(trackToLoad)
             if (seq !== loadSeqRef.current) return
