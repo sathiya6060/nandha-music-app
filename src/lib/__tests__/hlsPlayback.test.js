@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
-  b64ToBytes, withKeyUri, markNoHls, isKnownNoHls, resetHlsState, HLS_KEY_PLACEHOLDER,
+  b64ToBytes, withKeyUri, markNoHls, isKnownNoHls, resetHlsState, HLS_KEY_PLACEHOLDER, waitForFirstFragment,
 } from '../hlsPlayback.js'
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
@@ -27,11 +27,55 @@ describe('hlsPlayback helpers', () => {
   })
 })
 
+describe('waitForFirstFragment (v1.2.28)', () => {
+  const Events = { FRAG_BUFFERED: 'fragBuffered', ERROR: 'error' }
+  function fakeHls() {
+    const handlers = {}
+    return {
+      on: (ev, fn) => { handlers[ev] = fn },
+      emit: (ev, data) => handlers[ev]?.(ev, data),
+    }
+  }
+
+  it('resolves true only on the first buffered fragment', async () => {
+    const hls = fakeHls()
+    let settled = false
+    const p = waitForFirstFragment(hls, Events, vi.fn()).then((v) => { settled = true; return v })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    hls.emit(Events.FRAG_BUFFERED, {})
+    await expect(p).resolves.toBe(true)
+  })
+
+  it('resolves false on a fatal error before the first fragment, without onFatal', async () => {
+    const hls = fakeHls()
+    const onFatal = vi.fn()
+    const p = waitForFirstFragment(hls, Events, onFatal)
+    hls.emit(Events.ERROR, { fatal: true, type: 'networkError' })
+    await expect(p).resolves.toBe(false)
+    expect(onFatal).not.toHaveBeenCalled()
+  })
+
+  it('reports a fatal error after the first fragment exactly once', async () => {
+    const hls = fakeHls()
+    const onFatal = vi.fn()
+    const p = waitForFirstFragment(hls, Events, onFatal)
+    hls.emit(Events.FRAG_BUFFERED, {})
+    await expect(p).resolves.toBe(true)
+    hls.emit(Events.ERROR, { fatal: false })
+    hls.emit(Events.ERROR, { fatal: true, type: 'mediaError' })
+    hls.emit(Events.ERROR, { fatal: true, type: 'mediaError' })
+    expect(onFatal).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('wiring contracts', () => {
   it('engine tries HLS only for signed-in signed tracks and falls back to MP3', () => {
     const s = read('../../player/useAudioEngine.js')
     expect(s).toContain("isSignedTrack(trackToLoad) && !guestRef.current")
-    expect(s).toContain('if (!url && !hlsAttached) url = await resolvePlayableUrl')
+    expect(s).toContain('const mp3UrlPromise = !url && isSignedTrack(trackToLoad)')
+    expect(s).toContain('url = mp3UrlPromise !== null ? await mp3UrlPromise')
+    expect(s.indexOf('mp3UrlPromise =')).toBeLessThan(s.indexOf('attachHls(audio'))
   })
   it('hls.js is lazy-loaded, never statically imported', () => {
     const s = read('../hlsPlayback.js')

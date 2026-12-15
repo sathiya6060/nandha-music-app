@@ -22,6 +22,13 @@ describe('pickNextIndexFrom', () => {
     expect(pickNextIndexFrom(tracks, 3, false)).toBe(0)
   })
 
+  it('does not wrap at the end when repeat is off (v1.2.28)', () => {
+    expect(pickNextIndexFrom(tracks, 3, false, 'off')).toBe(3)
+    expect(pickNextIndexFrom(tracks, 2, false, 'off')).toBe(3)
+    expect(pickNextIndexFrom(tracks, 3, false, 'all')).toBe(0)
+    expect(pickNextIndexFrom(tracks, 3, false, 'one')).toBe(0)
+  })
+
   it('stays put on a 1-track queue', () => {
     expect(pickNextIndexFrom([tracks[0]], 0, false)).toBe(0)
     expect(pickNextIndexFrom([tracks[0]], 0, true)).toBe(0)

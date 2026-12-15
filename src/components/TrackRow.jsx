@@ -70,11 +70,12 @@ export default function TrackRow({ track, index, queue, onPlay }) {
   // the cover shows a spinner + disables, so the tap reads as
   // instant instead of dead.
   const isThisLoading = isCurrent && Boolean(player?.isLoading)
+  const isThisBuffering = isCurrent && Boolean(player?.isBuffering)
 
   function handlePlay() {
     // H9: the row's play button used to restart the current track —
     // when this IS the current track it toggles pause instead.
-    if (isCurrent && !onPlay) {
+    if (isCurrent) { // v1.2.28: toggle even with onPlay, preserving queue
       player?.playPause?.()
       return
     }
@@ -125,7 +126,7 @@ export default function TrackRow({ track, index, queue, onPlay }) {
         ) : (
           <span className="cover-placeholder track-row__cover" aria-hidden="true">N</span>
         )}
-        {isThisLoading && (
+        {(isThisLoading || isThisBuffering) && (
           <span className="track-row__loading" aria-hidden="true">
             <Spinner size={20} />
           </span>

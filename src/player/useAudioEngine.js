@@ -98,14 +98,23 @@ export function useAudioEngine({
       // MP3 path below, so playback never depends on HLS being set up.
       if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
       let hlsAttached = false
-      if (!url && isSignedTrack(trackToLoad) && !guestRef.current) {
+    let started = false
+      // v1.2.28: mint the MP3 fallback in parallel with the HLS try below,
+    // so a slow/failed first fragment falls back instantly instead of
+    // paying the signed-URL mint serially after the 800 ms HLS cap. The
+    // catch is attached now so a mint failure never surfaces as an
+    // unhandled rejection when HLS wins.
+    const mp3UrlPromise = !url && isSignedTrack(trackToLoad)
+      ? resolvePlayableUrl(trackToLoad).catch(() => null)
+      : null
+    if (!url && isSignedTrack(trackToLoad) && !guestRef.current) {
         // HLS must never delay play: cap the try at 800 ms, then fall
         // back to MP3 (a late HLS handle is destroyed, never attached).
         const hlsTry = attachHls(audio, fileNameOf(trackToLoad), {
           onFatal: () => {
             if (seq !== loadSeqRef.current) return
             if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
-            void attachSrcImpl(audio, trackToLoad, { autoplay: true, startAt: audio.currentTime || 0, silent: true })
+            void attachSrcImpl(audio, trackToLoad, { autoplay: started ? !audio.paused : autoplay, startAt: audio.currentTime || 0, silent: true })
           },
         })
         const handle = await Promise.race([
@@ -119,7 +128,10 @@ export function useAudioEngine({
         }
         if (handle) { hlsHandle = handle; hlsAttached = true }
       }
-      if (!url && !hlsAttached) url = await resolvePlayableUrl(trackToLoad)
+      if (!url && !hlsAttached) {
+      url = mp3UrlPromise !== null ? await mp3UrlPromise : await resolvePlayableUrl(trackToLoad)
+      if (!url && mp3UrlPromise !== null) url = await resolvePlayableUrl(trackToLoad).catch(() => null)
+    }
       if (seq !== loadSeqRef.current) {
         // Review #14: a discarded pinned blob URL holds the whole song
         // in memory — revoke it instead of leaking one per fast skip.
@@ -159,6 +171,7 @@ export function useAudioEngine({
           : 0
 
       const startPlayback = async (attempt = 0) => {
+      started = true
         try {
           await audio.play()
           if (seq !== loadSeqRef.current) return
@@ -207,13 +220,18 @@ export function useAudioEngine({
           }
           setCurrentTime(hookAt)
           if (autoplay) void startPlayback()
+        else setIsLoading(false)
         }
         // Metadata may already be cached (e.g. restored session).
         if (audio.readyState >= 1) applyStart()
         else audio.addEventListener('loadedmetadata', applyStart)
       } else if (autoplay) {
-        void startPlayback()
-      }
+      void startPlayback()
+    } else {
+      // Paused prev/next load: source is attached, nothing will fire
+      // play/canplay to clear the spinner, so clear it here.
+      setIsLoading(false)
+    }
       return true
     },
     [showNotice, loadSeqRef, pinnedBlobRef, guestRef, userIdRef, setCurrentTime, setIsLoading, setIsPlaying],
