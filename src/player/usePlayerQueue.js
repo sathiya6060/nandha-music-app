@@ -46,6 +46,7 @@ export function usePlayerQueue({
   catalogRef,
   trackRef,
   shuffleRef,
+  repeatRef,
   smartShuffleRef,
   smartInterleaveRef,
   isLoadingRef,
@@ -88,7 +89,7 @@ export function usePlayerQueue({
    * is spliced into the context queue right after the current track,
    * and plays. Returns false for a bad index.
    */
-  const playFromUserQueue = useCallback((index) => {
+  const playFromUserQueue = useCallback((index, autoplay = true) => {
     const pending = userQueueRef.current
     if (index < 0 || index >= pending.length) return false
     const item = pending[index]
@@ -101,7 +102,7 @@ export function usePlayerQueue({
     nextList.splice(insertAt, 0, item)
     queueRef.current = nextList
     setQueue(nextList)
-    if (!loadTrackAt(insertAt)) skipToNextPlayable(insertAt)
+    if (!loadTrackAt(insertAt, { autoplay })) skipToNextPlayable(insertAt, { autoplay })
     return true
   }, [userQueueRef, queueRef, queueIndexRef, setUserQueue, setQueue, loadTrackAt, skipToNextPlayable])
 
@@ -109,7 +110,7 @@ export function usePlayerQueue({
    * Play the next user-added track (PT-015): the head of the user
    * queue plays before the context continues. False when empty.
    */
-  const playNextFromUserQueue = useCallback(() => playFromUserQueue(0), [playFromUserQueue])
+  const playNextFromUserQueue = useCallback((autoplay = true) => playFromUserQueue(0, autoplay), [playFromUserQueue])
 
   /** Append a radio recommendation and play it (PT-016). False when
    *  there is no candidate (e.g. a 1-track catalog). */
@@ -124,15 +125,21 @@ export function usePlayerQueue({
     return true
   }, [pickRadioCandidate, loadTrackAt, skipToNextPlayable, queueRef, setQueue])
 
-  const next = useCallback(() => {
+  const next = useCallback((opts) => {
     const list = queueRef.current
     if (list.length === 0) return
+    // v1.2.28: prev/next preserve the paused state. Only an explicit
+    // autoplay (track ended) or a currently-playing/loading track
+    // starts the next one playing.
+    const autoplay = opts?.autoplay ?? Boolean(isPlayingRef.current || isLoadingRef.current || (audioRef.current && !audioRef.current.paused))
     // 1. User-added tracks play before the context continues (PT-015).
-    if (playNextFromUserQueue()) return
+    if (playNextFromUserQueue(autoplay)) return
     // FIX P2-24: a one-track queue used to RESTART the same song on
     // "next" (modulo wrap). Nothing is next — do nothing; the buttons
     // are disabled in the UI for the same condition.
     if (list.length === 1) return
+    // v1.2.28: repeat-off at the last track does not wrap to the first.
+    if (!shuffleRef.current && repeatRef?.current === 'off' && queueIndexRef.current >= list.length - 1) return
     // 2. Smart Shuffle-lite (PT-017): while shuffle is on, alternate a
     //    normal shuffle pick with a similar catalog track slipped in
     //    after the current one. No candidate (1-track catalog) falls
@@ -147,7 +154,7 @@ export function usePlayerQueue({
           nextList.splice(insertAt, 0, candidate)
           queueRef.current = nextList
           setQueue(nextList)
-          if (!loadTrackAt(insertAt)) skipToNextPlayable(insertAt)
+          if (!loadTrackAt(insertAt, { autoplay })) skipToNextPlayable(insertAt, { autoplay })
           return
         }
       } else {
@@ -155,13 +162,14 @@ export function usePlayerQueue({
       }
     }
     const idx = pickNextIndex(queueIndexRef.current)
-    if (!loadTrackAt(idx)) {
+    if (!loadTrackAt(idx, { autoplay })) {
       // Landed on an unplayable track — keep walking forward.
-      skipToNextPlayable(idx)
+      skipToNextPlayable(idx, { autoplay })
     }
   }, [loadTrackAt, pickNextIndex, skipToNextPlayable, playNextFromUserQueue, pickRadioCandidate, queueRef, shuffleRef, queueIndexRef, smartShuffleRef, smartInterleaveRef, setQueue])
 
-  const prev = useCallback(() => {
+  const prev = useCallback((opts) => {
+    const autoplay = opts?.autoplay ?? Boolean(isPlayingRef.current || isLoadingRef.current || (audioRef.current && !audioRef.current.paused))
     const audio = audioRef.current
     const list = queueRef.current
     if (list.length === 0) return
@@ -180,14 +188,21 @@ export function usePlayerQueue({
       setCurrentTime(0)
       return
     }
+    // v1.2.28: repeat-off at the first track restarts it instead of
+    // wrapping to the last track.
+    if (repeatRef?.current === 'off' && queueIndexRef.current <= 0) {
+      if (audio) audio.currentTime = 0
+      setCurrentTime(0)
+      return
+    }
     const idx =
       (queueIndexRef.current - 1 + list.length) % list.length
-    if (!loadTrackAt(idx)) {
+    if (!loadTrackAt(idx, { autoplay })) {
       // Walk backwards for a playable track.
       for (let step = 1; step <= list.length; step += 1) {
         const back = (idx - step + list.length * 2) % list.length
         if (isPlayable(list[back])) {
-          loadTrackAt(back)
+          loadTrackAt(back, { autoplay })
           return
         }
       }
