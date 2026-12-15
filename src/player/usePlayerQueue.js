@@ -64,7 +64,7 @@ export function usePlayerQueue({
 }) {
   const pickNextIndex = useCallback(
     (currentIdx) => pickNextIndexFrom(queueRef.current, currentIdx, shuffleRef.current, repeatRef?.current),
-    [queueRef, shuffleRef],
+    [queueRef, shuffleRef, repeatRef],
   )
 
   /**
@@ -131,7 +131,7 @@ export function usePlayerQueue({
     // v1.2.28: prev/next preserve the paused state. Only an explicit
     // autoplay (track ended) or a currently-playing/loading track
     // starts the next one playing.
-    const autoplay = opts?.autoplay ?? Boolean(isPlayingRef.current || isLoadingRef.current || (audioRef.current && !audioRef.current.paused))
+    const autoplay = opts?.autoplay ?? Boolean(isPlayingRef.current || isLoadingRef.current)
     // 1. User-added tracks play before the context continues (PT-015).
     if (playNextFromUserQueue(autoplay)) return
     // FIX P2-24: a one-track queue used to RESTART the same song on
@@ -169,7 +169,7 @@ export function usePlayerQueue({
   }, [loadTrackAt, pickNextIndex, skipToNextPlayable, playNextFromUserQueue, pickRadioCandidate, queueRef, shuffleRef, queueIndexRef, smartShuffleRef, smartInterleaveRef, setQueue])
 
   const prev = useCallback((opts) => {
-    const autoplay = opts?.autoplay ?? Boolean(isPlayingRef.current || isLoadingRef.current || (audioRef.current && !audioRef.current.paused))
+    const autoplay = opts?.autoplay ?? Boolean(isPlayingRef.current || isLoadingRef.current)
     const audio = audioRef.current
     const list = queueRef.current
     if (list.length === 0) return
