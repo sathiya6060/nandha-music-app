@@ -166,7 +166,7 @@ export function usePlayerQueue({
       // Landed on an unplayable track — keep walking forward.
       skipToNextPlayable(idx, { autoplay })
     }
-  }, [loadTrackAt, pickNextIndex, skipToNextPlayable, playNextFromUserQueue, pickRadioCandidate, queueRef, shuffleRef, queueIndexRef, smartShuffleRef, smartInterleaveRef, setQueue])
+  }, [loadTrackAt, pickNextIndex, skipToNextPlayable, playNextFromUserQueue, pickRadioCandidate, queueRef, shuffleRef, queueIndexRef, smartShuffleRef, smartInterleaveRef, setQueue, isLoadingRef, isPlayingRef, repeatRef])
 
   const prev = useCallback((opts) => {
     const autoplay = opts?.autoplay ?? Boolean(isPlayingRef.current || isLoadingRef.current)
@@ -208,7 +208,7 @@ export function usePlayerQueue({
       }
       showNotice(UNPLAYABLE_NOTICE)
     }
-  }, [loadTrackAt, showNotice, audioRef, queueRef, queueIndexRef, setCurrentTime, previewEndedRef, setPreviewEnded])
+  }, [loadTrackAt, showNotice, audioRef, queueRef, queueIndexRef, setCurrentTime, previewEndedRef, setPreviewEnded, isLoadingRef, isPlayingRef, repeatRef])
 
   /** Play a track. `opts.fromDiscover` starts at the track's hook
    *  (track.hookStartSec, default 0) instead of the beginning.
