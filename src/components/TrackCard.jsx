@@ -19,10 +19,16 @@ export default function TrackCard({ track }) {
   const player = usePlayer()
 
   const title = track.titleTa || track.titleEn || 'Untitled'
-  const isThisLoading = Boolean(player?.isLoading && player?.track?.id === track.id)
+  const isCurrent = player?.track?.id === track.id
+  const isThisLoading = Boolean(player?.isLoading && isCurrent)
+  const isThisBuffering = Boolean(player?.isBuffering && isCurrent)
 
   function handlePlay() {
-    player?.play?.(track, [track])
+    // v1.2.28: tapping the current track's card toggles pause/resume
+    // and preserves the queue, instead of restarting it as a
+    // single-track queue.
+    if (isCurrent) player?.playPause?.()
+    else player?.play?.(track, [track])
   }
 
   return (
@@ -50,7 +56,7 @@ export default function TrackCard({ track }) {
             N
           </span>
         )}
-        {isThisLoading && (
+        {(isThisLoading || isThisBuffering) && (
           <span className="track-card__loading" aria-hidden="true">
             <Spinner size={40} />
           </span>
