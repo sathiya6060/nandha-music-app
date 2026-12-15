@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.28] - 2026-12-15
+
+- HLS playback: attach resolves on the first buffered fragment (a fatal error before it falls back to MP3 immediately), the MP3 signed URL mints in parallel with the HLS try, and buffering (`waiting`) shows a spinner without disabling pause.
+- Player controls: tapping the current track card/row toggles pause/resume preserving queue and position; prev/next preserve paused state; repeat-off no longer wraps at the queue ends. Regression tests added.
+
 ## [1.2.27] - 2026-12-15
 
 - HLS encoder: blank env vars use defaults; empty REST bodies no longer fail encodes. Helper + tests.
