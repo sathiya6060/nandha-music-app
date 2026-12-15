@@ -76,6 +76,7 @@ export default function PlayerBar() {
     track,
     isPlaying,
     isLoading,
+    isBuffering,
     currentTime,
     duration,
     volume,
