@@ -63,7 +63,7 @@ export function usePlayerQueue({
   skipToNextPlayable,
 }) {
   const pickNextIndex = useCallback(
-    (currentIdx) => pickNextIndexFrom(queueRef.current, currentIdx, shuffleRef.current),
+    (currentIdx) => pickNextIndexFrom(queueRef.current, currentIdx, shuffleRef.current, repeatRef?.current),
     [queueRef, shuffleRef],
   )
 
