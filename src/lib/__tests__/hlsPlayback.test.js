@@ -74,7 +74,7 @@ describe('wiring contracts', () => {
     const s = read('../../player/useAudioEngine.js')
     expect(s).toContain("isSignedTrack(trackToLoad) && !guestRef.current")
     expect(s).toContain('const mp3UrlPromise = !url && isSignedTrack(trackToLoad)')
-    expect(s).toContain('url = mp3UrlPromise ? await mp3UrlPromise')
+    expect(s).toContain('url = mp3UrlPromise !== null ? await mp3UrlPromise')
     expect(s.indexOf('mp3UrlPromise =')).toBeLessThan(s.indexOf('attachHls(audio'))
   })
   it('hls.js is lazy-loaded, never statically imported', () => {
