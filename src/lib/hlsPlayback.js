@@ -77,6 +77,33 @@ async function fetchManifest(fileName, accessToken) {
  * Attach encrypted HLS playback to `audio`. Resolves to a handle
  * `{ destroy() }` once the stream is attached, or null to fall back.
  */
+// v1.2.28: resolve only once the first fragment is buffered, so the
+// engine does not call play() against an empty MSE buffer (which stalls
+// or rejects and only then falls back). A fatal error before the first
+// fragment resolves false for an immediate MP3 fallback; a fatal error
+// after it is reported through onFatal exactly once.
+export function waitForFirstFragment(hls, Events, onFatal) {
+  return new Promise((resolve) => {
+    let settled = false
+    let fatalHandled = false
+    hls.on(Events.FRAG_BUFFERED, () => {
+      if (settled) return
+      settled = true
+      resolve(true)
+    })
+    hls.on(Events.ERROR, (_evt, err) => {
+      if (!err?.fatal || fatalHandled) return
+      fatalHandled = true
+      if (!settled) {
+        settled = true
+        resolve(false)
+        return
+      }
+      if (typeof onFatal === 'function') onFatal(err)
+    })
+  })
+}
+
 export async function attachHls(audio, fileName, { onFatal } = {}) {
   if (!audio || !fileName || !supabase) return null
   if (isKnownNoHls(fileName)) return null
@@ -102,15 +129,18 @@ export async function attachHls(audio, fileName, { onFatal } = {}) {
       URL.revokeObjectURL(keyUrl)
       URL.revokeObjectURL(listUrl)
     }
-    hls.on(Hls.Events.ERROR, (_evt, err) => {
-      if (err?.fatal) {
-        reportError(new Error(`hls_fatal_${err.type}`), { source: 'hlsPlayback', op: err.details || 'fatal' })
-        markNoHls(fileName)
-        if (typeof onFatal === 'function') onFatal()
-      }
+    const firstFragment = waitForFirstFragment(hls, Hls.Events, (err) => {
+      reportError(new Error('hls_fatal_' + err.type), { source: 'hlsPlayback', op: err.details || 'fatal' })
+      markNoHls(fileName)
+      if (typeof onFatal === 'function') onFatal()
     })
     hls.loadSource(listUrl)
     hls.attachMedia(audio)
+    if (!(await firstFragment)) {
+      markNoHls(fileName)
+      try { hls.destroy() } finally { cleanup() }
+      return null
+    }
     return { destroy() { try { hls.destroy() } finally { cleanup() } } }
   } catch (err) {
     reportError(err, { source: 'hlsPlayback', op: 'attach' })
