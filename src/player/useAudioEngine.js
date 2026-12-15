@@ -129,8 +129,8 @@ export function useAudioEngine({
         if (handle) { hlsHandle = handle; hlsAttached = true }
       }
       if (!url && !hlsAttached) {
-      url = mp3UrlPromise ? await mp3UrlPromise : await resolvePlayableUrl(trackToLoad)
-      if (!url && mp3UrlPromise) url = await resolvePlayableUrl(trackToLoad).catch(() => null)
+      url = mp3UrlPromise !== null ? await mp3UrlPromise : await resolvePlayableUrl(trackToLoad)
+      if (!url && mp3UrlPromise !== null) url = await resolvePlayableUrl(trackToLoad).catch(() => null)
     }
       if (seq !== loadSeqRef.current) {
         // Review #14: a discarded pinned blob URL holds the whole song
