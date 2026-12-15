@@ -284,7 +284,7 @@ export default function PlayerBar() {
           {/* Loading (28 Nov 2026): while the signed URL is being
               minted the button shows a spinner instead of a stale
               Play icon, so the tap reads as instant. */}
-          {isLoading ? (
+          {isLoading || isBuffering ? (
             <Spinner size={22} />
           ) : (
             /* key remounts the icon on play-state change so the pop
