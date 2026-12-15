@@ -119,6 +119,7 @@ export default function MobilePlayer() {
     track,
     isPlaying,
     isLoading,
+    isBuffering,
     currentTime,
     duration,
     volume,
@@ -555,7 +556,7 @@ export default function MobilePlayer() {
                     : t('common.play')
               }
             >
-              {isLoading ? (
+              {isLoading || isBuffering ? (
                 <Spinner size={24} />
               ) : (
                 /* key remounts the icon on play-state change so the pop
