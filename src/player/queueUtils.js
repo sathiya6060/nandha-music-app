@@ -5,13 +5,13 @@ import { getRadioCandidates } from '../lib/mixes.js'
 
 /**
  * Next index in the queue: random other track while shuffling, else the
- * next track (wrapping). A 1-track queue stays put.
+ * next track (wrapping unless repeat is off). A 1-track queue stays put.
  * @param {Array<{id?: string}>} list
  * @param {number} currentIdx
  * @param {boolean} isShuffle
  * @returns {number}
  */
-export function pickNextIndexFrom(list, currentIdx, isShuffle) {
+export function pickNextIndexFrom(list, currentIdx, isShuffle, repeat = 'all') {
   if (list.length <= 1) return currentIdx
   if (isShuffle) {
     let idx = currentIdx
@@ -20,6 +20,8 @@ export function pickNextIndexFrom(list, currentIdx, isShuffle) {
     }
     return idx
   }
+  // v1.2.28: repeat-off must not wrap past the last track.
+  if (repeat === 'off' && currentIdx >= list.length - 1) return currentIdx
   return (currentIdx + 1) % list.length
 }
 
