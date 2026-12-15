@@ -36,16 +36,6 @@ describe('waitForFirstFragment (v1.2.28)', () => {
       emit: (ev, data) => handlers[ev]?.(ev, data),
     }
   }
-    }
-  }
-    }
-  }
-    }
-  }
-    }
-  }
-    }
-  }
 
   it('resolves true only on the first buffered fragment', async () => {
     const hls = fakeHls()
