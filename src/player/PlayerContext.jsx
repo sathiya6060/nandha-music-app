@@ -194,6 +194,7 @@ export function PlayerProvider({ children }) {
   // event and on every failure path — a load that never starts must
   // never leave a spinner behind.
   const [isLoading, setIsLoading] = useState(false)
+  const [isBuffering, setIsBuffering] = useState(false)
   const isLoadingRef = useRef(false)
   const isPlayingRef = useRef(false)
   // 28 Nov 2026 (PR #17): ms timestamp of the last user-initiated
@@ -400,6 +401,7 @@ export function PlayerProvider({ children }) {
     catalogRef,
     trackRef,
     shuffleRef,
+    repeatRef,
     smartShuffleRef,
     smartInterleaveRef,
     isLoadingRef,
@@ -922,7 +924,7 @@ export function PlayerProvider({ children }) {
         setIsPlaying(false)
         return
       }
-      next()
+      next({ autoplay: true })
     }
 
     const onError = async () => {
@@ -1039,7 +1041,22 @@ export function PlayerProvider({ children }) {
       // started it (mint, resume, retry, pinned fallback).
       setIsLoading(false)
     }
-    const onPause = () => setIsPlaying(false)
+    const onPause = () => {
+      setIsPlaying(false)
+      setIsBuffering(false)
+    }
+    // v1.2.28: surface mid-playback stalls. 'waiting' fires when the
+    // element runs out of buffered data; 'playing'/'canplay' clear it.
+    // Kept separate from isLoading so the pause control stays enabled
+    // while buffering.
+    const onWaiting = () => {
+      if (trackRef.current && isPlayingRef.current) setIsBuffering(true)
+    }
+    const onPlaying = () => setIsBuffering(false)
+    const onCanPlay = () => {
+      setIsBuffering(false)
+      if (audio.paused) setIsLoading(false)
+    }
 
     audio.addEventListener('timeupdate', onTimeUpdate)
     audio.addEventListener('loadedmetadata', onLoadedMetadata)
@@ -1047,6 +1064,9 @@ export function PlayerProvider({ children }) {
     audio.addEventListener('error', onError)
     audio.addEventListener('play', onPlay)
     audio.addEventListener('pause', onPause)
+    audio.addEventListener('waiting', onWaiting)
+    audio.addEventListener('playing', onPlaying)
+    audio.addEventListener('canplay', onCanPlay)
     return () => {
       audio.removeEventListener('timeupdate', onTimeUpdate)
       audio.removeEventListener('loadedmetadata', onLoadedMetadata)
@@ -1054,6 +1074,9 @@ export function PlayerProvider({ children }) {
       audio.removeEventListener('error', onError)
       audio.removeEventListener('play', onPlay)
       audio.removeEventListener('pause', onPause)
+      audio.removeEventListener('waiting', onWaiting)
+      audio.removeEventListener('playing', onPlaying)
+      audio.removeEventListener('canplay', onCanPlay)
     }
   }, [next, pickNextIndex, showNotice, skipToNextPlayable, playNextFromUserQueue, playRadioCandidate, stopPlayback, guestRef, previewEndedRef, setPreviewEnded, sleepTimerRef, setSleepTimer])
 
