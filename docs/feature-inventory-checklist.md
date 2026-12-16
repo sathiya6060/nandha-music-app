@@ -267,6 +267,7 @@ Ordered, applied live, grant/policy contract.
 - [ ] `035_search_release_gate_and_misses_retention.sql` — server search IST release gate + search_misses 90-day cleanup; unverified until applied
 - [ ] `036_marakka_release_date.sql` — fills Marakka Mudiyuma release_date 2026-06-19 (Spotify for Artists source) for SEO datePublished; unverified until applied
 - [ ] `038_audio_keys.sql` — service_role-only AES-128 content keys for HLS tracks; unverified until applied
+- [ ] `039_audit_settings_action.sql` — audit log settings.update action for Site Settings changes (Turnstile toggle v1.2.38); unverified until applied
 - [ ] `037_audio_mint_distinct_caps.sql` — anti-scraping: 40 distinct tracks/hour and 150/24 h mint caps; unverified until applied
 - [ ] `034_site_settings.sql` — global site settings + Song of the Day (public read, admin write, audit via log_admin_action); unverified until applied
 - [ ] `026_hide_internal_track_columns.sql` — anon column-level SELECT on tracks (hides review_note/submitted_by/reviewed_*); unverified until applied
