@@ -2,6 +2,7 @@
 <!-- One line: enna change, yen -->
 
 ## Regression checklist — old working code break aga kudathu (mandatory)
+- [ ] No new features — existing app gap/bug/error ilaama 100% work dhaan main-a?
 - [ ] 6 documents read paniyacha? (docs/6docs/ PRD, TRD, App Flow, Design Brief, Backend Schema ERD, Implementation Plan)
 - [ ] Old-la work aana ella flow-um work aagudha? (play/pause/next/prev/playlist/share/search/nav/cards/login/admin)
 - [ ] Touch panna area + pakkathu area E2E check aacha?
