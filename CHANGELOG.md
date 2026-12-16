@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.37] - 2026-12-16
+- fix(cls): Home loading skeleton mirrors loaded layout (real greeting/streak/tabs shell + reserved Song-of-the-Day/mixes panel height). Root cause: short popular-only skeleton, catalog arrival inserted streak/tabs/SOTD above and #home-panel shifted (live CLS 0.092, panel 0.087). Lighthouse CLS budget ratchet 0.12 -> 0.08, live target <0.05. Regression: homeCls.test.js.
+- test(e2e): full-cover spec — guest routes + home tabs/play buttons, signed-in listener routes, signed-in admin every section (12), mobile 390 + desktop 1280, zero-console gate on every page.
+
 ## [1.2.36] - 2026-12-16
 - fix(console): CSP connect-src adds https://eu-assets.i.posthog.com — PostHog SDK config fetch was CSP-blocked on consent-accepted sessions (2 console errors, literal puppeteer capture 16 Dec 2026; guest routes clean). Regression: securityHeaders.test.js.
 - proof(monitoring): api_error live capture verified — synthetic Supabase REST 500 via request interception (no production data touched) produced api_error to PostHog EU (supabase-database, 500) 16 Dec 2026 ~21:01 IST.

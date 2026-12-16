@@ -79,7 +79,7 @@ module.exports = {
         'categories:best-practices': ['error', { minScore: 0.9 }], // measured 0.96; target >= 0.90 met
         'categories:seo': ['error', { minScore: 0.95 }], // measured 1.00; target >= 0.95 met
         'largest-contentful-paint': ['error', { maxNumericValue: 14000 }], // re-measured median 12466 ms, runs 7825–13827 ms (first baseline 2070 ms); target < 2500 ms NOT met
-        'cumulative-layout-shift': ['error', { maxNumericValue: 0.12 }], // ratchet 16 Dec 2026: live v1.2.35 CLS 0.092 (was 0.005 v1.2.34, home-panel shift); target < 0.10
+        'cumulative-layout-shift': ['error', { maxNumericValue: 0.08 }], // ratchet 16 Dec 2026 v1.2.37: loading shell mirrors loaded layout (live v1.2.35 CLS 0.092, home-panel 0.087); live target < 0.05
         'interactive': ['error', { maxNumericValue: 35000 }], // re-measured median 22844 ms, max 29170 ms; target < 3500 ms NOT met
         'total-blocking-time': ['error', { maxNumericValue: 30000 }], // re-measured median 18411 ms, max 24454 ms
       },
