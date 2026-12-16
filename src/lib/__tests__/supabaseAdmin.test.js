@@ -549,6 +549,31 @@ describe('C5 — album save never wipes membership from an unloaded list', () =>
     expect(updates.length).toBe(1)
   })
 
+  it('syncs membership in batched .in() updates, not one per track (N+1 gate)', async () => {
+    const t2 = '22222222-3333-4444-5555-666666666667'
+    const t3 = '22222222-3333-4444-5555-666666666668'
+    const old = '22222222-3333-4444-5555-666666666669'
+    tableResults.set('albums', { data: { id: ALBUM_UUID }, error: null })
+    tableResults.set('tracks', [
+      { data: [{ id: old }, { id: TRACK_UUID }], error: null },
+      { data: [{ id: old }], error: null },
+      { data: [{ id: TRACK_UUID }, { id: t2 }, { id: t3 }], error: null },
+    ])
+    const saved = await saveAlbumToSupabase(
+      { titleEn: 'Batch Album', artistId: ARTIST_UUID, status: 'published' },
+      { trackIds: [TRACK_UUID, t2, t3], trackIdsLoaded: true },
+    )
+    expect(saved.id).toBe(ALBUM_UUID)
+    const updates = queryLog.filter((c) => c.table === 'tracks' && c.method === 'update')
+    // One unassign batch + one assign batch for 4 membership changes.
+    expect(updates.length).toBe(2)
+    const inCalls = queryLog.filter((c) => c.table === 'tracks' && c.method === 'in')
+    expect(inCalls.map((c) => c.args)).toEqual([
+      ['id', [old]],
+      ['id', [TRACK_UUID, t2, t3]],
+    ])
+  })
+
   it('fails instead of silently reassigning to the first artist alphabetically (M30)', async () => {
     tableResults.set('artists', { data: null, error: null })
     await expect(

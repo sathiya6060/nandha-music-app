@@ -37,6 +37,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rules:
+    name: pr rules (regression test + docs updated)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # actions/checkout v4 (full history so the base...head diff works)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Rules gate (R1 fix needs a test, R2 runtime change needs 6docs update)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-pr-rules.mjs
   check:
     name: lint + tests + build + e2e
     runs-on: ubuntu-latest
