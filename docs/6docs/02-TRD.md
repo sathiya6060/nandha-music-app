@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.36 state · 16 Dec 2026
+Version: v1.2.40 state · 17 Dec 2026
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
@@ -31,6 +31,7 @@ Branch off fresh main (one branch at a time) → PR → CI/SQL/Lighthouse/Sonar 
 Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/deep-link, backup restore proof. Not production-ready.
 
 ## Changelog
+- 17 Dec 2026 (v1.2.40): smoke propagation window (12 attempts, 5s->10s->20s backoff, fresh shell per asset attempt, exact hashed-asset URL) after v1.2.39 smoke CSS 404 rollback; asset was in dist/, Pages propagation outlasted old 6x10 s window. Gate: smokePropagationContract.test.js.
 - 16 Dec 2026 (v1.2.30): CI `pr rules` gate, post-deploy live playback check (alert-only), scheduled synthetic workflow; N+1 batch writes/reads in adminAlbums + userLibrary merge. No schema/architecture change.
 - 16 Dec 2026: pack created from docs/architecture.md + frozen baseline, updated to v1.2.28.
 
