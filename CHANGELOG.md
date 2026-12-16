@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.31] - 2026-12-16
+- Cover resize free route: Cloudflare /cdn-cgi/image 404s on pages.dev (no zone) and Supabase image transforms 403 on the free plan (both measured live 16 Dec 2026; covers were 144-155 KB at 800px), so cover uploads now also store a 400px WebP sibling (`-v2-400.webp`, best-effort, never fails the save) and track cards/rows load it with an onError fallback to the 800px cover. Older covers without the `-v2` marker are unchanged; re-uploading a cover in admin backfills its small variant.
+
 ## [1.2.30] - 2026-12-16
 - Process gaps closed in code: CI job `pr rules` (`scripts/check-pr-rules.mjs`: a fix PR must add a regression test; runtime code changes must update docs/6docs), post-deploy `scripts/live-playback-check.mjs` (catalog -> mint -> first audio bytes < 1.5 s; alert-only until `PLAYBACK_GATE_ENFORCE=true`, then rolls back), `docs/6docs/00-RULES.md` listing every rule with what enforces it (GATE / MANUAL / UNVERIFIED), and scheduled signed-in playback synthetic (`.github/workflows/synthetic.yml`, 6-hourly; needs listener secrets, unverified until first green run).
 - N+1 batch fix: admin album membership sync and sign-in library merge (likes/follows/playlist pull) now use chunked `.in()` batch writes/reads instead of one request per track/artist/playlist.

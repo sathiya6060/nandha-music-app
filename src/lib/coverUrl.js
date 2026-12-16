@@ -30,6 +30,21 @@ export function cardCoverUrl(cover) {
   return `${m[1]}-800.webp`
 }
 
+/** 400px card variant (16 Dec 2026, free resize route).
+ * Cloudflare /cdn-cgi/image 404s on pages.dev (no zone) and Supabase
+ * image transforms return 403 on the free plan, so the small variant
+ * is generated at upload time instead: uploadCover stores a
+ * `-v2-400.webp` sibling next to the 800px `-v2.webp` cover
+ * (adminUploads.js). Only `-v2.webp` covers map to a sibling —
+ * older covers have none and pass through unchanged, so no card
+ * ever requests a missing file. Cards/rows fall back to `cover`
+ * on img error as a second guard. */
+export function smallCoverUrl(cover) {
+  if (!cover || typeof cover !== 'string') return cover || null
+  if (!/-v2\.webp$/i.test(cover)) return cover
+  return cover.replace(/-v2\.webp$/i, '-v2-400.webp')
+}
+
 /** Original (full-size) cover for OG/social — never the small variant. */
 export function ogCoverUrl(cover) {
   return cover || null

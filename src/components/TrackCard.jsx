@@ -46,7 +46,7 @@ export default function TrackCard({ track }) {
         }
       >
         {track.cover ? (
-          <img className="track-card__cover" src={track.cover} alt={`${track.titleEn || track.titleTa || 'Song'} cover`} decoding="async" loading="lazy" width={800} height={800} />
+          <img className="track-card__cover" src={track.coverSmall || track.cover} onError={(e) => { if (track.cover && e.currentTarget.src !== track.cover) e.currentTarget.src = track.cover }} alt={`${track.titleEn || track.titleTa || 'Song'} cover`} decoding="async" loading="lazy" width={800} height={800} />
         ) : (
           <span
             className="cover-placeholder track-card__cover"

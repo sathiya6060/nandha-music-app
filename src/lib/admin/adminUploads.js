@@ -95,11 +95,11 @@ export function validateCoverFile(file) {
  * conversion is unavailable/fails — the caller then uploads the
  * original instead of failing the save.
  */
-async function downscaleCoverToWebP(file) {
+async function downscaleCoverToWebP(file, maxPx = 800) {
   if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined') return null
   try {
     const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, 800 / bitmap.width)
+    const scale = Math.min(1, maxPx / bitmap.width)
     const width = Math.max(1, Math.round(bitmap.width * scale))
     const height = Math.max(1, Math.round(bitmap.height * scale))
     const canvas = document.createElement('canvas')
@@ -399,9 +399,44 @@ async function uploadCoverFile({ bucket, path, uploadFile, label }) {
  */
 export async function uploadCover(file, slug) {
   validateCoverFile(file)
-  const uploadFile = (await downscaleCoverToWebP(file)) || file
-  const path = `covers/${slug}-${Date.now()}.${extOf(uploadFile)}`
-  return uploadCoverFile({ bucket: 'covers', path, uploadFile, label: 'Cover upload' })
+  return uploadCoverWithSmallVariant(file, `covers/${slug}-${Date.now()}`)
+}
+
+/** 16 Dec 2026 free resize route: Cloudflare /cdn-cgi/image 404s on
+ * pages.dev (no zone) and Supabase transforms 403 on free plan, so
+ * the 400px card variant is made at upload time. When the 800px
+ * WebP downscale succeeds the cover is stored as `<base>-v2.webp`
+ * with a best-effort `<base>-v2-400.webp` sibling (smallCoverUrl in
+ * coverUrl.js maps only the -v2 marker, so older covers without a
+ * sibling are never requested). Sibling failure never fails the
+ * save; downscale failure keeps the old behaviour (original file,
+ * no marker, no sibling). */
+async function uploadCoverWithSmallVariant(file, basePath) {
+  const downscaled = await downscaleCoverToWebP(file)
+  if (!downscaled) {
+    const path = `${basePath}.${extOf(file)}`
+    return uploadCoverFile({ bucket: 'covers', path, uploadFile: file, label: 'Cover upload' })
+  }
+  const url = await uploadCoverFile({
+    bucket: 'covers',
+    path: `${basePath}-v2.webp`,
+    uploadFile: downscaled,
+    label: 'Cover upload',
+  })
+  try {
+    const small = await downscaleCoverToWebP(file, 400)
+    if (small) {
+      await uploadToStorage({
+        bucket: 'covers',
+        path: `${basePath}-v2-400.webp`,
+        file: small,
+        upsert: false,
+        contentType: 'image/webp',
+        label: 'Cover small variant upload',
+      })
+    }
+  } catch { /* best-effort: cards fall back to the 800px cover */ }
+  return url
 }
 
 /**
@@ -433,7 +468,5 @@ export async function uploadSubmissionAudio(file, slug, userId) {
 export async function uploadSubmissionCover(file, slug, userId) {
   validateCoverFile(file)
   if (!userId) throw new Error('Sign in to submit a track')
-  const uploadFile = (await downscaleCoverToWebP(file)) || file
-  const path = `covers/submissions/${userId}/${slug}-${Date.now()}.${extOf(uploadFile)}`
-  return uploadCoverFile({ bucket: 'covers', path, uploadFile, label: 'Cover upload' })
+  return uploadCoverWithSmallVariant(file, `covers/submissions/${userId}/${slug}-${Date.now()}`)
 }
