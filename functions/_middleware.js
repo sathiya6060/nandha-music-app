@@ -394,7 +394,33 @@ async function shellResponse(context, url, transform, cacheControl) {
   headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', cacheControl)
   return new Response(transform(await shell.text()), { status: 200, headers })
 }
+// v1.2.35 Lighthouse document-latency (root doc 940ms, 16 Dec 2026):
+// home/static/detail/sitemap prerender did 3 Supabase fetches on EVERY
+// request; cache-control alone does not edge-cache a Pages Function
+// response. Cache API store, 300s (same freshness the header already
+// promised), GET only, public prerender routes only — never /api,
+// /admin or noindex/app routes. Catalog edits show within 5 min.
+export function isEdgeCacheable(pathname) {
+  return pathname === '/' || pathname === '/sitemap.xml'
+    || Boolean(STATIC_PAGES[pathname.replace(/\/$/, '')])
+    || /^\/(track|album|artist)\/[^/]+\/?$/.test(pathname)
+}
 export async function onRequest(context) {
+  const reqUrl = new URL(context.request.url)
+  const cacheable = context.request.method === 'GET' && isEdgeCacheable(reqUrl.pathname)
+  const edgeCache = cacheable && typeof caches !== 'undefined' ? caches.default : null
+  if (edgeCache) {
+    const hit = await edgeCache.match(context.request).catch(() => null)
+    if (hit) return hit
+  }
+  const res = await handleRequest(context)
+  if (edgeCache && res.status === 200) {
+    const put = edgeCache.put(context.request, res.clone()).catch(() => {})
+    if (typeof context.waitUntil === 'function') context.waitUntil(put)
+  }
+  return res
+}
+async function handleRequest(context) {
   const url = new URL(context.request.url); const { pathname } = url
   const cfg = supabaseEnv(context.env || {})
   const alias = aliasTarget(pathname)

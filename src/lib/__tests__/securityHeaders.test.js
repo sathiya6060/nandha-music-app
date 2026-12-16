@@ -86,10 +86,15 @@ describe('CSP in public/_headers', () => {
     expect(inlineBlocks(html, 'style').length).toBe(0)
   })
 
-  it('boot-guard styles live in the external /boot-guard.css', () => {
+  it('boot-guard styles are bundled (v1.2.35: one render-blocking CSS)', () => {
     const html = read('index.html')
-    expect(html).toContain('/boot-guard.css')
-    const css = read('public/boot-guard.css')
+    // Separate fonts/boot-guard stylesheet links cost ~1070ms
+    // render-blocking (Lighthouse 16 Dec 2026); they must not return.
+    expect(html).not.toContain('rel="stylesheet" href="/boot-guard.css"')
+    expect(html).not.toContain('rel="stylesheet" href="/fonts/fonts.css"')
+    expect(read('src/main.jsx')).toContain("import './styles/boot-guard.css'")
+    expect(read('src/main.jsx')).toContain("import './styles/fonts.css'")
+    const css = read('src/styles/boot-guard.css')
     for (const cls of [
       '.boot-guard ',
       '.boot-guard-title ',
@@ -174,7 +179,7 @@ describe('no Google Fonts in runtime sources', () => {
     'src/styles/theme.css',
     'public/_headers',
     'public/sw.js',
-    'public/fonts/fonts.css',
+    'src/styles/fonts.css',
   ]
 
   it.each(runtimeFiles)('%s has no Google Fonts URL', (rel) => {
@@ -183,9 +188,9 @@ describe('no Google Fonts in runtime sources', () => {
     expect(content).not.toContain('fonts.gstatic.com')
   })
 
-  it('index.html loads fonts from /fonts/ instead of a CDN', () => {
+  it('fonts are self-hosted bundled CSS, not a CDN', () => {
     const html = read('index.html')
-    expect(html).toContain('/fonts/fonts.css')
+    expect(read('src/main.jsx')).toContain("import './styles/fonts.css'")
     expect(html).not.toContain('fonts.googleapis')
   })
 
@@ -201,7 +206,7 @@ describe('no Google Fonts in runtime sources', () => {
 
 describe('self-hosted fonts.css', () => {
   it('declares @font-face for Inter and Noto Sans Tamil with font-display: swap', () => {
-    const css = read('public/fonts/fonts.css')
+    const css = read('src/styles/fonts.css')
     expect(css).toContain("font-family: 'Inter'")
     expect(css).toContain("font-family: 'Noto Sans Tamil'")
     expect(css).toContain('font-display: swap')
@@ -209,7 +214,7 @@ describe('self-hosted fonts.css', () => {
   })
 
   it('references exactly the four woff2 files the README documents', () => {
-    const css = read('public/fonts/fonts.css')
+    const css = read('src/styles/fonts.css')
     for (const file of [
       'inter-latin.woff2',
       'inter-latin-ext.woff2',

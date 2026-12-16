@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import './styles/fonts.css'
+import './styles/boot-guard.css'
 import './styles/theme.css'
 import './player/player.css'
 // v1.2.19 speed: admin.css is imported by AdminLayout (lazy chunk),
