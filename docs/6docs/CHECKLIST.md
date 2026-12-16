@@ -2,6 +2,12 @@
 
 Rule (Sathiya, 16 Dec 2026): oru oru change-kum affected documents same work-la update pannanum. Existing-ku issue ilaama enhancement dhaan; documents read pani dhaan change pannanum.
 
+## Regression — old working code break aga kudathu (Sathiya, repeated)
+- [ ] Old-la work aana ella flow-um new-la work aagudha? (play/pause/next/prev/playlist/share/search/nav/cards/login/admin)
+- [ ] Change touch panna area mattum ila, pakkathu area-vum E2E check aacha?
+- [ ] Regression test/gate add aacha, adhe issue thirumba varaama?
+- [ ] Live-la verify aacha, local mattum ilaama?
+
 ## Every change
 - [ ] 6 documents read paniyacha (PRD, TRD, App Flow, Design Brief, Backend Schema ERD, Implementation Plan)?
 - [ ] Change existing behaviour-a break panadha?
