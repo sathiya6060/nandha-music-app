@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.30] - 2026-12-16
+
+- UI rules gate `e2e/ui-rules.spec.js` (guest project, every CI run): on 7 routes at 390 px and 1440 px, no horizontal scroll, nothing sticking out of the viewport, no broken/alt-less images, every control has an accessible name, exactly one h1, tap targets >= 24 px; plus a player flow test (play, pause, next, previous) and a meta-test proving the audit can fail. No E2E clicked Pause/Next/Previous before.
+- Bug found by that gate: tapping a Home track card or the Song-of-the-day play button started a ONE-track queue, so Next/Previous were disabled. Cards now play inside their section list (Popular / Daily Mix) and Song-of-the-day queues the rest of the catalog. Regression-proved: the new test fails without the fix.
+
 ## [1.2.29] - 2026-12-16
 
 - Process gaps closed in code: CI job `pr rules` (`scripts/check-pr-rules.mjs`: a fix PR must add a regression test; runtime code changes must update docs/6docs), post-deploy `scripts/live-playback-check.mjs` (catalog -> mint -> first audio bytes < 1.5 s; alert-only until `PLAYBACK_GATE_ENFORCE=true`, then rolls back), and `docs/6docs/00-RULES.md` listing every rule with what enforces it (GATE / MANUAL / UNVERIFIED).

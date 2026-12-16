@@ -1,6 +1,6 @@
 # 00. Code Rules — Nandha Music (enforced, not just written)
 
-Version: v1.2.29 · 16 Dec 2026 · Owner: Sathiya
+Version: v1.2.30 · 16 Dec 2026 · Owner: Sathiya
 
 Why this exists: a rule that lives only in a document gets skipped by the next
 tool or person, and the same bug comes back (the "loop"). Every rule below
@@ -13,6 +13,7 @@ human/Claude must do it and say PASS/FAIL/UNVERIFIED; nothing blocks it yet.
 | 2 | Runtime code change (src, functions, supabase) must update a `docs/6docs/*.md` (version/date/changelog) | `scripts/check-pr-rules.mjs` R2, CI job `pr rules` | GATE |
 | 3 | Lint, unit tests, build, bundle budget green | `scripts/pre-deploy-check.sh` in CI | GATE |
 | 4 | Every guest/listener/admin flow works (play, pause, next, prev, playlist, share, search, nav, cards, login, admin) | Playwright E2E, mock backend, `no-skips` check | GATE (mock backend only) |
+| 4a | UI layout rules U1-U7 at 390 px and 1440 px on 7 routes (no horizontal scroll, nothing outside viewport, images, accessible names, one h1, tap targets, player play/pause/next/prev) | `e2e/ui-rules.spec.js` | GATE (mock backend, Chromium only) |
 | 5 | Zero console/network/CSP errors in E2E | `e2e/gate.js` permanent gate | GATE |
 | 6 | SQL migrations + RLS tests | CI job `sql` | GATE |
 | 7 | Edge functions tested | CI job `edge function deno tests` | GATE |
@@ -41,4 +42,5 @@ never reverts a good release.
   any live gate yet (FAIL/UNVERIFIED in the Implementation Plan).
 
 ## Changelog
+- 16 Dec 2026 (v1.2.30): UI rules U1-U7 gate added; found and fixed single-track queue on cards (Next/Previous dead).
 - 16 Dec 2026 (v1.2.29): rules table created; gates R1/R2 and the live playback check added.

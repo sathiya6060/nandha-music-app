@@ -125,6 +125,7 @@ export default defineConfig({
         // compares, nothing skips.
         '**/visual.spec.js',
         '**/a11y.spec.js',
+        '**/ui-rules.spec.js',
       ],
       use: { browserName: 'chromium' },
     },

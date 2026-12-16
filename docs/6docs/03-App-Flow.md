@@ -26,6 +26,7 @@ Sign in (allowlisted email) → add/edit track, album, artist, playlist, lyrics 
 Signed-in HLS track-change proof (v1.2.27 had ~5–8s change, stalls, queue/card faults); alarm song-required decision; visible back-to-top decision.
 
 ## Changelog
+- 16 Dec 2026 (v1.2.30): tapping a Home track card plays inside its section list (Popular / Daily Mix) and Song-of-the-day queues the catalog, so Next/Previous work; was a one-track queue. UI rules gate U1-U7 covers it.
 - 16 Dec 2026: pack created from App Flow page (27 Nov 2026) + v1.2.28 verified behaviour.
 
 ---
