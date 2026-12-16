@@ -29,7 +29,10 @@ export function evaluateRules({ title = '', files = [] }) {
   return problems
 }
 
+const SHA_RE = /^[0-9a-f]{40}$/
+
 function changedFiles(base, head) {
+  if (!SHA_RE.test(String(base)) || !SHA_RE.test(String(head))) throw new Error('BASE_SHA/HEAD_SHA must be 40-hex commit ids')
   const out = execFileSync('git', ['diff', '--name-only', `${base}...${head}`], { encoding: 'utf8' })
   return out.split('\n').map((s) => s.trim()).filter(Boolean)
 }

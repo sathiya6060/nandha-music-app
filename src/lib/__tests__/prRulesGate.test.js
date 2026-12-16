@@ -30,7 +30,7 @@ function fakeFetch({ catalog = 200, mint = 200, audio = 206, size = 4096, delay 
     }
     if (String(url).includes('get-audio-url')) {
       t += delay
-      return { ok: mint === 200, status: mint, json: async () => ({ url: 'https://tigris.example/p.mp3' }) }
+      return { ok: mint === 200, status: mint, json: async () => ({ url: 'https://nandha-music-audio.t3.tigrisfiles.io/p.mp3' }) }
     }
     return { ok: true, status: audio, arrayBuffer: async () => new ArrayBuffer(size) }
   }
@@ -52,6 +52,12 @@ describe('live playback check', () => {
   ])('fails loudly for %j', async (opts, reason) => {
     const { f, now } = fakeFetch(opts)
     expect(await runLivePlaybackCheck(cfg, f, now)).toMatchObject({ ok: false, reason })
+  })
+  it('refuses to fetch a minted URL on an unknown host (SSRF guard)', async () => {
+    const f = async (url) => String(url).includes('/rest/v1/tracks')
+      ? { ok: true, status: 200, json: async () => [{ audio_128_url: 'a.mp3' }] }
+      : { ok: true, status: 200, json: async () => ({ url: 'https://evil.example/x.mp3' }) }
+    expect(await runLivePlaybackCheck(cfg, f)).toMatchObject({ ok: false, reason: 'mint_host_not_allowed' })
   })
   it('missing config is a FAIL, never a silent pass', async () => {
     expect(await runLivePlaybackCheck({}, fetch)).toMatchObject({ ok: false, reason: 'config_missing' })
