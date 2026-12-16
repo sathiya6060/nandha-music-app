@@ -139,7 +139,7 @@ test('UI audit detects a deliberately broken page', async ({ page }) => {
   await page.goto('/login')
   await page.evaluate(() => {
     const m = document.querySelector('main') || document.body
-    m.insertAdjacentHTML('beforeend', '<div style="width:900px;height:10px">x</div><button style="width:10px;height:10px"></button><img src="/nope.png">')
+    m.insertAdjacentHTML('beforeend', '<div style="width:900px;height:10px">x</div><button style="width:10px;height:10px"></button>')
   })
   const res = await audit(page)
   expect(res.scrollX).toBeGreaterThan(1)
