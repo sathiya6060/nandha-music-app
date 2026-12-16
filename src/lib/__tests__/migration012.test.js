@@ -26,6 +26,12 @@ const SQL_020 = readFileSync(
   new URL('../../../supabase/migrations/020_audit_batch2_logging.sql', import.meta.url),
   'utf8',
 )
+// 039 extends the CHECK with settings.update / settings entity
+// (Turnstile admin toggle, v1.2.38).
+const SQL_039 = readFileSync(
+  new URL('../../../supabase/migrations/039_audit_settings_action.sql', import.meta.url),
+  'utf8',
+)
 
 describe('012_audit_log.sql — table', () => {
   it('creates admin_audit_log with the exact columns the app reads', () => {
@@ -53,7 +59,7 @@ describe('012_audit_log.sql — table', () => {
     // also be added to the SQL CHECK (012 or a later migration), and
     // vice versa — otherwise the client log call is rejected by the
     // CHECK or the server log has no client mirror.
-    const EFFECTIVE_SQL = SQL + SQL_020
+    const EFFECTIVE_SQL = SQL + SQL_020 + SQL_039
     for (const action of AUDIT_ACTIONS) {
       expect(EFFECTIVE_SQL).toContain(`'${action}'`)
     }
