@@ -21,6 +21,7 @@
 //   — do not add local covers without generating the variant.
 
 /** Small variant for cards/player. Leaves non-local and .webp URLs alone. */
+/** @param {string | null | undefined} cover @returns {string | null} */
 export function cardCoverUrl(cover) {
   if (!cover || typeof cover !== 'string') return cover || null
   if (!cover.startsWith('/assets/')) return cover
@@ -39,6 +40,7 @@ export function cardCoverUrl(cover) {
  * older covers have none and pass through unchanged, so no card
  * ever requests a missing file. Cards/rows fall back to `cover`
  * on img error as a second guard. */
+/** @param {string | null | undefined} cover @returns {string | null} */
 export function smallCoverUrl(cover) {
   if (!cover || typeof cover !== 'string') return cover || null
   if (!/-v2\.webp$/i.test(cover)) return cover
@@ -46,6 +48,7 @@ export function smallCoverUrl(cover) {
 }
 
 /** Original (full-size) cover for OG/social — never the small variant. */
+/** @param {string | null | undefined} cover @returns {string | null} */
 export function ogCoverUrl(cover) {
   return cover || null
 }

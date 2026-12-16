@@ -16,6 +16,9 @@ echo "== lint (oxlint, max 0 warnings — see docs/lint-baseline.md) =="
 # installed binary.
 ./node_modules/.bin/oxlint --max-warnings 0
 
+echo "== typecheck (tsc strict checkJS, gradual allowlist) =="
+./node_modules/.bin/tsc --noEmit
+
 echo "== tests (vitest) =="
 npm test
 

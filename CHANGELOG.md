@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.43] - 2026-12-17
+- test(types): TypeScript strict checkJS phase 1 — tsc 5.9.3 (dev only, no runtime/bundle change) type-checks 8 pure lib modules (toastId, guestGate, playlistOrder, trackUtils, coverUrl, sleepTimer, recentSearches, hiddenTracks) via JSDoc types in tsconfig.json allowlist; strict+checkJs+noEmit, wired into pre-deploy-check (CI lint+tests+build+e2e gate) + `npm run typecheck`. Gradual: grow the allowlist file-by-file, never remove a file to go green. Regression: typecheckContract.test.js.
+
 ## [1.2.41] - 2026-12-17
 - test(security): injection + sanitization gate — securitySourceScan extended to Edge/Pages Functions (no DOM/eval sinks), PostgREST .or() interpolation allowlist (regex-validated slug/path/key/track only, filter-injection block), SQL migrations no dynamic EXECUTE concatenation, search RPC ILIKE wildcard escape pinned, prerender HTML/JSON-LD escape pinned. Audit: SQL parameterized via PostgREST/RPC, React auto-escape, RLS + search_path pinned, CORS allowlist, upload magic-byte/size caps — no exploitable issue found, gate prevents regression.
 ## [1.2.40] - 2026-12-17

@@ -4,6 +4,7 @@
 const KEY = 'nandha-recent-searches'
 const MAX_RECENT = 8
 
+/** @returns {string[]} */
 export function getRecentSearches() {
   try {
     const raw = localStorage.getItem(KEY)
@@ -14,6 +15,7 @@ export function getRecentSearches() {
   }
 }
 
+/** @param {string} query @returns {string[]} */
 export function addRecentSearch(query) {
   const q = String(query || '').trim()
   if (!q) return getRecentSearches()
@@ -27,6 +29,7 @@ export function addRecentSearch(query) {
   return next
 }
 
+/** @param {string} query @returns {string[]} */
 export function removeRecentSearch(query) {
   const next = getRecentSearches().filter((item) => item !== query)
   try {
@@ -38,6 +41,7 @@ export function removeRecentSearch(query) {
   return next
 }
 
+/** @returns {string[]} */
 export function clearRecentSearches() {
   try {
     localStorage.removeItem(KEY)

@@ -50,3 +50,7 @@ Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/
 ## Security injection gate (v1.2.41, 17 Dec 2026)
 SQL parameterized (PostgREST/RPC), search ILIKE wildcard escape, React auto-escape + prerender esc/JSON-LD, PostgREST .or() interpolation allowlist gate, COOP/CORP headers. URL params React text render, no redirect param, javascript: URL gate.
 - 17 Dec 2026 E2E cover before smoke fix (live v1.2.38): 44 route-load 200/404-correct, overflow 0, app console 0 (Turnstile PAT block login routes), mobile CLS home 0.0848 / epk 0.1149 pending v1.2.39 deploy, play 1276ms guest gate 5s correct.
+
+## TypeScript strict checkJS (v1.2.43, 17 Dec 2026)
+- Gradual JS bug-catch gate: `tsconfig.json` strict + checkJs + noEmit, explicit `files` allowlist (phase 1: 8 pure `src/lib` modules with JSDoc types). No `.ts` rewrite, no runtime/bundle change; typescript 5.9.3 is dev-only.
+- Gate runs in `scripts/pre-deploy-check.sh` (CI lint+tests+build+e2e + deploy) and `npm run typecheck`. Grow allowlist file-by-file with JSDoc in same PR; removing a file to go green is forbidden (typecheckContract.test.js pins strict/checkJs/noEmit + minimum allowlist).

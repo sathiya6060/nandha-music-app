@@ -11,6 +11,7 @@ export const SLEEP_OPTIONS_MINUTES = [5, 10, 15, 30, 60]
 // per-session.
 export const SLEEP_DEFAULT_KEY = 'nandha-sleep-default'
 
+/** @returns {string | number} */
 export function loadSleepDefault() {
   try {
     const raw = localStorage.getItem(SLEEP_DEFAULT_KEY)
@@ -23,6 +24,7 @@ export function loadSleepDefault() {
   return 'off'
 }
 
+/** @param {string | number} value @returns {void} */
 export function saveSleepDefault(value) {
   try {
     localStorage.setItem(SLEEP_DEFAULT_KEY, String(value))
@@ -31,18 +33,21 @@ export function saveSleepDefault(value) {
   }
 }
 
-/** Absolute end time for a timer started now. */
+/** Absolute end time for a timer started now.
+ * @param {number} minutes @param {number} [now] @returns {number} */
 export function sleepEndsAt(minutes, now = Date.now()) {
   return now + Number(minutes) * 60000
 }
 
-/** Milliseconds left; never negative. */
+/** Milliseconds left; never negative.
+ * @param {number} endsAt @param {number} [now] @returns {number} */
 export function sleepRemainingMs(endsAt, now = Date.now()) {
   return Math.max(0, Number(endsAt) - now)
 }
 
 /** "12:34" remaining — minutes:seconds, rounded up so the last
  *  minute still reads 1:00 instead of 0:00 while time is left. */
+/** @param {number} ms @returns {string} */
 export function formatSleepRemaining(ms) {
   const totalSec = Math.ceil(Math.max(0, ms) / 1000)
   const m = Math.floor(totalSec / 60)

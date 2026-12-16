@@ -6,6 +6,7 @@
 
 const HIDDEN_KEY = 'nandha-hidden-tracks'
 
+/** @returns {Set<string>} */
 export function getHiddenIds() {
   try {
     const raw = localStorage.getItem(HIDDEN_KEY)
@@ -16,10 +17,12 @@ export function getHiddenIds() {
   }
 }
 
+/** @param {string} trackId @returns {boolean} */
 export function isHidden(trackId) {
   return getHiddenIds().has(trackId)
 }
 
+/** @param {string} trackId @returns {boolean} */
 export function hideTrack(trackId) {
   const hidden = getHiddenIds()
   hidden.add(trackId)
@@ -32,6 +35,7 @@ export function hideTrack(trackId) {
   return true
 }
 
+/** @param {string} trackId @returns {boolean} */
 export function unhideTrack(trackId) {
   const hidden = getHiddenIds()
   hidden.delete(trackId)

@@ -373,3 +373,5 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `protection-gates.spec.js`
 - [ ] `protectionGatesContract.test.js`
 - [ ] `smokePropagationContract.test.js`
+- [ ] `tsconfig.json` (strict checkJS allowlist, v1.2.43)
+- [ ] `typecheckContract.test.js`
