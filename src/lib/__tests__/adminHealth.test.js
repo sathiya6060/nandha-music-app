@@ -15,6 +15,12 @@ describe('getHealthSnapshot', () => {
       storage: { status: 'ok' },
       database: { status: 'unknown' },
       edgeFunction: { status: 'unknown' },
+      redis: { status: 'unknown' },
+      auth: { status: 'unknown' },
+      sentry: { status: 'unknown' },
+      posthog: { status: 'unknown' },
+      lastCheckedAt: null,
+      stale: true,
     })
   })
 
