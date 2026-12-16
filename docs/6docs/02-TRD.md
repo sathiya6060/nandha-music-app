@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.40 state · 17 Dec 2026
+Version: v1.2.42 state · 17 Dec 2026
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
@@ -50,3 +50,6 @@ Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/
 ## Security injection gate (v1.2.41, 17 Dec 2026)
 SQL parameterized (PostgREST/RPC), search ILIKE wildcard escape, React auto-escape + prerender esc/JSON-LD, PostgREST .or() interpolation allowlist gate, COOP/CORP headers. URL params React text render, no redirect param, javascript: URL gate.
 - 17 Dec 2026 E2E cover before smoke fix (live v1.2.38): 44 route-load 200/404-correct, overflow 0, app console 0 (Turnstile PAT block login routes), mobile CLS home 0.0848 / epk 0.1149 pending v1.2.39 deploy, play 1276ms guest gate 5s correct.
+
+## Security scan CI (v1.2.42, 17 Dec 2026)
+Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs on PR/push/weekly (Mon 08:30 IST)/manual with read-only permissions and SHA-pinned actions. OWASP ZAP baseline + Nuclei scan the own live site only (hardcoded `https://nandhamusic.pages.dev`, rate-limited, no input/variable target); ZAP FAIL rules in `.zap/rules.tsv`, Nuclei medium+ gated on jsonl output (nuclei exits 0 on findings). Trivy fs gates HIGH/CRITICAL fixable dependency CVEs, Semgrep (p/security-audit, p/javascript, p/secrets, p/github-actions) gates ERROR severity, Gitleaks scans full history for secrets, k6 light load (3 VU, home + version.json) gates error-rate/p95/check thresholds; axe job runs existing e2e/a11y.spec.js, bundle-size job runs check:bundle-size, lychee checks own sitemap for broken links (fail on error). UptimeRobot/Renovate declined by owner, not added. Contract: `securityScanWorkflowContract.test.js`. First green run + findings triage pending — not PASS by listing.

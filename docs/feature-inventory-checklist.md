@@ -232,6 +232,7 @@ CI, Lighthouse, Sonar. Scheduled signed-in synthetic re-added 16 Dec 2026 (v1.2.
 - [ ] `encode-hls.yml` — manual job encoding tracks to AES-128 HLS in Tigris; needs 4 secrets; not run against real Tigris; unverified
 - [ ] `publish-scheduled.yml` — 5-minute cron calling publish-scheduled with x-cron-secret; needs secrets; unverified
 - [ ] `synthetic.yml` — 6-hourly signed-in playback synthetic (live site, listener secrets); unverified, not required, not PASS
+- [ ] `security-scan.yml` — free security scan (ZAP/Nuclei/Trivy/Semgrep/Gitleaks) + k6 light load + axe/bundle-size/broken-links, own site only, PR/push/weekly/manual; unverified until first green run
 
 ## Migrations (supabase/migrations) (22)
 Ordered, applied live, grant/policy contract.
