@@ -9,13 +9,14 @@
 //   VITE_POSTHOG_HOST           e.g. https://eu.i.posthog.com
 import posthog from 'posthog-js'
 import { CONSENT_CHANGED_EVENT, getConsent } from './consent.js'
+import { reportError } from './monitoring.js'
 
 export { posthog }
 
 function missing(name) {
   const message = `${name} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${name} is configured`
   // Fail loudly in development only; production stays a silent no-op.
-  if (import.meta.env.DEV) console.error(message)
+  if (import.meta.env.DEV) reportError(new Error(message))
 }
 
 function hasAccepted() {
