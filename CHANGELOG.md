@@ -16,6 +16,7 @@ Simple maintenance history: which version fixed which issue.
 
 ## [1.2.37] - 2026-12-16
 - fix(cls): Home loading skeleton mirrors loaded layout (real greeting/streak/tabs shell + reserved Song-of-the-Day/mixes panel height). Root cause: short popular-only skeleton, catalog arrival inserted streak/tabs/SOTD above and #home-panel shifted (live CLS 0.092, panel 0.087). Lighthouse CLS budget ratchet 0.12 -> 0.08, live target <0.05. Regression: homeCls.test.js.
+- fix(security): Dependabot glob (moderate) + minimatch (low) — @lhci/cli 0.16.1 -> 0.17.0 drops rimraf/glob@7.2.3/minimatch@3.1.5 (chrome-launcher 1.2.3), glob 14.0.6 -> 14.0.9, minimatch 11.0.9 -> 11.0.13.
 - test(e2e): full-cover spec — guest routes + home tabs/play buttons, signed-in listener routes, signed-in admin every section (12), mobile 390 + desktop 1280, zero-console gate on every page.
 
 ## [1.2.36] - 2026-12-16
