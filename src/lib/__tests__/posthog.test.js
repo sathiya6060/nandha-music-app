@@ -19,6 +19,7 @@ const fakeClient = {
   has_opted_out_capturing: vi.fn(() => false),
   opt_in_capturing: vi.fn(),
   opt_out_capturing: vi.fn(),
+  register: vi.fn(),
   init: vi.fn(() => {
     fakeClient.__loaded = true
   }),
@@ -105,5 +106,42 @@ describe('sanitizeProperties', () => {
     expect(clean.$referrer).toBe('https://example.com/')
     expect(clean.$pathname).toBe('/search')
     expect(clean.trackId).toBe('t1')
+  })
+})
+
+describe('monitoring events (16 Dec 2026)', () => {
+  async function accept() {
+    store.set('nandha-consent', JSON.stringify({ choice: 'accepted', timestamp: '2026-12-16T00:00:00Z', version: 1 }))
+    posthogModule.initPostHog()
+    await vi.waitFor(() => expect(fakeClient.init).toHaveBeenCalled())
+    fakeClient.capture.mockClear()
+  }
+
+  it('api_error carries service/status/code only and throttles repeats', async () => {
+    await accept()
+    posthogModule.captureApiError('get-audio-url', 500, 'full')
+    posthogModule.captureApiError('get-audio-url', 500, 'full')
+    const calls = fakeClient.capture.mock.calls.filter((c) => c[0] === 'api_error')
+    expect(calls).toHaveLength(1)
+    expect(calls[0][1]).toEqual({ service: 'get-audio-url', status: 500, code: 'full' })
+  })
+
+  it('play_timing flags slow over 1500ms', async () => {
+    await accept()
+    posthogModule.capturePlayTiming(900, { trackId: 't1', guest: false })
+    posthogModule.capturePlayTiming(4200, { trackId: 't1', guest: true })
+    const calls = fakeClient.capture.mock.calls.filter((c) => c[0] === 'play_timing')
+    expect(calls[0][1]).toMatchObject({ ms: 900, slow: false })
+    expect(calls[1][1]).toMatchObject({ ms: 4200, slow: true })
+  })
+
+  it('heartbeat sends on change, not on every identical ok probe', async () => {
+    await accept()
+    posthogModule.captureHeartbeat({ redis: 'ok', database: 'ok' })
+    posthogModule.captureHeartbeat({ redis: 'ok', database: 'ok' })
+    posthogModule.captureHeartbeat({ redis: 'fail', database: 'ok' })
+    const calls = fakeClient.capture.mock.calls.filter((c) => c[0] === 'heartbeat_status')
+    expect(calls).toHaveLength(2)
+    expect(calls[1][1]).toEqual({ redis: 'fail', database: 'ok' })
   })
 })

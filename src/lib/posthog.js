@@ -20,6 +20,7 @@
 // Falls back to VITE_ANALYTICS_KEY / VITE_ANALYTICS_URL (the v1.2.32
 // deploy secrets) so one secret wires both; unset = silent no-op.
 import { CONSENT_CHANGED_EVENT, getConsent } from './consent.js'
+import versionInfo from '../version.json'
 
 let client = null
 let loading = null
@@ -150,7 +151,11 @@ async function start() {
         },
       })
       client = posthog
-      logEvent('info', 'app session started', { surface: 'web' })
+      // Deploy visibility without a workflow secret: every event
+      // carries the app version, so a new deploy shows in PostHog
+      // as soon as the first consented session loads it.
+      try { posthog.register({ app_version: versionInfo.version }) } catch { /* ignore */ }
+      logEvent('info', 'app session started', { surface: 'web', app_version: versionInfo.version })
       flushQueue()
     } catch {
       /* analytics must never break the app */
@@ -170,4 +175,66 @@ export function initPostHog() {
   if (typeof window === 'undefined') return
   void start()
   window.addEventListener(CONSENT_CHANGED_EVENT, () => void start())
+}
+
+/**
+ * API/Edge failure event (16 Dec 2026): service + HTTP status/code
+ * ONLY — never a message, URL, token or user data. Throttled per
+ * service+status (1/min) so an outage cannot blow the free tier.
+ */
+const apiErrorSeen = new Map()
+export function captureApiError(service, status, code) {
+  try {
+    const key = `${service}:${status || code || 'unknown'}`
+    const now = Date.now()
+    if (now - (apiErrorSeen.get(key) || 0) < 60000) return
+    apiErrorSeen.set(key, now)
+    captureEvent('api_error', {
+      service: String(service || 'unknown').slice(0, 40),
+      status: Number.isFinite(status) ? status : null,
+      code: code ? String(code).slice(0, 40) : null,
+    })
+    logEvent('error', `api_error ${key}`)
+  } catch { /* analytics must never break the app */ }
+}
+
+/**
+ * Click-to-play timing (16 Dec 2026): one event per play start,
+ * slow flag at the owner's 1.5 s standard. Track id + guest only.
+ */
+export function capturePlayTiming(ms, { trackId, guest } = {}) {
+  try {
+    if (!Number.isFinite(ms) || ms < 0 || ms > 60000) return
+    captureEvent('play_timing', {
+      ms: Math.round(ms),
+      slow: ms > 1500,
+      trackId: trackId || null,
+      guest: Boolean(guest),
+    })
+  } catch { /* analytics must never break the app */ }
+}
+
+/**
+ * Heartbeat status (16 Dec 2026): admin-probe snapshot, sent ONLY on
+ * state change or failure, plus a sampled ok (max 1 per 10 min) —
+ * never every 60 s probe from every admin tab. Statuses only.
+ */
+let lastHeartbeatKey = ''
+let lastHeartbeatOkAt = 0
+export function captureHeartbeat(statuses) {
+  try {
+    if (!statuses || typeof statuses !== 'object') return
+    const clean = {}
+    for (const [k, v] of Object.entries(statuses)) {
+      if (['ok', 'fail', 'unknown', 'off', 'live', 'error', 'loading', 'missing'].includes(v)) clean[k] = v
+    }
+    const key = JSON.stringify(clean)
+    const anyFail = Object.values(clean).some((v) => v === 'fail' || v === 'error')
+    const now = Date.now()
+    if (key === lastHeartbeatKey && !anyFail && now - lastHeartbeatOkAt < 600000) return
+    if (key === lastHeartbeatKey && anyFail && now - lastHeartbeatOkAt < 60000) return
+    lastHeartbeatKey = key
+    lastHeartbeatOkAt = now
+    captureEvent('heartbeat_status', clean)
+  } catch { /* analytics must never break the app */ }
 }

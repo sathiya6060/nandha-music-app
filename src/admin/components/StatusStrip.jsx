@@ -8,6 +8,7 @@
 // user's UID already filled in.
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase.js'
+import { captureHeartbeat } from '../../lib/posthog.js'
 import { getAdminRoleWarning, onAdminRoleWarning } from '../../lib/supabaseAdmin.js'
 import { getCatalogSource, isCatalogSourceSettled, onCatalogSourceChange } from '../../lib/supabaseCatalog.js'
 import { useAuth } from '../../lib/auth.jsx'
@@ -87,6 +88,24 @@ export default function StatusStrip() {
     posthog: getAnalyticsStatus(),
     lastCheckedAt,
   })
+  // Heartbeat -> PostHog (16 Dec 2026): state-change/fail/sampled-ok
+  // only (throttle inside captureHeartbeat), statuses only, no PII.
+  const heartbeatKey = [snapshot.dataSource.status, snapshot.storage.status, snapshot.database.status, snapshot.edgeFunction.status, snapshot.redis.status, snapshot.auth.status, snapshot.sentry.status, snapshot.posthog.status].join('|')
+  useEffect(() => {
+    if (heartbeatKey.includes('unknown') && !heartbeatKey.includes('fail')) return
+    captureHeartbeat({
+      catalog: snapshot.dataSource.status,
+      storage: snapshot.storage.status,
+      database: snapshot.database.status,
+      edge: snapshot.edgeFunction.status,
+      redis: snapshot.redis.status,
+      auth: snapshot.auth.status,
+      sentry: snapshot.sentry.status,
+      posthog: snapshot.posthog.status,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heartbeatKey])
+
   const isBad =
     snapshot.dataSource.status === 'error' ||
     snapshot.role.status === 'missing' ||

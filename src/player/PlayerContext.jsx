@@ -44,7 +44,7 @@ import { useTracks } from '../lib/supabaseCatalog.js'
 import { getPinnedAudioBlobUrl, readUpdateResume, clearAudioCache, setPinOwner } from '../lib/pwa.js'
 import { clampGuestSeek, clampGuestResume } from '../lib/guestGate.js'
 import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
-import { captureEvent } from '../lib/posthog.js'
+import { captureEvent, capturePlayTiming } from '../lib/posthog.js'
 import {
   resolvePlayableUrl,
   isSignedTrack,
@@ -1041,6 +1041,15 @@ export function PlayerProvider({ children }) {
 
     const onPlay = () => {
       setIsPlaying(true)
+      // Click-to-play timing (16 Dec 2026): user Play request -> audio
+      // actually playing. Non-blocking, consent-gated inside posthog.js.
+      if (lastPlayRequestAtRef.current > 0) {
+        capturePlayTiming(Date.now() - lastPlayRequestAtRef.current, {
+          trackId: trackRef.current?.id,
+          guest: guestRef.current,
+        })
+        lastPlayRequestAtRef.current = 0
+      }
       // Playback actually started — the load is over, whatever
       // started it (mint, resume, retry, pinned fallback).
       setIsLoading(false)

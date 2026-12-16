@@ -20,6 +20,7 @@
 import { config, audioUrl, stripTrailingSlashes } from './config.js'
 import { supabase } from './supabase.js'
 import { reportError } from './monitoring.js'
+import { captureApiError } from './posthog.js'
 
 const SIGNED_URL_TTL_MS_DEFAULT = 60_000
 const PREVIEW_URL_TTL_MS_DEFAULT = 30_000
@@ -112,6 +113,7 @@ async function requestSignedAudioUrl(action, fileName, accessToken) {
     clearTimeout(timeoutId)
   }
   if (!res.ok) {
+    captureApiError('get-audio-url', res.status, action)
     const err = new Error(`signed_url_failed_${res.status}`)
     err.status = res.status
     throw err
