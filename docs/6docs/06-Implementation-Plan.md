@@ -32,3 +32,5 @@ Oru oru change/deploy-kum affected documents same work-la update pannanum — ve
 
 ---
 **Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**
+
+- 16 Dec 2026: Redis+monitoring heartbeat fix (see TRD). Pending: GitHub Environment secret token correction + deploy + live HIT verify; Better Stack Redis monitor.

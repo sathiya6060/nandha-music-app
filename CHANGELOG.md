@@ -475,3 +475,7 @@ version is invented for them. Newest first.
 - Fixed: signed-in playback 500 error codified in migration 021
   (service-role grants for profiles, audio mint log and security
   events) with SQL + CI regression tests.
+
+## [1.2.29] - 2026-12-16
+- Redis silent-fallback fix: failure Sentry-reported, smoke/monitor + production-config PING gates, admin heartbeat (60s, last-checked/stale, strict Edge check, Redis/Auth/Sentry/PostHog status, role unknown honest).
+- Home card title overflow fix (Tamil title cropped outside card).

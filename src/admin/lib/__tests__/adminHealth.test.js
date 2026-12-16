@@ -12,6 +12,8 @@ import {
   getHealthSnapshot,
   checkDatabaseHealth,
   checkEdgeFunctionHealth,
+  checkRedisHealth,
+  checkAuthHealth,
 } from '../adminHealth.js'
 
 const EDGE_URL = 'https://example.supabase.co/functions/v1/get-audio-url'
@@ -122,8 +124,8 @@ describe('checkEdgeFunctionHealth', () => {
   })
 
   it('probes with OPTIONS — zero console error/warning rule: a GET probe 401s in the console', async () => {
-    const fetchFn = vi.fn(async () => ({ status: 405 }))
-    expect(await checkEdgeFunctionHealth({ fetchFn, url: EDGE_URL })).toBe('ok')
+    const fetchFn = vi.fn(async () => ({ status: 405, ok: false }))
+    expect(await checkEdgeFunctionHealth({ fetchFn, url: EDGE_URL })).toBe('fail')
     expect(fetchFn).toHaveBeenCalledTimes(1)
     const [url, options] = fetchFn.mock.calls[0]
     expect(url).toBe(EDGE_URL)
@@ -141,5 +143,24 @@ describe('checkEdgeFunctionHealth', () => {
     expect(
       await checkEdgeFunctionHealth({ fetchFn: abortableHang(), url: EDGE_URL, timeoutMs: 10 }),
     ).toBe('unknown')
+  })
+})
+
+describe('redis + auth heartbeat (16 Dec 2026 silent-fallback fix)', () => {
+  it('redis ok only on PONG, fail on 401, unknown unconfigured', async () => {
+    const okFetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ result: 'PONG' }) }))
+    expect(await checkRedisHealth({ fetchFn: okFetch, url: 'https://x.upstash.io', token: 't' })).toBe('ok')
+    const badFetch = vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) }))
+    expect(await checkRedisHealth({ fetchFn: badFetch, url: 'https://x.upstash.io', token: 't' })).toBe('fail')
+    expect(await checkRedisHealth({ fetchFn: okFetch, url: '', token: '' })).toBe('unknown')
+  })
+  it('auth ok with session, fail on error, unknown without', async () => {
+    expect(await checkAuthHealth({ auth: { getSession: async () => ({ data: { session: {} }, error: null }) } })).toBe('ok')
+    expect(await checkAuthHealth({ auth: { getSession: async () => ({ data: {}, error: new Error('x') }) } })).toBe('fail')
+    expect(await checkAuthHealth(null)).toBe('unknown')
+  })
+  it('snapshot stale when last check old', () => {
+    expect(getHealthSnapshot({ redis: 'fail', lastCheckedAt: 0, nowMs: 999999 }).stale).toBe(true)
+    expect(getHealthSnapshot({ redis: 'ok', lastCheckedAt: 999999, nowMs: 999999 }).redis.status).toBe('ok')
   })
 })

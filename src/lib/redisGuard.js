@@ -39,6 +39,7 @@
  */
 import { config, isRedisConfigured } from './config.js';
 import { supabase } from './supabase.js';
+import { reportError } from './monitoring.js';
 
 const SHED_AT_PCT = 70;
 const CIRCUIT_FAILURES = 3;
@@ -118,6 +119,24 @@ function openCircuit() {
   consecutiveFailures = 0;
 }
 
+// Redis failure must never be silent (16 Dec 2026: 401 WRONGPASS hid
+// behind Supabase fallback for days). Report to Sentry at most once
+// per 5 min per reason — visible, never spam. No token/key in event.
+let lastRedisReportAt = 0
+let lastRedisReportReason = ''
+function reportRedisFailure(reason, status) {
+  const nowMs = Date.now()
+  if (reason === lastRedisReportReason && nowMs - lastRedisReportAt < CIRCUIT_OPEN_MS) return
+  lastRedisReportAt = nowMs
+  lastRedisReportReason = reason
+  try {
+    reportError(new Error(`redis_${reason}`), {
+      source: 'redis', op: 'get', kind: reason,
+      extra: { redisStatus: status ?? null },
+    })
+  } catch { /* reporting must never break fallback */ }
+}
+
 function recordFailure(isQuota) {
   if (isQuota) {
     openCircuit();
@@ -164,10 +183,12 @@ async function guardedRedisGet(key) {
       },
     );
     if (res.status === 429) {
+      reportRedisFailure('quota', 429)
       recordFailure(true);
       return { hit: false, skipped: 'quota' };
     }
     if (!res.ok) {
+      reportRedisFailure(`http-${res.status}`, res.status)
       recordFailure(false);
       return { hit: false, skipped: `http-${res.status}` };
     }
@@ -182,6 +203,7 @@ async function guardedRedisGet(key) {
     }
     return { hit: false, skipped: 'miss' };
   } catch {
+    reportRedisFailure('network', null)
     recordFailure(false);
     return { hit: false, skipped: 'error' };
   } finally {
