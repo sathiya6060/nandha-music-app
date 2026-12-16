@@ -10,6 +10,7 @@ Ini new features vadam. Iruka application gap/bug/error ilaama functionality 100
 - [ ] Change touch panna area mattum ila, pakkathu area-vum E2E check aacha?
 - [ ] Regression test/gate add aacha, adhe issue thirumba varaama?
 - [ ] Live-la verify aacha, local mattum ilaama?
+- [ ] Redis home cache HIT aagudha? (fallback load aana mattum ok ila — 16 Dec 2026 Redis 401 WRONGPASS, ivlo day theriyama poachu)
 
 ## Every change
 - [ ] 6 documents read paniyacha (PRD, TRD, App Flow, Design Brief, Backend Schema ERD, Implementation Plan)?
