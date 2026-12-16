@@ -6,6 +6,7 @@ import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import Icon from '../components/Icons.jsx'
 import { usePlayer } from '../player/usePlayer.js'
+import { useSiteSettings } from '../lib/adminStore.js'
 
 const CONTACT_EMAIL = 'officialnandhamusic@gmail.com'
 // L19: the press-kit photo grid used the 3000px cover for a 140px
@@ -36,20 +37,22 @@ const VIDEOS = [
   { title: 'Annamalaiyar — Devotional Lyric Video', note: 'On the Nandha Music YouTube channel — youtube.com/@officialnandhamusic', url: 'https://youtube.com/@officialnandhamusic' },
 ]
 
-function buildPressKitText(bestTracks, trackCount) {
+function buildPressKitText(bestTracks, trackCount, siteSettings) {
   const lines = [
     'NANDHA MUSIC — ELECTRONIC PRESS KIT',
     '=====================================',
     '',
     'ABOUT (ENGLISH)',
+    ...(siteSettings?.bioEn?.trim() ? [siteSettings.bioEn.trim()] : [
     'Nandha Music is an independent Tamil music label for melody, love and',
     'devotional songs — new songs as they release. The label blends classic Tamil',
     'melody with modern production, from romantic melodies to devotional songs',
-    'for Lord Shiva and the Siddhars.',
+    'for Lord Shiva and the Siddhars.']),
     '',
     'ABOUT (TAMIL)',
+    ...(siteSettings?.bioTa?.trim() ? [siteSettings.bioTa.trim()] : [
     'நந்தா மியூசிக் — மெலடி, காதல் மற்றும் பக்திப் பாடல்களுக்கான ஒரு தமிழ்',
-    'இசை நிறுவனம். புதிய பாடல்கள் வெளியாகும்போது.',
+    'இசை நிறுவனம். புதிய பாடல்கள் வெளியாகும்போது.']),
     '',
     'CURRENT RELEASE',
     'Vaazhvinil Orumurayenum — Single',
@@ -69,7 +72,7 @@ function buildPressKitText(bestTracks, trackCount) {
     ...SOCIAL_LINKS.map((s) => `${s.label}: ${s.url}`),
     ...STREAMING_LINKS.map((s) => `${s.label}: ${s.url}`),
     '',
-    `CONTACT: ${CONTACT_EMAIL}`,
+    `CONTACT: ${siteSettings?.contactEmail?.trim() || CONTACT_EMAIL}`,
     'Instagram: https://www.instagram.com/nandhamusic.official',
     'YouTube: https://youtube.com/@officialnandhamusic',
     '',
@@ -104,6 +107,12 @@ export default function EPK() {
   const [downloaded, setDownloaded] = useState(false)
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   const { data: sbTracks, isError: tracksError } = useTracks()
+  // 16 Dec 2026: Admin -> Site Settings bio/press photos/contact were
+  // saved but never rendered (EPK showed hardcoded copy only). Settings
+  // win when set; authored copy stays the fallback.
+  const siteSettings = useSiteSettings().data?.settings
+  const contactEmail = siteSettings?.contactEmail?.trim() || CONTACT_EMAIL
+  const pressPhotos = (siteSettings?.pressPhotos || []).filter(Boolean)
   const tracks = sbTracks ?? EMPTY_LIST
 
   const bestTracks = useMemo(() => {
@@ -123,7 +132,7 @@ export default function EPK() {
   function downloadPressKit() {
     // M21: the count in the downloaded kit is the live catalog size,
     // not a hardcoded "40-song catalog".
-    const text = buildPressKitText(bestTracks, tracks.length)
+    const text = buildPressKitText(bestTracks, tracks.length, siteSettings)
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -153,16 +162,20 @@ export default function EPK() {
           <img src={LOGO} alt="Nandha Music logo" width={72} height={72} style={{ borderRadius: 14 }} />
           <div>
             <p lang="ta" style={{ margin: '0 0 10px', fontSize: '1.05rem' }}>
-              நந்தா மியூசிக் — மெலடி, காதல் மற்றும் பக்திப் பாடல்களுக்கான ஒரு தமிழ் இசை
-              நிறுவனம். புதிய பாடல்கள் வெளியாகும்போது. சித்தர் பாடல்கள், சிவன் பாடல்கள்,
-              காதல் மெலடிகள் — இசையில் உணர்வும் பக்தியும்.
+              {siteSettings?.bioTa?.trim() ||
+                'நந்தா மியூசிக் — மெலடி, காதல் மற்றும் பக்திப் பாடல்களுக்கான ஒரு தமிழ் இசை நிறுவனம். புதிய பாடல்கள் வெளியாகும்போது. சித்தர் பாடல்கள், சிவன் பாடல்கள், காதல் மெலடிகள் — இசையில் உணர்வும் பக்தியும்.'}
             </p>
             <p style={{ margin: 0, color: 'var(--muted)' }}>
-              Nandha Music is an independent Tamil music label for melody, love and devotional
-              songs — new songs as they release. From romantic melodies to devotional songs for
-              Lord Shiva and the Siddhars, the label blends classic Tamil melody with modern
-              production.
+              {siteSettings?.bioEn?.trim() ||
+                'Nandha Music is an independent Tamil music label for melody, love and devotional songs — new songs as they release. From romantic melodies to devotional songs for Lord Shiva and the Siddhars, the label blends classic Tamil melody with modern production.'}
             </p>
+            {pressPhotos.length > 0 && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }} data-testid="epk-press-photos">
+                {pressPhotos.map((url) => (
+                  <img key={url} className="epk-photo" src={url} alt="Nandha Music press photo" width={140} height={140} loading="lazy" style={{ borderRadius: 12, objectFit: 'cover', aspectRatio: '1', width: '100%', maxWidth: 140 }} />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -301,13 +314,13 @@ export default function EPK() {
         <div className="hero-card" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
           <h2 className="section-title">{t('epk.contact')}</h2>
           <p style={{ margin: 0 }}>
-            Email: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            Email: <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
           </p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
             <button type="button" className="btn btn-primary" onClick={downloadPressKit}>
               <Icon name="download" size={18} /> {t('epk.download')}
             </button>
-            <a className="btn btn-ghost" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            <a className="btn btn-ghost" href={`mailto:${contactEmail}`}>{contactEmail}</a>
           </div>
           {downloaded && <p role="status" style={{ margin: 0, color: 'var(--muted)', fontSize: '0.875rem' }}>{t('share.downloaded')}</p>}
         </div>

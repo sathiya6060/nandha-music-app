@@ -294,9 +294,12 @@ export default function Home() {
   // Search is deliberately NOT wired through Redis — unique queries
   // would burn the budget.
   const tracksQuery = useTracks({ publishedOnly: true, guardKey: 'home' })
-  // Migration 034: load the global site settings once so the shared
-  // link-preview image (pageMeta) is the admin's global choice.
-  useSiteSettings()
+  // Migration 034: global site settings. 16 Dec 2026 fix: the result
+  // was discarded, so Admin -> Site Settings (announcement banner,
+  // Artist Pick) saved to the DB but never showed anywhere — "site
+  // settings la yathum work agala". Now announcement + Artist Pick
+  // render on Home; bio/press photos/contact render on /epk.
+  const siteSettings = useSiteSettings().data?.settings
   const albumsQuery = useAlbums()
   const artistsQuery = useArtists()
 
@@ -337,6 +340,10 @@ export default function Home() {
   const genres = useMemo(
     () => [...new Set(homeTracks.map((tr) => tr.genre).filter(Boolean))].slice(0, 12),
     [homeTracks],
+  )
+  const artistPickTrack = useMemo(
+    () => homeTracks.find((tr) => String(tr.id) === String(siteSettings?.artistPickTrackId || '')) || null,
+    [homeTracks, siteSettings],
   )
   const featuredArtist = useMemo(() => {
     const list = artistsQuery.data || []
@@ -382,6 +389,12 @@ export default function Home() {
         <p className="page-head__title">{t('home.greeting')}</p>
         <p className="tagline">{t('app.tagline')}</p>
       </div>
+
+      {siteSettings?.announcement?.trim() && (
+        <p className="error-state" role="status" data-testid="announcement-banner" style={{ marginBottom: 16 }}>
+          {siteSettings.announcement.trim()}
+        </p>
+      )}
 
       <StreakHero />
 
@@ -436,6 +449,12 @@ export default function Home() {
           ) : (
             <>
               <SongOfTheDay tracksList={homeTracks} />
+
+              {artistPickTrack && (
+                <Section title={t('home.artistPick')}>
+                  <TrackCard track={artistPickTrack} />
+                </Section>
+              )}
 
               <MadeForYou tracksList={homeTracks} />
 

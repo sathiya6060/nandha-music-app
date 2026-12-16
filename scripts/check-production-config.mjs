@@ -42,6 +42,19 @@ const text = readdirSync(assets)
 
 if (expectedUrl && !text.includes(expectedUrl)) problems.push('build does not contain the expected Supabase URL')
 if (expectedKey && !text.includes(expectedKey)) problems.push('build does not contain the expected Turnstile site key: signup would ship without the right CAPTCHA widget')
+const analyticsProvider = (process.env.EXPECTED_ANALYTICS_PROVIDER || '').trim().toLowerCase()
+const analyticsUrl = (process.env.EXPECTED_ANALYTICS_URL || '').trim().replace(/\/+$/, '')
+const analyticsKey = (process.env.EXPECTED_ANALYTICS_KEY || '').trim()
+if (analyticsProvider || analyticsUrl || analyticsKey) {
+  // 16 Dec 2026: deploy.yml never passed VITE_ANALYTICS_*, so PostHog
+  // silently shipped unconfigured ("PostHog unknown" in admin).
+  if (!analyticsProvider || !analyticsUrl || (analyticsProvider !== 'plausible' && !analyticsKey)) {
+    problems.push('analytics provider/url/key must all be set together (partial = silent off)')
+  } else {
+    if (!text.includes(analyticsUrl)) problems.push('build does not contain the expected analytics URL')
+    if (analyticsKey && !text.includes(analyticsKey)) problems.push('build does not contain the expected analytics key')
+  }
+}
 if (/\b0x[13][A-Za-z0-9_-]{15,}\b/.test(text)) problems.push('a Turnstile TEST key (0x1/0x3...) is present in the build')
 
 if (expectedRedisUrl && !text.includes(expectedRedisUrl)) problems.push('build does not contain the expected Upstash Redis URL')

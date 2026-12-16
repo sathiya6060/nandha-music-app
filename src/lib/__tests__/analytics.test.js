@@ -217,3 +217,29 @@ describe('consent recording', () => {
     expect(analytics.hasConsent()).toBe(false)
   })
 })
+
+describe('analytics configured status (16 Dec 2026 PostHog unknown fix)', () => {
+  it('posthog without key is off, not configured/unknown', async () => {
+    vi.stubEnv('VITE_ANALYTICS_PROVIDER', 'posthog')
+    vi.stubEnv('VITE_ANALYTICS_URL', 'https://eu.i.posthog.com')
+    vi.stubEnv('VITE_ANALYTICS_KEY', '')
+    await loadAnalytics()
+    expect(analytics.isAnalyticsConfigured()).toBe(false)
+    expect(analytics.getAnalyticsStatus()).toBe('off')
+  })
+  it('posthog with key is ok', async () => {
+    vi.stubEnv('VITE_ANALYTICS_PROVIDER', 'posthog')
+    vi.stubEnv('VITE_ANALYTICS_URL', 'https://eu.i.posthog.com')
+    vi.stubEnv('VITE_ANALYTICS_KEY', 'phc_testkey')
+    await loadAnalytics()
+    expect(analytics.isAnalyticsConfigured()).toBe(true)
+    expect(analytics.getAnalyticsStatus()).toBe('ok')
+  })
+  it('no provider is off', async () => {
+    vi.stubEnv('VITE_ANALYTICS_PROVIDER', '')
+    vi.stubEnv('VITE_ANALYTICS_URL', '')
+    vi.stubEnv('VITE_ANALYTICS_KEY', '')
+    await loadAnalytics()
+    expect(analytics.getAnalyticsStatus()).toBe('off')
+  })
+})

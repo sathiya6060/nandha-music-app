@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.32] - 2026-12-16
+- PostHog "unknown" root cause: deploy workflow never passed `VITE_ANALYTICS_*` to the build, so production shipped analytics unconfigured. Workflow now passes provider/url/domain/key secrets and `check-production-config` proves them in the bundle; admin heartbeat shows honest "PostHog off" when unconfigured (never unknown), and configured now requires the provider key.
+- Site Settings wiring: announcement banner + Artist Pick now render on Home; bio (Ta/En), press photos and contact email now render on /epk (settings win, authored copy is fallback). Before, settings saved to DB but showed nowhere.
+
 ## [1.2.31] - 2026-12-16
 - Cover resize free route: Cloudflare /cdn-cgi/image 404s on pages.dev (no zone) and Supabase image transforms 403 on the free plan (both measured live 16 Dec 2026; covers were 144-155 KB at 800px), so cover uploads now also store a 400px WebP sibling (`-v2-400.webp`, best-effort, never fails the save) and track cards/rows load it with an onError fallback to the 800px cover. Older covers without the `-v2` marker are unchanged; re-uploading a cover in admin backfills its small variant.
 
