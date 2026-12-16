@@ -79,6 +79,27 @@ describe('player HLS e2e regressions (v1.2.28)', () => {
     }
   })
 
+  it('prev after 3s restarts current track, prev under 3s goes previous', async () => {
+    const { rendered, queue } = await startPaused(1)
+    try {
+      rendered.audioEl.currentTime = 15
+      await rendered.act(async () => {
+        rendered.player.prev()
+        await sleep(20)
+      })
+      expect(rendered.player.track.id).toBe(queue[1].id)
+      expect(rendered.audioEl.currentTime).toBe(0)
+      rendered.audioEl.currentTime = 1
+      await rendered.act(async () => {
+        rendered.player.prev()
+        await sleep(50)
+      })
+      expect(rendered.player.track.id).toBe(queue[0].id)
+    } finally {
+      await rendered.cleanup()
+    }
+  })
+
   it('next at the last track does not wrap when repeat is off', async () => {
     const { rendered, queue } = await startPaused(2)
     try {
