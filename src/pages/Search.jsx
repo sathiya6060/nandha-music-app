@@ -12,6 +12,7 @@ import {
 } from '../lib/serverSearch.js'
 import { recordNoResultSearch } from '../lib/adminStore.js'
 import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
+import { captureEvent } from '../lib/posthog.js'
 import { getRecentSearches } from '../lib/recentSearches.js'
 import { usePlayer } from '../player/usePlayer.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
@@ -239,6 +240,7 @@ export default function Search() {
       recordNoResultSearch(debounced.trim())
       // Item #5: no-results event — query LENGTH only, never the text.
       track(ANALYTICS_EVENTS.SEARCH_NO_RESULTS, { queryLength: debounced.trim().length })
+      captureEvent(ANALYTICS_EVENTS.SEARCH_NO_RESULTS, { queryLength: debounced.trim().length })
     }
   }, [noResults, debounced])
 

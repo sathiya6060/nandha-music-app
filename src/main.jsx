@@ -9,6 +9,7 @@ import { getRedisGuardStatus } from './lib/redisGuard.js'
 import { getCatalogSource } from './lib/supabaseCatalog.js'
 import { installErrorHooks, getErrors } from './lib/errors.js'
 import { initMonitoring, getMonitoringStatus } from './lib/monitoring.js'
+import { initPostHog } from './lib/posthog.js'
 
 // S11 observability: install the global error hooks once (window.onerror
 // + unhandledrejection -> in-memory ring buffer, nothing leaves the
@@ -39,6 +40,10 @@ if (typeof window !== 'undefined') {
   window.nandhaErrors = window.nandhaErrors || []
   window.nandhaErrorLog = { getErrors }
 }
+
+// PostHog: inert without VITE_POSTHOG_* keys; starts only after the
+// visitor accepts the consent banner (see src/lib/posthog.js).
+initPostHog()
 
 // Read-only diagnostics (no writes): window.nandhaRedisGuard.getStatus()
 // reports the free-tier guard state for the smoke tests / debugging.

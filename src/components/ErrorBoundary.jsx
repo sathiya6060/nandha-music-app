@@ -11,6 +11,7 @@
 // Phase 4 observability hook extends this method, nowhere else.
 import { Component } from 'react'
 import { reportError } from '../lib/monitoring.js'
+import { posthog } from '../lib/posthog.js'
 
 // Brand colours (exact): Charcoal Slate #1E293B, Warm Sand #FEF3C7,
 // Amber Gold #F59E0B, Pure White #FFFFFF.
@@ -98,6 +99,19 @@ export default class ErrorBoundary extends Component {
       })
     } catch {
       /* reporting must never break the fallback UI */
+    }
+    // React render errors are swallowed by this boundary, so PostHog's
+    // window.onerror autocapture never sees them — forward them here.
+    // Only active once PostHog has loaded (consent + env keys).
+    try {
+      if (posthog.__loaded) {
+        posthog.captureException(error, {
+          source: 'ErrorBoundary',
+          componentStack: errorInfo?.componentStack || undefined,
+        })
+      }
+    } catch {
+      /* analytics must never break the fallback UI */
     }
   }
 

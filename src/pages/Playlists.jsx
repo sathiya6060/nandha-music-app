@@ -6,6 +6,7 @@ import { getUserPlaylists } from '../lib/libraryData.js'
 import { createPlaylist } from '../lib/userPlaylists.js'
 import { useToast } from '../lib/toast.jsx'
 import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
+import { captureEvent } from '../lib/posthog.js'
 import EmptyState from '../components/EmptyState.jsx'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
@@ -52,6 +53,7 @@ export default function Playlists() {
     showToast?.(t('toast.playlistCreated'))
     // Item #5: playlist created (no props — the name is user content).
     track(ANALYTICS_EVENTS.PLAYLIST_CREATE, {})
+    captureEvent(ANALYTICS_EVENTS.PLAYLIST_CREATE)
   }
 
   function playlistCard(p) {

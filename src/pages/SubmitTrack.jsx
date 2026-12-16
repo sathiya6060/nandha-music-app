@@ -19,6 +19,7 @@ import { useTracks } from '../lib/supabaseCatalog.js'
 import { submitTrackForReview } from '../lib/supabaseAdmin.js'
 import { createPreviewLink } from '../lib/previewToken.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
+import { captureEvent, logEvent } from '../lib/posthog.js'
 import { DetailLoading } from '../components/DetailStates.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { isAppMessage } from '../lib/admin/adminErrors.js'
@@ -103,6 +104,8 @@ export default function SubmitTrack() {
         { audioFile, coverFile, userId: user.id },
       )
       setSubmittedTitle(saved.titleEn || saved.titleTa || titleEn || titleTa)
+      captureEvent('track_submitted', { genre, has_audio: Boolean(audioFile), has_cover: Boolean(coverFile) })
+      logEvent('info', 'track submitted for review', { genre, has_audio: Boolean(audioFile), has_cover: Boolean(coverFile) })
       setTitleEn('')
       setTitleTa('')
       setReleaseDate('')
@@ -110,6 +113,7 @@ export default function SubmitTrack() {
       setCoverFile(null)
       await refetchTracks()
     } catch (err) {
+      logEvent('error', 'track submission failed', { app_message: isAppMessage(err) })
       setError(isAppMessage(err) ? err.message : t('submit.failed'))
     } finally {
       setBusy(false)

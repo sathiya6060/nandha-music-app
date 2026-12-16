@@ -6,6 +6,7 @@ import { useToast } from '../lib/toast.jsx'
 import { resetPageMeta, setPageMeta } from '../lib/pageMeta.js'
 import { deleteAccount } from '../lib/deleteAccount.js'
 import { clearLocalData } from '../lib/localData.js'
+import { captureEvent, logEvent } from '../lib/posthog.js'
 
 /**
  * Profile (mobile audit, items 4 + 7): a real /profile route.
@@ -59,6 +60,8 @@ export default function Profile() {
     try {
       const result = await deleteAccount()
       if (result.ok) {
+        captureEvent('account_deleted')
+        logEvent('info', 'account deleted')
         clearLocalData()
         await signOut().catch(() => {})
         showToast?.(t('profile.deleteDone'))
@@ -67,6 +70,7 @@ export default function Profile() {
       }
       // Not deployed yet — say so honestly, delete nothing, stay
       // signed in. Any other failure: same, with the generic text.
+      logEvent('warn', 'account deletion not completed', { reason: String(result.reason || 'unknown') })
       setDeleteMsg(result.reason === 'not-deployed' ? t('profile.deleteUnavailable') : t('profile.deleteFailed'))
       setConfirmDelete(false)
     } finally {
