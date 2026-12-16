@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.36] - 2026-12-16
+- fix(console): CSP connect-src adds https://eu-assets.i.posthog.com — PostHog SDK config fetch was CSP-blocked on consent-accepted sessions (2 console errors, literal puppeteer capture 16 Dec 2026; guest routes clean). Regression: securityHeaders.test.js.
+- proof(monitoring): api_error live capture verified — synthetic Supabase REST 500 via request interception (no production data touched) produced api_error to PostHog EU (supabase-database, 500) 16 Dec 2026 ~21:01 IST.
+
 ## [1.2.35] - 2026-12-16
 - perf(lighthouse): render-blocking CSS 3 requests -> 1. Report 16 Dec 2026 (Perf 95, FCP 2.0s, LCP 2.4s): fonts.css + boot-guard.css + index CSS cost ~1070ms render-blocking. fonts/boot-guard styles moved to src/styles/ and bundled into the single index CSS (Vite link in built HTML, so prerender/boot-guard still apply pre-JS; CSP style-src 'self' unchanged, no inline style). Regression: securityHeaders.test.js forbids the separate links returning.
 - perf(edge): document latency root doc 940ms — home/static/detail/sitemap prerender did 3 Supabase fetches per request. Pages Function now stores prerender responses in Cache API (300s, GET public routes only, never /api//admin/noindex). Regression: seoSpeed.test.js isEdgeCacheable.
