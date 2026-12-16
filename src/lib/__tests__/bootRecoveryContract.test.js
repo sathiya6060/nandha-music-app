@@ -254,9 +254,9 @@ describe('permanent boot recovery gate', () => {
     expect(fetchImpl.mock.calls[1][0].cache).toBe('reload')
   })
 
-  it('shell caches are v5 so poisoned v4 entries are dropped on activate', () => {
+  it('shell caches are v6 so poisoned v5 entries are dropped on activate', () => {
     const sw = read('public/sw.js')
-    expect(sw).toContain('nandha-shell-v5')
+    expect(sw).toContain('nandha-shell-v6')
     expect(sw).not.toContain('nandha-shell-v4')
     expect(read('src/styles/theme.css')).toContain('--nandha-css-ready: 1')
   })

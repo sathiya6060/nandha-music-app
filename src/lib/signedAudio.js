@@ -197,8 +197,14 @@ export async function resolvePlayableUrl(track) {
  * Deduped by mintSignedAudioUrl; failures are silent (click retries). */
 export async function prefetchPlayableUrl(track) {
   if (!track || !isSignedTrack(track)) return null
-  // Guest preview only: speculative full-song mints with a stale/
-  // seeded token 401 and break the zero-console gate (offline E2E).
-  if (await getAccessToken()) return null
+  // Signed-in full-song prefetch (16 Dec 2026): skipping it made every
+  // signed-in click pay the whole mint round-trip (Song of the Day
+  // >10 s Loading live). The old guest-only rule existed because a
+  // stale/seeded token 401s and breaks the zero-console gate in the
+  // OFFLINE E2E — so signed-in prefetch runs only while online, where
+  // the session token is real. Offline, click still resolves (pinned
+  // cache / error path) exactly as before.
+  const token = await getAccessToken()
+  if (token && typeof navigator !== 'undefined' && navigator.onLine === false) return null
   return resolvePlayableUrl(track).catch(() => null)
 }

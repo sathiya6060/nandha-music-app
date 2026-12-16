@@ -314,10 +314,23 @@ describe('fast play prefetch (v1.2.25 regression)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('prefetch never speculatively mints a full song for signed-in users', async () => {
+  it('prefetch warms the full-song mint for signed-in users while online (16 Dec 2026 >10s Song of the Day)', async () => {
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/full.mp3', expiresIn: 60 }) })
+    await signedAudio.prefetchPlayableUrl(SIGNED)
+    const url = await signedAudio.resolvePlayableUrl(SIGNED)
+    expect(url).toBe('https://signed.example/full.mp3')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('prefetch never speculatively mints while offline (seeded-token 401 console guard)', async () => {
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/full.mp3' }) })
-    await expect(signedAudio.prefetchPlayableUrl(SIGNED)).resolves.toBeNull()
-    expect(fetchMock).not.toHaveBeenCalled()
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    try {
+      await expect(signedAudio.prefetchPlayableUrl(SIGNED)).resolves.toBeNull()
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    }
   })
 })
 

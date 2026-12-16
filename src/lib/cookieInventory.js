@@ -83,9 +83,9 @@ export const STORAGE_INVENTORY = [
   ls('nandha-admin-track-draft-<id>', 'Admin-only: unsaved draft of the track being edited, so work is not lost on reload.', 'src/admin/TrackEditor.jsx, src/admin/hooks/useUnsavedGuard.jsx', { pattern: true, codeRef: 'src/lib/trackEditorSteps.js draftKey(trackId) — one draft per track id ("new" for creates).' }),
   ss('nandha-sw-update-reload-at', 'Session only: the time of the last automatic reload after an app update, so the app never reloads twice in a row.', 'src/lib/pwa.js'),
   ss('nandha-update-resume', 'Session only: the song and position that was playing when an app update reloaded the page, so playback can resume. Read once, then deleted.', 'src/lib/pwa.js'),
-  cache('nandha-shell-v5', 'Offline copy of the app shell (HTML/CSS/JS) so the app opens without a network.', 'Service worker (public/sw.js)'),
-  cache('nandha-api-v5', 'Offline copy of recent catalogue responses (track lists).', 'Service worker (public/sw.js)'),
+  cache('nandha-shell-v6', 'Offline copy of the app shell (HTML/CSS/JS) so the app opens without a network.', 'Service worker (public/sw.js)'),
+  cache('nandha-api-v6', 'Offline copy of recent catalogue responses (track lists).', 'Service worker (public/sw.js)'),
   cache('nandha-audio-v2', 'Audio of tracks you pinned for offline listening (max 10, 7 days).', 'Service worker (public/sw.js), src/lib/pwa.js'),
-  cache('nandha-covers-v5', 'Offline copy of album/track cover images.', 'Service worker (public/sw.js)'),
-  cache('nandha-fonts-v5', 'Offline copy of the app fonts.', 'Service worker (public/sw.js)'),
+  cache('nandha-covers-v6', 'Offline copy of album/track cover images.', 'Service worker (public/sw.js)'),
+  cache('nandha-fonts-v6', 'Offline copy of the app fonts.', 'Service worker (public/sw.js)'),
 ]

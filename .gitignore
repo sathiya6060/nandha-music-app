@@ -69,4 +69,5 @@ playwright-report/
 public/assets/nandha-logo-48.png
 public/assets/nandha-logo-192.png
 public/assets/nandha-logo-512.png
+public/favicon.ico
 .env
