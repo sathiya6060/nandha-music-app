@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-const TEST_RE = /(^|\/)(__tests__|e2e|tests)\/|\.test\.(js|jsx|ts|mjs)$/
+const TEST_RE = /(?:^|\/)(?:__tests__|e2e|tests)\/|\.test\.(?:js|jsx|ts|mjs)$/
 const RUNTIME_RE = /^(src|functions|supabase\/functions|supabase\/migrations)\//
 const DOC_RE = /^docs\/6docs\/[^/]+\.md$/
 
@@ -20,7 +20,7 @@ export function evaluateRules({ title = '', files = [] }) {
   if (/^chore\(deps/i.test(title) || /^build\(deps/i.test(title)) return problems
   const isTest = (f) => TEST_RE.test(f)
   const runtime = files.filter((f) => RUNTIME_RE.test(f) && !isTest(f))
-  if (/^(fix|hotfix|bugfix)\b/i.test(title) && !files.some(isTest)) {
+  if (/\b(?:fix|fixes|fixed|bug|bugfix|hotfix|regression)\b/i.test(title) && !files.some(isTest)) {
     problems.push('R1: a "fix" PR must add or change a regression test (src/**/__tests__, e2e/, supabase/tests/).')
   }
   if (runtime.length > 0 && !files.some((f) => DOC_RE.test(f))) {
@@ -33,7 +33,7 @@ const SHA_RE = /^[0-9a-f]{40}$/
 
 function changedFiles(base, head) {
   if (!SHA_RE.test(String(base)) || !SHA_RE.test(String(head))) throw new Error('BASE_SHA/HEAD_SHA must be 40-hex commit ids')
-  const out = execFileSync('git', ['diff', '--name-only', `${base}...${head}`], { encoding: 'utf8' })
+  const out = execFileSync('/usr/bin/git', ['diff', '--name-only', `${base}...${head}`], { encoding: 'utf8', env: { ...process.env, PATH: '/usr/bin:/bin' } })
   return out.split('\n').map((s) => s.trim()).filter(Boolean)
 }
 

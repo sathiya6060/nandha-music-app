@@ -9,8 +9,10 @@ import { fileURLToPath } from 'node:url'
 
 export async function runLivePlaybackCheck({ supabaseUrl, anonKey, maxMs = 1500 }, fetchImpl = fetch, now = () => Date.now()) {
   if (!supabaseUrl || !anonKey) return { ok: false, reason: 'config_missing' }
-  const base = String(supabaseUrl).replace(/\/+$/, '')
+  let base = String(supabaseUrl)
+  while (base.endsWith('/')) base = base.slice(0, -1)
   const headers = { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
+  const t0 = now()
   const rows = await fetchImpl(`${base}/rest/v1/tracks?select=audio_128_url,audio_320_url&status=eq.published&limit=1`, { headers })
   if (!rows.ok) return { ok: false, reason: `catalog_${rows.status}` }
   let list = []
@@ -19,7 +21,6 @@ export async function runLivePlaybackCheck({ supabaseUrl, anonKey, maxMs = 1500 
   const track = raw ? String(raw).split('/').filter(Boolean).pop() : ''
   if (!track) return { ok: false, reason: 'no_published_track' }
 
-  const t0 = now()
   const mint = await fetchImpl(`${base}/functions/v1/get-audio-url`, {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
@@ -31,14 +32,21 @@ export async function runLivePlaybackCheck({ supabaseUrl, anonKey, maxMs = 1500 
   if (!url) return { ok: false, reason: 'mint_empty' }
   // Never fetch an arbitrary URL taken from a response (SSRF): https only,
   // and only the audio storage / Supabase hosts the app itself uses.
-  let host = ''
+  // Rebuild from a fixed origin: only the exact audio host the app uses
+  // (docs/architecture.md) or the configured Supabase origin. The minted
+  // host itself is never fetched, so a compromised response cannot steer
+  // this check to an arbitrary server.
+  let audioUrl = ''
   try {
     const u = new URL(url)
-    if (u.protocol === 'https:') host = u.hostname
-  } catch { host = '' }
-  const allowed = host.endsWith('.tigrisfiles.io') || host.endsWith('.storage.dev') || host.endsWith('.supabase.co') || host === new URL(base).hostname
-  if (!allowed) return { ok: false, reason: 'mint_host_not_allowed' }
-  const audio = await fetchImpl(url, { headers: { Range: 'bytes=0-4095' } })
+    if (u.protocol === 'https:' && u.hostname === 'nandha-music-audio.t3.tigrisfiles.io') {
+      audioUrl = `https://nandha-music-audio.t3.tigrisfiles.io${u.pathname}${u.search}`
+    } else if (u.protocol === 'https:' && u.origin === new URL(base).origin) {
+      audioUrl = `${new URL(base).origin}${u.pathname}${u.search}`
+    }
+  } catch { audioUrl = '' }
+  if (!audioUrl) return { ok: false, reason: 'mint_host_not_allowed' }
+  const audio = await fetchImpl(audioUrl, { headers: { Range: 'bytes=0-4095' } })
   if (audio.status !== 200 && audio.status !== 206) return { ok: false, reason: `audio_${audio.status}` }
   const bytes = (await audio.arrayBuffer()).byteLength
   const ms = now() - t0

@@ -42,3 +42,4 @@ never reverts a good release.
 
 ## Changelog
 - 16 Dec 2026 (v1.2.29): rules table created; gates R1/R2 and the live playback check added.
+- 16 Dec 2026 (v1.2.29): Sonar fixes in the new scripts (regex grouping, fixed git path/PATH, exact audio-host rebuild); playback budget now includes catalog time; R1 matches fix wording anywhere in the title.
