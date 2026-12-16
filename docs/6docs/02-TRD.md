@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.36 state · 16 Dec 2026
+Version: v1.2.40 state · 17 Dec 2026
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
@@ -31,6 +31,7 @@ Branch off fresh main (one branch at a time) → PR → CI/SQL/Lighthouse/Sonar 
 Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/deep-link, backup restore proof. Not production-ready.
 
 ## Changelog
+- 17 Dec 2026 (v1.2.40): smoke propagation window (12 attempts, 5s->10s->20s backoff, fresh shell per asset attempt, exact hashed-asset URL) after v1.2.39 smoke CSS 404 rollback; asset was in dist/, Pages propagation outlasted old 6x10 s window. Gate: smokePropagationContract.test.js.
 - 16 Dec 2026 (v1.2.30): CI `pr rules` gate, post-deploy live playback check (alert-only), scheduled synthetic workflow; N+1 batch writes/reads in adminAlbums + userLibrary merge. No schema/architecture change.
 - 16 Dec 2026: pack created from docs/architecture.md + frozen baseline, updated to v1.2.28.
 
@@ -44,3 +45,5 @@ Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/
 - `site_settings.turnstileEnabled` 1=active / 0=deactivate (default 1, admin-only write via RLS) controls the app-side widget on login/signup/forgot/resend. OFF = widget hidden, no `captchaToken` sent.
 - Supabase Auth CAPTCHA enforcement (dashboard -> Authentication -> Attack Protection) is a SEPARATE switch, kept as-is by owner decision. Full disable = both OFF. App OFF + Supabase ON = sign-in rejected; admin UI warns with the exact step. No sync route.
 - Audit: `settings.update` / entity `settings` (migration 039).
+
+- 17 Dec 2026 E2E cover before smoke fix (live v1.2.38): 44 route-load 200/404-correct, overflow 0, app console 0 (Turnstile PAT block login routes), mobile CLS home 0.0848 / epk 0.1149 pending v1.2.39 deploy, play 1276ms guest gate 5s correct.

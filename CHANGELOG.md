@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.40] - 2026-12-17
+- fix(deploy): smoke propagation window — v1.2.39 deploy smoke failed on /assets/index-BYLRPCr7.css 404 and rolled back to v1.2.38 (live safe). RCA: asset existed in dist/ (shell-asset gate) and served 200 minutes later; Cloudflare Pages propagation outlasted the old 6x10 s retry window, shell was captured once (mixed deployment), hashed assets got a cache-bust query. Fix: shell/version/main-script/shell-asset checks retry 12 attempts with 5s->10s->20s backoff (~3.5 min), shell re-fetched every asset attempt, hashed assets fetched at exact URL. Truly missing asset still FAILs after the window. Regression: smokePropagationContract.test.js.
+
 ## [1.2.39] - 2026-12-17
 - fix(cls): ConsentBanner publishes --consent-banner-h in useLayoutEffect (before paint) — useEffect landed after paint and footer/main padding shifted (live mobile home CLS 0.088-0.115, footer source). EPK photos reserve aspect-ratio 1 (press CLS 0.115).
 - test(gates): protection gates all places — declare-gate extended to components/e2e specs/scripts/locales/Pages Functions (68 items inventoried); protectionGatesContract (every JSX img alt, search live-type debounce contract, CLS reserves, Lighthouse CLS budget + /epk URL); e2e protection-gates.spec (type-without-Enter search result, home+/press mobile CLS <0.05, DOM img alt every guest route).
