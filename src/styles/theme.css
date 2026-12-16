@@ -8,8 +8,8 @@
    secondary text uses a Warm Sand tint so it keeps 4.5:1+ contrast. */
 
 /* Typography: Tamil = Noto Sans Tamil Bold; English = Inter (clean sans). */
-/* Fonts are self-hosted: /fonts/fonts.css is linked from index.html
-   (item #13) — no Google Fonts @import here any more. */
+/* Fonts are self-hosted: src/styles/fonts.css bundled via main.jsx
+   (v1.2.35, was /fonts/fonts.css link) — no Google Fonts @import. */
 
 :root {
   /* Boot-recovery sentinel: index.html checks this computed value to

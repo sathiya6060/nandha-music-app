@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.35] - 2026-12-16
+- perf(lighthouse): render-blocking CSS 3 requests -> 1. Report 16 Dec 2026 (Perf 95, FCP 2.0s, LCP 2.4s): fonts.css + boot-guard.css + index CSS cost ~1070ms render-blocking. fonts/boot-guard styles moved to src/styles/ and bundled into the single index CSS (Vite link in built HTML, so prerender/boot-guard still apply pre-JS; CSP style-src 'self' unchanged, no inline style). Regression: securityHeaders.test.js forbids the separate links returning.
+- perf(edge): document latency root doc 940ms — home/static/detail/sitemap prerender did 3 Supabase fetches per request. Pages Function now stores prerender responses in Cache API (300s, GET public routes only, never /api//admin/noindex). Regression: seoSpeed.test.js isEdgeCacheable.
+- perf(build): target es2022 (legacy-JS insight), /assets/*.png cache 1d -> 30d (cache insight). Unused-JS 322KiB in the report was mostly the user's AdBlock extension; own unused is Sentry esm chunk (lazy idle, already deferred) + index shell — no safe cut without dropping monitoring. Source maps stay private: Sentry upload + delete-after-upload, never served (valid-source-maps Lighthouse fail is accepted security tradeoff).
+
 ## [1.2.34] - 2026-12-16
 - fix(posthog): track_played fires at actual play start (audio 'play', once per track load, repeat/stop reset), not after 30 s listened. Root cause: it was wired to the DB play-count branch, so short plays/pauses/next-taps never reached PostHog (live verify 16 Dec 2026: $pageview/play_timing/heartbeat_status arrived, track_played did not). 30 s rule stays DB recordPlay only. Regression: posthog.test.js (helper + PlayerContext contract).
 - fix(console): shell-asset gate (every local href/src in built index.html must exist in dist/) + smoke fetches fonts.css/boot-guard.css/icons/manifest live — both 404ed in console 16 Dec 2026 while smoke stayed green; font preload-unused warning was the same fonts.css 404. Sentry beforeSendTransaction -> beforeSendSpan scrub (SDK v11 stream ignored the old hook, console warning). Edge lazy-image Intervention is browser-only (loading=lazy + width/height present).

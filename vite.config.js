@@ -47,5 +47,9 @@ export default defineConfig({
   ],
   build: {
     sourcemap: sentryUploadEnabled,
+    // v1.2.35 Lighthouse legacy-JS (11 KiB Sentry chunk polyfills):
+    // React 19 already needs a modern browser; es2022 drops legacy
+    // transforms without dropping any supported user agent.
+    target: 'es2022',
   },
 })

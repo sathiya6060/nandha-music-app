@@ -81,12 +81,12 @@
     <!-- Fonts are self-hosted (public/fonts/, item #13): no Google Fonts
          CDN links anywhere in the app. -->
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/fonts/fonts.css" />
-    <!-- Boot-guard fallback styles live in /boot-guard.css (external file,
-         loaded below) — NOT in an inline <style> block: Vite minifies
-         inline <style> content at build time, so no source hash could
-         ever match the served bytes. External CSS needs no CSP hash. -->
-    <link rel="stylesheet" href="/boot-guard.css" />
+    <!-- v1.2.35 Lighthouse: fonts.css + boot-guard.css are bundled into
+         the single render-blocking index CSS (src/styles/, imported by
+         main.jsx; Vite emits the <link> in built HTML, so prerender +
+         boot-guard styles still apply pre-JS). Three separate CSS
+         requests cost ~1070ms render-blocking (16 Dec 2026 report).
+         No inline <style>: CSP style-src 'self' unchanged. -->
     <title>Nandha Music | Tamil Devotional, Love & Melody Songs</title>
   </head>
   <body>
