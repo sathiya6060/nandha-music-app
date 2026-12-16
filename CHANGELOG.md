@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.39] - 2026-12-17
+- fix(cls): ConsentBanner publishes --consent-banner-h in useLayoutEffect (before paint) — useEffect landed after paint and footer/main padding shifted (live mobile home CLS 0.088-0.115, footer source). EPK photos reserve aspect-ratio 1 (press CLS 0.115).
+- test(gates): protection gates all places — declare-gate extended to components/e2e specs/scripts/locales/Pages Functions (68 items inventoried); protectionGatesContract (every JSX img alt, search live-type debounce contract, CLS reserves, Lighthouse CLS budget + /epk URL); e2e protection-gates.spec (type-without-Enter search result, home+/press mobile CLS <0.05, DOM img alt every guest route).
+
 ## [1.2.37] - 2026-12-16
 - fix(cls): Home loading skeleton mirrors loaded layout (real greeting/streak/tabs shell + reserved Song-of-the-Day/mixes panel height). Root cause: short popular-only skeleton, catalog arrival inserted streak/tabs/SOTD above and #home-panel shifted (live CLS 0.092, panel 0.087). Lighthouse CLS budget ratchet 0.12 -> 0.08, live target <0.05. Regression: homeCls.test.js.
 - fix(security): Dependabot glob (moderate) + minimatch (low) — @lhci/cli 0.16.1 -> 0.17.0 drops rimraf/glob@7.2.3/minimatch@3.1.5 (chrome-launcher 1.2.3), glob 14.0.6 -> 14.0.9, minimatch 11.0.9 -> 11.0.13.

@@ -296,3 +296,78 @@ or NOT TESTED — listed here and in enterprise-audit-todo.md, not PASS:
 - Monitoring: Sentry, PostHog, Better Stack/status, Redis guard; synthetic signed-in playback workflow added 16 Dec 2026 v1.2.30 (not required, not PASS until secrets + first green run).
 - Rollback readiness: previous Pages deployment + git tag retained; rollback = redeploy previous build, verify version.json. Restore/rollback drill still NOT TESTED (gap).
 Remaining company-grade gaps: staging environment with production-like data, admin MFA, backup-restore drill, signed-in/admin live E2E proof for broken core rows. Synthetic monitor declined by owner. Listed in enterprise-audit-todo.md; app is not claimed production-ready until core rows pass.
+
+## Protection-gate inventory extension (70)
+
+Declare-gate now covers components, e2e specs, scripts, locales and Pages Functions — new file declare pannama CI fail.
+
+- [ ] `AartiAlarmWatcher.jsx`
+- [ ] `AddToPlaylistPicker.jsx`
+- [ ] `ConsentBanner.jsx`
+- [ ] `DetailStates.jsx`
+- [ ] `EmptyState.jsx`
+- [ ] `ErrorBoundary.jsx`
+- [ ] `Footer.jsx`
+- [ ] `HideButton.jsx`
+- [ ] `Icons.jsx`
+- [ ] `LanguageSwitcher.jsx`
+- [ ] `Logo.jsx`
+- [ ] `OfflineStorage.jsx`
+- [ ] `PageEmptyState.jsx`
+- [ ] `PinButton.jsx`
+- [ ] `Section.jsx`
+- [ ] `Sidebar.jsx`
+- [ ] `Spinner.jsx`
+- [ ] `TopBar.jsx`
+- [ ] `TrackCard.jsx`
+- [ ] `TrackRow.jsx`
+- [ ] `TurnstileWidget.jsx`
+- [ ] `a11y.spec.js`
+- [ ] `admin.spec.js`
+- [ ] `auth-hardening.spec.js`
+- [ ] `delete-account.spec.js`
+- [ ] `full-cover.spec.js`
+- [ ] `guest.spec.js`
+- [ ] `listener.spec.js`
+- [ ] `monitoring.spec.js`
+- [ ] `no-demo-data.spec.js`
+- [ ] `offline.spec.js`
+- [ ] `permanent-gate.spec.js`
+- [ ] `playlists.spec.js`
+- [ ] `privacy.spec.js`
+- [ ] `redis-cache-auth.spec.js`
+- [ ] `release-scheduling.spec.js`
+- [ ] `search-server.spec.js`
+- [ ] `security.spec.js`
+- [ ] `signed-playback.spec.js`
+- [ ] `visual.spec.js`
+- [ ] `backup-storage.mjs`
+- [ ] `check-auth-settings.mjs`
+- [ ] `check-build-env.mjs`
+- [ ] `check-built-css-sw.mjs`
+- [ ] `check-bundle-size.js`
+- [ ] `check-deployment-cross-check.mjs`
+- [ ] `check-e2e-no-skips.mjs`
+- [ ] `check-pr-rules.mjs`
+- [ ] `check-production-config.mjs`
+- [ ] `deploy-pages.sh`
+- [ ] `e2e-server.mjs`
+- [ ] `e2e-visual-baselines.mjs`
+- [ ] `encode-hls.mjs`
+- [ ] `generate-icons.mjs`
+- [ ] `generate-sitemap.mjs`
+- [ ] `live-playback-check.mjs`
+- [ ] `pre-deploy-check.sh`
+- [ ] `releaseProvenance.mjs`
+- [ ] `restore-drill.sh`
+- [ ] `run-sql-tests.sh`
+- [ ] `smoke-test.mjs`
+- [ ] `write-version.mjs`
+- [ ] `en.js`
+- [ ] `hi.js`
+- [ ] `ta.js`
+- [ ] `_middleware.js`
+- [ ] `_sitemap.js`
+- [ ] `csp-report.js`
+- [ ] `protection-gates.spec.js`
+- [ ] `protectionGatesContract.test.js`
