@@ -55,7 +55,7 @@ export function getHealthSnapshot({ catalogSource, roleWarning, storage, databas
     edgeFunction === 'ok' || edgeFunction === 'fail' || edgeFunction === 'unknown'
       ? edgeFunction
       : 'unknown'
-  const norm = (v) => (v === 'ok' || v === 'fail' || v === 'unknown' ? v : 'unknown')
+  const norm = (v) => (v === 'ok' || v === 'fail' || v === 'unknown' || v === 'off' ? v : 'unknown')
   const checked = Number.isFinite(lastCheckedAt) ? lastCheckedAt : null
   const now = Number.isFinite(nowMs) ? nowMs : Date.now()
   return {

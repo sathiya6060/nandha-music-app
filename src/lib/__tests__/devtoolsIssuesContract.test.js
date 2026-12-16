@@ -27,7 +27,7 @@ describe('DevTools issue regressions (v1.1.7)', () => {
   it('Press Kit grid images reserve aspect-ratio space (no CLS jump)', () => {
     const epk = readFileSync('src/pages/EPK.jsx', 'utf8')
     const gridImages = imgTags(epk).filter((tag) => tag.includes('loading="lazy"'))
-    expect(gridImages).toHaveLength(3)
+    expect(gridImages).toHaveLength(4) // +1 settings press photo (v1.2.32)
     for (const tag of gridImages) {
       expect(tag).toContain('aspectRatio')
       expect(tag).toMatch(/width:\s*'100%'/)

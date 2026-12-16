@@ -58,11 +58,19 @@ jobs:
           VITE_UPSTASH_REDIS_REST_URL: ${{ secrets.VITE_UPSTASH_REDIS_REST_URL }}
           VITE_UPSTASH_REDIS_REST_TOKEN: ${{ secrets.VITE_UPSTASH_REDIS_REST_TOKEN }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_ANALYTICS_PROVIDER: posthog
+          VITE_ANALYTICS_URL: https://eu.i.posthog.com
+          VITE_ANALYTICS_DOMAIN: nandhamusic.pages.dev
+          VITE_ANALYTICS_KEY: ${{ secrets.VITE_ANALYTICS_KEY }}
         run: bash scripts/pre-deploy-check.sh
       - name: Refuse a production build without Supabase URL + Turnstile site key
         env:
           EXPECTED_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           EXPECTED_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
+          EXPECTED_ANALYTICS_PROVIDER: posthog
+          EXPECTED_ANALYTICS_URL: https://eu.i.posthog.com
+          EXPECTED_ANALYTICS_DOMAIN: nandhamusic.pages.dev
+          EXPECTED_ANALYTICS_KEY: ${{ secrets.VITE_ANALYTICS_KEY }}
         run: node scripts/check-production-config.mjs
       - name: Deploy to Cloudflare Pages
         env:

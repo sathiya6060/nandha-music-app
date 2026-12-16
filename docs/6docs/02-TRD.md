@@ -5,6 +5,7 @@ Version: v1.2.28 state · 16 Dec 2026
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
 - **Cloudflare Pages** — deploy via Wrangler ONLY (direct-upload script reverts `_headers`; fallback only). Immutable hashed JS/CSS; no-cache version.json/sw.js; CSP/HSTS/security headers live.
+- **PostHog + Site Settings wiring (v1.2.32, 16 Dec 2026)** — deploy workflow passes `VITE_ANALYTICS_*` secrets (was missing = PostHog silently off, admin "unknown"); production-config gate proves analytics in bundle; heartbeat `off` state honest. Site Settings announcement/Artist Pick render on Home, bio/press photos/contact on /epk.
 - **Cover resize (v1.2.31, 16 Dec 2026)** — Cloudflare `/cdn-cgi/image` 404s on pages.dev (no zone) and Supabase transforms 403 on free plan (measured live; covers 144–155 KB @800px), so uploads store an 800px WebP (`-v2.webp`) + best-effort 400px sibling (`-v2-400.webp`); cards/rows use the sibling with onError fallback. Older covers unchanged until re-uploaded in admin.
 - **Supabase** — Postgres + Auth + private audio bucket + public covers + Edge Functions `get-audio-url`, `redis-cache`. RLS enforced server-side; admin via signed-in email allowlist.
 - **Upstash Redis** — Home list ONLY, 600s TTL, 450K/mo guard, 80% storage cap, circuit breaker.

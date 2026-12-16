@@ -14,7 +14,7 @@ import { useAuth } from '../../lib/auth.jsx'
 import { useI18n } from '../../lib/i18n.js'
 import { getHealthSnapshot, checkStorageHealth, checkDatabaseHealth, checkEdgeFunctionHealth, checkRedisHealth, checkAuthHealth } from '../lib/adminHealth.js'
 import { getMonitoringStatus } from '../../lib/monitoring.js'
-import { isAnalyticsConfigured } from '../../lib/analytics.js'
+import { getAnalyticsStatus } from '../../lib/analytics.js'
 import './status-strip.css'
 
 export default function StatusStrip() {
@@ -84,7 +84,7 @@ export default function StatusStrip() {
   const snapshot = getHealthSnapshot({
     catalogSource, roleWarning, storage, database, edgeFunction, redis, auth,
     sentry: getMonitoringStatus().enabled ? 'ok' : 'unknown',
-    posthog: isAnalyticsConfigured() ? 'ok' : 'unknown',
+    posthog: getAnalyticsStatus(),
     lastCheckedAt,
   })
   const isBad =
@@ -208,7 +208,7 @@ export default function StatusStrip() {
         ].map(([key, label]) => (
           <li key={key} className="admin-status-strip__item">
             <span className={`admin-status-strip__value admin-status-strip__value--${snapshot[key].status}`}>
-              {t(`${label}${snapshot[key].status === 'ok' ? 'Ok' : snapshot[key].status === 'fail' ? 'Fail' : 'Unknown'}`)}
+              {t(`${label}${snapshot[key].status === 'ok' ? 'Ok' : snapshot[key].status === 'fail' ? 'Fail' : snapshot[key].status === 'off' ? 'Off' : 'Unknown'}`)}
             </span>
           </li>
         ))}

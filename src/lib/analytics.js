@@ -127,10 +127,22 @@ function getConfig() {
   }
 }
 
-/** True when a supported provider is configured (consent not checked). */
+/** True when a supported provider is fully configured (consent not checked).
+ * 16 Dec 2026: provider+url alone said "PostHog connected" while events
+ * would fail without the key — the credential is part of configured. */
 export function isAnalyticsConfigured() {
-  const { provider, url } = getConfig()
-  return Boolean(provider && url)
+  const { provider, url, domain, key } = getConfig()
+  if (!provider || !url) return false
+  if (provider === 'plausible') return Boolean(domain)
+  return Boolean(key)
+}
+
+/** Admin heartbeat status: 'ok' configured, 'off' not configured.
+ * Never 'unknown' — config is known at build time (16 Dec 2026 fix:
+ * deploy workflow did not pass VITE_ANALYTICS_* so the strip showed
+ * "PostHog unknown" forever with no way to tell why). */
+export function getAnalyticsStatus() {
+  return isAnalyticsConfigured() ? 'ok' : 'off'
 }
 
 /** True when events may actually be sent (consent + configured). */
@@ -210,7 +222,7 @@ export function track(event, props) {
   if (!event || typeof event !== 'string') return
   if (!hasConsent()) return
   const config = getConfig()
-  if (!config.provider || !config.url) return
+  if (!isAnalyticsConfigured()) return
   const clean = sanitizeProps(props)
   const { endpoint, body } = buildPayload(config.provider, config, event, clean)
   try {
