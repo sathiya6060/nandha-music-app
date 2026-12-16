@@ -135,7 +135,7 @@ export default defineConfig({
     },
     {
       name: 'admin',
-      testMatch: '**/admin.spec.js',
+      testMatch: ['**/admin.spec.js', '**/full-cover.spec.js'],
       use: { browserName: 'chromium' },
     },
   ],

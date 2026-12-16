@@ -1,0 +1,79 @@
+// Full-cover E2E (v1.2.37): every guest route + home buttons,
+// signed-in listener routes, signed-in admin every section,
+// mobile 390 + desktop 1280. Zero-console/network gate (gate.js)
+// applies to every page in every test — console error = fail.
+import { test, expect, ADMIN, LISTENER } from './gate.js'
+import { detectMode, dismissCookies, suppressAartiAlarm } from './mode.js'
+import { signIn } from './auth.js'
+
+const VIEWPORTS = [
+  { name: 'mobile-390', width: 390, height: 844 },
+  { name: 'desktop-1280', width: 1280, height: 800 },
+]
+const GUEST_ROUTES = ['/', '/search', '/discover', '/library', '/playlists', '/profile', '/settings', '/login']
+const ADMIN_SECTIONS = [
+  '/admin', '/admin/tracks', '/admin/review', '/admin/albums',
+  '/admin/artists', '/admin/lyrics', '/admin/playlists', '/admin/users',
+  '/admin/analytics', '/admin/royalties', '/admin/settings', '/admin/audit-log',
+]
+
+async function expectNoOverflow(page, where) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  )
+  expect(overflow, `horizontal overflow on ${where}`).toBeLessThanOrEqual(1)
+}
+
+test.beforeEach(async ({ page }) => {
+  await suppressAartiAlarm(page)
+  await detectMode(page)
+  await dismissCookies(page)
+})
+
+for (const vp of VIEWPORTS) {
+  test(`guest every route + home buttons ${vp.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height })
+    for (const route of GUEST_ROUTES) {
+      await page.goto(route)
+      await expect(page.locator('main, body').first()).toBeVisible()
+      await expectNoOverflow(page, `${route} ${vp.name}`)
+    }
+    await page.goto('/')
+    const discoverTab = page.getByRole('tab', { name: /discover/i })
+    if (await discoverTab.isVisible().catch(() => false)) {
+      await discoverTab.click()
+      await expect(page.locator('#discover-panel')).toBeVisible()
+      await page.getByRole('tab', { name: /for you/i }).click()
+      await expect(page.locator('#home-panel')).toBeVisible()
+    }
+    const play = page.getByRole('button', { name: /^play$/i }).first()
+    if (await play.isVisible().catch(() => false)) {
+      await play.click()
+      const pause = page.getByRole('button', { name: /pause/i }).first()
+      await expect(pause).toBeVisible({ timeout: 15000 })
+      await pause.click()
+    }
+  })
+
+  test(`signed-in listener routes ${vp.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height })
+    await signIn(page, LISTENER)
+    for (const route of ['/', '/library', '/playlists', '/profile', '/settings']) {
+      await page.goto(route)
+      await expect(page.locator('main, body').first()).toBeVisible()
+      await expectNoOverflow(page, `${route} ${vp.name}`)
+    }
+  })
+
+  test(`signed-in admin every section ${vp.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height })
+    await signIn(page, ADMIN)
+    await expect(page).toHaveURL(/\/admin(\/|$)/, { timeout: 30000 })
+    for (const section of ADMIN_SECTIONS) {
+      await page.goto(section)
+      await expect(page.locator('.admin-shell')).toBeVisible({ timeout: 15000 })
+      await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 15000 })
+      await expectNoOverflow(page, `${section} ${vp.name}`)
+    }
+  })
+}

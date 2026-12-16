@@ -43,7 +43,7 @@ console/Network status check pannama miss. Every deploy/change:
 - [ ] Fallback load = success illa: cache/API fail aagi fallback-la page load aanaalum FAIL dhaan, report pannanum.
 - [ ] API contract test: client payload fields Edge allowlist-oda match (redisGuard.test.js field contract pola) — pudhu field, gate fail.
 - [ ] Consent-accepted console-um zero-va? (guest clean mattum podhadhu — PostHog CSP eu-assets miss v1.2.36)
-- [ ] CLS gate: Lighthouse cumulative-layout-shift budget (lighthouserc.cjs) pass-a? Live CLS >0.1 na FAIL.
+- [ ] CLS gate: Lighthouse cumulative-layout-shift budget (lighthouserc.cjs) pass-a? Live CLS >0.05 na FAIL (v1.2.37 loading-shell reserve; budget lighthouserc 0.08).
 - [ ] Previous behaviour: >3s restart, <3s previous track, first-track repeat-off restart (playerHlsE2e.test.js).
 
 ## Full-cover matrix — 5 skill checklist (Sathiya, 16 Dec 2026)

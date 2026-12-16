@@ -2215,3 +2215,11 @@ span.pinned-row__main { cursor: default; }
   position: absolute;
   inset: -2px -2px;
 }
+
+/* CLS reserve (v1.2.37): home loading panel mirrors loaded
+   Song-of-the-Day + mixes height so catalog arrival swaps in
+   place instead of shifting #home-panel. */
+.home-loading-panel { min-height: 720px; }
+.home-loading-panel__sotd { min-height: 190px; margin-bottom: 24px; }
+.home-loading-panel__mixes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; min-height: 210px; margin-bottom: 24px; }
+@media (min-width: 768px) { .home-loading-panel__mixes { grid-template-columns: repeat(4, 1fr); } }
