@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.41] - 2026-12-17
+- test(security): injection + sanitization gate — securitySourceScan extended to Edge/Pages Functions (no DOM/eval sinks), PostgREST .or() interpolation allowlist (regex-validated slug/path/key/track only, filter-injection block), SQL migrations no dynamic EXECUTE concatenation, search RPC ILIKE wildcard escape pinned, prerender HTML/JSON-LD escape pinned. Audit: SQL parameterized via PostgREST/RPC, React auto-escape, RLS + search_path pinned, CORS allowlist, upload magic-byte/size caps — no exploitable issue found, gate prevents regression.
+
 ## [1.2.39] - 2026-12-17
 - fix(cls): ConsentBanner publishes --consent-banner-h in useLayoutEffect (before paint) — useEffect landed after paint and footer/main padding shifted (live mobile home CLS 0.088-0.115, footer source). EPK photos reserve aspect-ratio 1 (press CLS 0.115).
 - test(gates): protection gates all places — declare-gate extended to components/e2e specs/scripts/locales/Pages Functions (68 items inventoried); protectionGatesContract (every JSX img alt, search live-type debounce contract, CLS reserves, Lighthouse CLS budget + /epk URL); e2e protection-gates.spec (type-without-Enter search result, home+/press mobile CLS <0.05, DOM img alt every guest route).
