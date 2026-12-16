@@ -20,7 +20,7 @@
 // Falls back to VITE_ANALYTICS_KEY / VITE_ANALYTICS_URL (the v1.2.32
 // deploy secrets) so one secret wires both; unset = silent no-op.
 import { CONSENT_CHANGED_EVENT, getConsent } from './consent.js'
-import versionInfo from '../version.json'
+import { version as appVersion } from '../../package.json'
 
 let client = null
 let loading = null
@@ -154,8 +154,8 @@ async function start() {
       // Deploy visibility without a workflow secret: every event
       // carries the app version, so a new deploy shows in PostHog
       // as soon as the first consented session loads it.
-      try { posthog.register({ app_version: versionInfo.version }) } catch { /* ignore */ }
-      logEvent('info', 'app session started', { surface: 'web', app_version: versionInfo.version })
+      try { posthog.register({ app_version: appVersion }) } catch { /* ignore */ }
+      logEvent('info', 'app session started', { surface: 'web', app_version: appVersion })
       flushQueue()
     } catch {
       /* analytics must never break the app */
