@@ -14,6 +14,7 @@ Version: v1.2.28 state · 16 Dec 2026
 9. Report with proof + gap list. Never claim zero-gap/100%/production-ready without live evidence.
 
 ## Current backlog (pending, honest)
+- [ ] Scheduled live runner for signed-in playback + Redis HIT (rules 12/13 in 00-RULES.md); set PLAYBACK_GATE_ENFORCE=true after a stable week
 - [ ] Signed-in HLS/direct seg-*.ts proof; offline-pin decision before HLS_ENFORCE=true
 - [ ] Guest 401 console source; card aria-label Play/Pause
 - [ ] Alarm song-required decision (Sathiya)
@@ -28,6 +29,7 @@ Version: v1.2.28 state · 16 Dec 2026
 Oru oru change/deploy-kum affected documents same work-la update pannanum — version/date/changelog oda. Stale document vida kudathu. Check all 6 docs each change; update affected ones, note "no change" for the rest. Change complete-nu solla munnadi docs updated-nu verify pannanum.
 
 ## Changelog
+- 16 Dec 2026 (v1.2.29): code rules + enforcing gates added (00-RULES.md, CI `pr rules`, live playback check alert-only).
 - 16 Dec 2026: plan created (first single implementation-plan document); 6-doc rule added same day.
 
 ---

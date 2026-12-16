@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.29] - 2026-12-16
+
+- Process gaps closed in code: CI job `pr rules` (`scripts/check-pr-rules.mjs`: a fix PR must add a regression test; runtime code changes must update docs/6docs), post-deploy `scripts/live-playback-check.mjs` (catalog -> mint -> first audio bytes < 1.5 s; alert-only until `PLAYBACK_GATE_ENFORCE=true`, then rolls back), and `docs/6docs/00-RULES.md` listing every rule with what enforces it (GATE / MANUAL / UNVERIFIED).
+
 ## [1.2.28] - 2026-12-15
 
 - HLS playback: attach resolves on the first buffered fragment (a fatal error before it falls back to MP3 immediately), the MP3 signed URL mints in parallel with the HLS try, and buffering (`waiting`) shows a spinner without disabling pause.
