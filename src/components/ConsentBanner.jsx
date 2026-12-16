@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { usePlayer } from '../player/usePlayer.js'
@@ -61,7 +61,11 @@ export default function ConsentBanner() {
   // before the early return below — hooks must run unconditionally.
   // jsdom has no ResizeObserver, so the guard + resize-listener
   // fallback are required (not just nice to have).
-  useEffect(() => {
+  // useLayoutEffect (v1.2.39 CLS fix): publish the height BEFORE
+  // paint. useEffect ran after paint, so --consent-banner-h landed
+  // late and the footer/main padding shifted (live mobile home
+  // CLS 0.088-0.115, footer source 17 Dec 2026).
+  useLayoutEffect(() => {
     const el = bannerRef.current
     const root = document.documentElement
     if (!visible || previewEnded || notice || !el) {
