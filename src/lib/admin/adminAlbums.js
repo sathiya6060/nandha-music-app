@@ -78,28 +78,26 @@ export async function saveAlbumToSupabase(uiAlbum, { coverFile = null, trackIds 
       .eq('album_id', saved.id)
     if (currentError) throw currentError
     const membershipErrors = []
-    for (const rowTrack of current || []) {
-      if (!wanted.has(rowTrack.id)) {
+    // N+1 batch fix (16 Dec 2026): one chunked `.in()` update per
+    // direction instead of one request per track. C3 still holds:
+    // .select() returns the rows that actually changed, so any id
+    // missing from the result (RLS-blocked) is reported per track.
+    const batchMembership = async (albumId, ids) => {
+      for (let i = 0; i < ids.length; i += 100) {
+        const chunk = ids.slice(i, i + 100)
         try {
-          // C3: .select() proves the unassign landed; an RLS-blocked
-          // update returns 0 rows with no error.
-          rowsOrThrow(
-            await supabase.from('tracks').update({ album_id: null }).eq('id', rowTrack.id).select('id'),
+          const rows = rowsOrThrow(
+            await supabase.from('tracks').update({ album_id: albumId }).in('id', chunk).select('id'),
           )
+          const done = new Set(rows.map((r) => r.id))
+          for (const id of chunk) if (!done.has(id)) membershipErrors.push(id)
         } catch {
-          membershipErrors.push(rowTrack.id)
+          membershipErrors.push(...chunk)
         }
       }
     }
-    for (const dbId of wanted) {
-      try {
-        rowsOrThrow(
-          await supabase.from('tracks').update({ album_id: saved.id }).eq('id', dbId).select('id'),
-        )
-      } catch {
-        membershipErrors.push(dbId)
-      }
-    }
+    await batchMembership(null, (current || []).map((r) => r.id).filter((id) => !wanted.has(id)))
+    await batchMembership(saved.id, [...wanted])
     if (membershipErrors.length > 0) {
       throw new Error(
         `Album saved, but membership could not be updated for ${membershipErrors.length} track(s)`,

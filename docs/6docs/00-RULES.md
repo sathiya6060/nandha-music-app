@@ -1,6 +1,6 @@
 # 00. Code Rules — Nandha Music (enforced, not just written)
 
-Version: v1.2.29 · 16 Dec 2026 · Owner: Sathiya
+Version: v1.2.30 · 16 Dec 2026 · Owner: Sathiya
 
 Why this exists: a rule that lives only in a document gets skipped by the next
 tool or person, and the same bug comes back (the "loop"). Every rule below
@@ -20,7 +20,7 @@ human/Claude must do it and say PASS/FAIL/UNVERIFIED; nothing blocks it yet.
 | 9 | Every new file/table/workflow listed in the inventory + deployment manifest | `featureInventoryContract` + `deploymentCrossCheckContract` tests | GATE |
 | 10 | Deploy only through `deploy.yml` (approval, smoke, rollback target) | `deploy.yml`; `version.json` commit must be on main | GATE for the workflow; MANUAL for "nobody runs wrangler by hand" |
 | 11 | After deploy the REAL path works: catalog -> mint -> first audio bytes, under 1.5 s | `scripts/live-playback-check.mjs` in `deploy.yml` | **GATE, alert-only** until repo variable `PLAYBACK_GATE_ENFORCE=true` (then failure rolls back) |
-| 12 | Signed-in playback works on the live site | `e2e/signed-playback.spec.js` (needs a scheduled workflow + listener secrets) | MANUAL / UNVERIFIED — no scheduled runner yet |
+| 12 | Signed-in playback works on the live site | `e2e/signed-playback.spec.js` via `.github/workflows/synthetic.yml` (6-hourly, listener secrets) | GATE (scheduled) / UNVERIFIED — secrets + first green run pending |
 | 13 | Redis HIT verified for the catalog | `e2e/redis-cache-auth.spec.js` (live) | MANUAL / UNVERIFIED — no scheduled runner yet |
 | 14 | 390 px + desktop screenshots, not DOM only | `e2e/visual.spec.js` baselines (shell pages only) | PARTIAL |
 | 15 | Monitoring failure reaches Sentry / Better Stack / admin red alert | `monitor.yml`, `docs/monitoring.md` | PARTIAL (webhook secret is owner-side) |
@@ -35,11 +35,13 @@ never reverts a good release.
 
 ## Known holes (honest)
 - Rules 4 and 5 run against a MOCK backend: they cannot see a real Supabase,
-  Tigris or Redis failure. Rule 11 covers the playback path only; rules 12 and
-  13 still need a scheduled live runner (GitHub secrets: owner-side).
+  Tigris or Redis failure. Rule 11 covers the playback path only; rule 12's
+  scheduled runner exists but needs listener secrets + a first green run;
+  rule 13 still needs a scheduled live runner (GitHub secrets: owner-side).
 - The HLS segment path (`seg-*.ts`) and track-change speed are not covered by
   any live gate yet (FAIL/UNVERIFIED in the Implementation Plan).
 
 ## Changelog
+- 16 Dec 2026 (v1.2.30): rebased onto v1.2.29 main; scheduled synthetic workflow added (rule 12 runner, unverified); N+1 batch fix (admin album membership, sign-in library merge).
 - 16 Dec 2026 (v1.2.29): rules table created; gates R1/R2 and the live playback check added.
 - 16 Dec 2026 (v1.2.29): Sonar fixes in the new scripts (regex grouping, fixed git path/PATH, exact audio-host rebuild); playback budget now includes catalog time; R1 matches fix wording anywhere in the title.

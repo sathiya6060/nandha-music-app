@@ -28,7 +28,10 @@ Branch off fresh main (one branch at a time) → PR → CI/SQL/Lighthouse/Sonar 
 Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/deep-link, backup restore proof. Not production-ready.
 
 ## Changelog
+- 16 Dec 2026 (v1.2.30): CI `pr rules` gate, post-deploy live playback check (alert-only), scheduled synthetic workflow; N+1 batch writes/reads in adminAlbums + userLibrary merge. No schema/architecture change.
 - 16 Dec 2026: pack created from docs/architecture.md + frozen baseline, updated to v1.2.28.
 
 ---
 **Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**
+
+- 16 Dec 2026 Redis heartbeat fix: bundled read token was invalid (401 WRONGPASS, silent Supabase fallback). Redis failure now Sentry-reported (throttled), smoke/monitor PING+home GET gate, production-config PING gate refuses wrong token deploy, admin heartbeat 60s per component with last-checked/stale. No new feature.

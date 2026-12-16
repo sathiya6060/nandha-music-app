@@ -222,13 +222,14 @@ Identity, role, input, rate limit, error handling.
 - [ ] `publish-scheduled` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `redis-cache` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-## Workflows (.github/workflows) (1)
-CI, Lighthouse, Sonar. Synthetic workflow removed after owner decline.
+## Workflows (.github/workflows) (2)
+CI, Lighthouse, Sonar. Scheduled signed-in synthetic re-added 16 Dec 2026 (v1.2.30, owner risk-ok); unverified until listener secrets set + first green run, never a PR gate.
 - [ ] `ci.yml` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `deploy.yml` — manual approval-gated deploy + smoke test + auto-rollback; unverified
 - [ ] `monitor.yml` — 15-minute uptime + signup-settings monitor; unverified
 - [ ] `encode-hls.yml` — manual job encoding tracks to AES-128 HLS in Tigris; needs 4 secrets; not run against real Tigris; unverified
 - [ ] `publish-scheduled.yml` — 5-minute cron calling publish-scheduled with x-cron-secret; needs secrets; unverified
+- [ ] `synthetic.yml` — 6-hourly signed-in playback synthetic (live site, listener secrets); unverified, not required, not PASS
 
 ## Migrations (supabase/migrations) (22)
 Ordered, applied live, grant/policy contract.
@@ -272,7 +273,7 @@ Ordered, applied live, grant/policy contract.
 
 ## Coverage count
 
-Inventoried code items: 176 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 1, migrations 23), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
+Inventoried code items: 177 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 2, migrations 23), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
 
 ## Test-mapping gaps (gapless audit, 6 Dec 2026)
 Before this audit: 175 code items had no inventory row and the
@@ -290,6 +291,6 @@ or NOT TESTED — listed here and in enterprise-audit-todo.md, not PASS:
 - Returning-user journey: stale/corrupt SW cache, deployment update reload-once, login/queue/position preservation are permanent tests.
 - Preview proof: local e2e-server with real _headers + 390/1280 screenshots before deploy; CI Playwright no-skip + Lighthouse + Sonar.
 - Identity: semantic version + unique buildId + commit SHA + changelog + git tag per deploy.
-- Monitoring: Sentry, PostHog, Better Stack/status, Redis guard; synthetic signed-in playback declined by owner 6 Dec 2026 (not required, not PASS).
+- Monitoring: Sentry, PostHog, Better Stack/status, Redis guard; synthetic signed-in playback workflow added 16 Dec 2026 v1.2.30 (not required, not PASS until secrets + first green run).
 - Rollback readiness: previous Pages deployment + git tag retained; rollback = redeploy previous build, verify version.json. Restore/rollback drill still NOT TESTED (gap).
 Remaining company-grade gaps: staging environment with production-like data, admin MFA, backup-restore drill, signed-in/admin live E2E proof for broken core rows. Synthetic monitor declined by owner. Listed in enterprise-audit-todo.md; app is not claimed production-ready until core rows pass.

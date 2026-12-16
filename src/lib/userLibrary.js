@@ -531,11 +531,38 @@ export async function syncAllOnSignIn(user) {
     summary.likes = mergedLikes.size
     // Retry the remote delete of every tombstoned like the server still
     // lists; a like made again locally since makes the tombstone obsolete.
-    for (const slug of remoteLikeSlugs) {
+    // N+1 batch fix (16 Dec 2026): one chunked `.in()` delete for all
+    // tombstoned likes (uuids already known from the pull — no per-slug
+    // resolve + delete). Tombstones clear only on a confirmed delete.
+    const uuidBySlug = new Map(
+      [...remoteLikeUuids].map((u) => [slugByUuid.get(u) || u, u]),
+    )
+    const tombstoned = [...remoteLikeSlugs].filter((slug) => isUnliked(slug))
+    const localNow = readJsonSet(LIKED_KEY)
+    const deleteUuids = []
+    const deleteSlugs = []
+    for (const slug of tombstoned) {
+      if (localNow.has(slug)) setLikeTombstone(user.id, slug, false)
+      else if (uuidBySlug.get(slug)) {
+        deleteUuids.push(uuidBySlug.get(slug))
+        deleteSlugs.push(slug)
+      }
+    }
+    for (let i = 0; i < deleteUuids.length; i += ID_LOOKUP_CHUNK) {
       throwIfMergeStale(signal.signal, user.id)
-      if (!isUnliked(slug)) continue
-      if (!readJsonSet(LIKED_KEY).has(slug)) await syncLike(slug, false)
-      else setLikeTombstone(user.id, slug, false)
+      const chunk = deleteUuids.slice(i, i + ID_LOOKUP_CHUNK)
+      const { error } = await supabase
+        .from('liked_tracks')
+        .delete()
+        .eq('user_id', user.id)
+        .in('track_id', chunk)
+      if (error) {
+        if (tableMissing(error)) remoteOff = true
+      } else {
+        for (const slug of deleteSlugs.slice(i, i + ID_LOOKUP_CHUNK)) {
+          setLikeTombstone(user.id, slug, false)
+        }
+      }
     }
     // A tombstone the server no longer lists is moot (the delete landed
     // some other way). Only trust that when the listing was not capped.
@@ -545,11 +572,25 @@ export async function syncAllOnSignIn(user) {
       }
     }
     const localResolved = await resolveTrackDbIds([...localLikes])
+    // N+1 batch fix: one chunked upsert for every local-only like
+    // instead of one resolve + upsert per track.
+    throwIfMergeStale(signal.signal, user.id)
+    const stillLiked = readJsonSet(LIKED_KEY)
+    const pushLikes = []
     for (const [slug, uuid] of localResolved) {
+      if (!stillLiked.has(slug)) continue
+      if (uuid && !remoteLikeUuids.has(uuid)) {
+        unlikedThisSession.delete(sessionLikeKey(user.id, slug))
+        setLikeTombstone(user.id, slug, false)
+        pushLikes.push({ user_id: user.id, track_id: uuid })
+      }
+    }
+    for (let i = 0; i < pushLikes.length; i += ID_LOOKUP_CHUNK) {
       throwIfMergeStale(signal.signal, user.id)
-      // Re-read: the user may have unliked it while we awaited.
-      if (!readJsonSet(LIKED_KEY).has(slug)) continue
-      if (uuid && !remoteLikeUuids.has(uuid)) await syncLike(slug, true)
+      const { error } = await supabase
+        .from('liked_tracks')
+        .upsert(pushLikes.slice(i, i + ID_LOOKUP_CHUNK), { onConflict: 'user_id,track_id' })
+      if (error && tableMissing(error)) remoteOff = true
     }
 
     // Follows: same union, uuid ids only on the remote side.
@@ -578,20 +619,61 @@ export async function syncAllOnSignIn(user) {
       window.dispatchEvent(new CustomEvent('nandha-followed-changed'))
     }
     summary.follows = mergedFollows.size
-    // Retry the remote delete of every tombstoned artist the server
-    // still lists (the unfollow that did not land last time).
+    // N+1 batch fix (16 Dec 2026): one chunked delete + one chunked
+    // upsert instead of one request per artist. Per-artist ordering
+    // is preserved by registering the batch on each artist's
+    // followChain: a toggle tapped during the merge queues after it,
+    // and the batch waits for toggles already in flight.
+    throwIfMergeStale(signal.signal, user.id)
+    const followedNow = readJsonSet(FOLLOWED_KEY)
+    const deleteFollows = []
     for (const id of remoteFollowIds) {
-      throwIfMergeStale(signal.signal, user.id)
       if (!isUnfollowed(id)) continue
-      if (!readJsonSet(FOLLOWED_KEY).has(id)) await syncFollow(id, false)
+      if (!followedNow.has(id)) deleteFollows.push(id)
       // Followed again locally since: the tombstone is obsolete.
       else setFollowTombstone(user.id, id, false)
     }
-    for (const id of localFollows) {
+    const pushFollows = [...localFollows].filter(
+      (id) => followedNow.has(id) && isUuid(id) && !remoteFollowIds.has(id),
+    )
+    const batchIds = [...deleteFollows, ...pushFollows]
+    if (batchIds.length > 0) {
+      const prior = batchIds.map((id) => followChains.get(id)).filter(Boolean)
+      const batch = (async () => {
+        await Promise.allSettled(prior)
+        if (currentUserId !== user.id) return
+        for (let i = 0; i < deleteFollows.length; i += ID_LOOKUP_CHUNK) {
+          const chunk = deleteFollows.slice(i, i + ID_LOOKUP_CHUNK)
+          const { error } = await supabase
+            .from('followed_artists')
+            .delete()
+            .eq('user_id', user.id)
+            .in('artist_id', chunk)
+          if (error) {
+            if (tableMissing(error)) remoteOff = true
+          } else {
+            for (const id of chunk) setFollowTombstone(user.id, id, false)
+          }
+        }
+        for (let i = 0; i < pushFollows.length; i += ID_LOOKUP_CHUNK) {
+          const rows = pushFollows
+            .slice(i, i + ID_LOOKUP_CHUNK)
+            .map((artistId) => ({ user_id: user.id, artist_id: artistId }))
+          const { error } = await supabase
+            .from('followed_artists')
+            .upsert(rows, { onConflict: 'user_id,artist_id' })
+          if (error && tableMissing(error)) remoteOff = true
+        }
+      })()
+      for (const id of batchIds) {
+        followChains.set(id, batch)
+        batch.then(
+          () => { if (followChains.get(id) === batch) followChains.delete(id) },
+          () => { if (followChains.get(id) === batch) followChains.delete(id) },
+        )
+      }
+      await batch
       throwIfMergeStale(signal.signal, user.id)
-      // Re-read: the user may have unfollowed it while we awaited.
-      if (!readJsonSet(FOLLOWED_KEY).has(id)) continue
-      if (isUuid(id) && !remoteFollowIds.has(id)) await syncFollow(id, true)
     }
 
     // Playlists: pull remote ones the device has never seen, then
@@ -610,37 +692,75 @@ export async function syncAllOnSignIn(user) {
     const mappedRemoteIds = new Set(Object.values(mapping))
     const local = readJsonList(USER_PLAYLISTS_KEY)
     let changed = false
-    for (const remote of remotePlaylists || []) {
-      if (mappedRemoteIds.has(remote.id)) continue
-      const { data: remoteTracks, error: remoteTracksError } = await supabase
-        .from('playlist_tracks')
-        .select('track_id, position')
-        .eq('playlist_id', remote.id)
-        .order('position')
-      throwIfMergeStale(signal.signal, user.id)
-      // A failed track read must NOT create an empty local copy: the
-      // trailing syncPlaylists() would then delete the remote tracks
-      // and insert nothing, wiping the playlist on both sides.
-      // Skip this playlist and leave both sides untouched.
-      if (remoteTracksError) {
-        if (tableMissing(remoteTracksError)) remoteOff = true
-        continue
+    // N+1 batch fix (16 Dec 2026): one `.in()` read for every unmapped
+    // playlist's tracks + one slug resolve, instead of two requests
+    // per playlist. A failed read must NOT create empty local copies:
+    // the trailing syncPlaylists() would then delete the remote
+    // tracks and insert nothing, wiping the playlists on both sides.
+    // On error every unmapped playlist is skipped, both sides intact.
+    const unmapped = (remotePlaylists || []).filter((r) => !mappedRemoteIds.has(r.id))
+    if (unmapped.length > 0) {
+      const tracksByPlaylist = new Map()
+      let pullFailed = false
+      for (let i = 0; i < unmapped.length && !pullFailed; i += ID_LOOKUP_CHUNK) {
+        const chunk = unmapped.slice(i, i + ID_LOOKUP_CHUNK)
+        const { data: rows, error: rowsError } = await supabase
+          .from('playlist_tracks')
+          .select('playlist_id, track_id, position')
+          .in('playlist_id', chunk.map((r) => r.id))
+          .order('position')
+        throwIfMergeStale(signal.signal, user.id)
+        if (rowsError) {
+          if (tableMissing(rowsError)) remoteOff = true
+          pullFailed = true
+          break
+        }
+        // PostgREST caps a response at REMOTE_ROW_CAP rows: a capped
+        // batch could silently truncate a playlist, and the trailing
+        // sync would wipe the missing remote tracks. Fall back to
+        // one read per playlist for a capped chunk (old behaviour).
+        if ((rows || []).length >= REMOTE_ROW_CAP) {
+          for (const remote of chunk) {
+            const { data: one, error: oneError } = await supabase
+              .from('playlist_tracks')
+              .select('track_id, position')
+              .eq('playlist_id', remote.id)
+              .order('position')
+            throwIfMergeStale(signal.signal, user.id)
+            if (oneError) {
+              if (tableMissing(oneError)) remoteOff = true
+              pullFailed = true
+              break
+            }
+            tracksByPlaylist.set(remote.id, (one || []).map((r) => r.track_id))
+          }
+        } else {
+          for (const remote of chunk) tracksByPlaylist.set(remote.id, [])
+          for (const row of rows || []) tracksByPlaylist.get(row.playlist_id)?.push(row.track_id)
+        }
       }
-      // Remote track ids are uuids; local playlists store slugs.
-      const remoteTrackUuids = (remoteTracks || []).map((r) => r.track_id)
-      const trackSlugByUuid = await resolveTrackSlugs(remoteTrackUuids)
-      const localId = `remote-${remote.id}`
-      local.push({
-        id: localId,
-        title: remote.title_en || remote.title_ta || 'Playlist',
-        description: '',
-        cover: null,
-        trackIds: remoteTrackUuids.map((u) => trackSlugByUuid.get(u) || u),
-        isUser: true,
-        createdAt: new Date().toISOString(),
-      })
-      mapping[localId] = remote.id
-      changed = true
+      if (!pullFailed) {
+        // Remote track ids are uuids; local playlists store slugs.
+        const allUuids = unmapped.flatMap((r) => tracksByPlaylist.get(r.id) || [])
+        const trackSlugByUuid = await resolveTrackSlugs(allUuids)
+        throwIfMergeStale(signal.signal, user.id)
+        for (const remote of unmapped) {
+          const localId = `remote-${remote.id}`
+          local.push({
+            id: localId,
+            title: remote.title_en || remote.title_ta || 'Playlist',
+            description: '',
+            cover: null,
+            trackIds: (tracksByPlaylist.get(remote.id) || []).map(
+              (u) => trackSlugByUuid.get(u) || u,
+            ),
+            isUser: true,
+            createdAt: new Date().toISOString(),
+          })
+          mapping[localId] = remote.id
+          changed = true
+        }
+      }
     }
     if (changed) {
       throwIfMergeStale(signal.signal, user.id)

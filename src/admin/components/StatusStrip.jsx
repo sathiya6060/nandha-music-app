@@ -12,7 +12,9 @@ import { getAdminRoleWarning, onAdminRoleWarning } from '../../lib/supabaseAdmin
 import { getCatalogSource, isCatalogSourceSettled, onCatalogSourceChange } from '../../lib/supabaseCatalog.js'
 import { useAuth } from '../../lib/auth.jsx'
 import { useI18n } from '../../lib/i18n.js'
-import { getHealthSnapshot, checkStorageHealth, checkDatabaseHealth, checkEdgeFunctionHealth } from '../lib/adminHealth.js'
+import { getHealthSnapshot, checkStorageHealth, checkDatabaseHealth, checkEdgeFunctionHealth, checkRedisHealth, checkAuthHealth } from '../lib/adminHealth.js'
+import { getMonitoringStatus } from '../../lib/monitoring.js'
+import { isAnalyticsConfigured } from '../../lib/analytics.js'
 import './status-strip.css'
 
 export default function StatusStrip() {
@@ -34,6 +36,9 @@ export default function StatusStrip() {
   // same honest loading/ok/fail states as the storage probe.
   const [database, setDatabase] = useState('unknown')
   const [edgeFunction, setEdgeFunction] = useState('unknown')
+  const [redis, setRedis] = useState('unknown')
+  const [auth, setAuth] = useState('unknown')
+  const [lastCheckedAt, setLastCheckedAt] = useState(null)
   const [fixOpen, setFixOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef(null)
@@ -47,30 +52,26 @@ export default function StatusStrip() {
   // then) so the strip does not stay stuck on the boot-time value.
   // The DB + Edge Function probes run alongside it (same pattern:
   // best-effort, a failure leaves the item on 'unknown').
+  // Heartbeat: probe every component on mount, then every 60s.
+  // Fail = red, stale (>2 min without a completed round) = warning.
+  // Redis probe = 1 command/min while admin is open (450K guard safe).
   useEffect(() => {
     let cancelled = false
-    checkStorageHealth(supabase).then((status) => {
-      if (cancelled) return
-      setStorage(status)
-      setCatalogSource(getCatalogSource())
-    }).catch(() => {
-      // S9383: the probe is best-effort — a failure leaves the strip
-      // on its initial 'unknown' state instead of an unhandled rejection.
-      if (!cancelled) setStorage('unknown')
-    })
-    checkDatabaseHealth(supabase).then((status) => {
-      if (!cancelled) setDatabase(status)
-    }).catch(() => {
-      if (!cancelled) setDatabase('unknown')
-    })
-    checkEdgeFunctionHealth().then((status) => {
-      if (!cancelled) setEdgeFunction(status)
-    }).catch(() => {
-      if (!cancelled) setEdgeFunction('unknown')
-    })
-    return () => {
-      cancelled = true
+    const probe = () => {
+      checkStorageHealth(supabase).then((status) => {
+        if (cancelled) return
+        setStorage(status)
+        setCatalogSource(getCatalogSource())
+      }).catch(() => { if (!cancelled) setStorage('unknown') })
+      checkDatabaseHealth(supabase).then((s2) => { if (!cancelled) setDatabase(s2) }).catch(() => { if (!cancelled) setDatabase('unknown') })
+      checkEdgeFunctionHealth().then((s2) => { if (!cancelled) setEdgeFunction(s2) }).catch(() => { if (!cancelled) setEdgeFunction('unknown') })
+      checkRedisHealth().then((s2) => { if (!cancelled) setRedis(s2) }).catch(() => { if (!cancelled) setRedis('unknown') })
+      checkAuthHealth(supabase).then((s2) => { if (!cancelled) setAuth(s2) }).catch(() => { if (!cancelled) setAuth('unknown') })
+      if (!cancelled) setLastCheckedAt(Date.now())
     }
+    probe()
+    const id = setInterval(probe, 60000)
+    return () => { cancelled = true; clearInterval(id) }
   }, [])
 
   useEffect(
@@ -80,13 +81,20 @@ export default function StatusStrip() {
     [],
   )
 
-  const snapshot = getHealthSnapshot({ catalogSource, roleWarning, storage, database, edgeFunction })
+  const snapshot = getHealthSnapshot({
+    catalogSource, roleWarning, storage, database, edgeFunction, redis, auth,
+    sentry: getMonitoringStatus().enabled ? 'ok' : 'unknown',
+    posthog: isAnalyticsConfigured() ? 'ok' : 'unknown',
+    lastCheckedAt,
+  })
   const isBad =
     snapshot.dataSource.status === 'error' ||
     snapshot.role.status === 'missing' ||
     snapshot.storage.status === 'fail' ||
     snapshot.database.status === 'fail' ||
-    snapshot.edgeFunction.status === 'fail'
+    snapshot.edgeFunction.status === 'fail' ||
+    snapshot.redis.status === 'fail' ||
+    snapshot.auth.status === 'fail'
 
   const uid = user?.id || '<your-user-id>'
   const sql =
@@ -166,7 +174,9 @@ export default function StatusStrip() {
           >
             {snapshot.role.status === 'missing'
               ? t('admin.statusRoleMissing')
-              : t('admin.statusRoleOk')}
+              : snapshot.role.status === 'unknown'
+                ? t('admin.statusRoleUnknown')
+                : t('admin.statusRoleOk')}
           </span>
         </li>
         <li className="admin-status-strip__item">
@@ -188,6 +198,25 @@ export default function StatusStrip() {
             className={`admin-status-strip__value admin-status-strip__value--${snapshot.edgeFunction.status}`}
           >
             {t(edgeFunctionLabelKey)}
+          </span>
+        </li>
+        {[
+          ['redis', 'admin.statusRedis'],
+          ['auth', 'admin.statusAuth'],
+          ['sentry', 'admin.statusSentry'],
+          ['posthog', 'admin.statusPosthog'],
+        ].map(([key, label]) => (
+          <li key={key} className="admin-status-strip__item">
+            <span className={`admin-status-strip__value admin-status-strip__value--${snapshot[key].status}`}>
+              {t(`${label}${snapshot[key].status === 'ok' ? 'Ok' : snapshot[key].status === 'fail' ? 'Fail' : 'Unknown'}`)}
+            </span>
+          </li>
+        ))}
+        <li className="admin-status-strip__item">
+          <span className={`admin-status-strip__value admin-status-strip__value--${snapshot.stale ? 'unknown' : 'ok'}`}>
+            {t('admin.statusLastChecked')}{' '}
+            {snapshot.lastCheckedAt ? new Date(snapshot.lastCheckedAt).toLocaleTimeString() : '—'}
+            {snapshot.stale ? ` (${t('admin.statusStale')})` : ''}
           </span>
         </li>
       </ul>

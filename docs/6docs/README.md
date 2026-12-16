@@ -1,6 +1,6 @@
 # Nandha Music — 6-Document Pack
 
-Current state: **v1.2.28** (live 15 Dec 2026, build mxofgawh-a6a321a6, commit a3d61d8). Pack date: 16 Dec 2026. Stored in GitHub under docs/6docs/ (PR #106).
+Current state: **v1.2.29** live 16 Dec 2026; **v1.2.30** in PR #109 (rules gates + synthetic + N+1 batch, not yet merged/deployed). Pack date: 16 Dec 2026. Stored in GitHub under docs/6docs/ (PR #106).
 
 | # | Document | File |
 |---|---|---|
@@ -17,3 +17,6 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 ## PERMANENT RULE — 6 documents update with every change (Sathiya, 16 Dec 2026)
 
 **Oru oru change-kum 6 documents update pannanum.** Every change/deploy must update the affected documents in the same work — version, date and changelog entry updated, no stale doc left behind. A change is not done if its docs are stale. Check all 6 docs each time; update the ones affected, and note "no change" for the rest in the changelog.
+
+
+Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
