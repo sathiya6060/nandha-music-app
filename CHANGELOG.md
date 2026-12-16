@@ -14,6 +14,8 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.41] - 2026-12-17
+- test(security): injection + sanitization gate — securitySourceScan extended to Edge/Pages Functions (no DOM/eval sinks), PostgREST .or() interpolation allowlist (regex-validated slug/path/key/track only, filter-injection block), SQL migrations no dynamic EXECUTE concatenation, search RPC ILIKE wildcard escape pinned, prerender HTML/JSON-LD escape pinned. Audit: SQL parameterized via PostgREST/RPC, React auto-escape, RLS + search_path pinned, CORS allowlist, upload magic-byte/size caps — no exploitable issue found, gate prevents regression.
 ## [1.2.40] - 2026-12-17
 - fix(deploy): smoke propagation window — v1.2.39 deploy smoke failed on /assets/index-BYLRPCr7.css 404 and rolled back to v1.2.38 (live safe). RCA: asset existed in dist/ (shell-asset gate) and served 200 minutes later; Cloudflare Pages propagation outlasted the old 6x10 s retry window, shell was captured once (mixed deployment), hashed assets got a cache-bust query. Fix: shell/version/main-script/shell-asset checks retry 12 attempts with 5s->10s->20s backoff (~3.5 min), shell re-fetched every asset attempt, hashed assets fetched at exact URL. Truly missing asset still FAILs after the window. Regression: smokePropagationContract.test.js.
 

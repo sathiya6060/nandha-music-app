@@ -46,4 +46,7 @@ Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/
 - Supabase Auth CAPTCHA enforcement (dashboard -> Authentication -> Attack Protection) is a SEPARATE switch, kept as-is by owner decision. Full disable = both OFF. App OFF + Supabase ON = sign-in rejected; admin UI warns with the exact step. No sync route.
 - Audit: `settings.update` / entity `settings` (migration 039).
 
+
+## Security injection gate (v1.2.41, 17 Dec 2026)
+SQL parameterized (PostgREST/RPC), search ILIKE wildcard escape, React auto-escape + prerender esc/JSON-LD, PostgREST .or() interpolation allowlist gate, COOP/CORP headers. URL params React text render, no redirect param, javascript: URL gate.
 - 17 Dec 2026 E2E cover before smoke fix (live v1.2.38): 44 route-load 200/404-correct, overflow 0, app console 0 (Turnstile PAT block login routes), mobile CLS home 0.0848 / epk 0.1149 pending v1.2.39 deploy, play 1276ms guest gate 5s correct.
