@@ -45,3 +45,5 @@ Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/
 - `site_settings.turnstileEnabled` 1=active / 0=deactivate (default 1, admin-only write via RLS) controls the app-side widget on login/signup/forgot/resend. OFF = widget hidden, no `captchaToken` sent.
 - Supabase Auth CAPTCHA enforcement (dashboard -> Authentication -> Attack Protection) is a SEPARATE switch, kept as-is by owner decision. Full disable = both OFF. App OFF + Supabase ON = sign-in rejected; admin UI warns with the exact step. No sync route.
 - Audit: `settings.update` / entity `settings` (migration 039).
+
+- 17 Dec 2026 E2E cover before smoke fix (live v1.2.38): 44 route-load 200/404-correct, overflow 0, app console 0 (Turnstile PAT block login routes), mobile CLS home 0.0848 / epk 0.1149 pending v1.2.39 deploy, play 1276ms guest gate 5s correct.
