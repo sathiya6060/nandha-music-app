@@ -1,0 +1,44 @@
+# 5. Backend Schema (ERD) — Nandha Music
+
+Version: v1.2.28 state · 16 Dec 2026 · Source: Supabase migrations 001–011 (local copy; verify against live DB before schema work — stale-copy risk)
+
+## Entities (11 tables, public schema)
+profiles · user_roles · artists · albums · tracks · lyrics · playlists · playlist_tracks · liked_tracks · followed_artists · play_events
+
+## ERD (Mermaid)
+```mermaid
+erDiagram
+    AUTH_USERS ||--|| PROFILES : "id"
+    AUTH_USERS ||--o{ USER_ROLES : "user_id, role PK"
+    AUTH_USERS ||--o{ PLAYLISTS : "owner_id"
+    AUTH_USERS ||--o{ LIKED_TRACKS : "user_id"
+    AUTH_USERS ||--o{ FOLLOWED_ARTISTS : "user_id"
+    AUTH_USERS ||--o{ PLAY_EVENTS : "user_id (nullable)"
+    ARTISTS ||--o{ ALBUMS : "artist_id"
+    ARTISTS ||--o{ TRACKS : "artist_id"
+    ARTISTS ||--o{ FOLLOWED_ARTISTS : "artist_id"
+    ALBUMS ||--o{ TRACKS : "album_id (nullable)"
+    TRACKS ||--o{ LYRICS : "track_id"
+    TRACKS ||--o{ PLAYLIST_TRACKS : "track_id"
+    TRACKS ||--o{ LIKED_TRACKS : "track_id"
+    TRACKS ||--o{ PLAY_EVENTS : "track_id"
+    PLAYLISTS ||--o{ PLAYLIST_TRACKS : "playlist_id"
+```
+
+## Key rules
+- PKs: uuid `gen_random_uuid()`; play_events bigint identity. Join tables composite PK: playlist_tracks (playlist_id, track_id), liked_tracks (user_id, track_id), followed_artists (user_id, artist_id), user_roles (user_id, role).
+- Deletes: cascade from artist/track/user; album_id and owner_id set null.
+- RLS on all tables (001 + 005 hardening + 006 storage policies); roles enforced in Postgres, not UI hiding. Admin via signed-in email allowlist + admin RPCs (007/008). Service-role tracks read (009). Play-events user_id tightened (010). Previews bucket (011).
+- Track rows hold URLs only, never audio bytes. Private audio bucket + public covers; signed short-lived audio URLs via `get-audio-url`.
+- Lyrics: Tamil-only rule (one `ta` row).
+- Seeds: DO NOT RUN any seed file — tracks already live; recreate seeds would duplicate.
+- Before any Postgres change: load supabase-postgres-best-practices skill.
+
+## Pending / unverified
+Live-DB column-level diff vs migrations 001–011 not re-verified in this pack; backup-restore proof pending.
+
+## Changelog
+- 16 Dec 2026: ERD created from migrations 001–011 (first single ERD document).
+
+---
+**Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**
