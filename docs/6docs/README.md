@@ -16,3 +16,6 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 ## PERMANENT RULE — 6 documents update with every change (Sathiya, 16 Dec 2026)
 
 **Oru oru change-kum 6 documents update pannanum.** Every change/deploy must update the affected documents in the same work — version, date and changelog entry updated, no stale doc left behind. A change is not done if its docs are stale. Check all 6 docs each time; update the ones affected, and note "no change" for the rest in the changelog.
+
+
+Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)

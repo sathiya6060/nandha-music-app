@@ -843,6 +843,9 @@ input[type="search"]::-webkit-search-decoration {
   font-weight: 600;
   font-size: 0.95rem;
   text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background-color 0.15s var(--nm-ease), color 0.15s var(--nm-ease), transform 0.12s var(--nm-ease);
 }
 .sidebar__link:hover { color: var(--text-strong); background: var(--surface); text-decoration: none; }
