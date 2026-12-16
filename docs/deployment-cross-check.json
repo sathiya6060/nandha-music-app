@@ -1865,6 +1865,496 @@
         "id": "posthogSdk.js",
         "knownGap": "Live event/log/exception arrival in PostHog pending deploy + banner accept check; listing is not PASS",
         "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "AartiAlarmWatcher.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "AddToPlaylistPicker.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "ConsentBanner.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "DetailStates.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "EmptyState.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "ErrorBoundary.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "Footer.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "HideButton.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "Icons.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "LanguageSwitcher.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "Logo.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "OfflineStorage.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "PageEmptyState.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "PinButton.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "Section.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "Sidebar.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "Spinner.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "TopBar.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "TrackCard.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "TrackRow.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "TurnstileWidget.jsx",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "a11y.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "admin.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "auth-hardening.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "delete-account.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "full-cover.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "guest.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "listener.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "monitoring.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "no-demo-data.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "offline.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "permanent-gate.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "playlists.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "privacy.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "redis-cache-auth.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "release-scheduling.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "search-server.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "security.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "signed-playback.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "visual.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "backup-storage.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "check-auth-settings.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "check-build-env.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "check-built-css-sw.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "check-bundle-size.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "check-deployment-cross-check.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "check-e2e-no-skips.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "check-pr-rules.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "check-production-config.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "deploy-pages.sh",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "e2e-server.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "e2e-visual-baselines.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "encode-hls.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "generate-icons.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "generate-sitemap.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "live-playback-check.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "pre-deploy-check.sh",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "releaseProvenance.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "restore-drill.sh",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "run-sql-tests.sh",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "smoke-test.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "write-version.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "en.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "hi.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "ta.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "_middleware.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "_sitemap.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "csp-report.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "protection-gates.spec.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
+        "id": "protectionGatesContract.test.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
@@ -2602,5 +3092,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.38"
+  "updatedForVersion": "1.2.39"
 }

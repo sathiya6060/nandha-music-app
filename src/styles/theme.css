@@ -1234,7 +1234,7 @@ input[type="search"]::-webkit-search-decoration {
 .link-list a { display: flex; justify-content: space-between; gap: 8px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-strong); font-weight: 600; }
 .link-list a:hover { text-decoration: none; border-color: var(--gold); }
 
-.epk-photo { height: auto; object-fit: contain; border-radius: var(--radius-lg); border: 1px solid var(--border); }
+.epk-photo { aspect-ratio: 1; height: auto; object-fit: contain; border-radius: var(--radius-lg); border: 1px solid var(--border); }
 .video-card {
   padding: 16px;
   border-radius: var(--radius-lg);

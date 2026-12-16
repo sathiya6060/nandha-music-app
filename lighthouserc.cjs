@@ -35,7 +35,7 @@ module.exports = {
     collect: {
       // CI overrides url with the preview deployment URL; local runs
       // default to the vite preview server (npm run preview, port 4173).
-      url: [process.env.LHCI_URL || 'http://localhost:4173/'],
+      url: process.env.LHCI_URL ? [process.env.LHCI_URL] : ['http://localhost:4173/', 'http://localhost:4173/epk'], // v1.2.39: press CLS gate too
       numberOfRuns: 3,
       settings: {
         // --no-sandbox: CI runners and this VM run as root; Chrome

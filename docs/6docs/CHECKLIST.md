@@ -56,3 +56,9 @@ Ovvoru item pass/fail proof, sample check illa:
 - [ ] Accessibility: Lighthouse a11y >=0.95 gate; keyboard/focus/aria spot proof
 - [ ] Security: CSP/headers live, secret bundle-la illa, signed audio expiry, RLS tests CI
 - [ ] Mudiyadha item: exact reason + gap list, complete claim kudathu
+
+## Protection gates all places (v1.2.39, 17 Dec 2026)
+- [ ] Declare-gate: pudhu component/e2e spec/script/locale/Pages Function/route/migration/edge/workflow inventory-la declare panniya? Illana CI fail.
+- [ ] Search live-type: type pannum podhu Enter illama result varudha? (protection-gates.spec)
+- [ ] CLS: home + /press mobile <0.05 E2E, Lighthouse budget 0.08, consent height pre-paint.
+- [ ] Img alt: ella JSX + rendered img alt iruka?

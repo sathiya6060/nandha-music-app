@@ -38,6 +38,29 @@ describe('feature inventory checklist coverage (permanent gate)', () => {
     expect(items.filter((i) => !listed(i))).toEqual([])
   })
 
+  it('lists every component, e2e spec, script, locale and Pages Function', () => {
+    // v1.2.39: declare-gate extended to all places — a new file in
+    // any of these dirs that is not inventoried fails CI, same as
+    // routes/migrations (owner: protection gate all possible places).
+    const fnFiles = []
+    const walk = (dir) => {
+      for (const e of readdirSync(path.join(root, dir), { withFileTypes: true })) {
+        if (e.isDirectory()) walk(`${dir}/${e.name}`)
+        else if (e.name.endsWith('.js')) fnFiles.push(e.name)
+      }
+    }
+    walk('functions')
+    const items = [
+      ...filesIn('src/components', ['.jsx']),
+      ...filesIn('e2e', ['.spec.js']),
+      ...filesIn('scripts', ['.mjs', '.js', '.sh']),
+      ...filesIn('src/locales', ['.js']),
+      ...fnFiles,
+    ]
+    expect(items.length).toBeGreaterThan(0)
+    expect(items.filter((i) => !listed(i))).toEqual([])
+  })
+
   it('lists every Edge Function, workflow and migration', () => {
     const funcs = readdirSync(path.join(root, 'supabase/functions'), { withFileTypes: true })
       .filter((e) => e.isDirectory() && e.name !== '_shared')
