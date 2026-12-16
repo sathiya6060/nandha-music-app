@@ -592,7 +592,8 @@ input[type="search"]::-webkit-search-decoration {
    inline-block child). */
 .track-card__title a {
   color: inherit;
-  display: block;
+  display: inline-block;
+  width: 100%;
   /* 44px tap target (P2) without growing the card: 10px padding
      above/below the 24px line, cancelled by negative margins. */
   min-height: 44px;
