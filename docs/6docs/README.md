@@ -1,9 +1,10 @@
 # Nandha Music — 6-Document Pack
 
-Current state: **v1.2.28** (live 15 Dec 2026, build mxofgawh-a6a321a6, commit a3d61d8). Pack date: 16 Dec 2026. Stored in GitHub under docs/6docs/ (PR #106).
+Current state: **v1.2.29** live 16 Dec 2026; **v1.2.30** in PR #109 (rules gates + synthetic + N+1 batch, not yet merged/deployed). Pack date: 16 Dec 2026. Stored in GitHub under docs/6docs/ (PR #106).
 
 | # | Document | File |
 |---|---|---|
+| 0 | Code Rules (what is enforced) | [00-RULES.md](00-RULES.md) |
 | 1 | PRD (Product Requirements) | [01-PRD.md](01-PRD.md) |
 | 2 | TRD (Technical Requirements) | [02-TRD.md](02-TRD.md) |
 | 3 | App Flow | [03-App-Flow.md](03-App-Flow.md) |

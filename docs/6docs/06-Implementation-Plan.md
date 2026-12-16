@@ -1,6 +1,6 @@
 # 6. Implementation Plan — Nandha Music
 
-Version: v1.2.28 state · 16 Dec 2026
+Version: v1.2.30 state · 16 Dec 2026
 
 ## Standing flow (every change, no exceptions)
 1. Skill-first: find+read relevant skill, check fastest/best route, start only that route.
@@ -14,6 +14,7 @@ Version: v1.2.28 state · 16 Dec 2026
 9. Report with proof + gap list. Never claim zero-gap/100%/production-ready without live evidence.
 
 ## Current backlog (pending, honest)
+- [ ] Set E2E_LISTENER secrets + first green synthetic run (rule 12); scheduled Redis HIT runner (rule 13); set PLAYBACK_GATE_ENFORCE=true after a stable week
 - [ ] Signed-in HLS/direct seg-*.ts proof; offline-pin decision before HLS_ENFORCE=true
 - [ ] Guest 401 console source; card aria-label Play/Pause
 - [ ] Alarm song-required decision (Sathiya)
@@ -28,6 +29,8 @@ Version: v1.2.28 state · 16 Dec 2026
 Oru oru change/deploy-kum affected documents same work-la update pannanum — version/date/changelog oda. Stale document vida kudathu. Check all 6 docs each change; update affected ones, note "no change" for the rest. Change complete-nu solla munnadi docs updated-nu verify pannanum.
 
 ## Changelog
+- 16 Dec 2026 (v1.2.30): PR #109 rebased onto v1.2.29 main; synthetic inventory rows added; N+1 batch fix with regression tests. Other 6 docs: no behaviour change (PRD/App Flow/Design/ERD unchanged; TRD gates note below).
+- 16 Dec 2026 (v1.2.29): code rules + enforcing gates added (00-RULES.md, CI `pr rules`, live playback check alert-only).
 - 16 Dec 2026: plan created (first single implementation-plan document); 6-doc rule added same day.
 
 ---

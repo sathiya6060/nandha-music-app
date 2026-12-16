@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.30] - 2026-12-16
+- Process gaps closed in code: CI job `pr rules` (`scripts/check-pr-rules.mjs`: a fix PR must add a regression test; runtime code changes must update docs/6docs), post-deploy `scripts/live-playback-check.mjs` (catalog -> mint -> first audio bytes < 1.5 s; alert-only until `PLAYBACK_GATE_ENFORCE=true`, then rolls back), `docs/6docs/00-RULES.md` listing every rule with what enforces it (GATE / MANUAL / UNVERIFIED), and scheduled signed-in playback synthetic (`.github/workflows/synthetic.yml`, 6-hourly; needs listener secrets, unverified until first green run).
+- N+1 batch fix: admin album membership sync and sign-in library merge (likes/follows/playlist pull) now use chunked `.in()` batch writes/reads instead of one request per track/artist/playlist.
+
 ## [1.2.29] - 2026-12-16
 - Redis silent-fallback fix: failure Sentry-reported, smoke/monitor + production-config PING gates, admin heartbeat (60s, last-checked/stale, strict Edge check, Redis/Auth/Sentry/PostHog status, role unknown honest).
 - Home card title overflow fix (Tamil title cropped outside card).

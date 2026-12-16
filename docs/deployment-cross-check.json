@@ -1837,6 +1837,13 @@
         "id": "038_audio_keys.sql",
         "knownGap": "Not applied/verified on production; listing is not PASS",
         "status": "unverified"
+      },
+      {
+        "category": "Workflows",
+        "evidence": "Added 16 Dec 2026 v1.2.30 (PR #109): 6-hourly signed-in playback synthetic, schedule + manual dispatch only",
+        "id": "synthetic.yml",
+        "knownGap": "Listener secrets not set and no green run yet; listing is not PASS, must not gate PR merges",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
@@ -2441,9 +2448,9 @@
       "Pages": 24,
       "Player modules": 19,
       "Routes": 37,
-      "Workflows": 1
+      "Workflows": 2
     },
-    "total": 175
+    "total": 176
   },
   "rows": [
     {
@@ -2549,10 +2556,10 @@
       "status": "broken"
     },
     {
-      "evidence": "Owner declined synthetic setup on 6 Dec 2026; focus on closing test gaps",
+      "evidence": "Workflow synthetic.yml added 16 Dec 2026 v1.2.30 (owner risk-ok); listener secrets pending, no green run yet",
       "id": "synthetic-monitor",
       "journey": "Synthetic signed-in monitor",
-      "knownGap": "Declined by owner; must not block deployment or be reported as PASS",
+      "knownGap": "Not required and not PASS until secrets set + first green scheduled run; must not block deployment",
       "regressionTests": [],
       "required": false,
       "status": "declined"
@@ -2574,5 +2581,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.29"
+  "updatedForVersion": "1.2.30"
 }

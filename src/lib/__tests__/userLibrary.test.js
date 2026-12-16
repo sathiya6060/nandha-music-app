@@ -353,3 +353,83 @@ describe('follow sync: unfollow write-through + ordering', () => {
     expect(methods()).toEqual(['upsert', 'delete'])
   })
 })
+
+// N+1 batch fix (16 Dec 2026): the sign-in merge must not issue one
+// request per like/artist/playlist — chunked `.in()` batches only.
+describe('sign-in merge batches (N+1 regression gate)', () => {
+  const USER = { id: '11111111-2222-3333-4444-555555555555' }
+  const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  beforeEach(() => {
+    calls.length = 0
+    results.clear()
+    clearSyncUser()
+  })
+
+  it('deletes tombstoned likes and follows in one batch each, pushes follows in one upsert', async () => {
+    const store = stubStorage()
+    const likeUuids = [uuid(1), uuid(2), uuid(3)]
+    store.set('nandha-liked', JSON.stringify([]))
+    store.set('nandha-like-tombstones', JSON.stringify({ [USER.id]: ['s1', 's2', 's3'] }))
+    store.set('nandha-followed-artists', JSON.stringify([uuid(21), uuid(22)]))
+    store.set('nandha-follow-tombstones', JSON.stringify({ [USER.id]: [uuid(11), uuid(12)] }))
+    results.set('liked_tracks', { data: likeUuids.map((track_id) => ({ track_id })), error: null })
+    results.set('tracks', {
+      data: likeUuids.map((id, i) => ({ id, slug: `s${i + 1}` })),
+      error: null,
+    })
+    results.set('followed_artists', {
+      data: [{ artist_id: uuid(11) }, { artist_id: uuid(12) }],
+      error: null,
+    })
+    results.set('playlists', { data: [], error: null })
+
+    const summary = await syncAllOnSignIn(USER)
+    expect(summary.ok).toBe(true)
+    const likeDeletes = calls.filter(([t, m]) => t === 'liked_tracks' && m === 'delete')
+    expect(likeDeletes).toHaveLength(1)
+    const likeIn = calls.filter(([t, m, col]) => t === 'liked_tracks' && m === 'in' && col === 'track_id')
+    expect(likeIn).toHaveLength(1)
+    expect(likeIn[0][3].sort()).toEqual([...likeUuids].sort())
+    expect(store.has('nandha-like-tombstones')).toBe(false)
+    const followDeletes = calls.filter(([t, m]) => t === 'followed_artists' && m === 'delete')
+    expect(followDeletes).toHaveLength(1)
+    const followUpserts = calls.filter(([t, m]) => t === 'followed_artists' && m === 'upsert')
+    expect(followUpserts).toHaveLength(1)
+    expect(followUpserts[0][2]).toHaveLength(2)
+  })
+
+  it('pulls every unmapped playlist tracks in one read and groups them', async () => {
+    const store = stubStorage()
+    const pids = [uuid(31), uuid(32), uuid(33)]
+    results.set('liked_tracks', { data: [], error: null })
+    results.set('followed_artists', { data: [], error: null })
+    results.set('playlists', {
+      data: pids.map((id, i) => ({ id, title_en: `P${i + 1}`, title_ta: null })),
+      error: null,
+    })
+    results.set('playlist_tracks', {
+      data: [
+        { playlist_id: pids[0], track_id: uuid(41), position: 0 },
+        { playlist_id: pids[0], track_id: uuid(42), position: 1 },
+        { playlist_id: pids[2], track_id: uuid(43), position: 0 },
+      ],
+      error: null,
+    })
+    results.set('tracks', {
+      data: [
+        { id: uuid(41), slug: 'a' },
+        { id: uuid(42), slug: 'b' },
+        { id: uuid(43), slug: 'c' },
+      ],
+      error: null,
+    })
+
+    const summary = await syncAllOnSignIn(USER)
+    expect(summary.ok).toBe(true)
+    const reads = calls.filter(([t, m, col]) => t === 'playlist_tracks' && m === 'in' && col === 'playlist_id')
+    expect(reads).toHaveLength(1)
+    expect(reads[0][3]).toEqual(pids)
+    const local = JSON.parse(store.get('nandha-user-playlists'))
+    expect(local.map((p) => p.trackIds)).toEqual([['a', 'b'], [], ['c']])
+  })
+})
