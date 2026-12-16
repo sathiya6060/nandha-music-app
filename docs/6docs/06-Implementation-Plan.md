@@ -1,0 +1,34 @@
+# 6. Implementation Plan — Nandha Music
+
+Version: v1.2.28 state · 16 Dec 2026
+
+## Standing flow (every change, no exceptions)
+1. Skill-first: find+read relevant skill, check fastest/best route, start only that route.
+2. One branch at a time off fresh main. Write code — no conflicts, no bugs, no security issues; deep-review + security checklists before done.
+3. Tests + build green (pre-deploy-check UNPIPED). Regression gate in repo/CI for every fix — permanent, maintained forever.
+4. PR → CI/SQL/Lighthouse/Sonar green (Sonar zero open issues) → merge. GitHub approvals in browser, no waiting.
+5. Deploy exact merge commit via Wrangler only.
+6. Live-verify: buildId changed, headers live, E2E all buttons/places, click-to-play <1.5s guest + signed-in, pause/next/prev/card-toggle, DevTools console/network/Issues zero app issues, screenshots 390+1280 viewed.
+7. Version/changelog/tag; close/update tool issue same work.
+8. **Update affected 6 documents in the same work (see rule below).**
+9. Report with proof + gap list. Never claim zero-gap/100%/production-ready without live evidence.
+
+## Current backlog (pending, honest)
+- [ ] Signed-in HLS/direct seg-*.ts proof; offline-pin decision before HLS_ENFORCE=true
+- [ ] Guest 401 console source; card aria-label Play/Pause
+- [ ] Alarm song-required decision (Sathiya)
+- [ ] Visible back-to-top decision; tmp-rename-test cleanup; deploy-script local Wrangler bin
+- [ ] Fresh APK + phone notification/deep-link; Android CI
+- [ ] Confirmation-mail proof; backup-restore proof; scheduled-publish proof
+- [ ] Google site name still "Cloudflare" (weekly crawl check, next 23 Dec 2026)
+- [ ] 60-song catalog — blocked on song files
+- ON HOLD: PR #72 new UI; no new features (issue-free existing app, target 8.5/10)
+
+## PERMANENT RULE — 6 documents update every change (Sathiya, 16 Dec 2026)
+Oru oru change/deploy-kum affected documents same work-la update pannanum — version/date/changelog oda. Stale document vida kudathu. Check all 6 docs each change; update affected ones, note "no change" for the rest. Change complete-nu solla munnadi docs updated-nu verify pannanum.
+
+## Changelog
+- 16 Dec 2026: plan created (first single implementation-plan document); 6-doc rule added same day.
+
+---
+**Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**

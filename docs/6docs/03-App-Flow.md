@@ -1,0 +1,32 @@
+# 3. App Flow — Nandha Music App
+
+Version: v1.2.28 state · 16 Dec 2026
+
+## Guest journey
+Home → song tap → 5-sec preview plays → gate sheet → sign-in → full song unlocks. Guest click-to-play measured 538–945ms (v1.2.28).
+
+## Signed-in journey
+Home → Search / Library / Playlists → song tap → full play → Now Playing → queue, next/prev, repeat/shuffle, like, add to playlist. Persistent player across pages. Daily Mix available.
+
+## Screen map
+Home · Search · Library · Playlists · Album · Artist · Now Playing · Liked · Admin (allowlist only). Mobile-first 390px; responsive 320/390/1280. If Tamil lettering harms alignment, UI text English-only with clean alignment.
+
+## Player flow
+Tap card → signed URL minted via `get-audio-url` Edge Function → audio streams direct (Tigris/Supabase Storage) → pause/next/prev/card-toggle. Signed-URL 403 → auto-refresh once per track load, resume from stop point. HLS path encoded; enforce OFF (see TRD).
+
+## Admin flow
+Sign in (allowlisted email) → add/edit track, album, artist, playlist, lyrics → status draft → scheduled → published → appears on home when published. APIC strip on audio upload.
+
+## Error / edge flows
+- Slow/blocked load: app must self-recover (old service-worker cache lesson) — no user cache-clear workaround.
+- Redis down: home falls back to Postgres; UI never blocked.
+- Console must stay zero errors/warnings; fixed issues gated in CI so they cannot return.
+
+## Pending / unverified
+Signed-in HLS track-change proof (v1.2.27 had ~5–8s change, stalls, queue/card faults); alarm song-required decision; visible back-to-top decision.
+
+## Changelog
+- 16 Dec 2026: pack created from App Flow page (27 Nov 2026) + v1.2.28 verified behaviour.
+
+---
+**Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**

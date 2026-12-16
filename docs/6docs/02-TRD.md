@@ -1,0 +1,34 @@
+# 2. TRD — Nandha Music App
+
+Version: v1.2.28 state · 16 Dec 2026
+
+## Frozen architecture (permanent baseline, 28 Nov 2026)
+No new infra/service without Sathiya's say-so. Free tier only.
+- **Cloudflare Pages** — deploy via Wrangler ONLY (direct-upload script reverts `_headers`; fallback only). Immutable hashed JS/CSS; no-cache version.json/sw.js; CSP/HSTS/security headers live.
+- **Supabase** — Postgres + Auth + private audio bucket + public covers + Edge Functions `get-audio-url`, `redis-cache`. RLS enforced server-side; admin via signed-in email allowlist.
+- **Upstash Redis** — Home list ONLY, 600s TTL, 450K/mo guard, 80% storage cap, circuit breaker.
+- **Tigris** — private audio storage (signed/short-lived access). APIC rule: strip embedded-cover tag (guard 100 KB) on uploads, lossless audio copy — tag size drives play speed.
+- **Guest gate** — 5-sec preview, then sign-in for full song. Signed-URL 403 auto-refresh already exists in PlayerContext (once per track load) — do not rebuild.
+- **HLS** — all 3 songs HLS-encoded, edge deployed; HLS_ENFORCE OFF pending signed-in segment proof + offline-pin decision.
+- Frontend: React + Vite, plain JS, React Router, TanStack Query (per docs/architecture.md; stale-copy risk — verify versions from fresh main before quoting).
+- Observability: Sentry + PostHog; SonarQube zero open issues gate. VM-proxy Sentry cert artifact reported separately, not an app issue unless proven on real browser.
+
+## Performance requirements
+- Click-to-play < 1.5s live-measured every deploy (guest + signed-in); slow play = release blocker.
+- Play counts buffered: prompt on count, 5-min backstop flush.
+- Caching layers fail gracefully; Redis failure never blocks UI.
+
+## Security requirements
+Server-side enforcement, least privilege, strict validation, privacy-safe logs, signed/short-lived audio, rate limits, audit/monitoring, dependency/release controls, regression-gate proof. Secrets never in repo; publishable Supabase key is public-safe by design (RLS-gated).
+
+## Deploy gates (every change)
+Branch off fresh main (one branch at a time) → PR → CI/SQL/Lighthouse/Sonar green → merge → Wrangler deploy exact merge commit → live-verify (buildId changed via version.json, headers live, catalog/play/sign-in inner flow, all buttons E2E, click-to-play timing, DevTools console/network/Issues zero app issues) → version/changelog/tag → close/update tool issue same work. Pre-deploy-check run UNPIPED. Unique version/buildId/commit + changelog per deploy. GitHub approvals handled in browser within gates.
+
+## Pending / unverified
+Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/deep-link, backup restore proof. Not production-ready.
+
+## Changelog
+- 16 Dec 2026: pack created from docs/architecture.md + frozen baseline, updated to v1.2.28.
+
+---
+**Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**
