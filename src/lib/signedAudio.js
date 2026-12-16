@@ -20,6 +20,7 @@
 import { config, audioUrl, stripTrailingSlashes } from './config.js'
 import { supabase } from './supabase.js'
 import { reportError } from './monitoring.js'
+import { captureApiError } from './posthog.js'
 
 const SIGNED_URL_TTL_MS_DEFAULT = 60_000
 const PREVIEW_URL_TTL_MS_DEFAULT = 30_000
@@ -55,6 +56,20 @@ export function isSignedTrack(track) {
   if (!localPath || typeof localPath !== 'string') return false
   if (localPath.startsWith('/') || /^https?:\/\//i.test(localPath)) return false
   return true
+}
+
+function isLiveJwt(token) {
+  try {
+    const parts = String(token).split('.')
+    if (parts.length !== 3) return false
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+    const expMs = payload.exp * 1000
+    // Real Supabase access tokens live ~1 h; a far-future exp is a
+    // seeded/fake session that will 401 — never speculatively mint.
+    return Number.isFinite(payload.exp) && expMs > Date.now() + 60000 && expMs < Date.now() + 2 * 3600 * 1000
+  } catch {
+    return false
+  }
 }
 
 async function getAccessToken() {
@@ -112,6 +127,7 @@ async function requestSignedAudioUrl(action, fileName, accessToken) {
     clearTimeout(timeoutId)
   }
   if (!res.ok) {
+    captureApiError('get-audio-url', res.status, action)
     const err = new Error(`signed_url_failed_${res.status}`)
     err.status = res.status
     throw err
@@ -197,8 +213,18 @@ export async function resolvePlayableUrl(track) {
  * Deduped by mintSignedAudioUrl; failures are silent (click retries). */
 export async function prefetchPlayableUrl(track) {
   if (!track || !isSignedTrack(track)) return null
-  // Guest preview only: speculative full-song mints with a stale/
-  // seeded token 401 and break the zero-console gate (offline E2E).
-  if (await getAccessToken()) return null
+  // Signed-in full-song prefetch (16 Dec 2026): skipping it made every
+  // signed-in click pay the whole mint round-trip (Song of the Day
+  // >10 s Loading live). The old guest-only rule existed because a
+  // stale/seeded token 401s and breaks the zero-console gate in the
+  // OFFLINE E2E — so signed-in prefetch runs only while online, where
+  // the session token is real. Offline, click still resolves (pinned
+  // cache / error path) exactly as before.
+  const token = await getAccessToken()
+  if (token && typeof navigator !== 'undefined' && navigator.onLine === false) return null
+  // Only a real, unexpired JWT may speculatively mint: a seeded/stale
+  // token (offline E2E) 401s in the console and breaks the zero-error
+  // gate. A click still mints on demand exactly as before.
+  if (token && !isLiveJwt(token)) return null
   return resolvePlayableUrl(track).catch(() => null)
 }

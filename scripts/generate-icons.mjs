@@ -208,6 +208,31 @@ export function makeIconPng(sourceBuf, size) {
   return encodePng(resizeRgba(decodePng(sourceBuf), size))
 }
 
+// favicon.ico (16 Dec 2026): browsers request /favicon.ico regardless of
+// <link> tags; it 404'd live on every load. ICO container wrapping PNG
+// entries (16/32/48) from the same logo, generated at build time like
+// the manifest icons — no binary committed.
+export function makeFaviconIco(sourceBuf, sizes = [16, 32, 48]) {
+  const pngs = sizes.map((size) => makeIconPng(sourceBuf, size))
+  const header = Buffer.alloc(6)
+  header.writeUInt16LE(0, 0) // reserved
+  header.writeUInt16LE(1, 2) // type: icon
+  header.writeUInt16LE(pngs.length, 4)
+  let offset = 6 + pngs.length * 16
+  const entries = pngs.map((png, i) => {
+    const entry = Buffer.alloc(16)
+    entry[0] = sizes[i] >= 256 ? 0 : sizes[i]
+    entry[1] = sizes[i] >= 256 ? 0 : sizes[i]
+    entry.writeUInt16LE(1, 4) // colour planes
+    entry.writeUInt16LE(32, 6) // bits per pixel
+    entry.writeUInt32LE(png.length, 8)
+    entry.writeUInt32LE(offset, 12)
+    offset += png.length
+    return entry
+  })
+  return Buffer.concat([header, ...entries, ...pngs])
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const source = readFileSync(new URL('../public/assets/nandha-logo.png', import.meta.url))
   for (const size of [48, 192, 512]) {
@@ -215,4 +240,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     writeFileSync(new URL(`../public/assets/nandha-logo-${size}.png`, import.meta.url), png)
     console.log(`[icons] nandha-logo-${size}.png ${size}x${size} ${png.length} bytes`)
   }
+  const ico = makeFaviconIco(source)
+  writeFileSync(new URL('../public/favicon.ico', import.meta.url), ico)
+  console.log(`[icons] favicon.ico ${ico.length} bytes`)
 }

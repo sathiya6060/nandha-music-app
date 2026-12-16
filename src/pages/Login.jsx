@@ -7,6 +7,7 @@ import { turnstileRequired } from '../lib/turnstile.js'
 import { useAuth } from '../lib/auth.jsx'
 import TurnstileWidget from '../components/TurnstileWidget.jsx'
 import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
+import { captureEvent, logEvent } from '../lib/posthog.js'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
 
 /**
@@ -113,6 +114,7 @@ export default function Login() {
       }
       // Item #5: signup completed (no props — never the email or id).
       track(ANALYTICS_EVENTS.SIGNUP, {})
+      captureEvent(ANALYTICS_EVENTS.SIGNUP, { method: 'email' })
       goAfterSignIn(created)
       return
     }
@@ -122,8 +124,11 @@ export default function Login() {
     if (err || !signedIn) {
       setErrorKind(authErrorKind(err, 'signin'))
       setError(t(mapAuthError(err, 'signin') || 'auth.signInError'))
+      logEvent('warn', 'email sign-in failed', { method: 'email' })
       return
     }
+    captureEvent('login', { method: 'email' })
+    logEvent('info', 'email sign-in succeeded', { method: 'email' })
     goAfterSignIn(signedIn)
   }
 

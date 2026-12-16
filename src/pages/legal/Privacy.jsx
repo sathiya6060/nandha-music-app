@@ -16,15 +16,17 @@ import LegalPage from './LegalPage.jsx'
  * - Upstash Redis: home-list cache (read-only from the browser).
  * - Sentry: error/performance reports, only when a DSN is configured;
  *   scrubbed (no emails/tokens/query strings), 10% traces, no replay.
- * - PostHog EU: six anonymous events, only after the banner is
- *   accepted, sent by fetch (no script, no cookies, fixed id).
+ * - PostHog EU: anonymous monitoring (pageviews, masked clicks, web
+ *   vitals, product events, errors, logs), only after the banner is
+ *   accepted; slim SDK lazy-loaded then, memory-only persistence,
+ *   no session recording, no email/account id, query strings stripped.
  * Keep this list in step with those files when a service changes.
  */
 export default function Privacy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="Last updated: 12 December 2026"
+      updated="Last updated: 16 December 2026"
       tamilSummary="இந்தச் செயலி கணக்குக்காக உங்கள் மின்னஞ்சல் மற்றும் கடவுச்சொல்லை மட்டுமே சேமிக்கிறது. உள்நுழைந்திருந்தால், நீங்கள் விரும்பும் பாடல்கள், பின்தொடர்வுகள், பட்டியல்கள் மற்றும் சமீபத்திய தேடல்கள் சேவையகத்தில் ஒத்திசைக்கப்படும் — விருந்தினராக இருந்தால் அவை உங்கள் சாதனத்தில் மட்டுமே இருக்கும். விளம்பர குக்கீகள் இல்லை, உங்கள் தகவல் யாருக்கும் விற்கப்படுவதில்லை. உங்கள் தகவலை அமைப்புகளில் இருந்து பதிவிறக்கலாம், உங்கள் கணக்கை சுயவிவரப் பக்கத்தில் இருந்து நீக்கலாம் — அல்லது officialnandhamusic@gmail.com என்ற முகவரிக்கு மின்னஞ்சல் அனுப்பலாம். செயலியை இயக்க Supabase (கணக்கு, தரவுத்தளம்), Cloudflare (இணையதள ஹோஸ்டிங் மற்றும் உள்நுழைவுப் படிவங்களில் Turnstile தானியங்கி-நிரல் சரிபார்ப்பு), Tigris (பாடல் ஒலிக் கோப்புகள்), Upstash Redis (முகப்புப் பக்கத் தற்காலிகச் சேமிப்பு), Sentry (மின்னஞ்சல், கடவுச்சொல் நீக்கப்பட்ட பிழை அறிக்கைகள்) ஆகிய சேவைகளைப் பயன்படுத்துகிறோம்; நீங்கள் குக்கீ பேனரை ஏற்றுக்கொண்டால் மட்டுமே PostHog (EU) அநாமதேய பயன்பாட்டு எண்ணிக்கைகளைப் பெறும்."
     >
       <h2>What we collect</h2>
@@ -149,28 +151,34 @@ export default function Privacy() {
           they are sent whether or not you accept the cookie banner.
         </li>
         <li>
-          <strong>Analytics — only if you agree, and only after you
-          agree:</strong> we use PostHog, on its EU cloud
-          (eu.i.posthog.com). Nothing is sent until you accept the cookie
-          banner, and declining means no analytics runs at all. After you
-          accept, the app sends only six anonymous usage counts — a song
-          started, the 5-second guest preview ended, a sign-up completed,
-          a song was liked, a playlist was created, and a search found
-          nothing — with at most the song&apos;s id and genre, whether you
-          were a guest, and the length of the search (never the search
-          words). It never sends your email, your account id, playlist
-          names or any device id: every event uses the same fixed id
-          &ldquo;anonymous&rdquo;, so events cannot be linked to you or to
-          each other, and there is nothing per person to delete. No
-          analytics script is loaded and no analytics cookie is set — the
-          counts are sent directly by the app.
+          <strong>Analytics and monitoring — only if you agree, and
+          only after you agree:</strong> we use PostHog, on its EU cloud
+          (eu.i.posthog.com), to see whether the app works end to end.
+          Nothing is sent and no analytics code is even downloaded until
+          you accept the cookie banner, and declining means no analytics
+          runs at all. After you accept, the app sends anonymous usage
+          and health signals: page views (page address without anything
+          after the &ldquo;?&rdquo;), clicks with all visible text and
+          element attributes masked out, page-speed measurements, a few
+          named counts (a song started, the 5-second guest preview
+          ended, a sign-up or sign-in completed, a song was liked, a
+          playlist was created, a search found nothing — the length of
+          the search only, never the words — a song was shared or
+          submitted, an account was deleted), error reports, and short
+          technical log lines. It never sends your email, your account
+          id, playlist names or what you typed, and there is no screen
+          or session recording. The analytics code stores nothing on
+          your device and sets no cookie: its temporary session id
+          lives only in memory and is gone when you close the app.
         </li>
       </ul>
       <p>
         No other third-party service receives your data. We do not embed
         advertising networks or social-media trackers. The only
-        third-party script the app ever loads is Cloudflare Turnstile, on
-        the sign-in, sign-up and password-reset forms.
+        third-party scripts the app ever loads are Cloudflare Turnstile
+        (sign-in, sign-up and password-reset forms) and, only after you
+        accept the cookie banner, the PostHog monitoring code described
+        above.
       </p>
 
       <h2>Your rights (India — DPDP Act, 2023)</h2>

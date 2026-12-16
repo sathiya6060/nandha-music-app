@@ -1,6 +1,6 @@
 # 6. Implementation Plan — Nandha Music
 
-Version: v1.2.30 state · 16 Dec 2026
+Version: v1.2.33 state · 16 Dec 2026
 
 ## Standing flow (every change, no exceptions)
 1. Skill-first: find+read relevant skill, check fastest/best route, start only that route.
@@ -29,6 +29,7 @@ Version: v1.2.30 state · 16 Dec 2026
 Oru oru change/deploy-kum affected documents same work-la update pannanum — version/date/changelog oda. Stale document vida kudathu. Check all 6 docs each change; update affected ones, note "no change" for the rest. Change complete-nu solla munnadi docs updated-nu verify pannanum.
 
 ## Changelog
+- 16 Dec 2026 (v1.2.33): PR #115 PostHog wizard fixed (3 CI fails root-caused: console gate, inventory, pr-rules docs; Deno age-policy pin; bundle lazy slim). After merge+deploy: accept banner on live site, verify $pageview/track_played/log/exception in PostHog, tag v1.2.33. Other docs: TRD updated; PRD/App Flow/Design/ERD no change.
 - 16 Dec 2026 (v1.2.32): PostHog deploy-env fix + Site Settings Home/EPK wiring. Owner step: add VITE_ANALYTICS_PROVIDER/URL/KEY production secrets, redeploy, verify admin "PostHog connected". Other docs: TRD updated; PRD/App Flow/Design/ERD no change.
 - 16 Dec 2026 (v1.2.31): cover 400px upload-time variant (free resize route; Cloudflare/Supabase transforms proven unavailable free). Backfill: re-upload existing covers in admin. Other docs: TRD updated; PRD/App Flow/Design/ERD no change.
 - 16 Dec 2026 (v1.2.30): PR #109 rebased onto v1.2.29 main; synthetic inventory rows added; N+1 batch fix with regression tests. Other 6 docs: no behaviour change (PRD/App Flow/Design/ERD unchanged; TRD gates note below).

@@ -5,6 +5,7 @@ import { useTrack, useTracks, findByIdOrSlug } from '../lib/supabaseCatalog.js'
 import { isReleased } from '../lib/catalog/catalogMappers.js'
 import { validatePreviewToken } from '../lib/previewToken.js'
 import { shareLink } from '../lib/share.js'
+import { captureEvent } from '../lib/posthog.js'
 import { absoluteUrl } from '../lib/pageMeta.js'
 import { shareOrDownloadStoryCard } from '../lib/shareCard.js'
 import TrackRow from '../components/TrackRow.jsx'
@@ -223,6 +224,7 @@ export default function Track() {
     try {
       if (navigator.share) {
         await navigator.share(shareData)
+        captureEvent('track_shared', { trackId: track.id, method: 'native_share' })
         return
       }
       throw new Error('no-share')
@@ -230,6 +232,7 @@ export default function Track() {
       if (err && err.name === 'AbortError') return
       try {
         await navigator.clipboard.writeText(url)
+        captureEvent('track_shared', { trackId: track.id, method: 'copy_link' })
         setShared(true)
         player?.setNotice?.(t('player.linkCopied'))
         setTimeout(() => setShared(false), 2000)
@@ -250,6 +253,7 @@ export default function Track() {
       url,
     })
     if (result === 'copied' || result === 'shared') {
+      captureEvent('track_shared', { trackId: track.id, method: result === 'shared' ? 'native_share' : 'copy_link' })
       setLinkCopied(true)
       player?.setNotice?.(t('player.linkCopied'))
       setTimeout(() => setLinkCopied(false), 2000)

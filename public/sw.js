@@ -15,7 +15,7 @@
  * - Audio: ONLY user-pinned tracks are served from / stored in the
  *   'nandha-audio-v2' cache. Unpinned audio is fetched from the network
  *   and NEVER cached here (pinning is done by src/lib/pwa.js).
- * - Versioned cache names (v5); activation deletes every older cache
+ * - Versioned cache names (v6); activation deletes every older cache
  *   (except pinned audio), so poisoned entries are gone for good.
  *   skipWaiting + clients.claim.
  * - Script/style bodies are validated, not just Content-Type: an
@@ -26,11 +26,11 @@
  *   network assets are discarded and refetched once bypassing cache.
  */
 
-const SHELL_CACHE = 'nandha-shell-v5'
-const API_CACHE = 'nandha-api-v5'
+const SHELL_CACHE = 'nandha-shell-v6'
+const API_CACHE = 'nandha-api-v6'
 const AUDIO_CACHE = 'nandha-audio-v2'
-const COVER_CACHE = 'nandha-covers-v5'
-const FONT_CACHE = 'nandha-fonts-v5'
+const COVER_CACHE = 'nandha-covers-v6'
+const FONT_CACHE = 'nandha-fonts-v6'
 
 const MAX_COVERS = 200
 const MAX_FONTS = 30
@@ -45,9 +45,14 @@ const FETCH_TIMEOUT_MS = 5000
 // without weakening the SW posture: no auth, no cookies, and an opaque
 // or mistyped response is never stored.
 
+// NOTE: do NOT add '/index.html' here. Cloudflare Pages serves the shell
+// at '/' only — '/index.html' returns 404 live (verified 16 Dec 2026),
+// and cache.addAll() fails atomically on any non-2xx entry, which killed
+// SW install and left console errors on every load. The navigation
+// handler below still caches fresh shells under the '/index.html' cache
+// key (a cache key, not a network fetch) for offline fallback.
 const APP_SHELL = [
   '/',
-  '/index.html',
   '/assets/nandha-logo.png',
 ]
 
@@ -236,7 +241,11 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE)
-      await cache.addAll(APP_SHELL)
+      // Per-entry precache (not addAll): one missing/renamed asset must
+      // never fail the whole install again.
+      await Promise.all(
+        APP_SHELL.map((url) => cache.add(url).catch(() => {})),
+      )
       await self.skipWaiting()
     })(),
   )

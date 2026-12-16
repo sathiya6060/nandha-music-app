@@ -242,6 +242,8 @@ function AppShell() {
       clearRecentSyncUser()
     }
   }, [user])
+  // PostHog stays anonymous (PR #115 fix): no identify(), so no
+  // email/account id ever reaches analytics — Privacy page promise.
   // Mobile audit item 1: when no player is active, don't reserve the
   // mini-player share of the bottom chrome — .app-layout.no-player
   // drops --chrome-bottom to the nav alone (mobile) or 0 (desktop),

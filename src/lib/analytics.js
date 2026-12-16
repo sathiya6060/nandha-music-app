@@ -132,6 +132,11 @@ function getConfig() {
  * would fail without the key — the credential is part of configured. */
 export function isAnalyticsConfigured() {
   const { provider, url, domain, key } = getConfig()
+  // PR #115: the posthog-js SDK (src/lib/posthog.js) is the PostHog
+  // sender now; its own env pair also counts as configured so the
+  // admin heartbeat stays honest whichever pair the deploy sets.
+  const env = (typeof import.meta !== 'undefined' && import.meta.env) || {}
+  if (String(env.VITE_POSTHOG_PROJECT_TOKEN || '').trim() && String(env.VITE_POSTHOG_HOST || '').trim()) return true
   if (!provider || !url) return false
   if (provider === 'plausible') return Boolean(domain)
   return Boolean(key)
@@ -223,6 +228,10 @@ export function track(event, props) {
   if (!hasConsent()) return
   const config = getConfig()
   if (!isAnalyticsConfigured()) return
+  // PR #115: posthog-js (src/lib/posthog.js) sends PostHog events at
+  // the same call sites — this fetch sender must not double-count
+  // them. Plausible/Umami keep using this path unchanged.
+  if (config.provider === 'posthog') return
   const clean = sanitizeProps(props)
   const { endpoint, body } = buildPayload(config.provider, config, event, clean)
   try {

@@ -9,6 +9,7 @@ import { syncLike } from '../lib/userLibrary.js'
 // (react/only-export-components).
 import { formatDuration, isLiked, toggleLiked } from '../lib/trackUtils.js'
 import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
+import { captureEvent } from '../lib/posthog.js'
 import Icon, { HeartIcon } from './Icons.jsx'
 import PinButton from './PinButton.jsx'
 import Spinner from './Spinner.jsx'
@@ -89,7 +90,10 @@ export default function TrackRow({ track, index, queue, onPlay }) {
     const nowLiked = toggleLiked(track.id)
     setLiked(nowLiked)
     // Item #5: like event on like only (track id, no user data).
-    if (nowLiked) trackAnalytics(ANALYTICS_EVENTS.LIKE, { trackId: track.id })
+    if (nowLiked) {
+      trackAnalytics(ANALYTICS_EVENTS.LIKE, { trackId: track.id })
+      captureEvent(ANALYTICS_EVENTS.LIKE, { trackId: track.id })
+    }
     showToast?.(nowLiked ? t('toast.likedAdded') : t('toast.likedRemoved'))
     syncLike(track.id, nowLiked).catch(() => {})
   }
