@@ -27,3 +27,16 @@ export const TURNSTILE_SCRIPT_URL =
 export function turnstileRequired(siteKey, token) {
   return Boolean(siteKey && String(siteKey).trim() !== '' && !token)
 }
+
+/**
+ * Effective site key for the auth forms given the admin toggle
+ * (Site Settings -> turnstileEnabled, default ON). OFF hides the
+ * widget and no captchaToken is sent. NOTE: this is the app side
+ * only — Supabase Auth CAPTCHA enforcement (dashboard -> Auth ->
+ * Attack Protection) is a separate switch; a full disable needs
+ * BOTH off, otherwise Supabase rejects token-less sign-ins.
+ * Pure — unit-tested.
+ */
+export function effectiveTurnstileSiteKey(siteKey, enabled) {
+  return enabled === false ? '' : siteKey
+}
