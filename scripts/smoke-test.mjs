@@ -95,6 +95,18 @@ await check('main script asset', async () => {
   const res = await get(m[1])
   need(res.status === 200 && /javascript/.test(res.headers.get('content-type') || ''), `asset status ${res.status}`)
 })
+await check('shell assets (fonts/boot-guard/icons/manifest)', async () => {
+  // 16 Dec 2026: fonts.css + boot-guard.css 404ed in the console
+  // while smoke stayed green — it never fetched shell assets.
+  const assets = [...new Set([...shell.matchAll(/(?:href|src)="(\/[^"#?]+)"/g)].map((x) => x[1]))]
+    .filter((u) => !u.endsWith('.html') && !u.endsWith('.js'))
+  need(assets.length > 0, 'no shell assets found')
+  for (const asset of assets) {
+    const res = await get(asset)
+    need(res.status === 200, `${asset} status ${res.status}`)
+  }
+  console.log(`     shell assets ok: ${assets.join(', ')}`)
+})
 await check('redis heartbeat (bundle token PING + home GET)', async () => {
   const m = shell.match(/src="(\/assets\/[^"]+\.js)"/)
   need(m, 'no asset for redis check')

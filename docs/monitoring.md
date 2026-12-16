@@ -154,3 +154,30 @@ back.
    function? (Status strip in admin; `table`/`op` tags in Sentry.)
 3. Is a failure a permissions problem or an outage? (`kind` tag:
    rls / permissions / network / unknown.)
+
+
+## API monitoring inventory (16 Dec 2026 — oru API kuda miss aga kudathu)
+
+Every API failure captures PostHog `api_error` with properties
+`service` + `status` + `code` ONLY (no PII, no secret, no URL),
+throttled 1/min per service+status in `src/lib/posthog.js`.
+Consent-gated like every PostHog event. Dashboard: PostHog →
+Activity/Insights, filter event = `api_error`, break down by
+`service` (add as insight on the E2E Monitoring dashboard).
+
+| # | API | service value | Monitor method | Last proof |
+|---|-----|---------------|----------------|------------|
+| 1 | Edge get-audio-url | `get-audio-url` | mint caller capture (signedAudio.js) | live mint 200 in playback check; play_timing 806/808 ms 16 Dec |
+| 2 | Edge redis-cache | `redis-cache` | write-proxy capture (redisGuard.js) | live 400 found 16 Dec 20:16 IST (coverSmall allowlist), fixed v1.2.34, Edge redeploy + live 200 pending |
+| 3 | Edge delete-account | `delete-account` | caller capture incl. 404 not-deployed | destructive — no live call; code-path + unit contract only |
+| 4 | Edge publish-scheduled | `publish-scheduled` | caller capture (scheduledPublish.js) | admin-only trigger; hourly cron is server-side, client capture on manual trigger fail |
+| 5 | Supabase Database | `supabase-database` | central fetch classifier (supabase.js) 4xx/5xx/network | heartbeat Database OK 16 Dec |
+| 6 | Supabase Auth | `supabase-auth` | central classifier 429/5xx/network (wrong-password 4xx excluded) | heartbeat Auth OK, login live 16 Dec |
+| 7 | Supabase Storage | `supabase-storage` | central classifier 4xx/5xx/network | heartbeat Storage OK 16 Dec |
+| 8 | Upstash Redis | `upstash-redis` | GET failure capture + Sentry report (redisGuard.js) | heartbeat Redis OK (ping/read) 16 Dec; write path is #2 |
+| 9 | Tigris signed audio | `tigris-audio` | final unplayable capture (PlayerContext onError) | live play 806/808 ms 16 Dec |
+| 10 | PostHog | — | heartbeat_status + admin strip "PostHog connected"; api_error into PostHog about PostHog itself is impossible (self) | $pageview/play_timing/heartbeat_status arrived live 16 Dec |
+| 11 | Sentry | — | heartbeat/admin strip "Sentry connected" + local error ring; transport failure cannot report itself | heartbeat Sentry connected 16 Dec |
+
+A new API must be added to this table with its capture path in
+the same change; a missing row = monitoring gap, never PASS.

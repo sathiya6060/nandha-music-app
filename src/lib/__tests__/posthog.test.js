@@ -2,6 +2,9 @@
 // anonymous, query-string-free, and must not double-count with the
 // old fetch sender in analytics.js.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
 
 const store = new Map()
 const localStorageStub = {
@@ -143,5 +146,34 @@ describe('monitoring events (16 Dec 2026)', () => {
     const calls = fakeClient.capture.mock.calls.filter((c) => c[0] === 'heartbeat_status')
     expect(calls).toHaveLength(2)
     expect(calls[1][1]).toEqual({ redis: 'fail', database: 'ok' })
+  })
+})
+
+describe('track_played at play start (16 Dec 2026 fix)', () => {
+  async function accept() {
+    store.set('nandha-consent', JSON.stringify({ choice: 'accepted', timestamp: '2026-12-16T00:00:00Z', version: 1 }))
+    posthogModule.initPostHog()
+    await vi.waitFor(() => expect(fakeClient.init).toHaveBeenCalled())
+    fakeClient.capture.mockClear()
+  }
+
+  it('captureTrackPlayed sends track id + guest only, no PII', async () => {
+    await accept()
+    posthogModule.captureTrackPlayed('t1', true)
+    posthogModule.captureTrackPlayed(null, false)
+    const calls = fakeClient.capture.mock.calls.filter((c) => c[0] === 'track_played')
+    expect(calls).toHaveLength(1)
+    expect(calls[0][1]).toEqual({ trackId: 't1', guest: true })
+  })
+
+  it('PlayerContext fires it from onPlay, not the 30 s play-count branch', () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+    const src = readFileSync(path.join(root, 'src/player/PlayerContext.jsx'), 'utf8')
+    const onPlay = src.slice(src.indexOf('const onPlay'), src.indexOf('const onPause'))
+    expect(onPlay).toContain('captureTrackPlayed(playedId, guestRef.current)')
+    expect(onPlay).toContain('trackPlayedEventRef')
+    // The old wiring (30 s listened -> track_played) must not return:
+    // short plays/pauses/next-taps never reached PostHog with it.
+    expect(src).not.toContain("captureEvent('track_played'")
   })
 })

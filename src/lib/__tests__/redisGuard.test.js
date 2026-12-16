@@ -53,6 +53,11 @@ vi.mock('../monitoring.js', () => ({
   reportError: (...args) => { reportCalls.push(args) },
 }))
 
+const apiErrorCalls = []
+vi.mock('../posthog.js', () => ({
+  captureApiError: (...args) => { apiErrorCalls.push(args) },
+}))
+
 vi.mock('../supabase.js', () => ({
   supabase: {
     auth: {
@@ -345,5 +350,41 @@ describe('redis failure is never silent (16 Dec 2026)', () => {
     expect(v).toBe('from-loader')
     expect(reportCalls.length).toBe(1)
     expect(reportCalls[0][1].source).toBe('redis')
+  })
+})
+
+describe('redis-cache write 400 is never silent (16 Dec 2026 20:16 IST)', () => {
+  it('write-proxy failure captures api_error with status + op only', async () => {
+    apiErrorCalls.length = 0
+    mockState.invokeError = { context: { status: 400 } }
+    await loadGuard()
+    const ok = await guard.redisDelViaProxy('home')
+    expect(ok).toBe(false)
+    expect(apiErrorCalls).toEqual([['redis-cache', 400, 'del']])
+  })
+
+  it('client payload contract: every mapTrack field is in the Edge TRACK_FIELDS allowlist', async () => {
+    // Root cause of the live 400: v1.2.31 added coverSmall to
+    // mapTrack, the Edge allowlist never learned it, and
+    // validHomeValue rejected every signed-in Home SET. Any new
+    // mapper field must be added to the Edge function in the
+    // same change or this test fails.
+    const { readFileSync } = await import('node:fs')
+    const { fileURLToPath } = await import('node:url')
+    const path = (await import('node:path')).default
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+    const edge = readFileSync(path.join(root, 'supabase/functions/redis-cache/index.ts'), 'utf8')
+    const block = edge.match(/const TRACK_FIELDS = new Set\(\[([\s\S]*?)\]\)/)[1]
+    const allowed = new Set([...block.matchAll(/"([A-Za-z0-9_]+)"/g)].map((m) => m[1]))
+    const { mapTrack, stripPrivateTrackFields } = await import('../catalog/catalogMappers.js')
+    const [track] = stripPrivateTrackFields([mapTrack({
+      id: '00000000-0000-4000-8000-000000000001', slug: 'x', title_en: 'X',
+      cover_url: 'https://example.supabase.co/storage/v1/object/public/covers/x-v2.webp',
+    })])
+    const missing = Object.keys(track).filter((k) => !allowed.has(k))
+    expect(missing).toEqual([])
+    expect(track.coverSmall).toContain('-v2-400.webp')
+    // Verified-value rebuild must carry coverSmall too (non-admin SET).
+    expect(edge).toContain('coverSmall: smallCover(cardCover(row.cover_url))')
   })
 })

@@ -1,5 +1,6 @@
 import { config } from './config.js'
 import { supabase } from './supabase.js'
+import { captureApiError } from './posthog.js'
 
 /**
  * Delete account (item 7, 27 Nov 2026): the signed-in account is
@@ -46,8 +47,8 @@ export async function deleteAccount() {
       },
       signal: controller?.signal,
     })
-    if (res.status === 404) return { ok: false, reason: 'not-deployed' }
-    if (!res.ok) return { ok: false, reason: 'failed' }
+    if (res.status === 404) { captureApiError('delete-account', 404, 'not-deployed'); return { ok: false, reason: 'not-deployed' } }
+    if (!res.ok) { captureApiError('delete-account', res.status, 'http'); return { ok: false, reason: 'failed' } }
     if (res.status === 204) return { ok: true }
     const text = await res.text().catch(() => '')
     if (!text.trim()) return { ok: true }
@@ -61,6 +62,7 @@ export async function deleteAccount() {
     if (body && typeof body === 'object' && Object.keys(body).length === 0) return { ok: true }
     return { ok: false, reason: 'failed' }
   } catch {
+    captureApiError('delete-account', null, 'network')
     return { ok: false, reason: 'failed' }
   } finally {
     if (timer !== null) clearTimeout(timer)

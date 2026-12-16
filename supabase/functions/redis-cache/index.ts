@@ -373,7 +373,7 @@ async function storageFull(url: string, token: string): Promise<boolean> {
 const TRACK_FIELDS = new Set([
   "id", "slug", "dbId", "titleEn", "titleTa", "artistId", "artist",
   "composer", "lyricist", "albumId", "album", "genre", "language",
-  "durationSec", "audio128", "audio320", "cover", "coverOg", "status",
+  "durationSec", "audio128", "audio320", "cover", "coverSmall", "coverOg", "status",
   "plays", "releaseDate", "hookStartSec", "hookDurationSec",
   "description", "storyTa", "storyEn", "storyCredit", "scheduledAt",
   "lyricsTa", "lyricsEn", "syncedLyrics",
@@ -472,6 +472,18 @@ function cardCover(cover: unknown): string | null {
   if (/\.webp$/i.test(cover)) return cover;
   const m = cover.match(/^(.*)\.(jpe?g|png)$/i);
   return m ? `${m[1]}-800.webp` : cover;
+}
+
+// Mirrors src/lib/coverUrl.js smallCoverUrl (400px card variant,
+// v1.2.31). Missing here until v1.2.34: mapTrack gained coverSmall
+// but TRACK_FIELDS/expected did not, so validHomeValue rejected
+// EVERY signed-in Home SET with 400 value_not_allowed — heartbeat
+// Redis ping stayed OK while writes silently failed (Sathiya
+// DevTools screenshot 16 Dec 2026 20:16 IST).
+function smallCover(cover: unknown): string | null {
+  if (typeof cover !== "string" || !cover) return null;
+  if (!/-v2\.webp$/i.test(cover)) return cover;
+  return cover.replace(/-v2\.webp$/i, "-v2-400.webp");
 }
 
 // Mirrors shapeLyricsRows in src/lib/catalog/catalogFetch.js (10 Dec
@@ -609,6 +621,7 @@ async function verifiedHomeValue(value: string): Promise<string | null> {
         audio128: row.audio_128_url || null,
         audio320: row.audio_320_url || null,
         cover: cardCover(row.cover_url),
+        coverSmall: smallCover(cardCover(row.cover_url)),
         coverOg: row.cover_url || null,
         status: row.status || "draft",
         releaseDate: row.release_date || null,
@@ -627,7 +640,7 @@ async function verifiedHomeValue(value: string): Promise<string | null> {
         if (k === "plays" || k === "storyEn" || k === "storyCredit") continue;
         if (k === "storyTa" && !row.story) continue;
         // 1.2.7 compatibility: an absent/null media URL is not a forgery.
-        if (v === null && (k === "cover" || k === "coverOg" ||
+        if (v === null && (k === "cover" || k === "coverSmall" || k === "coverOg" ||
           k === "audio128" || k === "audio320")) continue;
         if (!(k in expected) || !sameJson(v, expected[k])) return null;
       }

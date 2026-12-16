@@ -242,6 +242,27 @@ export function scrubSentryEvent(event) {
   return scrubbed
 }
 
+/**
+ * Sentry beforeSendSpan (SDK v11 stream lifecycle): scrub span
+ * name/description/data with the same sweep as events — span data
+ * carries request URLs whose query strings can hold signed tokens.
+ */
+export function scrubSentrySpan(span) {
+  if (!span || typeof span !== 'object') return span
+  const scrubbed = scrubValue(span)
+  for (const key of ['name', 'description']) {
+    if (typeof scrubbed[key] === 'string') scrubbed[key] = stripUrlQuery(scrubbed[key])
+  }
+  if (scrubbed.data && typeof scrubbed.data === 'object') {
+    for (const key of ['url', 'http.url', 'http.target']) {
+      if (typeof scrubbed.data[key] === 'string') {
+        scrubbed.data[key] = stripUrlQuery(scrubbed.data[key])
+      }
+    }
+  }
+  return scrubbed
+}
+
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
@@ -315,11 +336,14 @@ export async function initMonitoring(overrides = {}) {
       beforeSend(event) {
         return scrubSentryEvent(event)
       },
-      // PRIVACY FIX (review): performance transactions skipped
-      // beforeSend, and breadcrumbs kept query strings (signed audio
-      // URLs, refresh_token, ?q=, ?preview=). Scrub both.
-      beforeSendTransaction(event) {
-        return scrubSentryEvent(event)
+      // PRIVACY FIX (review): performance spans skipped beforeSend,
+      // and breadcrumbs kept query strings (signed audio URLs,
+      // refresh_token, ?q=, ?preview=). Scrub both. SDK v11
+      // traceLifecycle 'stream' ignores beforeSendTransaction
+      // (console warning 16 Dec 2026) — beforeSendSpan is the
+      // supported hook and keeps the same scrub.
+      beforeSendSpan(span) {
+        return scrubSentrySpan(span)
       },
       beforeBreadcrumb(crumb) {
         if (!crumb || typeof crumb !== 'object') return crumb

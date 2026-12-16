@@ -199,6 +199,22 @@ export function captureApiError(service, status, code) {
 }
 
 /**
+ * Track played (16 Dec 2026 fix): fires when playback actually
+ * STARTS (audio 'play' event), once per track load — NOT after
+ * 30 s listened. The 30 s rule is the DB play-count rule
+ * (recordPlay); wiring track_played to it meant short plays,
+ * pauses and next-taps never reached PostHog (live verify
+ * 16 Dec 2026: play_timing arrived, track_played did not).
+ * Track id + guest only, no PII.
+ */
+export function captureTrackPlayed(trackId, guest) {
+  try {
+    if (!trackId) return
+    captureEvent('track_played', { trackId, guest: Boolean(guest) })
+  } catch { /* analytics must never break the app */ }
+}
+
+/**
  * Click-to-play timing (16 Dec 2026): one event per play start,
  * slow flag at the owner's 1.5 s standard. Track id + guest only.
  */
