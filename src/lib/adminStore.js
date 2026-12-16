@@ -287,7 +287,7 @@ const DEFAULT_SITE_SETTINGS = {
   // Turnstile security check on auth forms (admin toggle, 17 Dec
   // 2026). Default ON — login must never break by default. OFF hides
   // the widget app-side; Supabase Attack Protection is separate.
-  turnstileEnabled: true,
+  turnstileEnabled: 1,
 }
 
 // Field rules for sanitizeSiteSettings: max length per string field.
@@ -327,7 +327,8 @@ export function sanitizeSiteSettings(raw) {
   if (Array.isArray(raw.pressPhotos)) {
     clean.pressPhotos = raw.pressPhotos.map(safeImageRef).filter(Boolean).slice(0, MAX_PRESS_PHOTOS)
   }
-  if (typeof raw.turnstileEnabled === 'boolean') clean.turnstileEnabled = raw.turnstileEnabled
+  if (raw.turnstileEnabled === 0 || raw.turnstileEnabled === 1) clean.turnstileEnabled = raw.turnstileEnabled
+  else if (typeof raw.turnstileEnabled === 'boolean') clean.turnstileEnabled = raw.turnstileEnabled ? 1 : 0
   const preview = safeImageRef(raw.previewImage)
   if (preview) clean.previewImage = preview
   if (typeof raw.updatedAt === 'string' && raw.updatedAt.length <= 40) clean.updatedAt = raw.updatedAt

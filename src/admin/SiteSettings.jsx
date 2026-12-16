@@ -225,7 +225,7 @@ export default function SiteSettings() {
         pressPhotos: form.pressPhotos || [],
         contactEmail: form.contactEmail,
         previewImage: form.previewImage || '/assets/nandha-og.jpg',
-        turnstileEnabled: form.turnstileEnabled !== false,
+        turnstileEnabled: form.turnstileEnabled === 0 ? 0 : 1,
       })
       setSavedForm(saved)
       setForm(saved)
@@ -234,7 +234,7 @@ export default function SiteSettings() {
       logActivity({ actor: user?.email || 'Admin', action: 'Updated site settings', detail: 'EPK / announcement / Artist Pick' })
       if (changedKeys.includes('turnstileEnabled')) {
         void logAdminAction('settings.update', 'settings', 'turnstileEnabled', {
-          turnstileEnabled: saved.turnstileEnabled !== false,
+          turnstileEnabled: saved.turnstileEnabled === 0 ? 0 : 1,
         })
       }
       await invalidateCaches()
@@ -435,16 +435,16 @@ export default function SiteSettings() {
               <input
                 name="sitesettings-turnstile"
                 type="checkbox"
-                checked={form.turnstileEnabled !== false}
-                onChange={(e) => set('turnstileEnabled', e.target.checked)}
+                checked={form.turnstileEnabled !== 0}
+                onChange={(e) => set('turnstileEnabled', e.target.checked ? 1 : 0)}
               />{' '}
-              Turnstile security check ON (login / signup / forgot password)
+              Turnstile security check: 1 = active, 0 = deactivate (login / signup / forgot password)
             </span>
             <span className="admin-field-hint">
-              ON = ippo mari widget varum. OFF = app-la widget varadhu, captchaToken pogadhu.
+              1 (active) = ippo mari widget varum. 0 (deactivate) = app-la widget varadhu, captchaToken pogadhu.
             </span>
           </label>
-          {form.turnstileEnabled === false && (
+          {form.turnstileEnabled === 0 && (
             <p className="admin-notice admin-notice-warn" role="alert">
               Full disable venum na Supabase side-um OFF pannanum: Supabase dashboard
               -&gt; Authentication -&gt; Attack Protection -&gt; CAPTCHA protection OFF.

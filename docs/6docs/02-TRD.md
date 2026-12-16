@@ -41,6 +41,6 @@ Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/
 
 
 ## Turnstile admin toggle (v1.2.38, 17 Dec 2026)
-- `site_settings.turnstileEnabled` (default ON, admin-only write via RLS) controls the app-side widget on login/signup/forgot/resend. OFF = widget hidden, no `captchaToken` sent.
+- `site_settings.turnstileEnabled` 1=active / 0=deactivate (default 1, admin-only write via RLS) controls the app-side widget on login/signup/forgot/resend. OFF = widget hidden, no `captchaToken` sent.
 - Supabase Auth CAPTCHA enforcement (dashboard -> Authentication -> Attack Protection) is a SEPARATE switch, kept as-is by owner decision. Full disable = both OFF. App OFF + Supabase ON = sign-in rejected; admin UI warns with the exact step. No sync route.
 - Audit: `settings.update` / entity `settings` (migration 039).

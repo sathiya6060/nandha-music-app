@@ -15,7 +15,7 @@ Simple maintenance history: which version fixed which issue.
 - After merge + deploy, tag the release `v<version>` in Git.
 
 ## [1.2.38] - 2026-12-17
-- feat(admin): Turnstile enable/disable toggle in Site Settings (site_settings.turnstileEnabled, default ON). OFF hides the widget on login/signup/forgot/resend and sends no captchaToken. App side only by design: Supabase Auth CAPTCHA (Attack Protection) stays a separate switch — admin shows a clear warning with the exact dashboard step, full disable needs both OFF, otherwise Supabase rejects token-less sign-ins. Audit: settings.update (migration 039) + activity log. Regression: turnstileToggle.test.js.
+- feat(admin): Turnstile enable/disable toggle in Site Settings (site_settings.turnstileEnabled 1/0, default 1=active). 0=deactivate hides the widget on login/signup/forgot/resend and sends no captchaToken. App side only by design: Supabase Auth CAPTCHA (Attack Protection) stays a separate switch — admin shows a clear warning with the exact dashboard step, full disable needs both OFF, otherwise Supabase rejects token-less sign-ins. Audit: settings.update (migration 039) + activity log. Regression: turnstileToggle.test.js.
 
 ## [1.2.37] - 2026-12-16
 - fix(cls): Home loading skeleton mirrors loaded layout (real greeting/streak/tabs shell + reserved Song-of-the-Day/mixes panel height). Root cause: short popular-only skeleton, catalog arrival inserted streak/tabs/SOTD above and #home-panel shifted (live CLS 0.092, panel 0.087). Lighthouse CLS budget ratchet 0.12 -> 0.08, live target <0.05. Regression: homeCls.test.js.
