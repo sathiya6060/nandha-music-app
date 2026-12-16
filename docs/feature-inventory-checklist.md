@@ -298,7 +298,7 @@ or NOT TESTED — listed here and in enterprise-audit-todo.md, not PASS:
 - Rollback readiness: previous Pages deployment + git tag retained; rollback = redeploy previous build, verify version.json. Restore/rollback drill still NOT TESTED (gap).
 Remaining company-grade gaps: staging environment with production-like data, admin MFA, backup-restore drill, signed-in/admin live E2E proof for broken core rows. Synthetic monitor declined by owner. Listed in enterprise-audit-todo.md; app is not claimed production-ready until core rows pass.
 
-## Protection-gate inventory extension (70)
+## Protection-gate inventory extension (71)
 
 Declare-gate now covers components, e2e specs, scripts, locales and Pages Functions — new file declare pannama CI fail.
 
