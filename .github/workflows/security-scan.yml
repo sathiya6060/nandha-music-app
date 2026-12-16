@@ -1,0 +1,187 @@
+# Nandha Music - free security + light load scan (owner order, 17 Dec 2026).
+# Tools (all free/open-source): OWASP ZAP baseline + Nuclei (own live site
+# ONLY, hardcoded target - never a variable/input, so this workflow cannot
+# be pointed at someone else's site), Trivy fs (dependency CVEs), Semgrep
+# (SAST), Gitleaks (secrets in history), k6 light load (own site, 3 VU).
+# Gates are real failures, never silent: Trivy HIGH/CRITICAL fixable CVE,
+# Semgrep ERROR severity, Gitleaks any secret, ZAP FAIL rules in
+# .zap/rules.tsv (warnings stay in the report artifact), Nuclei any
+# medium+ finding (gated on the jsonl file - nuclei itself exits 0 on
+# findings), k6 thresholds (error rate / p95 / checks).
+# Actions pinned to full commit SHAs (repo supply-chain rule).
+name: Security Scan
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Weekly, Monday 08:30 IST - fresh CVE/template data against live site.
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SITE_URL: https://nandhamusic.pages.dev
+
+jobs:
+  trivy:
+    name: trivy (dependency CVEs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Trivy filesystem scan (HIGH/CRITICAL, fixable only)
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'true'
+          exit-code: '1'
+          format: table
+  semgrep:
+    name: semgrep (SAST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Semgrep scan (ERROR severity fails)
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src
+          semgrep/semgrep:latest semgrep scan
+          --config p/security-audit --config p/javascript
+          --config p/secrets --config p/github-actions
+          --severity ERROR --error --metrics off
+          --exclude node_modules --exclude dist .
+  gitleaks:
+    name: gitleaks (secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Gitleaks secret scan (full history)
+        uses: gitleaks/gitleaks-action@bcfb9cce635345aac9996cedc19b2de8e01b894f
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  zap:
+    name: owasp zap baseline (own site)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: ZAP baseline scan (FAIL rules gate, warnings reported)
+        uses: zaproxy/action-baseline@1355148dda559b29fb67296652cf58de654715c6
+        with:
+          target: https://nandhamusic.pages.dev
+          rules_file_name: .zap/rules.tsv
+          cmd_options: '-I'
+          fail_action: true
+          allow_issue_writing: false
+          artifact_name: zap_scan
+  nuclei:
+    name: nuclei (own site)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Nuclei scan (medium+, rate-limited, own site only)
+        uses: projectdiscovery/nuclei-action@b5cad2ce0285c9d0c60402ee5972e40c08b3a47c
+        with:
+          args: >-
+            -u https://nandhamusic.pages.dev
+            -severity medium,high,critical
+            -tags cve,misconfig,exposure
+            -exclude-tags dos,fuzz,intrusive
+            -rate-limit 10 -timeout 10 -retries 1
+            -omit-raw -jsonl-export nuclei-findings.jsonl
+      - name: Fail on any Nuclei finding (nuclei exits 0 on findings)
+        run: |
+          if [ -s nuclei-findings.jsonl ]; then
+            echo "Nuclei findings (medium+):"
+            cat nuclei-findings.jsonl
+            exit 1
+          fi
+          echo "Nuclei: no medium+ findings"
+  k6:
+    name: k6 light load (own site)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: k6 light load (3 VU, home + version.json, thresholds gate)
+        run: |
+          cat > /tmp/k6-home.js <<'EOF'
+          import http from 'k6/http';
+          import { check, sleep } from 'k6';
+          export const options = {
+            stages: [
+              { duration: '20s', target: 3 },
+              { duration: '30s', target: 3 },
+              { duration: '10s', target: 0 },
+            ],
+            thresholds: {
+              http_req_failed: ['rate<0.01'],
+              http_req_duration: ['p(95)<2500'],
+              checks: ['rate>0.99'],
+            },
+          };
+          export default function () {
+            const home = http.get('https://nandhamusic.pages.dev/');
+            check(home, { 'home 200': (r) => r.status === 200 });
+            const ver = http.get('https://nandhamusic.pages.dev/version.json');
+            check(ver, { 'version 200': (r) => r.status === 200 });
+            sleep(1);
+          }
+          EOF
+          docker run --rm -i -v /tmp/k6-home.js:/k6-home.js grafana/k6:latest run /k6-home.js
+  axe:
+    name: axe accessibility (existing a11y spec)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Axe accessibility spec
+        run: ./node_modules/.bin/playwright test e2e/a11y.spec.js
+  bundle-size:
+    name: bundle size budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Bundle size budget gate
+        run: npm run check:bundle-size
+  broken-links:
+    name: broken link check (own sitemap)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Lychee broken-link check (own site sitemap only)
+        uses: lycheeverse/lychee-action@649b0e4890508ea3e11ea6b3ee35ce899a25afd5
+        with:
+          args: --no-progress --max-concurrency 5 https://nandhamusic.pages.dev/sitemap.xml
+          fail: true
+
