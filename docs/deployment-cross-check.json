@@ -2355,6 +2355,13 @@
         "id": "protectionGatesContract.test.js",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
         "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Declare-gate v1.2.40; CI contract test enforces listing",
+        "id": "smokePropagationContract.test.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
