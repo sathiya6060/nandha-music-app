@@ -32,3 +32,13 @@ Ini new features vadam. Iruka application gap/bug/error ilaama functionality 100
 - [ ] 06 Implementation Plan current-a?
 
 - [ ] Ella component heartbeat visible-a? (Pages/Supabase/Redis/Tigris/Edge/Auth/Sentry/PostHog/BetterStack) Silent disconnect = FAIL
+## Console zero + all-API monitor proof — PERMANENT (Sathiya, 16 Dec 2026 20:23 IST)
+Process gap: console-la eppovum error (SW/favicon 404, fonts.css/boot-guard.css 404,
+redis-cache POST 400) — heartbeat ping/home-load check mattum panni, literal
+console/Network status check pannama miss. Every deploy/change:
+- [ ] Literal console check: error 0, warning 0 (browser-only intervention reason oda). Screenshot/proof illama console clean claim kudathu.
+- [ ] All-API proof: docs/monitoring.md inventory-la iruka ovvoru API-yum (own Edge + service) actual call panni status code proof; read mattum illa, write path-um. Oru API miss aga kudathu.
+- [ ] Monitor capture test: API fail aana api_error PostHog-la vandha live proof; event code add pannina mattum monitor complete illa.
+- [ ] Built-asset gate: HTML/CSS/SW reference pandra ovvoru file-um build-la exist aaganum (scripts/check-built-css-sw.mjs shell-asset gate + smoke shell-assets live fetch), illana build/deploy fail.
+- [ ] Fallback load = success illa: cache/API fail aagi fallback-la page load aanaalum FAIL dhaan, report pannanum.
+- [ ] API contract test: client payload fields Edge allowlist-oda match (redisGuard.test.js field contract pola) — pudhu field, gate fail.

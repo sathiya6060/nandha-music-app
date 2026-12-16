@@ -5,3 +5,8 @@
 - [ ] Regression test/gate add aachu
 - [ ] Redis HIT/PING verify, ella component heartbeat visible, silent disconnect ila
 - [ ] Live verify plan/proof (click-to-play <1.5s, buttons, console zero)
+- [ ] Console zero literal proof (error 0, warning 0; browser-only intervention reason oda)
+- [ ] All-API status proof (docs/monitoring.md inventory, read + write path, oru API miss ila)
+- [ ] Monitor capture test (api_error PostHog-la vandha live proof)
+- [ ] Built-asset gate pass (shell asset existence + smoke shell-assets)
+- [ ] Fallback load = FAIL nu report panniyacha (cache/API fail silent ila)

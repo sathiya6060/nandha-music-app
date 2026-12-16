@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   scrubSentryEvent,
+  scrubSentrySpan,
   getRelease,
   isMonitoringEnabled,
   initMonitoring,
@@ -315,5 +316,17 @@ describe('reportError', () => {
       code: '42501',
       status: 403,
     })
+  })
+})
+
+describe('scrubSentrySpan (beforeSendSpan, SDK v11 stream)', () => {
+  it('strips query strings from span name/data urls', () => {
+    const out = scrubSentrySpan({
+      name: 'GET https://x.supabase.co/rest/v1/tracks?apikey=secret',
+      data: { url: 'https://audio.example/song.mp3?sig=abc', 'http.method': 'GET' },
+    })
+    expect(out.name).not.toContain('apikey')
+    expect(out.data.url).toBe('https://audio.example/song.mp3')
+    expect(out.data['http.method']).toBe('GET')
   })
 })

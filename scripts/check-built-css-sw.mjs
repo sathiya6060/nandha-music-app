@@ -50,3 +50,21 @@ if (!existsSync(join(root, 'dist', 'favicon.ico'))) {
   throw new Error('dist/favicon.ico missing — browsers will 404 it')
 }
 console.log(`SW precache gate: ${shellEntries.length} entries exist in dist/, favicon.ico present`)
+
+// Shell asset existence gate (16 Dec 2026 console screenshot):
+// fonts.css + boot-guard.css 404ed live while the files existed in
+// dist/ — smoke never fetched them, so nothing caught it. Every
+// local href/src in the built shell (stylesheets, preload font,
+// icons, manifest, script) must map to a real dist/ file, and the
+// post-deploy smoke fetches each one live (smoke-test.mjs).
+const shellHtml = readFileSync(join(root, 'dist', 'index.html'), 'utf8')
+const shellAssets = [...shellHtml.matchAll(/(?:href|src)="(\/[^"#?]+)"/g)]
+  .map((x) => x[1])
+  .filter((u) => !u.endsWith('.html'))
+for (const asset of new Set(shellAssets)) {
+  const distPath = join(root, 'dist', asset.replace(/^\//, ''))
+  if (!existsSync(distPath)) {
+    throw new Error(`Shell asset ${asset} has no built file at ${distPath} — it will 404 in the console`)
+  }
+}
+console.log(`shell asset gate: ${new Set(shellAssets).size} local assets exist in dist/`)
