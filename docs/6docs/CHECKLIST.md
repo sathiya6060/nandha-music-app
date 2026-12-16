@@ -42,3 +42,17 @@ console/Network status check pannama miss. Every deploy/change:
 - [ ] Built-asset gate: HTML/CSS/SW reference pandra ovvoru file-um build-la exist aaganum (scripts/check-built-css-sw.mjs shell-asset gate + smoke shell-assets live fetch), illana build/deploy fail.
 - [ ] Fallback load = success illa: cache/API fail aagi fallback-la page load aanaalum FAIL dhaan, report pannanum.
 - [ ] API contract test: client payload fields Edge allowlist-oda match (redisGuard.test.js field contract pola) — pudhu field, gate fail.
+- [ ] Consent-accepted console-um zero-va? (guest clean mattum podhadhu — PostHog CSP eu-assets miss v1.2.36)
+- [ ] CLS gate: Lighthouse cumulative-layout-shift budget (lighthouserc.cjs) pass-a? Live CLS >0.1 na FAIL.
+- [ ] Previous behaviour: >3s restart, <3s previous track, first-track repeat-off restart (playerHlsE2e.test.js).
+
+## Full-cover matrix — 5 skill checklist (Sathiya, 16 Dec 2026)
+Performance / observability / verify-gate / security / accessibility.
+Ovvoru item pass/fail proof, sample check illa:
+- [ ] Routes: home, search, library, playlists, profile, admin (guest + signed-in), mobile 390 + desktop — console/network literal capture
+- [ ] Buttons: play/pause/next/prev/card-toggle/share/search/nav/login/admin ella section
+- [ ] APIs: 11 inventory (docs/monitoring.md) call status + api_error capture test
+- [ ] Admin: ella 11 section load + heartbeat ella component OK
+- [ ] Accessibility: Lighthouse a11y >=0.95 gate; keyboard/focus/aria spot proof
+- [ ] Security: CSP/headers live, secret bundle-la illa, signed audio expiry, RLS tests CI
+- [ ] Mudiyadha item: exact reason + gap list, complete claim kudathu
