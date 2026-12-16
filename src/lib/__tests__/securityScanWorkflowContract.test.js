@@ -20,6 +20,10 @@ describe('security scan workflow contract', () => {
       'gitleaks/gitleaks-action@',
       'grafana/k6',
       'lycheeverse/lychee-action@',
+      'projectdiscovery/katana',
+      'ffuf/ffuf',
+      'sqlmap',
+      'hahwul/dalfox',
       'e2e/a11y.spec.js',
       'check:bundle-size',
     ]) {
@@ -32,6 +36,12 @@ describe('security scan workflow contract', () => {
     expect(wf).not.toMatch(/target:\s*\$\{\{/)
     expect(wf).not.toMatch(/-u\s+\$\{\{/)
     expect(wf).not.toContain('workflow_dispatch:\n    inputs')
+    // bug-hunting tools: own site, rate-limited, detection-only
+    expect(wf).toContain('-fs fqdn')
+    expect(wf).toContain('-rl 10')
+    expect(wf).toContain('-rate 10')
+    expect(wf).toContain('--level=1 --risk=1')
+    expect(wf).not.toMatch(/--dump|--dbs|--tables|--os-shell/)
   })
 
   it('every gate really fails (no silent pass)', () => {
@@ -41,6 +51,11 @@ describe('security scan workflow contract', () => {
     expect(wf).toContain('nuclei-findings.jsonl') // nuclei jsonl gate
     expect(wf).toContain('http_req_failed') // k6 thresholds
     expect(rules).toContain('FAIL')
+    expect(wf).toContain('ffuf-findings.json') // ffuf json gate
+    expect(wf).toContain('is vulnerable') // sqlmap log gate
+    expect(wf).toContain('katana-urls.txt') // katana scope gate
+    expect(wf).toContain('dalfox.log') // dalfox PoC gate
+    expect(wf).toContain('--workers 5 --delay 100')
   })
 
   it('actions are SHA-pinned and permissions are read-only', () => {
