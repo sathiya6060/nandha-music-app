@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.33] - 2026-12-16
+- PostHog E2E monitoring (PR #115 wizard, fixed): posthog-js slim SDK lazy-loaded only after cookie consent (pageviews, masked autocapture, web vitals, 10 product events, exceptions, logs; no session replay, no identify/email, memory-only persistence, query strings stripped). Wizard failures fixed at root cause: console.error removed (zero-console gate), feature inventory lists posthog.js/posthogSdk.js, 6docs updated (pr-rules R2), posthog-js pinned exact 1.461.0 (1.463.0 was <24h old and Deno's minimum-dependency-age policy blocked the edge-test job), package-lock restored (wizard had pruned optional platform deps), index chunk back inside budget (698 kB; SDK is a 259 kB consent-only lazy chunk, total budgets re-based measured +10%), old fetch sender no longer double-counts PostHog events, deploy reuses existing VITE_ANALYTICS_KEY secret (no new secret needed).
+
 ## [1.2.32] - 2026-12-16
 - PostHog "unknown" root cause: deploy workflow never passed `VITE_ANALYTICS_*` to the build, so production shipped analytics unconfigured. Workflow now passes provider/url/domain/key secrets and `check-production-config` proves them in the bundle; admin heartbeat shows honest "PostHog off" when unconfigured (never unknown), and configured now requires the provider key.
 - Site Settings wiring: announcement banner + Artist Pick now render on Home; bio (Ta/En), press photos and contact email now render on /epk (settings win, authored copy is fallback). Before, settings saved to DB but showed nowhere.

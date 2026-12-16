@@ -136,7 +136,7 @@ Allowlist-only; atomic writes; audit log.
 - [ ] `TracksAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `UsersAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-## Lib services (src/lib) (53)
+## Lib services (src/lib) (55)
 Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `AuthProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `ToastProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -164,6 +164,8 @@ Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `monitoring.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `offline.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `pageMeta.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `posthog.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `posthogSdk.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `playSync.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `playlistOrder.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `previewToken.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -273,7 +275,7 @@ Ordered, applied live, grant/policy contract.
 
 ## Coverage count
 
-Inventoried code items: 177 (routes 37, pages 24, admin 15, lib 53, player 19, edge functions 4, workflows 2, migrations 23), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
+Inventoried code items: 179 (routes 37, pages 24, admin 15, lib 55, player 19, edge functions 4, workflows 2, migrations 23), plus 7 returning-user/deployment journey rows. Coverage is enforced by the contract test above.
 
 ## Test-mapping gaps (gapless audit, 6 Dec 2026)
 Before this audit: 175 code items had no inventory row and the

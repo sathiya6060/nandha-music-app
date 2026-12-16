@@ -40,7 +40,7 @@
       },
       {
         "evidence": "P1-11: gate clears, source not re-minted",
-        "feature": "Guest→signed-in resume full song",
+        "feature": "Guest\u2192signed-in resume full song",
         "id": 6,
         "knownGap": "See core checklist evidence/next batch; not PASS",
         "status": "broken"
@@ -1844,6 +1844,20 @@
         "id": "synthetic.yml",
         "knownGap": "Listener secrets not set and no green run yet; listing is not PASS, must not gate PR merges",
         "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "PR #115 fix: consent-gated slim SDK, unit tests posthog.test.js; live PostHog event arrival not yet verified",
+        "id": "posthog.js",
+        "knownGap": "Live event/log/exception arrival in PostHog pending deploy + banner accept check; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "PR #115 fix: consent-gated slim SDK, unit tests posthog.test.js; live PostHog event arrival not yet verified",
+        "id": "posthogSdk.js",
+        "knownGap": "Live event/log/exception arrival in PostHog pending deploy + banner accept check; listing is not PASS",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
@@ -2443,14 +2457,14 @@
     "categories": {
       "Admin screens": 15,
       "Edge Functions": 4,
-      "Lib services": 53,
+      "Lib services": 55,
       "Migrations": 22,
       "Pages": 24,
       "Player modules": 19,
       "Routes": 37,
       "Workflows": 2
     },
-    "total": 176
+    "total": 178
   },
   "rows": [
     {
@@ -2581,5 +2595,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.32"
+  "updatedForVersion": "1.2.33"
 }

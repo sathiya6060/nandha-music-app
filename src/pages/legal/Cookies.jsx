@@ -113,10 +113,11 @@ export default function Cookies() {
       <p>
         No advertising cookies, no marketing cookies and no social-media
         trackers. Nothing on this site follows you to other websites.
-        Analytics (PostHog, EU cloud) runs only after you accept the
-        banner: the app sends a few anonymous counts directly, without
-        loading any analytics script, and it stores nothing on your device
-        and sets no cookie for it. Error reports (Sentry) also store
+        Analytics and monitoring (PostHog, EU cloud) run only after you
+        accept the banner: only then does the app download the PostHog
+        code and send anonymous usage and health signals (see the
+        Privacy Policy). It stores nothing on your device and sets no
+        cookie for it — its temporary session id lives only in memory. Error reports (Sentry) also store
         nothing on your device.
       </p>
 

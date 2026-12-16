@@ -36,14 +36,14 @@ const BUDGETS = {
   anyJsChunkRaw: 890_000,
   // All JS shipped by the app (route chunks are lazy-loaded, but the
   // total is the ceiling on creeping shared code).
-  totalJsRaw: 2_250_000, // v1.2.22: +hls.js lazy chunk (signed-in protected play only, never guest shell); measured 2,143.6 kB
-  totalJsGzip: 690_000, // v1.2.22: hls.js lazy chunk; measured 656.0 kB
+  totalJsRaw: 2_650_000, // v1.2.33: +posthogSdk lazy chunk 258.8 kB (consent-only, never guest shell/index); measured 2,410.3 kB
+  totalJsGzip: 825_000, // v1.2.33: posthogSdk lazy chunk 90.5 kB gzip; measured 747.8 kB
   // All CSS.
   totalCssRaw: 107_000, // baseline 97,331 + ~10%
   totalCssGzip: 22_000, // v1.2.19: admin CSS split chunk overhead; shell CSS -21k raw
   // Whole dist/ (JS + CSS + images + manifest). Guards against a
   // large unoptimised asset landing in public/.
-  totalDist: 4_600_000, // v1.2.22: hls.js lazy chunk; measured 4,387.5 kB
+  totalDist: 5_120_000, // v1.2.33: posthogSdk lazy chunk; measured 4,654.6 kB
   // was 3_985_000, // v1.2.17: +15 KB for required 192/512 manifest icons (generated, ~14.6 KB); runtime bytes down ~184 KB (Sentry deferred + 192px UI logo)
 };
 

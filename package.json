@@ -1,7 +1,7 @@
 {
   "name": "nandha-music-app",
   "private": true,
-  "version": "1.2.32",
+  "version": "1.2.33",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -23,7 +23,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.4",
     "hls.js": "1.6.15",
-    "posthog-js": "^1.463.0",
+    "posthog-js": "1.461.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

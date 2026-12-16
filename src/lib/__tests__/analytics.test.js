@@ -135,18 +135,14 @@ describe('analytics provider payloads', () => {
     expect(body.payload.website).toBe('website-id-123')
   })
 
-  it('posthog posts to /capture/ as an anonymous distinct id', async () => {
+  it('posthog events are NOT fetch-sent (posthog-js SDK sends them, PR #115 double-count guard)', async () => {
     configure('posthog', 'https://eu.i.posthog.com')
     vi.stubEnv('VITE_ANALYTICS_KEY', 'phc_testkey')
     consent()
     await loadAnalytics()
     analytics.track('signup', {})
-    expect(fetchCalls).toHaveLength(1)
-    expect(fetchCalls[0].url).toBe('https://eu.i.posthog.com/capture/')
-    const body = JSON.parse(fetchCalls[0].opts.body)
-    expect(body.event).toBe('signup')
-    expect(body.api_key).toBe('phc_testkey')
-    expect(body.distinct_id).toBe('anonymous')
+    expect(fetchCalls).toHaveLength(0)
+    expect(analytics.getAnalyticsStatus()).toBe('ok')
   })
 })
 
@@ -243,3 +239,4 @@ describe('analytics configured status (16 Dec 2026 PostHog unknown fix)', () => 
     expect(analytics.getAnalyticsStatus()).toBe('off')
   })
 })
+

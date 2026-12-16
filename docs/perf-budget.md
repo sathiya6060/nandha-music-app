@@ -77,11 +77,11 @@ Run by `scripts/pre-deploy-check.sh` after the build, and by CI
 | index chunk (raw) | 720,000 B | 690,211 B (v1.2.19) | +4.3% |
 | index chunk (gzip) | 210,000 B | 201,251 B (v1.2.19) | +4.3% |
 | any single JS chunk (raw) | 890,000 B | 885,620 B (v1.2.9) | +0.5% |
-| total JS (raw) | 2,250,000 B (v1.2.22 hls.js lazy) | 1,539,173 B | +10% |
-| total JS (gzip) | 690,000 B (v1.2.22 hls.js lazy) | ~516,000 B (v1.2.19) | +0.8% |
+| total JS (raw) | 2,650,000 B (v1.2.33 posthogSdk consent-lazy) | 2,410,300 B | +10% |
+| total JS (gzip) | 825,000 B (v1.2.33 posthogSdk consent-lazy) | 747,800 B | +10% |
 | total CSS (raw) | 107,000 B | 101,123 B | +6% |
 | total CSS (gzip) | 22,000 B | ~21,000 B (v1.2.19) | +5% |
-| total `dist/` | 4,600,000 B (v1.2.22 hls.js lazy) | ~3,956,000 B (v1.2.9) | +0.4% |
+| total `dist/` | 5,120,000 B (v1.2.33 posthogSdk consent-lazy) | 4,654,600 B | +10% |
 
 Baselines in this table are the PR #30 re-baseline above (29 Nov
 2026, merged tree); the original 29 Nov 2026 baseline is kept in the
@@ -262,3 +262,5 @@ v1.2.9 (11 Dec 2026): index/dist budgets re-based to measured build; growth from
 v1.2.19 (13 Dec 2026): code-split batch — Tamil/Hindi locales, Search, MobilePlayer, Aarti watcher lazy; admin CSS out of guest shell. Index JS 886,685 → 690,211 B raw, 242,837 → 201,251 B gzip; shell CSS 84,753 → 63,922 B. Index budgets ratcheted down; total gzip budgets +5k/+1k for chunk-split overhead.
 
 v1.2.22 (14 Dec 2026): hls.js added as a lazy chunk loaded only for signed-in protected HLS playback (guest shell unchanged, index chunk within budget). Total JS/dist budgets re-baselined to measured 2,143.6 kB raw / 656.0 kB gzip / 4,387.5 kB dist + ~5%.
+
+- v1.2.33 (16 Dec 2026, PR #115 fix): PostHog slim SDK as a consent-only lazy chunk (`posthogSdk` 258.8 kB raw / 90.5 kB gzip, measured local build). Index chunk unchanged (698.1 kB raw / 205.7 kB gzip, inside existing budget) — guests/decliners never download it, so first paint and click-to-play are untouched. Total JS/dist budgets raised to measured + ~10% per the Rule; index budgets NOT raised.

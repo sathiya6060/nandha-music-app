@@ -43,11 +43,11 @@ describe('legal pages (item 15)', () => {
       expect(text).toContain('Supabase')
       expect(text).toContain('Cloudflare')
       expect(text).toContain('Upstash')
-      expect(text).toMatch(/Analytics — only if you agree/)
+      expect(text).toMatch(/Analytics and monitoring — only if you agree/)
       expect(text).toContain('Export my data')
       expect(text).toContain('Delete account')
       expect(text).toContain('Change cookie choices')
-      expect(text).toContain('12 December 2026')
+      expect(text).toContain('16 December 2026')
       // Review #10 (10 Dec 2026): synced search history is disclosed
       // (what we collect, Supabase, export).
       expect(text).toMatch(/recent searches are kept on your device[\s\S]*signed in[\s\S]*saved to our servers/)
@@ -85,12 +85,16 @@ describe('legal pages (item 15)', () => {
       expect(text).toMatch(/cleaned of email addresses, passwords, sign-in tokens and keys/)
       expect(text).toContain('no screen or session recording')
       expect(text).toContain('whether or not you accept the cookie banner')
-      // Analytics: consent-gated, fixed anonymous id, no search words.
-      expect(text).toContain('Nothing is sent until you accept the cookie banner')
-      expect(text).toContain('“anonymous”')
-      expect(text).toContain('never the search words')
-      // Turnstile is the one third-party script, auth forms only.
-      expect(text).toContain('The only third-party script the app ever loads is Cloudflare Turnstile')
+      // Analytics/monitoring (PR #115): consent-gated SDK, anonymous,
+      // masked clicks, no session recording, no search words/email/id.
+      expect(text).toContain('no analytics code is even downloaded until you accept the cookie banner')
+      expect(text).toContain('all visible text and element attributes masked out')
+      expect(text).toContain('never the words')
+      expect(text).toContain('never sends your email, your account id')
+      expect(text).toContain('no screen or session recording')
+      expect(text).toContain('stores nothing on your device and sets no cookie')
+      // Third-party scripts: Turnstile (auth) + PostHog (post-consent).
+      expect(text).toContain('The only third-party scripts the app ever loads are Cloudflare Turnstile')
       // The old false statements must not come back.
       expect(text).not.toContain('no analytics provider is live yet')
       expect(text).not.toMatch(/do not embed[^.]*analytics beacons/)

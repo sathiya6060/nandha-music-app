@@ -25,7 +25,6 @@ import PlayerBar from './player/PlayerBar.jsx'
 import { ToastProvider } from './lib/ToastProvider.jsx'
 import { syncAllOnSignIn, clearSyncUser } from './lib/userLibrary.js'
 import { syncRecentSearchesOnSignIn, clearRecentSyncUser } from './lib/serverSearch.js'
-import { identifyUser, resetUser } from './lib/posthog.js'
 // v1.2.19 speed: Search, MobilePlayer and the Aarti watcher are lazy
 // chunks. Search used to be eager because the old fallback flashed a
 // bare "Loading…"; the page-shaped LoadingFallback below removed that
@@ -243,20 +242,8 @@ function AppShell() {
       clearRecentSyncUser()
     }
   }, [user])
-  // PostHog identity: identify once the auth user is known (sign-in,
-  // sign-up, session restore, OAuth return) with the Supabase user id
-  // as the distinct id; reset on sign-out only (not while the session
-  // is still restoring, so a reload keeps the persisted identity).
-  const identifiedRef = useRef(false)
-  useEffect(() => {
-    if (user?.id) {
-      identifiedRef.current = true
-      identifyUser(user, role)
-    } else if (identifiedRef.current) {
-      identifiedRef.current = false
-      resetUser()
-    }
-  }, [user, role])
+  // PostHog stays anonymous (PR #115 fix): no identify(), so no
+  // email/account id ever reaches analytics — Privacy page promise.
   // Mobile audit item 1: when no player is active, don't reserve the
   // mini-player share of the bottom chrome — .app-layout.no-player
   // drops --chrome-bottom to the nav alone (mobile) or 0 (desktop),
