@@ -58,6 +58,20 @@ export function isSignedTrack(track) {
   return true
 }
 
+function isLiveJwt(token) {
+  try {
+    const parts = String(token).split('.')
+    if (parts.length !== 3) return false
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+    const expMs = payload.exp * 1000
+    // Real Supabase access tokens live ~1 h; a far-future exp is a
+    // seeded/fake session that will 401 — never speculatively mint.
+    return Number.isFinite(payload.exp) && expMs > Date.now() + 60000 && expMs < Date.now() + 2 * 3600 * 1000
+  } catch {
+    return false
+  }
+}
+
 async function getAccessToken() {
   if (!supabase) return null
   try {
@@ -208,5 +222,9 @@ export async function prefetchPlayableUrl(track) {
   // cache / error path) exactly as before.
   const token = await getAccessToken()
   if (token && typeof navigator !== 'undefined' && navigator.onLine === false) return null
+  // Only a real, unexpired JWT may speculatively mint: a seeded/stale
+  // token (offline E2E) 401s in the console and breaks the zero-error
+  // gate. A click still mints on demand exactly as before.
+  if (token && !isLiveJwt(token)) return null
   return resolvePlayableUrl(track).catch(() => null)
 }

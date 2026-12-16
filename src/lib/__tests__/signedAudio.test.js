@@ -16,7 +16,11 @@ vi.mock('../config.js', async (importOriginal) => {
 // session from the Supabase client (PR #20). Default is signed-in;
 // guest tests set it to null. The `mock` prefix is required: vi.mock
 // factories are hoisted and may only reference `mock*` variables.
-const mockSession = { value: { access_token: 'test-user-jwt', user: { id: 'user-1' } } }
+function liveJwt() {
+  const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600, sub: 'user-1' })).toString('base64url')
+  return `eyJhbGciOiJIUzI1NiJ9.${payload}.test-signature`
+}
+const mockSession = { value: { access_token: liveJwt(), user: { id: 'user-1' } } }
 
 vi.mock('../supabase.js', () => ({
   supabase: {
@@ -31,7 +35,7 @@ function setGuest() {
 }
 
 function setSignedIn() {
-  mockSession.value = { access_token: 'test-user-jwt', user: { id: 'user-1' } }
+  mockSession.value = { access_token: liveJwt(), user: { id: 'user-1' } }
 }
 
 const SIGNED = { id: 't1', audio128: 'vaazhvinil-orumurayenum.mp3', audio320: 'vaazhvinil-orumurayenum.mp3' }
@@ -292,7 +296,7 @@ describe('resolvePlayableUrl — guest preview (private Tigris)', () => {
     const fetchMock = mockFetch({ ok: true, json: async () => ({ url: signedUrl }) })
     await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe(signedUrl)
     const [, opts] = fetchMock.mock.calls[0]
-    expect(opts.headers.Authorization).toBe('Bearer test-user-jwt')
+    expect(opts.headers.Authorization).toMatch(/^Bearer eyJ/)
     expect(opts.headers.Authorization).not.toContain('test-anon-key')
   })
 
