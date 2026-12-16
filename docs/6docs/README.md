@@ -1,6 +1,6 @@
 # Nandha Music — 6-Document Pack
 
-Current state: **v1.2.28** (live 15 Dec 2026, build mxofgawh-a6a321a6, commit a3d61d8). Pack date: 16 Dec 2026. Local pack only — not pushed to GitHub, not deployed.
+Current state: **v1.2.28** (live 15 Dec 2026, build mxofgawh-a6a321a6, commit a3d61d8). Pack date: 16 Dec 2026. Stored in GitHub under docs/6docs/ (PR #106).
 
 | # | Document | File |
 |---|---|---|
