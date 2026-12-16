@@ -11,14 +11,15 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-const TEST_RE = /(?:^|\/)(?:__tests__|e2e|tests)\/|\.test\.(?:js|jsx|ts|mjs)$/
+const TEST_DIR_RE = /(?:^|\/)(?:__tests__|e2e|tests)\//
+const TEST_FILE_RE = /\.test\.(?:js|jsx|ts|mjs)$/
 const RUNTIME_RE = /^(src|functions|supabase\/functions|supabase\/migrations)\//
 const DOC_RE = /^docs\/6docs\/[^/]+\.md$/
 
 export function evaluateRules({ title = '', files = [] }) {
   const problems = []
   if (/^chore\(deps/i.test(title) || /^build\(deps/i.test(title)) return problems
-  const isTest = (f) => TEST_RE.test(f)
+  const isTest = (f) => TEST_DIR_RE.test(f) || TEST_FILE_RE.test(f)
   const runtime = files.filter((f) => RUNTIME_RE.test(f) && !isTest(f))
   if (/\b(?:fix|fixes|fixed|bug|bugfix|hotfix|regression)\b/i.test(title) && !files.some(isTest)) {
     problems.push('R1: a "fix" PR must add or change a regression test (src/**/__tests__, e2e/, supabase/tests/).')
