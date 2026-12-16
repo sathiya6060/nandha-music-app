@@ -22,8 +22,8 @@ const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'asse
 const problems = []
 const expectedUrl = (process.env.EXPECTED_SUPABASE_URL || '').trim().replace(/\/+$/, '')
 const expectedKey = (process.env.EXPECTED_TURNSTILE_SITE_KEY || '').trim()
-const expectedRedisUrl = (process.env.EXPECTED_UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '')
-const expectedRedisToken = (process.env.EXPECTED_UPSTASH_REDIS_REST_TOKEN || '').trim()
+const expectedRedisUrl = (process.env.EXPECTED_UPSTASH_REDIS_REST_URL || process.env.VITE_UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '')
+const expectedRedisToken = (process.env.EXPECTED_UPSTASH_REDIS_REST_TOKEN || process.env.VITE_UPSTASH_REDIS_REST_TOKEN || '').trim()
 
 if (!expectedUrl) problems.push('EXPECTED_SUPABASE_URL is not set (deploy secret VITE_SUPABASE_URL missing)')
 if (!expectedKey) problems.push('EXPECTED_TURNSTILE_SITE_KEY is not set (deploy secret VITE_TURNSTILE_SITE_KEY missing)')
