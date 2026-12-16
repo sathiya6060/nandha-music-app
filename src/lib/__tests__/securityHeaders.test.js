@@ -124,6 +124,10 @@ describe('CSP in public/_headers', () => {
     expect(out['media-src']).not.toContain('https://t3.tigrisfiles.io')
     // 10 Dec 2026: Supabase is pinned to the production project host.
     expect(out['connect-src']).toContain('https://qldhyzgpxuzpsymongvf.supabase.co')
+    // PostHog SDK fetches its config from eu-assets (consent-accepted
+    // sessions console-errored 16 Dec 2026 when connect-src missed it).
+    expect(out['connect-src']).toContain('https://eu-assets.i.posthog.com')
+    expect(out['connect-src']).toContain('https://eu.i.posthog.com')
     expect(out['media-src']).toContain('https://qldhyzgpxuzpsymongvf.supabase.co')
     expect(out['connect-src']).not.toContain('https://*.supabase.co')
     expect(out['media-src']).not.toContain('https://*.supabase.co')

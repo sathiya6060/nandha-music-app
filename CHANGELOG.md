@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.35] - 2026-12-16
+- fix(console): CSP connect-src adds https://eu-assets.i.posthog.com — PostHog SDK config fetch was CSP-blocked on consent-accepted sessions (2 console errors, literal puppeteer capture 16 Dec 2026; guest routes were clean). Regression: securityHeaders.test.js connect-src assertions.
+- proof(monitoring): api_error capture verified live — synthetic Supabase REST 500 via request interception (no production data touched) produced api_error event to PostHog EU (supabase-database, status 500) 16 Dec 2026 ~21:01 IST.
+
 ## [1.2.34] - 2026-12-16
 - fix(posthog): track_played fires at actual play start (audio 'play', once per track load, repeat/stop reset), not after 30 s listened. Root cause: it was wired to the DB play-count branch, so short plays/pauses/next-taps never reached PostHog (live verify 16 Dec 2026: $pageview/play_timing/heartbeat_status arrived, track_played did not). 30 s rule stays DB recordPlay only. Regression: posthog.test.js (helper + PlayerContext contract).
 - fix(console): shell-asset gate (every local href/src in built index.html must exist in dist/) + smoke fetches fonts.css/boot-guard.css/icons/manifest live — both 404ed in console 16 Dec 2026 while smoke stayed green; font preload-unused warning was the same fonts.css 404. Sentry beforeSendTransaction -> beforeSendSpan scrub (SDK v11 stream ignored the old hook, console warning). Edge lazy-image Intervention is browser-only (loading=lazy + width/height present).
