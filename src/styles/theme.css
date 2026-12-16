@@ -334,6 +334,7 @@ input[type="search"]::-webkit-search-decoration {
   min-width: 0;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0;
   padding-bottom: 6px;
   scrollbar-width: thin;
   scrollbar-color: var(--surface-3) transparent;
@@ -496,6 +497,8 @@ input[type="search"]::-webkit-search-decoration {
 .track-card {
   /* 42vw keeps the same ~2.2-card peek at 320px and 390px. */
   width: min(160px, 42vw);
+  min-width: 0;
+  overflow: hidden;
   padding: 12px;
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -571,7 +574,7 @@ input[type="search"]::-webkit-search-decoration {
   white-space: nowrap;
   /* visible: hidden would clip the title link's 44px tap target;
      the link itself carries the ellipsis. */
-  overflow: visible;
+  overflow: hidden;
   text-overflow: ellipsis;
   /* A-H1 (full audit, batch 2): the 24px target comes from the link's
      inline-block + min-height below — NOT from this line-height. The
@@ -590,6 +593,7 @@ input[type="search"]::-webkit-search-decoration {
 .track-card__title a {
   color: inherit;
   display: inline-block;
+  width: 100%;
   /* 44px tap target (P2) without growing the card: 10px padding
      above/below the 24px line, cancelled by negative margins. */
   min-height: 44px;
@@ -839,6 +843,9 @@ input[type="search"]::-webkit-search-decoration {
   font-weight: 600;
   font-size: 0.95rem;
   text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background-color 0.15s var(--nm-ease), color 0.15s var(--nm-ease), transform 0.12s var(--nm-ease);
 }
 .sidebar__link:hover { color: var(--text-strong); background: var(--surface); text-decoration: none; }

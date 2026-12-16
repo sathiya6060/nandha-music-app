@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.29] - 2026-12-16
+- Redis silent-fallback fix: failure Sentry-reported, smoke/monitor + production-config PING gates, admin heartbeat (60s, last-checked/stale, strict Edge check, Redis/Auth/Sentry/PostHog status, role unknown honest).
+- Home card title overflow fix (Tamil title cropped outside card).
+
 ## [1.2.28] - 2026-12-15
 
 - HLS playback: attach resolves on the first buffered fragment (a fatal error before it falls back to MP3 immediately), the MP3 signed URL mints in parallel with the HLS try, and buffering (`waiting`) shows a spinner without disabling pause.

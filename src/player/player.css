@@ -799,6 +799,9 @@
   align-items: center;
   gap: 10px;
   margin-top: 18px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-bottom: 8px;
   color: var(--nm-muted, #94a3b8);
 }
 

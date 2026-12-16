@@ -30,3 +30,5 @@ Ini new features vadam. Iruka application gap/bug/error ilaama functionality 100
 - [ ] 04 Design Brief current-a?
 - [ ] 05 Backend Schema ERD current-a?
 - [ ] 06 Implementation Plan current-a?
+
+- [ ] Ella component heartbeat visible-a? (Pages/Supabase/Redis/Tigris/Edge/Auth/Sentry/PostHog/BetterStack) Silent disconnect = FAIL

@@ -48,6 +48,11 @@ vi.mock('../config.js', () => {
   return mocked
 })
 
+const reportCalls = []
+vi.mock('../monitoring.js', () => ({
+  reportError: (...args) => { reportCalls.push(args) },
+}))
+
 vi.mock('../supabase.js', () => ({
   supabase: {
     auth: {
@@ -327,5 +332,18 @@ describe('write proxy auth (PR #19)', () => {
     const ok = await guard.redisDelViaProxy('home')
     expect(ok).toBe(false)
     expect(invokeCalls).toHaveLength(0)
+  })
+})
+
+describe('redis failure is never silent (16 Dec 2026)', () => {
+  it('reports 401 to monitoring once, fallback still serves', async () => {
+    reportCalls.length = 0
+    fetchMock = vi.fn(async () => ({ status: 401, ok: false, json: async () => ({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    await loadGuard()
+    const v = await guard.cachedFetch('home', async () => 'from-loader', { priority: 'high' })
+    expect(v).toBe('from-loader')
+    expect(reportCalls.length).toBe(1)
+    expect(reportCalls[0][1].source).toBe('redis')
   })
 })

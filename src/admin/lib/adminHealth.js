@@ -34,7 +34,7 @@ export const HEALTH_PROBE_TIMEOUT_MS = 5000
  *   database: {status: 'ok'|'fail'|'unknown'},
  *   edgeFunction: {status: 'ok'|'fail'|'unknown'} }}
  */
-export function getHealthSnapshot({ catalogSource, roleWarning, storage, database, edgeFunction } = {}) {
+export function getHealthSnapshot({ catalogSource, roleWarning, storage, database, edgeFunction, redis, auth, sentry, posthog, lastCheckedAt, nowMs } = {}) {
   const dataSource =
     catalogSource === 'supabase'
       ? { status: 'live', labelKey: 'admin.statusDataLive' }
@@ -55,12 +55,21 @@ export function getHealthSnapshot({ catalogSource, roleWarning, storage, databas
     edgeFunction === 'ok' || edgeFunction === 'fail' || edgeFunction === 'unknown'
       ? edgeFunction
       : 'unknown'
+  const norm = (v) => (v === 'ok' || v === 'fail' || v === 'unknown' ? v : 'unknown')
+  const checked = Number.isFinite(lastCheckedAt) ? lastCheckedAt : null
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now()
   return {
     dataSource,
     role,
     storage: { status: storageStatus },
     database: { status: databaseStatus },
     edgeFunction: { status: edgeFunctionStatus },
+    redis: { status: norm(redis) },
+    auth: { status: norm(auth) },
+    sentry: { status: norm(sentry) },
+    posthog: { status: norm(posthog) },
+    lastCheckedAt: checked,
+    stale: checked === null || now - checked > 120000,
   }
 }
 
@@ -123,8 +132,10 @@ export async function checkEdgeFunctionHealth({
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
   const timer = setTimeout(() => controller?.abort(), timeout)
   try {
-    await fetchFn(url, { method: 'OPTIONS', signal: controller?.signal })
-    return 'ok'
+    const res = await fetchFn(url, { method: 'OPTIONS', signal: controller?.signal })
+    // Strict: any response is NOT ok (16 Dec audit). Only 2xx proves
+    // the function is deployed and answering CORS correctly.
+    return res && res.ok ? 'ok' : 'fail'
   } catch (err) {
     return err?.name === 'AbortError' ? 'unknown' : 'fail'
   } finally {
@@ -157,4 +168,36 @@ export async function checkStorageHealth(client, { timeoutMs = STORAGE_PROBE_TIM
   } finally {
     if (timer !== null) clearTimeout(timer)
   }
+}
+
+/** Redis heartbeat: PING with the bundled read-only token. 200 PONG
+ *  only is 'ok'; 401/403/429/5xx is 'fail' (never silent fallback);
+ *  unconfigured/timeout is 'unknown'. 1 command per probe; admin
+ *  strip probes every 60s = ~43k/month worst case if admin tab is
+ *  open 24x7, inside the 450K guard; normal use far less. */
+export async function checkRedisHealth({ fetchFn = fetch, timeoutMs = HEALTH_PROBE_TIMEOUT_MS, url = config.upstashRedisUrl, token = config.upstashRedisToken } = {}) {
+  if (!url || !token) return 'unknown'
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = setTimeout(() => controller?.abort(), timeoutMs)
+  try {
+    const res = await fetchFn(`${stripTrailingSlashes(url)}/ping`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller?.signal,
+    })
+    if (!res || !res.ok) return 'fail'
+    const data = await res.json().catch(() => null)
+    return data && data.result === 'PONG' ? 'ok' : 'fail'
+  } catch (err) {
+    return err?.name === 'AbortError' ? 'unknown' : 'fail'
+  } finally { clearTimeout(timer) }
+}
+
+/** Auth heartbeat: signed-in session must resolve without error. */
+export async function checkAuthHealth(client) {
+  if (!client?.auth?.getSession) return 'unknown'
+  try {
+    const { data, error } = await client.auth.getSession()
+    if (error) return 'fail'
+    return data?.session ? 'ok' : 'unknown'
+  } catch { return 'fail' }
 }

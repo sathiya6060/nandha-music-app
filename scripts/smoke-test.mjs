@@ -95,6 +95,28 @@ await check('main script asset', async () => {
   const res = await get(m[1])
   need(res.status === 200 && /javascript/.test(res.headers.get('content-type') || ''), `asset status ${res.status}`)
 })
+await check('redis heartbeat (bundle token PING + home GET)', async () => {
+  const m = shell.match(/src="(\/assets\/[^"]+\.js)"/)
+  need(m, 'no asset for redis check')
+  const js = await (await get(m[1])).text()
+  const urlM = js.match(/https:\/\/[a-z0-9-]+\.upstash\.io/)
+  if (!urlM) { console.log('     redis unconfigured in bundle — skipped'); return }
+  const seg = js.slice(Math.max(0, urlM.index - 500), urlM.index + 800)
+  const toks = [...seg.matchAll(/["'`]([A-Za-z0-9_-]{40,})["'`]/g)].map((x) => x[1])
+  need(toks.length > 0, 'redis url in bundle but no token candidate')
+  let lastStatus = 0
+  for (const tok of toks) {
+    const ping = await fetch(`${urlM[0]}/ping`, { headers: { Authorization: `Bearer ${tok}` } })
+    lastStatus = ping.status
+    if (!ping.ok) continue
+    const home = await fetch(`${urlM[0]}/get/${encodeURIComponent('nandha:nandha-cache-v1:home')}`, { headers: { Authorization: `Bearer ${tok}` } })
+    need(home.ok, `redis home GET status ${home.status}`)
+    const data = await home.json().catch(() => ({}))
+    console.log(`     redis PING ok, home ${typeof data.result === 'string' ? 'HIT' : 'MISS (auth ok)'}`)
+    return
+  }
+  throw new Error(`redis PING failed status ${lastStatus} (silent fallback is FAIL)`)
+})
 await check('security headers', async () => {
   need(shellHeaders.get('content-security-policy'), 'CSP header missing')
   need(shellHeaders.get('strict-transport-security'), 'HSTS header missing')

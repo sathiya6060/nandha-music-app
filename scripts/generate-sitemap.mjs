@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { buildSitemapXml, slugify, istToday } from '../functions/_sitemap.js'
 export { buildSitemapXml, slugify, istToday }
 async function fetchRows(base, key, path) {
-  const res = await fetch(`${base}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+  const res = await fetch(`${base}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(5000) })
   if (!res.ok) throw new Error(`${path} ${res.status}`)
   return res.json()
 }
@@ -31,4 +31,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log('[sitemap] generation failed — keeping static sitemap')
     }
   }
+  // Fetch sockets can keep the process alive after a failed/timed-out
+  // sitemap fetch (CI e2e webServer timeout) — exit explicitly.
+  process.exit(0)
 }
