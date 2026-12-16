@@ -38,3 +38,9 @@ Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/
 **Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**
 
 - 16 Dec 2026 Redis heartbeat fix: bundled read token was invalid (401 WRONGPASS, silent Supabase fallback). Redis failure now Sentry-reported (throttled), smoke/monitor PING+home GET gate, production-config PING gate refuses wrong token deploy, admin heartbeat 60s per component with last-checked/stale. No new feature.
+
+
+## Turnstile admin toggle (v1.2.38, 17 Dec 2026)
+- `site_settings.turnstileEnabled` 1=active / 0=deactivate (default 1, admin-only write via RLS) controls the app-side widget on login/signup/forgot/resend. OFF = widget hidden, no `captchaToken` sent.
+- Supabase Auth CAPTCHA enforcement (dashboard -> Authentication -> Attack Protection) is a SEPARATE switch, kept as-is by owner decision. Full disable = both OFF. App OFF + Supabase ON = sign-in rejected; admin UI warns with the exact step. No sync route.
+- Audit: `settings.update` / entity `settings` (migration 039).

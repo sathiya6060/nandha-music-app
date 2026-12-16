@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { authErrorKind, mapAuthError } from '../lib/authHelpers.js'
 import { config } from '../lib/config.js'
-import { turnstileRequired } from '../lib/turnstile.js'
+import { turnstileRequired, effectiveTurnstileSiteKey } from '../lib/turnstile.js'
+import { useSiteSettings } from '../lib/adminStore.js'
 import { useAuth } from '../lib/auth.jsx'
 import TurnstileWidget from '../components/TurnstileWidget.jsx'
 import { setPageMeta, resetPageMeta } from '../lib/pageMeta.js'
@@ -35,8 +36,16 @@ export default function ForgotPassword() {
     setCaptchaToken(null)
     setCaptchaNonce((n) => n + 1)
   }
+  // Admin toggle (Site Settings, default ON): OFF hides the widget
+  // and sends no captchaToken. Loading/error keeps ON (safe default,
+  // login never breaks). Supabase Attack Protection is separate.
+  const siteSettings = useSiteSettings()
+  const turnstileSiteKey = effectiveTurnstileSiteKey(
+    config.turnstileSiteKey,
+    siteSettings.data?.settings?.turnstileEnabled,
+  )
   const captchaBlocked =
-    !captchaUnavailable && turnstileRequired(config.turnstileSiteKey, captchaToken)
+    !captchaUnavailable && turnstileRequired(turnstileSiteKey, captchaToken)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -102,10 +111,10 @@ export default function ForgotPassword() {
             required
           />
           {error && <p role="alert" className="form-error">{error}</p>}
-          {config.turnstileSiteKey && (
+          {turnstileSiteKey && (
             <TurnstileWidget
             key={captchaNonce}
-            siteKey={config.turnstileSiteKey}
+            siteKey={turnstileSiteKey}
             onToken={setCaptchaToken}
             onUnavailable={() => setCaptchaUnavailable(true)}
           />

@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.js'
 import { ADMIN_EMAILS, authErrorKind, mapAuthError } from '../lib/authHelpers.js'
 import { config } from '../lib/config.js'
-import { turnstileRequired } from '../lib/turnstile.js'
+import { turnstileRequired, effectiveTurnstileSiteKey } from '../lib/turnstile.js'
+import { useSiteSettings } from '../lib/adminStore.js'
 import { useAuth } from '../lib/auth.jsx'
 import TurnstileWidget from '../components/TurnstileWidget.jsx'
 import { track, ANALYTICS_EVENTS } from '../lib/analytics.js'
@@ -59,8 +60,16 @@ export default function Login() {
     setCaptchaToken(null)
     setCaptchaNonce((n) => n + 1)
   }
+  // Admin toggle (Site Settings, default ON): OFF hides the widget
+  // and sends no captchaToken. Loading/error keeps ON (safe default,
+  // login never breaks). Supabase Attack Protection is separate.
+  const siteSettings = useSiteSettings()
+  const turnstileSiteKey = effectiveTurnstileSiteKey(
+    config.turnstileSiteKey,
+    siteSettings.data?.settings?.turnstileEnabled,
+  )
   const captchaBlocked =
-    !captchaUnavailable && turnstileRequired(config.turnstileSiteKey, captchaToken)
+    !captchaUnavailable && turnstileRequired(turnstileSiteKey, captchaToken)
 
   // Already signed in → go where you belong.
   useEffect(() => {
@@ -236,10 +245,10 @@ export default function Login() {
         {/* Item 06: Turnstile renders only when a site key is
             configured; otherwise nothing appears here and the form
             works exactly as before. */}
-        {config.turnstileSiteKey && (
+        {turnstileSiteKey && (
           <TurnstileWidget
             key={captchaNonce}
-            siteKey={config.turnstileSiteKey}
+            siteKey={turnstileSiteKey}
             onToken={setCaptchaToken}
             onUnavailable={() => setCaptchaUnavailable(true)}
           />

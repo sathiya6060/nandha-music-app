@@ -39,9 +39,11 @@ export const AUDIT_ACTIONS = [
   'user.block_change',
   // 020 (M2): self-deletion, logged server-side by delete-account.
   'user.delete',
+  // 039: admin site-settings change (Turnstile toggle).
+  'settings.update',
 ]
 
-export const AUDIT_ENTITIES = ['track', 'album', 'artist', 'playlist', 'lyrics', 'user']
+export const AUDIT_ENTITIES = ['track', 'album', 'artist', 'playlist', 'lyrics', 'user', 'settings']
 
 export const AUDIT_LOG_LIMIT = 100
 

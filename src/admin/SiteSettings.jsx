@@ -39,6 +39,7 @@ import { useToast } from '../lib/toast.jsx'
 import { SITE_URL } from '../lib/pageMeta.js'
 import { kolkataDateKey } from '../lib/catalog/catalogMappers.js'
 import { uploadCover } from '../lib/supabaseAdmin.js'
+import { logAdminAction } from '../lib/auditLog.js'
 import { changedFieldKeys } from './lib/analytics.js'
 import { useToday } from './lib/useToday.js'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
@@ -64,6 +65,7 @@ const FIELD_LABEL_KEYS = {
   pressPhotos: 'admin.pressPhotos',
   contactEmail: 'admin.contactEmail',
   previewImage: 'admin.previewImage',
+  turnstileEnabled: 'admin.turnstileEnabled',
 }
 
 export default function SiteSettings() {
@@ -223,12 +225,18 @@ export default function SiteSettings() {
         pressPhotos: form.pressPhotos || [],
         contactEmail: form.contactEmail,
         previewImage: form.previewImage || '/assets/nandha-og.jpg',
+        turnstileEnabled: form.turnstileEnabled === 0 ? 0 : 1,
       })
       setSavedForm(saved)
       setForm(saved)
       setSettingsSource(source)
       queryClient.setQueryData(SITE_SETTINGS_QUERY_KEY, { settings: saved, source })
       logActivity({ actor: user?.email || 'Admin', action: 'Updated site settings', detail: 'EPK / announcement / Artist Pick' })
+      if (changedKeys.includes('turnstileEnabled')) {
+        void logAdminAction('settings.update', 'settings', 'turnstileEnabled', {
+          turnstileEnabled: saved.turnstileEnabled === 0 ? 0 : 1,
+        })
+      }
       await invalidateCaches()
       showToast(
         source === 'server'
@@ -418,6 +426,32 @@ export default function SiteSettings() {
             <span>{t('admin.contactEmail')}</span>
             <input name="sitesettings-input-8" type="email" className="admin-input" value={form.contactEmail || ''} onChange={(e) => set('contactEmail', e.target.value)} />
           </label>
+        </section>
+
+        <section className="dash-section" aria-labelledby="admin-settings-security">
+          <h2 className="dash-section-title" id="admin-settings-security">Security check (Turnstile)</h2>
+          <label className="admin-field">
+            <span>
+              <input
+                name="sitesettings-turnstile"
+                type="checkbox"
+                checked={form.turnstileEnabled !== 0}
+                onChange={(e) => set('turnstileEnabled', e.target.checked ? 1 : 0)}
+              />{' '}
+              Turnstile security check: 1 = active, 0 = deactivate (login / signup / forgot password)
+            </span>
+            <span className="admin-field-hint">
+              1 (active) = ippo mari widget varum. 0 (deactivate) = app-la widget varadhu, captchaToken pogadhu.
+            </span>
+          </label>
+          {form.turnstileEnabled === 0 && (
+            <p className="admin-notice admin-notice-warn" role="alert">
+              Full disable venum na Supabase side-um OFF pannanum: Supabase dashboard
+              -&gt; Authentication -&gt; Attack Protection -&gt; CAPTCHA protection OFF.
+              App mattum OFF panni Supabase ON-la irundha, login reject aagum
+              (security check failed). Rendum OFF panna dhaan full disable.
+            </p>
+          )}
         </section>
 
         <section className="dash-section" aria-labelledby="admin-settings-seo">

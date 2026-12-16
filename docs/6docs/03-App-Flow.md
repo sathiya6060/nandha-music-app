@@ -30,3 +30,7 @@ Signed-in HLS track-change proof (v1.2.27 had ~5–8s change, stalls, queue/card
 
 ---
 **Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**
+
+
+## Turnstile toggle flow (v1.2.38)
+Admin -> Site Settings -> Security check (Turnstile) checkbox -> Save. Auth forms read the setting (loading/error = ON, safe default). OFF shows the Supabase Attack Protection warning in admin; owner turns that off in the Supabase dashboard for a full disable.
