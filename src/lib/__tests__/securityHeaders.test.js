@@ -171,6 +171,8 @@ describe('CSP in public/_headers', () => {
     const { headers } = cspDirectives()
     expect(headers).toContain('Strict-Transport-Security:')
     expect(headers).toContain('X-Frame-Options: DENY')
+    expect(headers).toContain('Cross-Origin-Opener-Policy: same-origin')
+    expect(headers).toContain('Cross-Origin-Resource-Policy: same-site')
     expect(headers).toContain('X-Content-Type-Options: nosniff')
     expect(headers).toContain("frame-ancestors 'none'")
     expect(headers).toContain("object-src 'none'")
