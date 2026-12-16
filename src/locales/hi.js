@@ -572,6 +572,7 @@ export default {
   'admin.pressPhotos': 'प्रेस फ़ोटो',
   'admin.contactEmail': 'संपर्क ईमेल',
   'admin.previewImage': 'लिंक पूर्वावलोकन छवि',
+  'admin.turnstileEnabled': 'Turnstile सुरक्षा जांच (1/0)',
   'admin.previewImageHint': 'साइट लिंक साझा करने पर दिखने वाली छवि (WhatsApp, सोशल मीडिया)। ब्रांड कार्ड डिफ़ॉल्ट है।',
   'admin.songOfDayCurrent': 'आज का प्रभावी दिन का गाना: {{title}}',
   'admin.songOfDayHint': 'भक्ति गाने पहले। डिफ़ॉल्ट: Vaazhvinil Orumurayenum।',

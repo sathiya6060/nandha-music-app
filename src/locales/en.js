@@ -578,6 +578,7 @@ export default {
   'admin.pressPhotos': 'Press photos',
   'admin.contactEmail': 'Contact email',
   'admin.previewImage': 'Link preview image',
+  'admin.turnstileEnabled': 'Turnstile security check (1/0)',
   'admin.previewImageHint': 'Shown when the site link is shared (WhatsApp, social media). The brand card is the default.',
   'admin.songOfDayCurrent': 'Currently effective Song of the Day: {{title}}',
   'admin.songOfDayHint': 'Devotional tracks first. Defaults to Vaazhvinil Orumurayenum.',
