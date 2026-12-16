@@ -44,7 +44,7 @@ import { useTracks } from '../lib/supabaseCatalog.js'
 import { getPinnedAudioBlobUrl, readUpdateResume, clearAudioCache, setPinOwner } from '../lib/pwa.js'
 import { clampGuestSeek, clampGuestResume } from '../lib/guestGate.js'
 import { track as trackAnalytics, ANALYTICS_EVENTS } from '../lib/analytics.js'
-import { captureEvent, capturePlayTiming } from '../lib/posthog.js'
+import { captureEvent, capturePlayTiming, captureTrackPlayed, captureApiError } from '../lib/posthog.js'
 import {
   resolvePlayableUrl,
   isSignedTrack,
@@ -157,6 +157,7 @@ export function PlayerProvider({ children }) {
   const prefetchRef = useRef(null)
   const noticeTimerRef = useRef(null)
   const playCountedRef = useRef(null) // track id already counted this play
+  const trackPlayedEventRef = useRef(null) // track id already sent as track_played this load
   const listenedRef = useRef(newListenState()) // review #12: seconds actually listened
   const prefetchedForRef = useRef(null) // track id already prefetched
   const queueRef = useRef([])
@@ -734,6 +735,7 @@ export function PlayerProvider({ children }) {
     setDuration(stopped.duration)
     setIsPlayerOpen(stopped.isPlayerOpen)
     playCountedRef.current = null
+    trackPlayedEventRef.current = null
     prefetchedForRef.current = null
     listenedRef.current = newListenState()
     try {
@@ -790,7 +792,8 @@ export function PlayerProvider({ children }) {
         playCountedRef.current = current.id
         try {
           recordPlay(current.id)
-          captureEvent('track_played', { trackId: current.id, guest: guestRef.current })
+          // track_played is NOT sent here: it fires at play start
+          // (onPlay). This 30 s branch is the DB play-count only.
           // Flush promptly (not only on the 5-min timer): a play that is
           // counted should reach the DB now, so admin stats move at once.
           void flushPlays()
@@ -905,6 +908,7 @@ export function PlayerProvider({ children }) {
         audio.currentTime = 0
         setCurrentTime(0)
         playCountedRef.current = null
+        trackPlayedEventRef.current = null
         listenedRef.current = newListenState()
         audio.play().catch(() => setIsPlaying(false))
         return
@@ -942,6 +946,9 @@ export function PlayerProvider({ children }) {
       // re-attaches with a fresh mint. Natural end-advance (onEnded →
       // next) is untouched.
       const stopOnUnplayable = () => {
+        // Tigris signed-audio final failure (expiry retry already
+        // used or mint failed): api_error, throttled, no URL/token.
+        captureApiError('tigris-audio', null, 'unplayable')
         showNotice(UNPLAYABLE_NOTICE)
         setIsPlaying(false)
         setIsLoading(false)
@@ -1041,6 +1048,15 @@ export function PlayerProvider({ children }) {
 
     const onPlay = () => {
       setIsPlaying(true)
+      // track_played at actual play start, once per track load
+      // (resume of the same track does not re-fire; next/repeat
+      // resets the ref). 16 Dec 2026: it was wired to the 30 s
+      // DB play-count, so short plays never reached PostHog.
+      const playedId = trackRef.current?.id
+      if (playedId && trackPlayedEventRef.current !== playedId) {
+        trackPlayedEventRef.current = playedId
+        captureTrackPlayed(playedId, guestRef.current)
+      }
       // Click-to-play timing (16 Dec 2026): user Play request -> audio
       // actually playing. Non-blocking, consent-gated inside posthog.js.
       if (lastPlayRequestAtRef.current > 0) {

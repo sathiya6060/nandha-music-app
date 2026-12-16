@@ -8,6 +8,7 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import { config } from './config.js';
+import { captureApiError } from './posthog.js';
 
 /** True only when a real Supabase URL + anon key are present. */
 export const isSupabaseConfigured =
@@ -32,6 +33,43 @@ export const SUPABASE_FETCH_TIMEOUT_MS = 10_000;
  * the request. The timer is always cleared, so a fast fetch leaves
  * no lingering timer behind.
  */
+
+/**
+ * API monitoring (16 Dec 2026, owner: oru API kuda miss aga kudathu):
+ * every Supabase service call through this client is classified by
+ * path and failures capture PostHog api_error (service + status
+ * only, throttled in posthog.js). Edge Functions are excluded here
+ * — each Edge caller captures its own service name (get-audio-url,
+ * redis-cache, delete-account, publish-scheduled), so nothing is
+ * double-counted. Expected user errors are not API failures:
+ * Auth credential/validation 4xx (wrong password etc.) is skipped;
+ * Auth 429/5xx and Database/Storage 4xx/5xx/network are captured.
+ */
+export function classifySupabaseService(url) {
+  const path = String(url || '');
+  if (path.includes('/rest/v1/')) return 'supabase-database';
+  if (path.includes('/auth/v1/')) return 'supabase-auth';
+  if (path.includes('/storage/v1/')) return 'supabase-storage';
+  return null; // functions/v1 + anything else: caller-owned capture
+}
+
+export function shouldCaptureApiError(service, status) {
+  if (!service) return false;
+  if (status === null) return true; // network / timeout
+  if (status < 400) return false;
+  if (service === 'supabase-auth') return status === 429 || status >= 500;
+  return true;
+}
+
+function captureSupabaseFailure(url, status) {
+  try {
+    const service = classifySupabaseService(url);
+    if (shouldCaptureApiError(service, status)) {
+      captureApiError(service, status, status === null ? 'network' : 'http');
+    }
+  } catch { /* monitoring must never break the call */ }
+}
+
 export function fetchWithTimeout(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SUPABASE_FETCH_TIMEOUT_MS);
@@ -41,7 +79,17 @@ export function fetchWithTimeout(url, options = {}) {
     if (incoming.aborted) controller.abort();
     else incoming.addEventListener('abort', onIncomingAbort, { once: true });
   }
-  return fetch(url, { ...options, signal: controller.signal }).finally(() => {
+  return fetch(url, { ...options, signal: controller.signal })
+    .then((res) => {
+      if (!res.ok) captureSupabaseFailure(url, res.status);
+      return res;
+    })
+    .catch((err) => {
+      // Caller aborts (unmount) are not API failures.
+      if (!incoming?.aborted) captureSupabaseFailure(url, null);
+      throw err;
+    })
+    .finally(() => {
     clearTimeout(timer);
     if (incoming) incoming.removeEventListener('abort', onIncomingAbort);
   });

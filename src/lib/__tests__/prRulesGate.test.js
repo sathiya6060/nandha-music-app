@@ -58,9 +58,33 @@ describe('live playback check', () => {
     const { f, now } = fakeFetch(opts)
     expect(await runLivePlaybackCheck(cfg, f, now)).toMatchObject({ ok: false, reason })
   })
-  it('catalog time counts toward the 1.5 s budget', async () => {
+  it('catalog is setup, not click time (v1.2.34 measure fix)', async () => {
+    // Home loads the catalog before any Play tap; timing it made CI
+    // report 2522 ms too_slow while live play_timing was 806 ms.
     const { f, now } = fakeFetch({ catalogDelay: 2000 })
-    expect(await runLivePlaybackCheck(cfg, f, now)).toMatchObject({ ok: false, reason: 'too_slow' })
+    const res = await runLivePlaybackCheck(cfg, f, now)
+    expect(res).toMatchObject({ ok: true, catalogMs: 2000 })
+    expect(res.attempts).toHaveLength(3)
+  })
+  it('median gate: one cold/spike attempt cannot fail a fast backend', async () => {
+    // delay only via fake clock: first mint +3000, rest +100
+    let t = 0
+    const now2 = () => t
+    let calls = 0
+    const f2 = async (url) => {
+      if (String(url).includes('/rest/v1/tracks')) return { ok: true, status: 200, json: async () => [{ audio_128_url: 'audio/song.mp3' }] }
+      if (String(url).includes('get-audio-url')) { calls += 1; t += calls === 1 ? 3000 : 100; return { ok: true, status: 200, json: async () => ({ url: 'https://nandha-music-audio.t3.tigrisfiles.io/p.mp3' }) } }
+      return { ok: true, status: 206, arrayBuffer: async () => new ArrayBuffer(4096) }
+    }
+    const res = await runLivePlaybackCheck(cfg, f2, now2)
+    expect(res.ok).toBe(true)
+    expect(res.ms).toBe(100)
+    expect(res.attempts.map((a) => a.ms)).toEqual([3000, 100, 100])
+  })
+  it('median over budget still fails too_slow (genuinely slow backend)', async () => {
+    const { f, now } = fakeFetch({ delay: 2000 })
+    const res = await runLivePlaybackCheck(cfg, f, now)
+    expect(res).toMatchObject({ ok: false, reason: 'too_slow', ms: 2000 })
   })
   it('refuses to fetch a minted URL on an unknown host (SSRF guard)', async () => {
     const f = async (url) => String(url).includes('/rest/v1/tracks')

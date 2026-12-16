@@ -7,7 +7,7 @@
 // fetchWithTimeout bounds every call at 10s. These tests fail on a
 // plain fetch (no timeout) and pass on the bounded one.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fetchWithTimeout, SUPABASE_FETCH_TIMEOUT_MS } from '../supabase.js'
+import { fetchWithTimeout, SUPABASE_FETCH_TIMEOUT_MS, classifySupabaseService, shouldCaptureApiError } from '../supabase.js'
 
 // A fetch that never answers unless its signal aborts — the stalled
 // mobile network, in miniature.
@@ -88,5 +88,24 @@ describe('fetchWithTimeout', () => {
     await vi.advanceTimersByTimeAsync(100)
     controller.abort()
     await assertion
+  })
+})
+
+describe('API monitoring classifier (16 Dec 2026 — oru API kuda miss aga kudathu)', () => {
+  it('classifies database/auth/storage, excludes Edge Functions (caller-owned)', () => {
+    expect(classifySupabaseService('https://x.supabase.co/rest/v1/tracks')).toBe('supabase-database')
+    expect(classifySupabaseService('https://x.supabase.co/auth/v1/token')).toBe('supabase-auth')
+    expect(classifySupabaseService('https://x.supabase.co/storage/v1/object/covers/a.webp')).toBe('supabase-storage')
+    expect(classifySupabaseService('https://x.supabase.co/functions/v1/redis-cache')).toBeNull()
+  })
+  it('captures failures, skips expected auth user errors', () => {
+    expect(shouldCaptureApiError('supabase-database', 500)).toBe(true)
+    expect(shouldCaptureApiError('supabase-storage', 403)).toBe(true)
+    expect(shouldCaptureApiError('supabase-auth', 400)).toBe(false) // wrong password
+    expect(shouldCaptureApiError('supabase-auth', 429)).toBe(true)
+    expect(shouldCaptureApiError('supabase-auth', 503)).toBe(true)
+    expect(shouldCaptureApiError('supabase-database', null)).toBe(true) // network
+    expect(shouldCaptureApiError('supabase-database', 200)).toBe(false)
+    expect(shouldCaptureApiError(null, 500)).toBe(false)
   })
 })

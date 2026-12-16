@@ -9,6 +9,7 @@
 // not a crash.
 
 import { supabase } from './supabase.js'
+import { captureApiError } from './posthog.js'
 
 /**
  * Invoke publish-scheduled. Returns { ok: true, published, count }
@@ -32,10 +33,11 @@ export async function triggerScheduledPublish() {
       body: {},
       headers,
     })
-    if (error) return { ok: false, error: error.message || 'publish-failed' }
-    if (!data?.ok) return { ok: false, error: data?.error || 'publish-failed' }
+    if (error) { captureApiError('publish-scheduled', error?.context?.status ?? null, 'invoke'); return { ok: false, error: error.message || 'publish-failed' } }
+    if (!data?.ok) { captureApiError('publish-scheduled', null, 'not-ok'); return { ok: false, error: data?.error || 'publish-failed' } }
     return { ok: true, published: Array.isArray(data.published) ? data.published : [], count: data.count || 0 }
   } catch (err) {
+    captureApiError('publish-scheduled', null, 'network')
     return { ok: false, error: err?.message || 'publish-failed' }
   }
 }

@@ -381,6 +381,33 @@ Deno.test("non-admin SET with DB-matching cover/audio succeeds (1.2.7)", async (
   assert(fetchCalls.some((c) => c[0] === "SET"));
 });
 
+Deno.test("SET with coverSmall succeeds, forged coverSmall rejected (v1.2.34)", async () => {
+  // Live 400 root cause 16 Dec 2026: mapTrack gained coverSmall in
+  // v1.2.31, TRACK_FIELDS/expected never did, so every signed-in
+  // Home SET failed value_not_allowed while heartbeat ping was OK.
+  setupEnv();
+  stubFetch();
+  const base = {
+    id: "track-1",
+    titleEn: "Test Song",
+    plays: 0,
+    cover: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
+    coverOg: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
+  };
+  const okRes = await handleRequest(post(
+    { op: "set", key: HOME_KEY, value: JSON.stringify([{ ...base, coverSmall: base.cover }]) },
+    nonAdminHeaders(),
+  ));
+  assertEquals(okRes.status, 200);
+  await okRes.text();
+  const forgedRes = await handleRequest(post(
+    { op: "set", key: HOME_KEY, value: JSON.stringify([{ ...base, coverSmall: "https://evil.example/x.webp" }]) },
+    nonAdminHeaders(),
+  ));
+  assertEquals(forgedRes.status, 422);
+  await forgedRes.text();
+});
+
 // --- 018 (S1): blocked users cannot write the cache -----------------------
 Deno.test("blocked SET is rejected with 403 user_blocked and never touches Upstash", async () => {
   setupEnv();

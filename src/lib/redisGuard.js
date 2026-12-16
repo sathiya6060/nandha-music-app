@@ -40,6 +40,7 @@
 import { config, isRedisConfigured } from './config.js';
 import { supabase } from './supabase.js';
 import { reportError } from './monitoring.js';
+import { captureApiError } from './posthog.js';
 
 const SHED_AT_PCT = 70;
 const CIRCUIT_FAILURES = 3;
@@ -129,6 +130,11 @@ function reportRedisFailure(reason, status) {
   if (reason === lastRedisReportReason && nowMs - lastRedisReportAt < CIRCUIT_OPEN_MS) return
   lastRedisReportAt = nowMs
   lastRedisReportReason = reason
+  // GET-path failures also capture PostHog api_error; write-path
+  // failures already capture as redis-cache in invokeWriteProxy.
+  if (reason === 'quota' || reason === 'network' || reason.startsWith('http-')) {
+    captureApiError('upstash-redis', status ?? null, reason);
+  }
   try {
     reportError(new Error(`redis_${reason}`), {
       source: 'redis', op: 'get', kind: reason,
@@ -242,9 +248,20 @@ async function invokeWriteProxy(body) {
       'redis-cache',
       { body, headers: { Authorization: `Bearer ${token}` } },
     );
-    if (error || !data?.ok) return false;
+    if (error || !data?.ok) {
+      // Never silent (16 Dec 2026): the write proxy 400ed on every
+      // signed-in Home load (coverSmall not in the Edge allowlist)
+      // while heartbeat Redis ping stayed OK and PostHog saw no
+      // api_error. Status + op only — no token/key/value.
+      const status = error?.context?.status ?? null;
+      captureApiError('redis-cache', status, body?.op || 'write');
+      reportRedisFailure(`write-${status || 'error'}`, status);
+      return false;
+    }
     return true;
   } catch {
+    captureApiError('redis-cache', null, body?.op || 'write');
+    reportRedisFailure('write-network', null);
     return false;
   }
 }
