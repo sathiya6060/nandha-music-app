@@ -2,7 +2,7 @@
 // Split from supabaseCatalog.js (item #11, 29 Nov 2026):
 // verbatim move, behaviour identical.
 
-import { cardCoverUrl } from '../coverUrl.js'
+import { cardCoverUrl, smallCoverUrl } from '../coverUrl.js'
 import { getTrack as getFallbackTrack, REAL_TRACK_ID } from '../../data/catalog.js'
 import { slugify } from './catalogIds.js'
 
@@ -125,6 +125,7 @@ export function mapAlbum(row, artistsById = new Map()) {
     artist: artist?.name || '',
     genre: row.genre || '',
     cover: cardCoverUrl(row.cover_url),
+    coverSmall: smallCoverUrl(cardCoverUrl(row.cover_url)),
     coverOg: row.cover_url || null,
     releaseDate: row.release_date || null,
     status: row.status || 'draft',
@@ -157,6 +158,7 @@ export function mapTrack(row, artistsById = new Map(), albumsById = new Map()) {
     // M1: cards/player get the 800px WebP variant; coverOg keeps the
     // original for OG/social. See src/lib/coverUrl.js.
     cover: cardCoverUrl(row.cover_url),
+    coverSmall: smallCoverUrl(cardCoverUrl(row.cover_url)),
     coverOg: row.cover_url || null,
     status: row.status || 'draft',
     // Item 17: artist review queue (013_release_scheduling.sql).
@@ -216,6 +218,7 @@ export function mapPlaylist(row, tracksByDbId = new Map(), { releasedOnly = fals
     descriptionTa: row.description_ta || '',
     description: row.description_en || row.description_ta || '',
     cover: cardCoverUrl(row.cover_url),
+    coverSmall: smallCoverUrl(cardCoverUrl(row.cover_url)),
     coverOg: row.cover_url || null,
     trackIds,
     is_curated: row.is_curated === true,

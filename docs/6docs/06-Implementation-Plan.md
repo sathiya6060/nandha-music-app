@@ -29,6 +29,7 @@ Version: v1.2.30 state · 16 Dec 2026
 Oru oru change/deploy-kum affected documents same work-la update pannanum — version/date/changelog oda. Stale document vida kudathu. Check all 6 docs each change; update affected ones, note "no change" for the rest. Change complete-nu solla munnadi docs updated-nu verify pannanum.
 
 ## Changelog
+- 16 Dec 2026 (v1.2.31): cover 400px upload-time variant (free resize route; Cloudflare/Supabase transforms proven unavailable free). Backfill: re-upload existing covers in admin. Other docs: TRD updated; PRD/App Flow/Design/ERD no change.
 - 16 Dec 2026 (v1.2.30): PR #109 rebased onto v1.2.29 main; synthetic inventory rows added; N+1 batch fix with regression tests. Other 6 docs: no behaviour change (PRD/App Flow/Design/ERD unchanged; TRD gates note below).
 - 16 Dec 2026 (v1.2.29): code rules + enforcing gates added (00-RULES.md, CI `pr rules`, live playback check alert-only).
 - 16 Dec 2026: plan created (first single implementation-plan document); 6-doc rule added same day.
