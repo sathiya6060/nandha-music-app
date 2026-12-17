@@ -51,6 +51,11 @@ jobs:
         run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Signed-in playback synthetic
         env:
+          # Public values, same repo secrets deploy.yml already uses. Without
+          # them delete-account / redis-cache-auth specs fail loudly, so the
+          # synthetic could never go green (found 17 Dec 2026).
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           E2E_LISTENER_EMAIL: ${{ secrets.E2E_LISTENER_EMAIL }}
           E2E_LISTENER_PASSWORD: ${{ secrets.E2E_LISTENER_PASSWORD }}
           EXPECTED_COMMIT_SHA: ${{ inputs.expected_sha }}

@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.43] - 2026-12-17
+
+- Fix: `synthetic.yml` (signed-in live playback, every 6 h) never passed: it did not hand `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` to the specs, so delete-account and redis-cache-auth failed before any listener check ran. Added the env + a contract test so the workflow cannot drop them again.
+- Docs: gap register and process rules P1-P8 in `docs/6docs/00-RULES.md` (verified findings only; owner-side items marked).
+
 ## [1.2.42] - 2026-12-17
 
 - Fix: tapping a Home track card (Popular / Daily Mix) or the Song-of-the-day play button started a ONE-track queue, so Next and Previous were disabled. Cards now play inside their section list; Song-of-the-day queues the rest of the catalog.
