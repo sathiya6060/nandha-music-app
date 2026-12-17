@@ -1,92 +1,34 @@
 {
-  "files": [
-    ".lhci/localhost--2026_12_17_20_31_37.report.json",
-    ".lhci/localhost--2026_12_17_20_31_44.report.json",
-    ".lhci/localhost--2026_12_17_20_31_51.report.json",
-    ".lhci/manifest.json",
-    ".lighthouseci/assertion-results.json",
-    ".lighthouseci/lhr-1797539502285-917108.json",
-    ".lighthouseci/lhr-1797539508945-581906.json",
-    ".lighthouseci/lhr-1797539515423-708462.json"
-  ],
-  "runs": [
+  "total": 0.12515188335358446,
+  "entries": [
     {
-      "file": ".lhci/localhost--2026_12_17_20_31_37.report.json",
-      "finalUrl": "http://localhost:4173/",
-      "cls": 0.1251518833535845,
-      "shifts": [],
-      "entries": [
+      "value": 0.12515188335358446,
+      "startTime": 2741.899999999994,
+      "sources": [
         {
-          "score": 0.1251518833535845,
-          "sources": []
+          "node": {
+            "tag": "FOOTER",
+            "id": null,
+            "cls": "app-footer",
+            "text": "© 2026 Nandha Music. All rights reserved.Privacy PolicyTerms & ConditionsCookie PolicyRefund Policy"
+          },
+          "prev": {
+            "x": 0,
+            "y": 720,
+            "width": 412,
+            "height": 103
+          },
+          "cur": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0
+          }
         }
-      ],
-      "unsized": []
-    },
-    {
-      "file": ".lhci/localhost--2026_12_17_20_31_44.report.json",
-      "finalUrl": "http://localhost:4173/",
-      "cls": 0.1251518833535845,
-      "shifts": [],
-      "entries": [
-        {
-          "score": 0.1251518833535845,
-          "sources": []
-        }
-      ],
-      "unsized": []
-    },
-    {
-      "file": ".lhci/localhost--2026_12_17_20_31_51.report.json",
-      "finalUrl": "http://localhost:4173/",
-      "cls": 0.1251518833535845,
-      "shifts": [],
-      "entries": [
-        {
-          "score": 0.1251518833535845,
-          "sources": []
-        }
-      ],
-      "unsized": []
-    },
-    {
-      "file": ".lighthouseci/lhr-1797539502285-917108.json",
-      "finalUrl": "http://localhost:4173/",
-      "cls": 0.1251518833535845,
-      "shifts": [],
-      "entries": [
-        {
-          "score": 0.1251518833535845,
-          "sources": []
-        }
-      ],
-      "unsized": []
-    },
-    {
-      "file": ".lighthouseci/lhr-1797539508945-581906.json",
-      "finalUrl": "http://localhost:4173/",
-      "cls": 0.1251518833535845,
-      "shifts": [],
-      "entries": [
-        {
-          "score": 0.1251518833535845,
-          "sources": []
-        }
-      ],
-      "unsized": []
-    },
-    {
-      "file": ".lighthouseci/lhr-1797539515423-708462.json",
-      "finalUrl": "http://localhost:4173/",
-      "cls": 0.1251518833535845,
-      "shifts": [],
-      "entries": [
-        {
-          "score": 0.1251518833535845,
-          "sources": []
-        }
-      ],
-      "unsized": []
+      ]
     }
-  ]
+  ],
+  "error": null,
+  "scrollHeight": 1607,
+  "title": "Nandha Music | Tamil Devotional, Love & Melody Songs"
 }
