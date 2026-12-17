@@ -1668,11 +1668,11 @@ a[href^="mailto:"] { display: inline-flex; align-items: center; min-height: 44px
 }
 
 /* ------------------------------------------------------------------ */
-/* Version-update banner (App.jsx) — slim fixed strip at the top of   */
+/* Version-update banner (App.jsx) — slim in-flow strip at the top of   */
 /* the viewport. Banner + Refresh button only; it never auto-reloads. */
 /* ------------------------------------------------------------------ */
 .update-banner {
-  position: fixed;
+  position: relative; 
   top: 0;
   left: 0;
   right: 0;
