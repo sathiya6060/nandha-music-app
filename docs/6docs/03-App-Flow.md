@@ -38,3 +38,7 @@ Admin -> Site Settings -> Security check (Turnstile) checkbox -> Save. Auth form
 ## UI/UX v1.2.44 (17 Dec 2026)
 - Typing in TopBar while on `/search` updates results live without Enter; junk query shows No results empty state.
 - Consent banner reserve present from first paint; no footer shift on mount.
+- Update banner is in-flow (position: relative) so it never covers the sticky TopBar/searchbox.
+- First-tab /search: lazy Search chunk failure reloads once (sessionStorage guard) instead of crashing to the error boundary.
+
+
