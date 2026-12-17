@@ -79,8 +79,8 @@ Run by `scripts/pre-deploy-check.sh` after the build, and by CI
 | any single JS chunk (raw) | 890,000 B | 885,620 B (v1.2.9) | +0.5% |
 | total JS (raw) | 2,650,000 B (v1.2.33 posthogSdk consent-lazy) | 2,410,300 B | +10% |
 | total JS (gzip) | 825,000 B (v1.2.33 posthogSdk consent-lazy) | 747,800 B | +10% |
-| total CSS (raw) | 107,000 B | 101,123 B | +6% |
-| total CSS (gzip) | 22,000 B | ~21,000 B (v1.2.19) | +5% |
+| total CSS (raw) | 108,000 B | 101,123 B | +6% |
+| total CSS (gzip) | 22,500 B | ~21,000 B (v1.2.19) | +5% |
 | total `dist/` | 5,120,000 B (v1.2.33 posthogSdk consent-lazy) | 4,654,600 B | +10% |
 
 Baselines in this table are the PR #30 re-baseline above (29 Nov

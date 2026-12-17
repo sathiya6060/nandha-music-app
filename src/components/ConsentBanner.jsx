@@ -56,15 +56,15 @@ export default function ConsentBanner() {
     return () => window.removeEventListener(CONSENT_CHANGED_EVENT, check)
   }, [])
 
-  // D1 (30 Nov 2026): publish the banner's height so .main can reserve
-  // room for it (see theme.css .main). Placed with the other effects,
-  // before the early return below — hooks must run unconditionally.
-  // jsdom has no ResizeObserver, so the guard + resize-listener
-  // fallback are required (not just nice to have).
-  // useLayoutEffect (v1.2.39 CLS fix): publish the height BEFORE
-  // paint. useEffect ran after paint, so --consent-banner-h landed
-  // late and the footer/main padding shifted (live mobile home
-  // CLS 0.088-0.115, footer source 17 Dec 2026).
+  // CLS (#134, 17 Dec 2026): publish quantized to 8px with hysteresis —
+  // Math.ceil((offsetHeight + 12) / 8) * 8, ignoring changes under 8px.
+  // Raw offsetHeight re-publishing on ResizeObserver after the font
+  // swap moved footer.app-footer by the delta (0.068).
+  // Only the chosen/hidden state writes 0px (click-initiated).
+  // useLayoutEffect still runs before the early return below —
+  // hooks must run unconditionally. The visible branch intentionally
+  // The first publish runs in useLayoutEffect, before first paint.
+  //
   useLayoutEffect(() => {
     const el = bannerRef.current
     const root = document.documentElement
@@ -75,24 +75,7 @@ export default function ConsentBanner() {
       root.style.setProperty('--consent-banner-h', '0px')
       return undefined
     }
-    const set = () => {
-      root.style.setProperty('--consent-banner-h', `${el.offsetHeight + 12}px`)
-    }
-    set()
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(set)
-      ro.observe(el)
-      return () => {
-        ro.disconnect()
-        root.style.setProperty('--consent-banner-h', '0px')
-      }
-    }
-    window.addEventListener('resize', set)
-    return () => {
-      window.removeEventListener('resize', set)
-      root.style.setProperty('--consent-banner-h', '0px')
-    }
-  }, [visible, previewEnded, notice])
+     const set = () => { const next = Math.ceil((el.offsetHeight + 12) / 8) * 8; const current = parseFloat(root.style.getPropertyValue('--consent-banner-h')) || 0; if (Math.abs(next - current) < 8) return; root.style.setProperty('--consent-banner-h', next + 'px') }; set(); if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(set); ro.observe(el); return () => { ro.disconnect(); root.style.setProperty('--consent-banner-h', '0px') } } window.addEventListener('resize', set); return () => { window.removeEventListener('resize', set); root.style.setProperty('--consent-banner-h', '0px') } }, [visible, previewEnded, notice])
 
   // Never cover (or be covered over) the gate prompt / notice buttons:
   // the prompt lives inside the player bar (z-index 95) above this

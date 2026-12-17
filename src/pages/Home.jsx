@@ -377,7 +377,7 @@ export default function Home() {
           <p className="page-head__title">{t('home.greeting')}</p>
           <p className="tagline">{t('app.tagline')}</p>
         </div>
-        <StreakHero />
+        <div className="announcement-slot">{siteSettings?.announcement?.trim() ? (<p className="error-state" role="status" data-testid="announcement-banner" style={{ marginBottom: 16 }}>{siteSettings.announcement.trim()}</p>) : null}</div><StreakHero />
         <div className="home-tabs" role="tablist" aria-label={t('home.forYou')}>
           <button type="button" role="tab" aria-selected={tab === 'home'} aria-controls="home-panel" id="home-tab" className="home-tabs__tab" onClick={() => setTab('home')}>
             {t('home.forYou')}
@@ -387,14 +387,19 @@ export default function Home() {
           </button>
         </div>
         <div role="tabpanel" id="home-panel" aria-labelledby="home-tab" className="home-loading-panel" aria-busy="true">
-          <div className="home-loading-panel__sotd"><Skeleton height={150} /></div>
+          <div className="home-loading-panel__sotd"><Skeleton height={230} /></div>
           <div className="home-loading-panel__mixes">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={96} />)}
+            {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={136} />)}
           </div>
           <Section title={t('home.popular')}>
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="track-card"><Skeleton height={140} /><div style={{ marginTop: 10 }}><Skeleton height={16} /></div><div style={{ marginTop: 6 }}><Skeleton width="60%" height={12} /></div></div>
             ))}
+            <div className="home-loading-panel__dailymix" />
+            <div className="home-loading-panel__daypart" />
+            <div className="home-loading-panel__newreleases" />
+            <div className="home-loading-panel__genre" />
+            <div className="home-loading-panel__artist" />
           </Section>
         </div>
       </div>
@@ -413,13 +418,8 @@ export default function Home() {
         <p className="tagline">{t('app.tagline')}</p>
       </div>
 
-      {siteSettings?.announcement?.trim() && (
-        <p className="error-state" role="status" data-testid="announcement-banner" style={{ marginBottom: 16 }}>
-          {siteSettings.announcement.trim()}
-        </p>
-      )}
-
-      <StreakHero />
+      
+        <div className="announcement-slot">{siteSettings?.announcement?.trim() ? (<p className="error-state" role="status" data-testid="announcement-banner" style={{ marginBottom: 16 }}>{siteSettings.announcement.trim()}</p>) : null}</div><StreakHero />
 
       <div className="home-tabs" role="tablist" aria-label={t('home.forYou')}>
         <button

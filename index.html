@@ -13,7 +13,7 @@
     <!-- Pre-paint consent reserve (v1.2.44): synchronous, no defer, so it
          runs before first paint; zeroes --consent-banner-h when a consent
          choice is already stored (see public/consent-reserve.js). -->
-    <script src="/consent-reserve.js"></script>
+    <script src="/consent-reserve.js"></script>     <!-- CLS (#134): preload the faces that paint first text (topbar,          home-tabs, hero) so font-display:swap rarely reflows them. -->     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/noto-sans-tamil-latin.woff2" />          <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/noto-sans-tamil.woff2" />
     <!-- CSP lives only in public/_headers (wrangler applies it on every
          deploy). No meta CSP here: SonarQube S7039 flags a meta tag's
          'unsafe-inline'. The header CSP allowlists the one inline block
