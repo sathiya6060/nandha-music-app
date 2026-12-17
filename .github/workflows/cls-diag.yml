@@ -25,27 +25,42 @@ jobs:
           nohup npm run preview -- --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 2; done
           npx lhci autorun --config=lighthouserc.cjs || true
+          ls -la .lighthouseci .lhci 2>/dev/null || true
       - name: Extract shift sources
         run: |
           cat > extract.cjs <<'EOF'
           const fs = require("fs");
-          const dir = ".lighthouseci";
-          const files = fs.readdirSync(dir).filter(function (f) { return f.endsWith(".report.json"); }).sort();
+          const dirs = [".lighthouseci", ".lhci"];
+          const files = [];
+          for (const d of dirs) {
+            if (fs.existsSync(d)) {
+              for (const f of fs.readdirSync(d)) {
+                if (f.endsWith(".json")) files.push(d + "/" + f);
+              }
+            }
+          }
+          files.sort();
           const out = [];
-          for (const f of files) {
-            const r = JSON.parse(fs.readFileSync(dir + "/" + f, "utf8"));
-            const a = r.audits || {};
+          for (const path of files) {
+            let r;
+            try { r = JSON.parse(fs.readFileSync(path, "utf8")); } catch (e) { continue; }
+            if (!r.audits) continue;
+            const a = r.audits;
             const lse = a["layout-shift-elements"];
             const items = ((lse && lse.details && lse.details.items) || []).map(function (it) {
               return { score: it.score, selector: it.selector || null, prevRect: it.prevRect || null, currentRect: it.currentRect || null };
             });
+            const ls = a["layout-shifts"];
+            const entries = ((ls && ls.details && ls.details.items) || []).map(function (it) {
+              return { score: it.score, startTime: it.startTime, sources: (it.sources || []).map(function (s) { return { selector: (s.node && s.node.selector) || null, prev: s.previousRect || null, cur: s.currentRect || null }; }) };
+            });
             const unsized = ((a["unsized-images"] && a["unsized-images"].details && a["unsized-images"].details.items) || []).map(function (it) {
               return { url: it.url, selector: it.selector || null };
             });
-            out.push({ file: f, finalUrl: r.finalUrl, cls: a["cumulative-layout-shift"] ? a["cumulative-layout-shift"].numericValue : null, shifts: items, unsized: unsized });
+            out.push({ file: path, finalUrl: r.finalUrl, cls: a["cumulative-layout-shift"] ? a["cumulative-layout-shift"].numericValue : null, shifts: items, entries: entries, unsized: unsized });
           }
-          fs.writeFileSync("cls-diag.json", JSON.stringify(out, null, 2));
-          console.log(JSON.stringify(out, null, 2));
+          fs.writeFileSync("cls-diag.json", JSON.stringify({ files: files, runs: out }, null, 2));
+          console.log(JSON.stringify({ files: files, runs: out }, null, 2));
           EOF
           node extract.cjs
       - name: Commit diag
