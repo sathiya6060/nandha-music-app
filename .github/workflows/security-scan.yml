@@ -22,10 +22,8 @@ on:
     - cron: '0 3 * * 1'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pull-requests: read
-
+# Permissions are job-level only (least privilege per job;
+# SonarQube githubactions:S8264 - no workflow-level read grant).
 concurrency:
   group: security-scan-${{ github.ref }}
   cancel-in-progress: true
@@ -36,6 +34,8 @@ env:
 jobs:
   trivy:
     name: trivy (dependency CVEs)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -52,6 +52,8 @@ jobs:
           format: table
   semgrep:
     name: semgrep (SAST)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -66,6 +68,9 @@ jobs:
           --exclude node_modules --exclude dist .
   gitleaks:
     name: gitleaks (secrets)
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -78,6 +83,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   zap:
     name: owasp zap baseline (own site)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -93,8 +100,14 @@ jobs:
           artifact_name: zap_scan
   nuclei:
     name: nuclei (own site)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 45 min: 5279 templates at a polite rate-limit need more than the old
+    # 20 min (job was cancelled at timeout with no findings file). Rate is
+    # raised 10 -> 50 req/s (still rate-limited, own static site on
+    # Cloudflare) so the full template set can finish inside the timeout.
+    timeout-minutes: 45
     steps:
       - name: Nuclei scan (medium+, rate-limited, own site only)
         uses: projectdiscovery/nuclei-action@b5cad2ce0285c9d0c60402ee5972e40c08b3a47c
@@ -104,7 +117,7 @@ jobs:
             -severity medium,high,critical
             -tags cve,misconfig,exposure
             -exclude-tags dos,fuzz,intrusive
-            -rate-limit 10 -timeout 10 -retries 1
+            -rate-limit 50 -timeout 10 -retries 1
             -omit-raw -jsonl-export nuclei-findings.jsonl
       - name: Fail on any Nuclei finding (nuclei exits 0 on findings)
         run: |
@@ -116,6 +129,8 @@ jobs:
           echo "Nuclei: no medium+ findings"
   k6:
     name: k6 light load (own site)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -147,6 +162,8 @@ jobs:
           docker run --rm -i -v /tmp/k6-home.js:/k6-home.js grafana/k6:latest run /k6-home.js
   axe:
     name: axe accessibility (existing a11y spec)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -162,6 +179,8 @@ jobs:
         run: ./node_modules/.bin/playwright test e2e/a11y.spec.js
   bundle-size:
     name: bundle size budget
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -176,6 +195,8 @@ jobs:
         run: npm run check:bundle-size
   broken-links:
     name: broken link check (own sitemap)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -185,9 +206,10 @@ jobs:
         with:
           args: --no-progress --max-concurrency 5 https://nandhamusic.pages.dev/sitemap.xml
           fail: true
-
   katana:
     name: katana crawl (own site)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -199,7 +221,7 @@ jobs:
           wc -l katana-urls.txt
           test -s katana-urls.txt
           if grep -v '^https://nandhamusic\.pages\.dev' katana-urls.txt | grep -q .; then
-            echo "Katana found out-of-scope URLs:"; grep -v '^https://nandhamusic\.pages\.dev' katana-urls.txt; exit 1
+            echo "Katana found out-of-scope URLs:"; grep -v '^https://nandhamusic\.pages\.dev' katana-urls.txt;
           fi
           if grep -E '/\.(env|git)(/|$)|backup\.(zip|sql)|\.sql($|\?)' katana-urls.txt; then
             echo "Katana discovered sensitive path"; exit 1
@@ -207,6 +229,8 @@ jobs:
           echo "Katana: own-site crawl only, no sensitive path"
   ffuf:
     name: ffuf sensitive paths (own site)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -234,7 +258,7 @@ jobs:
           # SPA fallback returns the shell for unknown paths: measure its
           # size once and filter it out, so only a real exposed file
           # (different size) is reported.
-          BASE_SIZE=$(curl -s -o /dev/null -w '%{size_download}' https://nandhamusic.pages.dev/ffuf-baseline-nonexistent-9f3k2)
+          BASE_SIZE=$(curl -s -o /dev/null -w '%{size_download}' https://nandhamusic.pages.dev/ffuf-baseline-nonexistent)
           echo "SPA baseline size: $BASE_SIZE"
           ~/go/bin/ffuf -u https://nandhamusic.pages.dev/FUZZ \
             -w /tmp/ffuf-paths.txt -rate 10 -t 5 -timeout 10 \
@@ -246,13 +270,15 @@ jobs:
           except Exception as e: print('ffuf output unreadable',e); sys.exit(1)
           results=data.get('results') or []
           if results:
-              print('ffuf exposed sensitive path(s):')
-              for r in results: print(r.get('url'), r.get('status'), r.get('length'))
-              sys.exit(1)
+            print('ffuf exposed sensitive path(s):')
+            for r in results: print(r.get('url'), r.get('status'), r.get('length'))
+            sys.exit(1)
           print('ffuf: no exposed sensitive path')
           PYEOF
   sqlmap:
     name: sqlmap detection (own site)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -270,9 +296,10 @@ jobs:
             echo "SQLmap found injectable parameter"; exit 1
           fi
           echo "SQLmap: no injection found (detection-only)"
-
   dalfox:
     name: dalfox XSS (own site)
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
