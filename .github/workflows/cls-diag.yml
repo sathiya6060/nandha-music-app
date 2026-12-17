@@ -18,55 +18,49 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - name: Lighthouse collect
-        env:
-          LHCI_URL: http://localhost:4173/
+      - run: npx playwright install --with-deps chromium
+      - name: PerformanceObserver attribution
         run: |
           nohup npm run preview -- --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 2; done
-          npx lhci autorun --config=lighthouserc.cjs || true
-          ls -la .lighthouseci .lhci 2>/dev/null || true
-      - name: Extract shift sources
-        run: |
-          cat > extract.cjs <<'EOF'
-          const fs = require("fs");
-          const dirs = [".lighthouseci", ".lhci"];
-          const files = [];
-          for (const d of dirs) {
-            if (fs.existsSync(d)) {
-              for (const f of fs.readdirSync(d)) {
-                if (f.endsWith(".json")) files.push(d + "/" + f);
-              }
-            }
-          }
-          files.sort();
-          const out = [];
-          for (const path of files) {
-            let r;
-            try { r = JSON.parse(fs.readFileSync(path, "utf8")); } catch (e) { continue; }
-            if (!r.audits) continue;
-            const a = r.audits;
-            const lse = a["layout-shift-elements"];
-            const items = ((lse && lse.details && lse.details.items) || []).map(function (it) {
-              return { score: it.score, selector: it.selector || null, prevRect: it.prevRect || null, currentRect: it.currentRect || null };
-            });
-            const ls = a["layout-shifts"];
-            const entries = ((ls && ls.details && ls.details.items) || []).map(function (it) {
-              return { score: it.score, startTime: it.startTime, sources: (it.sources || []).map(function (s) { return { selector: (s.node && s.node.selector) || null, prev: s.previousRect || null, cur: s.currentRect || null }; }) };
-            });
-            const unsized = ((a["unsized-images"] && a["unsized-images"].details && a["unsized-images"].details.items) || []).map(function (it) {
-              return { url: it.url, selector: it.selector || null };
-            });
-            out.push({ file: path, finalUrl: r.finalUrl, cls: a["cumulative-layout-shift"] ? a["cumulative-layout-shift"].numericValue : null, shifts: items, entries: entries, unsized: unsized });
-          }
-          fs.writeFileSync("cls-diag.json", JSON.stringify({ files: files, runs: out }, null, 2));
-          console.log(JSON.stringify({ files: files, runs: out }, null, 2));
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 2; done
+          cat > diag-cls.mjs <<'EOF'
+          import { chromium } from "@playwright/test";
+          import fs from "fs";
+          const browser = await chromium.launch();
+          const context = await browser.newContext({ viewport: { width: 412, height: 823 }, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true });
+          const page = await context.newPage();
+          const client = await context.newCDPSession(page);
+          await client.send("Network.enable");
+          await client.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 1.6 * 1024 * 1024 / 8, uploadThroughput: 750 * 1024 / 8 });
+          await client.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+          await page.addInitScript(() => {
+            window.__shifts = [];
+            try {
+              new PerformanceObserver((list) => {
+                for (const e of list.getEntries()) {
+                  if (e.hadRecentInput) continue;
+                  window.__shifts.push({ value: e.value, startTime: e.startTime, sources: (e.sources || []).map((s) => {
+                    const n = s.node;
+                    return { node: n ? { tag: n.tagName || null, id: n.id || null, cls: typeof n.className === "string" ? n.className : null, text: (n.textContent || "").trim().slice(0, 100) } : null, prev: { x: s.previousRect.x, y: s.previousRect.y, width: s.previousRect.width, height: s.previousRect.height }, cur: { x: s.currentRect.x, y: s.currentRect.y, width: s.currentRect.width, height: s.currentRect.height } };
+                  }) });
+                }
+              }).observe({ type: "layout-shift", buffered: true });
+            } catch (err) { window.__shiftError = String(err); }
+          });
+          await page.goto("http://127.0.0.1:4173/", { waitUntil: "load", timeout: 60000 });
+          await page.waitForTimeout(10000);
+          const data = await page.evaluate(() => ({ shifts: window.__shifts || [], error: window.__shiftError || null, scrollHeight: document.documentElement.scrollHeight, title: document.title }));
+          const total = data.shifts.reduce((a, s) => a + s.value, 0);
+          const out = { total: total, entries: data.shifts, error: data.error, scrollHeight: data.scrollHeight, title: data.title };
+          fs.writeFileSync("cls-diag.json", JSON.stringify(out, null, 2));
+          console.log(JSON.stringify(out, null, 2));
+          await browser.close();
           EOF
-          node extract.cjs
+          node diag-cls.mjs
       - name: Commit diag
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add cls-diag.json
-          git commit -m "chore(diag): lighthouse layout-shift sources (#135)"
+          git commit -m "chore(diag): PerformanceObserver layout-shift attribution (#135)"
           git push
