@@ -111,6 +111,7 @@ export default defineConfig({
       name: 'guest',
       testMatch: [
         '**/permanent-gate.spec.js',
+        '**/player-flow.spec.js',
         '**/guest.spec.js',
         '**/no-demo-data.spec.js',
         '**/auth-hardening.spec.js',
