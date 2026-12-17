@@ -145,7 +145,7 @@ export default function Artist() {
     <div>
       <div className="detail-head">
         {artist.photo ? (
-          <img className="detail-head__cover" src={artist.photo} alt="" style={{ borderRadius: '50%' }} />
+          <img className="detail-head__cover" src={artist.photo} alt={`${artist.name || 'Artist'} photo`} style={{ borderRadius: '50%' }} />
         ) : (
           <span className="cover-placeholder cover-placeholder--lg detail-head__cover" aria-hidden="true" style={{ fontSize: '4rem', borderRadius: '50%' }}>
             {(artist.name || 'N').trim().charAt(0)}
@@ -205,7 +205,7 @@ export default function Artist() {
               <article className="track-card" key={album.id}>
                 <Link to={`/album/${album.slug || album.id}`} className="card-link">
                   {album.cover ? (
-                    <img className="track-card__cover" src={album.cover} alt="" loading="lazy" width={800} height={800} />
+                    <img className="track-card__cover" src={album.cover} alt={`${album.titleTa || album.title || album.titleEn || 'Album'} album cover`} loading="lazy" width={800} height={800} />
                   ) : (
                     <span className="cover-placeholder track-card__cover" aria-hidden="true" style={{ fontSize: '3rem', aspectRatio: '1', width: '100%', height: 'auto' }}>N</span>
                   )}

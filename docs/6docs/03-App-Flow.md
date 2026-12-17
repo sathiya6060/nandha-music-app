@@ -34,3 +34,7 @@ Signed-in HLS track-change proof (v1.2.27 had ~5–8s change, stalls, queue/card
 
 ## Turnstile toggle flow (v1.2.38)
 Admin -> Site Settings -> Security check (Turnstile) checkbox -> Save. Auth forms read the setting (loading/error = ON, safe default). OFF shows the Supabase Attack Protection warning in admin; owner turns that off in the Supabase dashboard for a full disable.
+
+## UI/UX v1.2.44 (17 Dec 2026)
+- Typing in TopBar while on `/search` updates results live without Enter; junk query shows No results empty state.
+- Consent banner reserve present from first paint; no footer shift on mount.

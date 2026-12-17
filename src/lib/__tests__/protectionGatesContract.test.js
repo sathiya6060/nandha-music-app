@@ -54,6 +54,38 @@ describe('protection gates (all places)', () => {
     expect(consent).toMatch(/useLayoutEffect\(\(\) => \{\s*\n\s*const el = bannerRef\.current/)
   })
 
+
+  it('consent reserve is pre-paint: CSS default + sync head script + explicit 0px', () => {
+    const css = read('src/styles/theme.css')
+    expect(css).toMatch(/--consent-banner-h: 122px;/)
+    expect(css).toMatch(/@media \(min-width: 640px\) \{\s*:root \{ --consent-banner-h: 84px; \}/)
+    const html = read('index.html')
+    expect(html).toContain('<script src="/consent-reserve.js"></script>')
+    expect(read('public/consent-reserve.js')).toContain("localStorage.getItem('nandha-consent')")
+    const consent = read('src/components/ConsentBanner.jsx')
+    expect(consent).toContain("setProperty('--consent-banner-h', '0px')")
+    expect(consent).not.toContain("removeProperty('--consent-banner-h')")
+  })
+
+  it('topbar search is live on /search: debounced ?q= write, no Enter needed', () => {
+    const topbar = read('src/components/TopBar.jsx')
+    expect(topbar).toContain("location.pathname !== '/search'")
+    expect(topbar).toMatch(/\}, 300\)/)
+    expect(topbar).toContain("{ replace: true }")
+  })
+
+  it('tap targets stay >=44px: tap-link, settings links, mailto links', () => {
+    const css = read('src/styles/theme.css')
+    expect(css).toMatch(/\.tap-link \{[^}]*min-height: 44px;/s)
+    expect(css).toMatch(/\.settings-links a \{[^}]*min-height: 44px;/s)
+    expect(css).toMatch(/a\[href\^="mailto:"\] \{[^}]*min-height: 44px;/s)
+  })
+
+  it('discover + playlists covers carry meaningful alt text', () => {
+    expect(read('src/pages/Discover.jsx')).toContain('alt={`${title} cover`}')
+    expect(read('src/pages/Playlists.jsx')).toContain('alt={`${localizedTitle(p, lang)} cover`}')
+  })
+
   it('Lighthouse CLS budget <=0.08 and press route measured', () => {
     const lh = read('lighthouserc.cjs')
     const budget = Number(lh.match(/'cumulative-layout-shift': \['error', \{ maxNumericValue: ([\d.]+) \}\]/)?.[1])

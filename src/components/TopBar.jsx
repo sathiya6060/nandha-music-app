@@ -83,6 +83,23 @@ export default function TopBar() {
     }
   }, [menuOpen])
 
+  // Live search on the /search page (v1.2.44): typing in this box used
+  // to do nothing until Enter/submit, so a junk query left the genre
+  // page showing with no "No results" state (17 Dec 2026 UI/UX audit).
+  // While already on /search, debounce-write ?q= (replace, no history
+  // spam) — the Search page settles it live and shows its empty state.
+  // Off /search the box keeps the submit-to-navigate behaviour below.
+  useEffect(() => {
+    if (location.pathname !== '/search') return undefined
+    const timer = setTimeout(() => {
+      const q = query.trim()
+      const current = searchParams.get('q') || ''
+      if (q === current) return
+      navigate(q ? `/search?q=${encodeURIComponent(query)}` : '/search', { replace: true })
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [query, location.pathname, searchParams, navigate])
+
   function handleSearchSubmit(e) {
     e.preventDefault()
     const q = query.trim()

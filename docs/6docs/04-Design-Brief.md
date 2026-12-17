@@ -21,3 +21,7 @@ Mobile-first 390px, responsive 320/390/1280. No flicker, no UI bugs, ultra fast.
 
 ---
 **Maintenance rule (permanent, 16 Dec 2026): every change/deploy updates affected docs in the same work — version/date/changelog, no stale doc.**
+
+## UI/UX v1.2.44 (17 Dec 2026)
+- Tap targets >=44px: `.tap-link`, `.settings-links a`, standalone mailto links.
+- Meaningful cover alt text on Discover/Playlists/Album/Artist/PlaylistDetail/Search.

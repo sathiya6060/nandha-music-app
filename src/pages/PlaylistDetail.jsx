@@ -254,7 +254,7 @@ export default function PlaylistDetail() {
     <div>
       <div className="detail-head">
         {playlist.cover ? (
-          <img className="detail-head__cover" src={playlist.cover} alt="" width={800} height={800} fetchPriority="high" />
+          <img className="detail-head__cover" src={playlist.cover} alt={`${playlist.titleTa || playlist.title || playlist.titleEn || 'Playlist'} playlist cover`} width={800} height={800} fetchPriority="high" />
         ) : firstCovers.length > 0 ? (
           <span
             className="cover-placeholder cover-placeholder--lg detail-head__cover"

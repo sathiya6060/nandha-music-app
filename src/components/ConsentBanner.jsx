@@ -69,7 +69,10 @@ export default function ConsentBanner() {
     const el = bannerRef.current
     const root = document.documentElement
     if (!visible || previewEnded || notice || !el) {
-      root.style.removeProperty('--consent-banner-h')
+      // Explicit 0px (v1.2.44), not removeProperty: theme.css now carries
+      // a pre-paint default reserve, so removing the inline value would
+      // resurrect the reserve for users who already chose.
+      root.style.setProperty('--consent-banner-h', '0px')
       return undefined
     }
     const set = () => {
@@ -81,13 +84,13 @@ export default function ConsentBanner() {
       ro.observe(el)
       return () => {
         ro.disconnect()
-        root.style.removeProperty('--consent-banner-h')
+        root.style.setProperty('--consent-banner-h', '0px')
       }
     }
     window.addEventListener('resize', set)
     return () => {
       window.removeEventListener('resize', set)
-      root.style.removeProperty('--consent-banner-h')
+      root.style.setProperty('--consent-banner-h', '0px')
     }
   }, [visible, previewEnded, notice])
 

@@ -10,6 +10,10 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/nandha-logo-192.png" />
     <link rel="icon" type="image/png" sizes="1080x1080" href="/assets/nandha-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Pre-paint consent reserve (v1.2.44): synchronous, no defer, so it
+         runs before first paint; zeroes --consent-banner-h when a consent
+         choice is already stored (see public/consent-reserve.js). -->
+    <script src="/consent-reserve.js"></script>
     <!-- CSP lives only in public/_headers (wrangler applies it on every
          deploy). No meta CSP here: SonarQube S7039 flags a meta tag's
          'unsafe-inline'. The header CSP allowlists the one inline block
