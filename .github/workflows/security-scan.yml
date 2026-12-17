@@ -236,7 +236,11 @@ jobs:
     steps:
       - name: ffuf sensitive-path fuzz (rate-limited, SPA-baseline filtered)
         run: |
-          go install github.com/ffuf/ffuf/v2@v2.1.0
+          # Sonar S8545: build ffuf from its pinned-tag clone so Go module
+          # versions resolve from the repo go.mod/go.sum lock, not ad-hoc.
+          git clone --depth 1 --branch v2.1.0 https://github.com/ffuf/ffuf /tmp/ffuf-src
+          mkdir -p ~/go/bin
+          (cd /tmp/ffuf-src && go build -o ~/go/bin/ffuf .)
           cat > /tmp/ffuf-paths.txt <<'EOF'
           .env
           .env.local
@@ -269,9 +273,16 @@ jobs:
           try: data=json.load(open('ffuf-findings.json'))
           except Exception as e: print('ffuf output unreadable',e); sys.exit(1)
           results=data.get('results') or []
-          if results:
+          # Triage (17 Dec 2026): Cloudflare returns its own 403 block page
+          # for .php paths on this static site (verified live: Server:
+          # cloudflare, 4556-byte block page; no PHP exists to expose).
+          # Only a 200 means file content is actually served = exposed.
+          exposed=[r for r in results if r.get('status')==200]
+          for r in results:
+            if r.get('status')!=200: print('ffuf not served (not exposed):', r.get('url'), r.get('status'), r.get('length'))
+          if exposed:
             print('ffuf exposed sensitive path(s):')
-            for r in results: print(r.get('url'), r.get('status'), r.get('length'))
+            for r in exposed: print(r.get('url'), r.get('status'), r.get('length'))
             sys.exit(1)
           print('ffuf: no exposed sensitive path')
           PYEOF
@@ -284,7 +295,9 @@ jobs:
     steps:
       - name: SQLmap detection-only (level/risk 1, no dump, own site only)
         run: |
-          python3 -m pip install --quiet sqlmap
+          # Sonar S8541/S8544: pinned version + hash, wheel-only install
+          # (no setup scripts), resolved versions locked by hash.
+          python3 -m pip install --quiet --only-binary :all: --require-hashes "sqlmap==1.10.12 --hash=sha256:d5137c31128d78f11cfbd8c4c7bedc9f3322a11eefe48b687ce79789f4bfaad4"
           # Own-site search param surface only. Real DB is Supabase
           # PostgREST (third-party, parameterized) - never scanned here.
           # Detection only: no enumeration/extraction flags.
