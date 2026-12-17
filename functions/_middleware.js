@@ -181,7 +181,7 @@ function albumLink(al) {
   const name = al.title_en || al.title_ta
   return `<li><a href="/album/${esc(slugify(al.title_en))}">${esc(name)} — Nandha Music album</a></li>`
 }
-function linkList(heading, items) {
+function publicNavLinks() { return '<nav aria-label="Site"><h2>Explore Nandha Music</h2><ul><li><a href="/discover">Discover Tamil songs</a></li><li><a href="/epk">Nandha Music press kit</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/terms">Terms &amp; Conditions</a></li><li><a href="/cookies">Cookie Policy</a></li><li><a href="/refund">Refund Policy</a></li></ul></nav>' } function linkList(heading, items) {
   return items.length ? `<h2>${esc(heading)}</h2><ul>${items.join('')}</ul>` : ''
 }
 function creditsLine(t) {
@@ -245,7 +245,7 @@ export function prerenderHome({ tracks = [], albums = [], artists = [] } = {}) {
     + `<p>Nandha Music is the official Tamil music label for devotional, love and melody songs. Stream Tamil songs free on Nandha Music.</p>`
     + linkList('Tamil songs on Nandha Music', tracks.map(trackLink))
     + linkList('Nandha Music albums', albums.map(albumLink))
-    + linkList('Nandha Music artists', artistItems)
+    + linkList('Nandha Music artists', artistItems) + publicNavLinks()
     + `</main>`
 }
 
@@ -300,7 +300,7 @@ export function prerenderStaticPage(path, page, catalog = {}) {
       + linkList('Nandha Music albums', (catalog.albums || []).map(albumLink))
     : ''
   return `<main class="seo-prerender" id="seo-prerender"><nav aria-label="Breadcrumb"><a href="/">Nandha Music home</a></nav>`
-    + `<h1>${esc(page.heading)}</h1><p>${esc(page.intro)}</p>${lists}</main>`
+    + `<h1>${esc(page.heading)}</h1><p>${esc(page.intro)}</p>${lists}${publicNavLinks()}</main>`
 }
 
 function supabaseEnv(env) {
@@ -425,14 +425,14 @@ async function handleRequest(context) {
   const cfg = supabaseEnv(context.env || {})
   const alias = aliasTarget(pathname)
   if (alias) return Response.redirect(`${SITE}${alias}`, 301)
-  if (pathname === '/sitemap.xml' && cfg) {
+  if (pathname === '/sitemap.xml') {
     try {
       const [tracks, artists, albums] = await Promise.all([
         fetchRows(cfg, 'tracks?select=slug,status,release_date,scheduled_at,updated_at&status=eq.published&limit=1000'),
         fetchRows(cfg, 'artists?select=name,updated_at&limit=1000'),
         fetchRows(cfg, 'albums?select=title_en,status,release_date,updated_at&limit=1000')])
       return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
-    } catch { return context.next() }
+    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300' } }) }
   }
   if (pathname === '/' && cfg) {
     try {
@@ -458,7 +458,7 @@ async function handleRequest(context) {
   if (detail && cfg) {
     try {
       const page = await catalogPage(cfg, detail[1], decodeURIComponent(detail[2]))
-      if (page) {
+      if (!page) { try { const shell = await context.env.ASSETS.fetch(new URL('/index.html', url)); const headers = new Headers(shell.headers); headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', 'no-cache'); return new Response(shell.body, { status: 404, headers }) } catch { return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } }) } } if (page) {
         return await shellResponse(context, url,
           (html) => injectPrerender(injectMeta(html, page), page), 'public, max-age=300')
       }
