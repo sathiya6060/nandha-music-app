@@ -20,3 +20,7 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 
 
 Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
+
+## Changelog
+
+- **17 Dec 2026 — PR #133 (SEO indexing fix, Search Console audit):** `functions/_middleware.js` now always serves valid XML at `/sitemap.xml` (static-pages fallback when Supabase env/fetch fails, instead of falling through to `context.next()`); unknown/unreleased track/album/artist slugs return 404 instead of a 200 SPA shell; prerendered home and static pages link all public pages (`/discover`, `/epk`, `/privacy`, `/terms`, `/cookies`, `/refund`) via `publicNavLinks()` for Google discovery. Noindex unchanged — private app/admin routes only (`/search`, `/library`, `/profile`, `/login`, `/admin/*`, playlist/mix); no public page carries noindex. Regression test added in `src/lib/__tests__/seoSmallGaps.test.js`. Other 6 documents checked — no change (no PRD, flow, design, schema, or rules impact). Version: next release after merge (live version line above unchanged until deploy).
