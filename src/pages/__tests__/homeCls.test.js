@@ -5,9 +5,9 @@ const home = readFileSync(new URL('../Home.jsx', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../../styles/theme.css', import.meta.url), 'utf8')
 const lh = readFileSync(new URL('../../../lighthouserc.cjs', import.meta.url), 'utf8')
 const fontsCss = readFileSync(new URL('../../styles/fonts.css', import.meta.url), 'utf8')
-const indexHtml = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8')
+const indexHtml = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8'); const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8')
 
-describe('home CLS reserve (v1.2.37)', () => {
+describe('home CLS reserve (v1.2.37)', () => { it('route fallback reserves 100dvh so the footer starts below the fold', () => { expect(app).toContain("minHeight: '100dvh'") })
   it('loading state renders the real static shell, not a short skeleton', () => {
     const loading = home.slice(home.indexOf('if (isLoading)'), home.indexOf('H13: a failed tracks'))
     expect(loading).toContain('<StreakHero />')
