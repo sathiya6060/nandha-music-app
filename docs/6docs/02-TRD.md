@@ -19,7 +19,7 @@ No new infra/service without Sathiya's say-so. Free tier only.
 ## Performance requirements
 - Click-to-play < 1.5s live-measured every deploy (guest + signed-in); slow play = release blocker.
 - Play counts buffered: prompt on count, 5-min backstop flush.
-- Caching layers fail gracefully; Redis failure never blocks UI.
+- Caching layers fail gracefully; Redis failure never blocks UI. - Home CLS (#134, 17 Dec 2026): consent height publishes quantized to 8px with hysteresis (ignore <8px changes); announcement slot always reserves 80px; home skeleton mirrors all sections (panel min-height 2050px); topbar auth reserves 168px; metric-matched font fallbacks + Noto preloads. Live mobile CLS re-measured after deploy.
 
 ## Security requirements
 Server-side enforcement, least privilege, strict validation, privacy-safe logs, signed/short-lived audio, rate limits, audit/monitoring, dependency/release controls, regression-gate proof. Secrets never in repo; publishable Supabase key is public-safe by design (RLS-gated).
