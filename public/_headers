@@ -74,3 +74,16 @@
 # Tigris audio (7 Dec 2026): media/connect allow only the exact private
 # bucket host for short-lived signed GET/PUT URLs. No wildcard storage
 # host and no permanent audio URL is exposed by CSP.
+
+# ZAP triage (17 Dec 2026): live /sitemap.xml was served without the
+# /* security headers (XCTO/HSTS missing, ZAP 10021/10035). Explicit
+# block for the XML file; verify live headers after deploy.
+/sitemap.xml
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+  Content-Security-Policy: default-src 'none'; sandbox
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-site
+  X-Permitted-Cross-Domain-Policies: none
