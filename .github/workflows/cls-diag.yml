@@ -1,0 +1,57 @@
+name: cls-diag-temp
+on:
+  push:
+    branches:
+      - fix/home-mobile-cls-134
+    paths:
+      - '.github/workflows/cls-diag.yml'
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Lighthouse collect
+        env:
+          LHCI_URL: http://localhost:4173/
+        run: |
+          nohup npm run preview -- --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 2; done
+          npx lhci autorun --config=lighthouserc.cjs || true
+      - name: Extract shift sources
+        run: |
+          cat > extract.cjs <<'EOF'
+          const fs = require("fs");
+          const dir = ".lighthouseci";
+          const files = fs.readdirSync(dir).filter(function (f) { return f.endsWith(".report.json"); }).sort();
+          const out = [];
+          for (const f of files) {
+            const r = JSON.parse(fs.readFileSync(dir + "/" + f, "utf8"));
+            const a = r.audits || {};
+            const lse = a["layout-shift-elements"];
+            const items = ((lse && lse.details && lse.details.items) || []).map(function (it) {
+              return { score: it.score, selector: it.selector || null, prevRect: it.prevRect || null, currentRect: it.currentRect || null };
+            });
+            const unsized = ((a["unsized-images"] && a["unsized-images"].details && a["unsized-images"].details.items) || []).map(function (it) {
+              return { url: it.url, selector: it.selector || null };
+            });
+            out.push({ file: f, finalUrl: r.finalUrl, cls: a["cumulative-layout-shift"] ? a["cumulative-layout-shift"].numericValue : null, shifts: items, unsized: unsized });
+          }
+          fs.writeFileSync("cls-diag.json", JSON.stringify(out, null, 2));
+          console.log(JSON.stringify(out, null, 2));
+          EOF
+          node extract.cjs
+      - name: Commit diag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add cls-diag.json
+          git commit -m "chore(diag): lighthouse layout-shift sources (#135)"
+          git push
