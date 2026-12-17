@@ -5,6 +5,7 @@
 
 const LIKED_KEY = 'nandha-liked'
 
+/** @returns {Set<string>} */
 export function getLikedIds() {
   try {
     const raw = localStorage.getItem(LIKED_KEY)
@@ -15,10 +16,12 @@ export function getLikedIds() {
   }
 }
 
+/** @param {string} trackId @returns {boolean} */
 export function isLiked(trackId) {
   return getLikedIds().has(trackId)
 }
 
+/** @param {string} trackId @returns {boolean} */
 export function toggleLiked(trackId) {
   const liked = getLikedIds()
   const nowLiked = !liked.has(trackId)
@@ -33,6 +36,7 @@ export function toggleLiked(trackId) {
   return nowLiked
 }
 
+/** @param {number | null | undefined} totalSec @returns {string} */
 export function formatDuration(totalSec) {
   const sec = Math.max(0, Math.round(totalSec || 0))
   const m = Math.floor(sec / 60)

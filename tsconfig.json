@@ -1,0 +1,30 @@
+{
+  // TypeScript strict checkJS — gradual phase 1 (v1.2.43, 17 Dec 2026).
+  // JS bug catch without rewriting the app: tsc type-checks the JS
+  // files listed below (JSDoc types), no emit, runtime unchanged.
+  // Grow the list file-by-file: add a file here + its JSDoc types in
+  // the same PR; never remove a file to make CI green.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": []
+  },
+  "files": [
+    "src/lib/toastId.js",
+    "src/lib/guestGate.js",
+    "src/lib/playlistOrder.js",
+    "src/lib/trackUtils.js",
+    "src/lib/coverUrl.js",
+    "src/lib/sleepTimer.js",
+    "src/lib/recentSearches.js",
+    "src/lib/hiddenTracks.js"
+  ]
+}

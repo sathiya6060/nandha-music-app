@@ -2364,6 +2364,19 @@
         "status": "unverified"
       },
       {
+        "category":"Protection-gate inventory extension",
+        "evidence":"Declare-gate v1.2.43; CI contract test enforces listing",
+        "id":"tsconfig.json",
+        "knownGap":"Individual evidence/status proof pending; listing is not PASS",
+       "status":"unverified"
+      },
+      {
+        "category":"Protection-gate inventory extension",
+        "evidence":"Declare-gate v1.2.43; CI contract test enforces listing",
+        "id":"typecheckContract.test.js",
+        "knownGap":"Individual evidence/status proof pending; listing is not PASS",
+        "status":"unverified"},
+      {
         "category": "Workflows",
         "evidence": "Added 17 Dec 2026 (owner order); first CI run is the proof, listing is not PASS",
         "id": "security-scan.yml",
@@ -3106,5 +3119,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.42"
+  "updatedForVersion": "1.2.43"
 }

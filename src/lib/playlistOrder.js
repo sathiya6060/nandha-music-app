@@ -7,6 +7,8 @@
  * here because the live catalog (1 track) cannot show a visible order
  * change until a second song exists.
  */
+/** @template T @param {T[]} list @param {number | null | undefined} from
+ * @param {number | null | undefined} to @returns {T[]} */
 export function moveItemInList(list, from, to) {
   if (!Array.isArray(list)) return list
   // Strict equality: from/to are array indices, never null/undefined here.
@@ -28,6 +30,8 @@ export function moveItemInList(list, from, to) {
  * index or id that cannot be mapped returns `ids` unchanged (same
  * reference), like moveItemInList.
  */
+/** @param {(string | number)[]} ids @param {(string | number)[]} visibleIds
+ * @param {number} from @param {number} to @returns {(string | number)[]} */
 export function moveVisibleItem(ids, visibleIds, from, to) {
   if (!Array.isArray(ids) || !Array.isArray(visibleIds)) return ids
   if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) return ids
