@@ -2375,7 +2375,13 @@
         "evidence":"Declare-gate v1.2.43; CI contract test enforces listing",
         "id":"typecheckContract.test.js",
         "knownGap":"Individual evidence/status proof pending; listing is not PASS",
-        "status":"unverified"
+        "status":"unverified"},
+      {
+        "category": "Workflows",
+        "evidence": "Added 17 Dec 2026 (owner order); first CI run is the proof, listing is not PASS",
+        "id": "security-scan.yml",
+        "knownGap": "First green run + findings triage pending; not PASS",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [

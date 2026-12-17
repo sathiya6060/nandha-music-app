@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.40 state · 17 Dec 2026
+Version: v1.2.42 state · 17 Dec 2026
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
@@ -54,3 +54,5 @@ SQL parameterized (PostgREST/RPC), search ILIKE wildcard escape, React auto-esca
 ## TypeScript strict checkJS (v1.2.43, 17 Dec 2026)
 - Gradual JS bug-catch gate: `tsconfig.json` strict + checkJs + noEmit, explicit `files` allowlist (phase 1: 8 pure `src/lib` modules with JSDoc types). No `.ts` rewrite, no runtime/bundle change; typescript 5.9.3 is dev-only.
 - Gate runs in `scripts/pre-deploy-check.sh` (CI lint+tests+build+e2e + deploy) and `npm run typecheck`. Grow allowlist file-by-file with JSDoc in same PR; removing a file to go green is forbidden (typecheckContract.test.js pins strict/checkJs/noEmit + minimum allowlist).
+## Security scan CI (v1.2.42, 17 Dec 2026)
+Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs on PR/push/weekly (Mon 08:30 IST)/manual with read-only permissions and SHA-pinned actions. OWASP ZAP baseline + Nuclei scan the own live site only (hardcoded `https://nandhamusic.pages.dev`, rate-limited, no input/variable target); ZAP FAIL rules in `.zap/rules.tsv`, Nuclei medium+ gated on jsonl output (nuclei exits 0 on findings). Trivy fs gates HIGH/CRITICAL fixable dependency CVEs, Semgrep (p/security-audit, p/javascript, p/secrets, p/github-actions) gates ERROR severity, Gitleaks scans full history for secrets, k6 light load (3 VU, home + version.json) gates error-rate/p95/check thresholds; axe job runs existing e2e/a11y.spec.js, bundle-size job runs check:bundle-size, lychee checks own sitemap for broken links (fail on error); Katana crawls own site only (fqdn scope, depth 2, rate-limit 10, out-of-scope/sensitive-path gate), ffuf fuzzes a small sensitive-path list (rate 10, SPA-fallback baseline size filtered, json findings gate), SQLmap runs detection-only on the own search param (level/risk 1, 1 thread, delay 1, no dump/enumeration; Supabase PostgREST is third-party and never scanned); Dalfox scans own search param for XSS (workers 5, delay 100ms, timeout 10, verified/reflected PoC gate). UptimeRobot/Renovate declined by owner, not added. Contract: `securityScanWorkflowContract.test.js`. First green run + findings triage pending — not PASS by listing.
