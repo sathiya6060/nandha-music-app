@@ -56,15 +56,15 @@ export default function ConsentBanner() {
     return () => window.removeEventListener(CONSENT_CHANGED_EVENT, check)
   }, [])
 
-  // CLS (#134, 17 Dec 2026): NEVER publish the measured banner height.
-  // .main/footer reserve the fixed CSS --consent-banner-h instead;
-  // publishing offsetHeight (and re-publishing on ResizeObserver after
-  // the font swap) moved footer.app-footer by the delta (0.068).
+  // CLS (#134, 17 Dec 2026): publish quantized to 8px with hysteresis —
+  // Math.ceil((offsetHeight + 12) / 8) * 8, ignoring changes under 8px.
+  // Raw offsetHeight re-publishing on ResizeObserver after the font
+  // swap moved footer.app-footer by the delta (0.068).
   // Only the chosen/hidden state writes 0px (click-initiated).
   // useLayoutEffect still runs before the early return below —
   // hooks must run unconditionally. The visible branch intentionally
-  // writes nothing: the theme.css reserve (204px mobile / 84px desktop) already covers the tallest banner layout.
-  // (204px mobile / 84px desktop reserve covers the tallest banner layout.)
+  // The first publish runs in useLayoutEffect, before first paint.
+  //
   useLayoutEffect(() => {
     const el = bannerRef.current
     const root = document.documentElement
@@ -75,7 +75,7 @@ export default function ConsentBanner() {
       root.style.setProperty('--consent-banner-h', '0px')
       return undefined
     }
-     }, [visible, previewEnded, notice])
+     const set = () => { const next = Math.ceil((el.offsetHeight + 12) / 8) * 8; const current = parseFloat(root.style.getPropertyValue('--consent-banner-h')) || 0; if (Math.abs(next - current) < 8) return; root.style.setProperty('--consent-banner-h', next + 'px') }; set(); if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(set); ro.observe(el); return () => { ro.disconnect(); root.style.setProperty('--consent-banner-h', '0px') } } window.addEventListener('resize', set); return () => { window.removeEventListener('resize', set); root.style.setProperty('--consent-banner-h', '0px') } }, [visible, previewEnded, notice])
 
   // Never cover (or be covered over) the gate prompt / notice buttons:
   // the prompt lives inside the player bar (z-index 95) above this
