@@ -1,5 +1,6 @@
 # Nandha Music - free security + light load scan (owner order, 17 Dec 2026).
-# Tools (all free/open-source): OWASP ZAP baseline + Nuclei (own live site
+# Tools (all free/open-source): OWASP ZAP baseline + Nuclei + Katana crawl +
+# ffuf sensitive-path fuzz + SQLmap detection-only + Dalfox XSS (own live site
 # ONLY, hardcoded target - never a variable/input, so this workflow cannot
 # be pointed at someone else's site), Trivy fs (dependency CVEs), Semgrep
 # (SAST), Gitleaks (secrets in history), k6 light load (own site, 3 VU).
@@ -185,3 +186,103 @@ jobs:
           args: --no-progress --max-concurrency 5 https://nandhamusic.pages.dev/sitemap.xml
           fail: true
 
+  katana:
+    name: katana crawl (own site)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Katana crawl (fqdn scope, rate-limited, own site only)
+        run: |
+          docker run --rm projectdiscovery/katana:latest \
+            -u https://nandhamusic.pages.dev -d 2 -fs fqdn \
+            -rl 10 -c 5 -timeout 10 -silent > katana-urls.txt
+          wc -l katana-urls.txt
+          test -s katana-urls.txt
+          if grep -v '^https://nandhamusic\.pages\.dev' katana-urls.txt | grep -q .; then
+            echo "Katana found out-of-scope URLs:"; grep -v '^https://nandhamusic\.pages\.dev' katana-urls.txt; exit 1
+          fi
+          if grep -E '/\.(env|git)(/|$)|backup\.(zip|sql)|\.sql($|\?)' katana-urls.txt; then
+            echo "Katana discovered sensitive path"; exit 1
+          fi
+          echo "Katana: own-site crawl only, no sensitive path"
+  ffuf:
+    name: ffuf sensitive paths (own site)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: ffuf sensitive-path fuzz (rate-limited, SPA-baseline filtered)
+        run: |
+          go install github.com/ffuf/ffuf/v2@v2.1.0
+          cat > /tmp/ffuf-paths.txt <<'EOF'
+          .env
+          .env.local
+          .git/config
+          .git/HEAD
+          .aws/credentials
+          backup.zip
+          backup.sql
+          db.sql
+          database.sql
+          config.php
+          phpinfo.php
+          wp-admin
+          wp-config.php
+          server-status
+          actuator/env
+          .svn/entries
+          EOF
+          # SPA fallback returns the shell for unknown paths: measure its
+          # size once and filter it out, so only a real exposed file
+          # (different size) is reported.
+          BASE_SIZE=$(curl -s -o /dev/null -w '%{size_download}' https://nandhamusic.pages.dev/ffuf-baseline-nonexistent-9f3k2)
+          echo "SPA baseline size: $BASE_SIZE"
+          ~/go/bin/ffuf -u https://nandhamusic.pages.dev/FUZZ \
+            -w /tmp/ffuf-paths.txt -rate 10 -t 5 -timeout 10 \
+            -mc 200,301,302,401,403 -fs "$BASE_SIZE" \
+            -of json -o ffuf-findings.json -s || true
+          python3 - <<'PYEOF'
+          import json,sys
+          try: data=json.load(open('ffuf-findings.json'))
+          except Exception as e: print('ffuf output unreadable',e); sys.exit(1)
+          results=data.get('results') or []
+          if results:
+              print('ffuf exposed sensitive path(s):')
+              for r in results: print(r.get('url'), r.get('status'), r.get('length'))
+              sys.exit(1)
+          print('ffuf: no exposed sensitive path')
+          PYEOF
+  sqlmap:
+    name: sqlmap detection (own site)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: SQLmap detection-only (level/risk 1, no dump, own site only)
+        run: |
+          python3 -m pip install --quiet sqlmap
+          # Own-site search param surface only. Real DB is Supabase
+          # PostgREST (third-party, parameterized) - never scanned here.
+          # Detection only: no enumeration/extraction flags.
+          sqlmap -u 'https://nandhamusic.pages.dev/search?q=test' -p q \
+            --batch --level=1 --risk=1 --threads=1 --delay=1 \
+            --timeout=10 --retries=1 --disable-coloring \
+            --output-dir=/tmp/sqlmap-out 2>&1 | tee sqlmap.log
+          if grep -qiE 'is vulnerable|identified the following injection' sqlmap.log; then
+            echo "SQLmap found injectable parameter"; exit 1
+          fi
+          echo "SQLmap: no injection found (detection-only)"
+
+  dalfox:
+    name: dalfox XSS (own site)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Dalfox XSS scan (workers/delay limited, own site only)
+        run: |
+          docker run --rm ghcr.io/hahwul/dalfox:latest ./dalfox scan \
+            'https://nandhamusic.pages.dev/search?q=test' \
+            --workers 5 --delay 100 --timeout 10 \
+            --only-poc v,r 2>&1 | tee dalfox.log
+          if grep -qiE '\[POC\]|verified.*xss|reflected.*xss' dalfox.log; then
+            echo "Dalfox found XSS PoC"; exit 1
+          fi
+          echo "Dalfox: no XSS PoC found"
