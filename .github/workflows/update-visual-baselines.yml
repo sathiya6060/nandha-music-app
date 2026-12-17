@@ -27,7 +27,7 @@ jobs:
       - name: Update home visual baselines
         env:
           EXPECTED_COMMIT_SHA: ${{ github.sha }}
-        run: ./node_modules/.bin/playwright test e2e/visual.spec.js -g "visual: home" --update-snapshots
+        run: "./node_modules/.bin/playwright test e2e/visual.spec.js -g 'visual: home' --update-snapshots"
       - name: Commit updated baselines
         run: |
           if git diff --quiet -- e2e/visual-baselines; then echo "no baseline changes"; exit 0; fi
