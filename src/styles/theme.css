@@ -16,6 +16,11 @@
      prove the app stylesheet actually applied (not just downloaded).
      The service worker also requires it in cached /assets/*.css. */
   --nandha-css-ready: 1;
+  /* CLS reserve (v1.2.44): default consent-banner height so .main/footer
+     reserve room from FIRST paint, before React mounts. Returning users
+     get 0px from public/consent-reserve.js; ConsentBanner overwrites
+     with the measured value. */
+  --consent-banner-h: 122px;
   /* Primitive — approved brand palette, exact hex (do not change) */
   --gold: #F59E0B;
   /* Text-safe shade of brand gold (Amber 800) — Amber Gold #F59E0B on
@@ -1042,7 +1047,9 @@ input[type="search"]::-webkit-search-decoration {
 }
 .settings-version__build { color: var(--muted); font-size: 12px; font-weight: 400; }
 .settings-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.settings-links a { color: var(--gold); font-weight: 600; }
+.settings-links a { color: var(--gold); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; padding-block: 6px; }
+/* Standalone mailto links measured 20px in 17 Dec 2026 UI/UX audit. */
+a[href^="mailto:"] { display: inline-flex; align-items: center; min-height: 44px; padding-block: 6px; }
 
 /* ---------- Toast (item 9) ---------- */
 .toast-region {
@@ -1852,6 +1859,7 @@ input[type="search"]::-webkit-search-decoration {
   .consent-banner__links a.consent-banner__links-privacy { display: none; }
 }
 @media (min-width: 640px) {
+  :root { --consent-banner-h: 84px; }
   .consent-banner {
     flex-direction: row;
     align-items: center;
@@ -2199,9 +2207,10 @@ span.pinned-row__main { cursor: default; }
    and "Back to sign in" links were 20px
    tall. Padding grows the hit area without changing the layout. */
 .tap-link {
-  display: inline-block;
-  padding-block: 4px;
-  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  padding-block: 6px;
+  min-height: 44px;
 }
 
 /* Inline links inside a text line (Track meta: artist · album) keep their

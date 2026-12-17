@@ -104,7 +104,7 @@ export default function Album() {
     <div>
       <div className="detail-head">
         {album.cover ? (
-          <img className="detail-head__cover" src={album.cover} alt="" width={800} height={800} fetchPriority="high" />
+          <img className="detail-head__cover" src={album.cover} alt={`${album.titleTa || album.title || album.titleEn || 'Album'} album cover`} width={800} height={800} fetchPriority="high" />
         ) : (
           <span className="cover-placeholder cover-placeholder--lg detail-head__cover" aria-hidden="true" style={{ fontSize: '4rem' }}>N</span>
         )}

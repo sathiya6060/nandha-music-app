@@ -185,7 +185,7 @@ describe('ConsentBanner height reservation (D1)', () => {
         rendered.accept().click()
         await new Promise((r) => setTimeout(r, 50))
       })
-      expect(bannerHeightVar()).toBe('')
+      expect(bannerHeightVar()).toBe('0px')
     } finally {
       await rendered.cleanup()
       delete globalThis.ResizeObserver

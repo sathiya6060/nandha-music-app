@@ -193,7 +193,14 @@ export default function Search() {
     const q = debounced.trim()
     if (!q) return undefined
     let stale = false
-    searchTracksServer(q, { limit: RESULT_CAP })
+    // Timeout (v1.2.44): a hung RPC must not leave the skeleton up
+    // forever with no empty state — after 6s treat it as unavailable
+    // and let the client-side matcher answer (it already renders
+    // while the RPC is in flight).
+    const timeout = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('search timeout')), 6000)
+    })
+    Promise.race([searchTracksServer(q, { limit: RESULT_CAP }), timeout])
       .then(({ tracks }) => {
         if (stale) return
         setServerTracks(tracks)
@@ -395,7 +402,7 @@ export default function Search() {
             <span className="top-result__kicker">{t('search.topResult')}</span>
             <div className="top-result__body">
               {results[0].cover ? (
-                <img src={results[0].cover} alt="" width={96} height={96} className="top-result__cover" loading="lazy" />
+                <img src={results[0].cover} alt={`${results[0].titleEn || results[0].titleTa || 'Song'} cover`} width={96} height={96} className="top-result__cover" loading="lazy" />
               ) : (
                 <span className="cover-placeholder top-result__cover" aria-hidden="true" style={{ width: 96, height: 96, fontSize: '2.5rem', borderRadius: 16 }}>N</span>
               )}

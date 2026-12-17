@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.44] - 2026-12-17
+- fix(cls): consent reserve from first paint — CSS default --consent-banner-h (122px mobile / 84px desktop) + sync public/consent-reserve.js head script zeroing it for returning users; ConsentBanner sets explicit 0px when hidden. Root cause: React mounts after initial HTML paint, so the v1.2.39 useLayoutEffect publish still landed late and the footer shifted (live mobile home CLS 0.104-0.112). Regression: protectionGatesContract pre-paint reserve test.
+- fix(search): TopBar search box is live while on /search (300ms debounce writes ?q=) — typing there used to need Enter, leaving the genre page up with no "No results" empty state for junk queries. Server search gets a 6s timeout so a hung RPC cannot strand the skeleton. Regression: protectionGatesContract topbar test.
+- fix(a11y): tap targets >=44px — .tap-link, .settings-links a, and standalone mailto links (audit measured 24-32px / 20px). Meaningful alt text on Discover/Playlists/Album/Artist/PlaylistDetail/Search covers (audit: /discover 4, /playlists 1 missing). Regression: protectionGatesContract tap-target + alt tests.
+
 ## [1.2.43] - 2026-12-17
 - test(types): TypeScript strict checkJS phase 1 — tsc 5.9.3 (dev only, no runtime/bundle change) type-checks 8 pure lib modules (toastId, guestGate, playlistOrder, trackUtils, coverUrl, sleepTimer, recentSearches, hiddenTracks) via JSDoc types in tsconfig.json allowlist; strict+checkJs+noEmit, wired into pre-deploy-check (CI lint+tests+build+e2e gate) + `npm run typecheck`. Gradual: grow the allowlist file-by-file, never remove a file to go green. Regression: typecheckContract.test.js.
 ## [1.2.42] - 2026-12-17
