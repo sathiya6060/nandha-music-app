@@ -1,1 +1,92 @@
-[]
+{
+  "files": [
+    ".lhci/localhost--2026_12_17_20_31_37.report.json",
+    ".lhci/localhost--2026_12_17_20_31_44.report.json",
+    ".lhci/localhost--2026_12_17_20_31_51.report.json",
+    ".lhci/manifest.json",
+    ".lighthouseci/assertion-results.json",
+    ".lighthouseci/lhr-1797539502285-917108.json",
+    ".lighthouseci/lhr-1797539508945-581906.json",
+    ".lighthouseci/lhr-1797539515423-708462.json"
+  ],
+  "runs": [
+    {
+      "file": ".lhci/localhost--2026_12_17_20_31_37.report.json",
+      "finalUrl": "http://localhost:4173/",
+      "cls": 0.1251518833535845,
+      "shifts": [],
+      "entries": [
+        {
+          "score": 0.1251518833535845,
+          "sources": []
+        }
+      ],
+      "unsized": []
+    },
+    {
+      "file": ".lhci/localhost--2026_12_17_20_31_44.report.json",
+      "finalUrl": "http://localhost:4173/",
+      "cls": 0.1251518833535845,
+      "shifts": [],
+      "entries": [
+        {
+          "score": 0.1251518833535845,
+          "sources": []
+        }
+      ],
+      "unsized": []
+    },
+    {
+      "file": ".lhci/localhost--2026_12_17_20_31_51.report.json",
+      "finalUrl": "http://localhost:4173/",
+      "cls": 0.1251518833535845,
+      "shifts": [],
+      "entries": [
+        {
+          "score": 0.1251518833535845,
+          "sources": []
+        }
+      ],
+      "unsized": []
+    },
+    {
+      "file": ".lighthouseci/lhr-1797539502285-917108.json",
+      "finalUrl": "http://localhost:4173/",
+      "cls": 0.1251518833535845,
+      "shifts": [],
+      "entries": [
+        {
+          "score": 0.1251518833535845,
+          "sources": []
+        }
+      ],
+      "unsized": []
+    },
+    {
+      "file": ".lighthouseci/lhr-1797539508945-581906.json",
+      "finalUrl": "http://localhost:4173/",
+      "cls": 0.1251518833535845,
+      "shifts": [],
+      "entries": [
+        {
+          "score": 0.1251518833535845,
+          "sources": []
+        }
+      ],
+      "unsized": []
+    },
+    {
+      "file": ".lighthouseci/lhr-1797539515423-708462.json",
+      "finalUrl": "http://localhost:4173/",
+      "cls": 0.1251518833535845,
+      "shifts": [],
+      "entries": [
+        {
+          "score": 0.1251518833535845,
+          "sources": []
+        }
+      ],
+      "unsized": []
+    }
+  ]
+}
