@@ -1,34 +1,16 @@
 {
-  "total": 0.12515188335358446,
-  "entries": [
-    {
-      "value": 0.12515188335358446,
-      "startTime": 2741.899999999994,
-      "sources": [
-        {
-          "node": {
-            "tag": "FOOTER",
-            "id": null,
-            "cls": "app-footer",
-            "text": "© 2026 Nandha Music. All rights reserved.Privacy PolicyTerms & ConditionsCookie PolicyRefund Policy"
-          },
-          "prev": {
-            "x": 0,
-            "y": 720,
-            "width": 412,
-            "height": 103
-          },
-          "cur": {
-            "x": 0,
-            "y": 0,
-            "width": 0,
-            "height": 0
-          }
-        }
-      ]
-    }
-  ],
-  "error": null,
-  "scrollHeight": 1607,
-  "title": "Nandha Music | Tamil Devotional, Love & Melody Songs"
+  "mobile": {
+    "name": "mobile",
+    "total": 0,
+    "entries": [],
+    "error": null,
+    "scrollHeight": 1607
+  },
+  "desktop": {
+    "name": "desktop",
+    "total": 0,
+    "entries": [],
+    "error": null,
+    "scrollHeight": 1456
+  }
 }
