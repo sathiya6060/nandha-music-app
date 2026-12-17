@@ -159,7 +159,7 @@ function SongOfTheDay({ tracksList }) {
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => (isCurrent ? player?.playPause?.() : player?.play?.(song, [song]))}
+              onClick={() => (isCurrent ? player?.playPause?.() : player?.play?.(song, [song, ...(tracksList || []).filter((x) => x.id !== song.id)]))}
             >
               {isCurrent && player?.isPlaying ? t('common.pause') : t('common.play')}
             </button>
@@ -516,14 +516,14 @@ export default function Home() {
                 </div>
                 <div className="section-row">
                   {dailyMix.map((track) => (
-                    <TrackCard key={track.id} track={track} />
+                    <TrackCard key={track.id} track={track} queue={dailyMix} />
                   ))}
                 </div>
               </section>
 
               <Section title={t('home.popular')} to="/search">
                 {popularTracks.map((track) => (
-                  <TrackCard key={track.id} track={track} />
+                  <TrackCard key={track.id} track={track} queue={popularTracks} />
                 ))}
               </Section>
 

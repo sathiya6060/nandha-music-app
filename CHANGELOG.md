@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.42] - 2026-12-17
+
+- Fix: tapping a Home track card (Popular / Daily Mix) or the Song-of-the-day play button started a ONE-track queue, so Next and Previous were disabled. Cards now play inside their section list; Song-of-the-day queues the rest of the catalog.
+- Gate: `e2e/player-flow.spec.js` (guest project) clicks card play, pause, play, next, previous at 390 px and 1440 px. Regression-proved: it fails without the fix.
+
 ## [1.2.41] - 2026-12-17
 - test(security): injection + sanitization gate — securitySourceScan extended to Edge/Pages Functions (no DOM/eval sinks), PostgREST .or() interpolation allowlist (regex-validated slug/path/key/track only, filter-injection block), SQL migrations no dynamic EXECUTE concatenation, search RPC ILIKE wildcard escape pinned, prerender HTML/JSON-LD escape pinned. Audit: SQL parameterized via PostgREST/RPC, React auto-escape, RLS + search_path pinned, CORS allowlist, upload magic-byte/size caps — no exploitable issue found, gate prevents regression.
 ## [1.2.40] - 2026-12-17

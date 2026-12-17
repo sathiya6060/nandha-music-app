@@ -371,5 +371,6 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `_sitemap.js`
 - [ ] `csp-report.js`
 - [ ] `protection-gates.spec.js`
+- [ ] `player-flow.spec.js`
 - [ ] `protectionGatesContract.test.js`
 - [ ] `smokePropagationContract.test.js`

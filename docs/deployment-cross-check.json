@@ -2351,6 +2351,13 @@
       },
       {
         "category": "Protection-gate inventory extension",
+        "evidence": "Written 17 Dec 2026 (v1.2.42); local E2E pass at 390/1440 and proven to fail without the queue fix",
+        "id": "player-flow.spec.js",
+        "knownGap": "Mock backend only; live signed-in pause/next/prev proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
         "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
         "id": "protectionGatesContract.test.js",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
@@ -3099,5 +3106,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.41"
+  "updatedForVersion": "1.2.42"
 }
