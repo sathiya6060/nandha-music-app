@@ -1,11 +1,15 @@
 name: Update visual baselines (temp)
 
-# Temporary workflow_dispatch job for PR #135: regenerates the home
-# visual baselines after the #134 CLS reserves changed page height,
-# and commits them back to the PR branch. Delete after use.
+# Temporary job for PR #135: regenerates the home visual baselines
+# after the #134 CLS reserves changed page height, and commits them
+# back to the PR branch. Triggered by pushes touching this file.
+# Delete after use.
 
 on:
   workflow_dispatch:
+  push:
+    branches: [fix/home-mobile-cls-134]
+    paths: [".github/workflows/update-visual-baselines.yml"]
 
 permissions:
   contents: write
