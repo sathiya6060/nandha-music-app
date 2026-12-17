@@ -179,7 +179,7 @@ describe('SEO prerender + schema v1.2.17', () => {
     expect(i18n).toContain("import('../locales/hi.js')")
     expect(i18n).not.toContain("from '../locales/ta.js'")
     const app = read('../../App.jsx')
-    expect(app).toContain("lazy(() => import('./pages/Search.jsx'))")
+    expect(app).toContain("lazy(() => import('./pages/Search.jsx').catch((err) => {");expect(app).toContain('nm:search-chunk-retry');expect(read('../../styles/theme.css')).toMatch(/\.update-banner\s*\{[^}]*position:\s*relative/)
     expect(app).toContain("lazy(() => import('./player/MobilePlayer.jsx'))")
     expect(mainJsx).not.toContain("import './admin/admin.css'")
   })
