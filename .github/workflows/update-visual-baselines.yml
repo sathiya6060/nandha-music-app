@@ -1,0 +1,38 @@
+name: Update visual baselines (temp)
+
+# Temporary workflow_dispatch job for PR #135: regenerates the home
+# visual baselines after the #134 CLS reserves changed page height,
+# and commits them back to the PR branch. Delete after use.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          ref: fix/home-mobile-cls-134
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Update home visual baselines
+        env:
+          EXPECTED_COMMIT_SHA: ${{ github.sha }}
+        run: ./node_modules/.bin/playwright test e2e/visual.spec.js -g "visual: home" --update-snapshots
+      - name: Commit updated baselines
+        run: |
+          if git diff --quiet -- e2e/visual-baselines; then echo "no baseline changes"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add e2e/visual-baselines/home-390.png e2e/visual-baselines/home-768.png e2e/visual-baselines/home-1440.png
+          git commit -m "test(visual): update home baselines for #134 CLS reserves (#135)"
+          git push
