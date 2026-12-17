@@ -1,0 +1,22 @@
+# ZAP baseline rules (17 Dec 2026): FAIL = job fails, WARN = report only
+# (cmd_options -I), IGNORE = known noise with reason. Never IGNORE a
+# real risk to go green - fix the site or keep the failure visible.
+10020	FAIL	Anti-clickjacking header missing
+10021	WARN	X-Content-Type-Options missing - triage: only instance was /sitemap.xml (non-HTML XML), HTML pages verified nosniff live; explicit /sitemap.xml headers added in public/_headers; WARN not IGNORE until live deploy verified, alert stays in report
+10035	WARN	Strict-Transport-Security missing - triage: only instance was /sitemap.xml (non-HTML XML), HTML pages verified HSTS live; explicit /sitemap.xml headers added in public/_headers; WARN not IGNORE until live deploy verified, alert stays in report
+10038	FAIL	Content Security Policy missing
+10055	WARN	CSP unsafe directives - triage: CSP present on all HTML pages (10038 FAIL gate passes); notices are directive notes (wildcard connect-src for Sentry/Upstash, blob:/data: media); WARN not IGNORE, stays in report; tighten wildcards in deploy-verified follow-up
+40012	FAIL	Cross Site Scripting (Reflected)
+40014	FAIL	Cross Site Scripting (Persistent)
+40016	FAIL	Cross Site Scripting (Persistent) - Prime
+40017	FAIL	Cross Site Scripting (Persistent) - Spider
+40018	FAIL	SQL Injection
+40019	FAIL	SQL Injection - MySQL
+40020	FAIL	SQL Injection - Hypersonic SQL
+40021	FAIL	SQL Injection - Oracle
+40022	FAIL	SQL Injection - PostgreSQL
+40024	FAIL	SQL Injection - SQLite
+40026	FAIL	Cross Site Scripting (DOM Based)
+90019	FAIL	Server Side Request Forgery
+10096	IGNORE	Timestamp disclosure (build time in version.json is public by design)
+10109	IGNORE	Modern Web Application (informational)

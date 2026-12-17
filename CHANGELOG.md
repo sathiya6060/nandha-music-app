@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.42] - 2026-12-17
+- ci(security): free vulnerability scan workflow `security-scan.yml` (owner order) — OWASP ZAP baseline + Nuclei against own live site only (hardcoded target, rate-limited, FAIL rules in `.zap/rules.tsv`, Nuclei gated on jsonl findings), Trivy fs HIGH/CRITICAL fixable CVEs, Semgrep SAST ERROR severity, Gitleaks full-history secrets, k6 light load (3 VU, home + version.json, thresholds), axe accessibility spec, bundle-size budget, lychee broken-link check on own sitemap, Katana crawl (fqdn scope, rate-limit 10, sensitive-path gate), ffuf sensitive-path fuzz (rate 10, SPA-baseline size filtered, json gate), SQLmap detection-only on own search param (level/risk 1, delay 1, no dump/enumeration; Supabase third-party never scanned), Dalfox XSS scan on own search param (workers 5, delay 100ms, verified/reflected PoC gate). PR/push/weekly/manual, read-only permissions, SHA-pinned actions. Regression: securityScanWorkflowContract.test.js. First green run + findings triage pending (not PASS by listing).
+
 ## [1.2.41] - 2026-12-17
 - test(security): injection + sanitization gate — securitySourceScan extended to Edge/Pages Functions (no DOM/eval sinks), PostgREST .or() interpolation allowlist (regex-validated slug/path/key/track only, filter-injection block), SQL migrations no dynamic EXECUTE concatenation, search RPC ILIKE wildcard escape pinned, prerender HTML/JSON-LD escape pinned. Audit: SQL parameterized via PostgREST/RPC, React auto-escape, RLS + search_path pinned, CORS allowlist, upload magic-byte/size caps — no exploitable issue found, gate prevents regression.
 ## [1.2.40] - 2026-12-17
