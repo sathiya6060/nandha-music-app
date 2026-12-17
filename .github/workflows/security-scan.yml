@@ -298,7 +298,7 @@ jobs:
           # Sonar S8541/S8544: pinned version + hash, wheel-only install
           # (no setup scripts), resolved versions locked by hash.
           cat > /tmp/sqlmap-requirements.txt <<'EOF'
-          sqlmap==1.10.12 --hash=sha256:d5137c31128d78f11cfbd8c4c7bedc9f3322a11eefe48b687ce79789f4bfaad4
+          sqlmap==1.10.12 --hash=sha256:ed4d729181cfcf7dd3ebc4d3a18d7845aef346e7eeca1159e54e04d0812f58e8
           EOF
           python3 -m pip install --quiet --only-binary :all: --require-hashes -r /tmp/sqlmap-requirements.txt
           # Own-site search param surface only. Real DB is Supabase
