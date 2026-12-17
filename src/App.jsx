@@ -30,7 +30,7 @@ import { syncRecentSearchesOnSignIn, clearRecentSyncUser } from './lib/serverSea
 // bare "Loading…"; the page-shaped LoadingFallback below removed that
 // flash, so the chunk no longer needs to ride the first paint.
 // MobilePlayer only opens on tap; the watcher only schedules alarms.
-const Search = lazy(() => import('./pages/Search.jsx'))
+const Search = lazy(() => import('./pages/Search.jsx').catch((err) => { try { if (!sessionStorage.getItem('nm:search-chunk-retry')) { sessionStorage.setItem('nm:search-chunk-retry', '1'); window.location.reload(); } } catch { /* ignore */ } throw err; }));
 const MobilePlayer = lazy(() => import('./player/MobilePlayer.jsx'))
 const AartiAlarmWatcher = lazy(() => import('./components/AartiAlarmWatcher.jsx'))
 
