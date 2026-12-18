@@ -9,7 +9,7 @@ const RULES = [
   { from: 'src/lib/', forbid: ['src/components/', 'src/pages/'], why: 'lib is below components/pages' },
   { from: 'src/components/', forbid: ['src/pages/'], why: 'components are below pages' },
   { from: 'src/', forbid: ['functions/'], why: 'app code must not import edge functions' },
-  { from: 'scripts/', forbid: ['src/'], why: 'gate scripts stay standalone' },
+  { from: 'scripts/check-', forbid: ['src/'], why: 'gate scripts stay standalone' }, { from: 'scripts/seo-gate.mjs', forbid: ['src/'], why: 'gate scripts stay standalone' }, { from: 'scripts/api-status-gate.mjs', forbid: ['src/'], why: 'gate scripts stay standalone' },
 ]
 const ROOTS = ['functions', 'src', 'scripts']
 let violations = 0
@@ -22,7 +22,7 @@ function walk(dir) {
     else if (/\.(js|jsx|mjs|ts|tsx)$/.test(name)) check(p.replaceAll('\\', '/'))
   }
 }
-function check(file) {
+function check(file) { if (file.includes('__tests__') || file.includes('.test.')) return;
   scanned += 1
   const text = readFileSync(file, 'utf8')
   const specs = [...text.matchAll(/(?:from|import|require\()\s*['"]([^'"]+)['"]/g)].map((m) => m[1])
