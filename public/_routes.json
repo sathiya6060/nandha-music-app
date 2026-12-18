@@ -19,7 +19,6 @@
     "/album/*",
     "/artist/*",
     "/artist",
-    "/artist/",
     "/signup",
     "/signup/",
     "/press",
