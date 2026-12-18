@@ -37,7 +37,7 @@ const ID_LOOKUP_CHUNK = 100
 // PostgREST returns at most this many rows per request (max-rows).
 const REMOTE_ROW_CAP = 1000
 
-let currentUserId = null; unlikedThisSession.clear()
+let currentUserId = null
 let remoteOff = false // set when a table is missing; stays off for the session
 // M13: the sign-in merge runs a long await chain — without an abort
 // signal a sign-out mid-merge let it keep writing the OLD user's
