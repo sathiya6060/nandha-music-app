@@ -25,7 +25,6 @@ describe('permanent gate spec discovery', () => {
 
   it('keeps the signed-playback synthetic in its own config', () => {
     const synthetic = read('playwright.synthetic.config.js')
-    const cover = read('playwright.cover.config.js')
     expect(synthetic).toContain('signed-playback.spec.js')
     expect(synthetic).toContain("trace: 'off'")
     expect(synthetic).toContain('retries: 0')
@@ -66,6 +65,7 @@ describe('permanent gate spec discovery', () => {
     // warning on that route would never fail CI. Synthetic live specs
     // (own config, deliberate 4xx probes) are the only exception.
     const synthetic = read('playwright.synthetic.config.js')
+    const cover = read('playwright.cover.config.js')
     const specs = readdirSync(new URL('e2e/', root)).filter((name) =>
       name.endsWith('.spec.js'),
     )
