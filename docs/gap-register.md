@@ -1,4 +1,4 @@
-# Gap Register — v1.2.47 (18 Dec 2026)
+# Gap Register — v1.2.49 (18 Dec 2026)
 
 Full audit: lint / CI / API / E2E / SEO / console / all-API / PageSpeed /
 Search Console / tools / documents. Gate fail = deploy stop, no skip.
@@ -10,7 +10,7 @@ listed until their proof exists.
 | Lint | oxlint zero-warning + tsc type-check | PASS gate | pre-deploy-check.sh; package lint --max-warnings 0 (v1.2.47) |
 | Lint | architecture layer violation | ADDED v1.2.47 | scripts/check-architecture.mjs in pre-deploy |
 | CI | PR checks 23/23 | PASS 18 Dec | PR #137 checks 23/23, CI #513, Security #66 |
-| CI | coverage floor | ADDED v1.2.47 | scripts/check-coverage-floor.mjs ratchet 20/20/20/15, pinned coverage-v8@5.1.2 |
+| CI | coverage floor | ADDED v1.2.47 | scripts/check-coverage-floor.mjs ratchet 70/67/64/60 (v1.2.49; actual 73.76/70.86/67.86/63.65), pinned coverage-v8@5.1.2 |
 | CI | race/shuffle | ADDED v1.2.47 | seeded shuffle vitest run in pre-deploy |
 | API | contract OpenAPI + breaking diff | ADDED v1.2.47 | docs/openapi.yaml, docs/api-contract-baseline.json, scripts/check-api-contract.mjs |
 | API | all-API read+write status | PASS gate | scripts/api-status-gate.mjs in deploy preview gates |
