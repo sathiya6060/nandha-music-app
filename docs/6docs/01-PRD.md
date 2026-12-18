@@ -1,6 +1,6 @@
 # 1. PRD — Nandha Music App
 
-Version: v1.2.28 state · 16 Dec 2026
+Version: v1.2.45 state · 18 Dec 2026
 
 ## Objective
 Spotify-style streaming web app/PWA for Nandha Music — Tamil devotional, love and melody songs. Free to listen, fast on mobile, manageable by the label without a developer. Site: https://nandhamusic.pages.dev
@@ -24,7 +24,7 @@ Spotify-style streaming web app/PWA for Nandha Music — Tamil devotional, love 
 ## Success criteria
 - Click-to-play under 1.5s every deploy (v1.2.28 guest measured 538–945ms — permanent gate).
 - Zero app console errors/warnings; zero Sonar open issues.
-- Free tier only, always; no paid service/card route.
+- Free tier only, always; no paid service/card route. Edge Functions are invoked only for SEO/detail/sitemap routes (v1.2.45 _routes.json scope) so bot/probe traffic cannot exhaust the Workers free-tier limit (125,712 bot requests on 17 Dec 2026).
 - Admin publishes a song end-to-end without code changes.
 
 ## Out of scope / on hold
@@ -39,6 +39,7 @@ Spotify-style streaming web app/PWA for Nandha Music — Tamil devotional, love 
 - Phone notification/deep-link, fresh APK proof, confirmation-mail proof, backup-restore proof, scheduled-publish proof.
 
 ## Changelog
+- 18 Dec 2026 (v1.2.45): Pages Functions invocation scoped to SEO/detail/sitemap/alias/api routes via public/_routes.json; static assets, known app routes and unknown/probe paths no longer invoke the middleware, protecting the free-tier Workers limit. No user-facing flow change.
 - 16 Dec 2026: pack created from docs/spec.md (v1, outdated) updated to v1.2.28 state.
 
 ---
