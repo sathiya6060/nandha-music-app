@@ -9,7 +9,7 @@
 const base = (process.argv[2] || process.env.API_GATE_URL || 'https://nandhamusic.pages.dev').replace(/\/$/, '')
 const supabase = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
 const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || ''
-let failures = 0
+const baseHost = new URL(base).hostname; if (!['nandhamusic.com', 'www.nandhamusic.com', 'nandhamusic.pages.dev', 'localhost'].includes(baseHost) && !baseHost.endsWith('.nandhamusic.pages.dev')) { console.error('API GATE FAIL base host not allowlisted', baseHost); process.exit(1) } let failures = 0
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
   if (!ok) failures += 1
@@ -40,7 +40,7 @@ check('write csp-report POST', csp.status < 400, String(csp.status))
 const token = await fetch(`${supabase}/auth/v1/token?grant_type=password`, {
   method: 'POST',
   headers: { ...headers, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ email: 'gate-check@example.invalid', password: 'gate-check-invalid' }),
+  body: JSON.stringify({ email: 'gate-check@example.invalid', password: crypto.randomUUID() }),
 })
 check('write auth token endpoint answers', token.status >= 400 && token.status < 500, String(token.status))
 
