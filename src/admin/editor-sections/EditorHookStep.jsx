@@ -125,7 +125,7 @@ export default function EditorHookStep({ form, set, errors, fieldError, t, audio
           </span>
         )}
       </div>
-      <audio ref={hookAudioRef} src={playableAudioSrc && ['https:', 'blob:'].includes(new URL(playableAudioSrc, 'https://nandhamusic.pages.dev').protocol) ? playableAudioSrc : undefined} preload="metadata" />
+      <audio ref={hookAudioRef} src={playableAudioSrc && ['https:', 'blob:'].includes(new URL(playableAudioSrc, 'https://nandhamusic.pages.dev').protocol) ? encodeURI(playableAudioSrc) : undefined} preload="metadata" />
     </div>
   </>
   )
