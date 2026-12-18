@@ -1,7 +1,7 @@
 {
   "name": "nandha-music-app",
   "private": true,
-  "version": "1.2.45",
+  "version": "1.2.46",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -17,7 +17,10 @@
     "test:e2e": "PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/e2e-results.json playwright test --reporter=list,json && node scripts/check-e2e-no-skips.mjs",
     "check:bundle-size": "node scripts/check-bundle-size.js",
     "lighthouse": "lhci autorun --config=lighthouserc.cjs",
-    "predeploy": "bash scripts/pre-deploy-check.sh"
+    "predeploy": "bash scripts/pre-deploy-check.sh",
+    "gate:seo": "node scripts/seo-gate.mjs",
+    "gate:api": "node scripts/api-status-gate.mjs",
+    "gate:pagespeed": "lhci autorun --config=lighthouserc.pagespeed.cjs"
   },
   "dependencies": {
     "@sentry/react": "^11.20.0",
