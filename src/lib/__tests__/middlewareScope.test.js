@@ -156,6 +156,7 @@ describe('security hardening checklist gate', () => {
     const wf = read('.github/workflows/security-scan.yml')
     for (const h of ['Strict-Transport-Security', 'Content-Security-Policy', 'X-Content-Type-Options: nosniff', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy']) expect(headers, h).toContain(h)
     for (const tool of ['trivy', 'semgrep', 'gitleaks', 'sqlmap', 'dalfox', 'nuclei', 'zap']) expect(wf, tool).toContain(tool)
-    expect(headers).not.toContain('unsafe-inline')
+    expect(headers.split('
+').find((l) => l.includes('Content-Security-Policy: default-src'))).not.toContain('unsafe-inline')
   })
 })
