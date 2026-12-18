@@ -1,0 +1,28 @@
+# Release automation (v1.2.47): tag vX.Y.Z creates a GitHub Release
+# with notes extracted from CHANGELOG.md. Gate: tag version must match
+# package.json version and a CHANGELOG section must exist.
+name: Release
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Verify tag matches package version + changelog section
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(node -p "require('./package.json').version")
+          test "$TAG" = "$PKG" || { echo "tag $TAG != package $PKG"; exit 1; }
+          grep -q "^## \[$TAG\]" CHANGELOG.md || { echo "CHANGELOG section [$TAG] missing"; exit 1; }
+          awk -v ver="$TAG" '$0 ~ "^## \\[" ver "\\]" {flag=1; next} /^## \[/ {flag=0} flag' CHANGELOG.md > release-notes.md
+          test -s release-notes.md || { echo "release notes empty"; exit 1; }
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" --title "Nandha Music $GITHUB_REF_NAME" --notes-file release-notes.md
