@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.49] - 2026-12-18
+- fix(gate): Nandha quality gate naming cleanup, coverage floor 70/67/64/60, COEP credentialless, Upstash CSP host pinned, E2E detail routes, boot HTML-regex CodeQL fix. Deploy pending Workers quota reset 19 Dec 5:30 AM IST.
+
 ## [1.2.48] - 2026-12-18- fix(test): sitemap gate accepts generated catalog slugs/lastmod (deploy build regenerates sitemap from DB; static 7 + catalog 7 = 14 URLs unchanged). Docs: CHANGELOG, deployment cross-check.## [1.2.47] - 2026-12-18
 - feat(gate): Nandha quality gates — architecture layer-violation lint (scripts/check-architecture.mjs), API contract OpenAPI lint + breaking-change diff vs baseline (docs/openapi.yaml, docs/api-contract-baseline.json, scripts/check-api-contract.mjs), coverage floor ratchet lines/statements/functions >=20% branches >=15% (scripts/check-coverage-floor.mjs, pinned @vitest/coverage-v8@5.1.2 in CI/deploy), race/shuffle test seeded shuffle run in pre-deploy, zero-warning lint (oxlint --max-warnings 0) + type-check already enforced, security automation already PR/push/weekly (security-scan 13 jobs + CodeQL + Dependabot), release automation tag-to-release with version/changelog gate (.github/workflows/release.yml). All wired into pre-deploy-check.sh: gate fail = deploy stop, no skip. Docs updated: TRD, Implementation Plan, architecture, feature inventory, deployment cross-check, CHANGELOG.
 

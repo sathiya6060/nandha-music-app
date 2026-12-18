@@ -21,7 +21,7 @@ Brand: Amber Gold `#F59E0B`, Charcoal Slate `#1E293B`, Warm Sand `#FEF3C7`,
 Steel Grey `#64748B`, White `#FFFFFF`. Tamil text: `Noto Sans Tamil`
 (fallback `system-ui`).
 
-Version: v1.2.45 state · 18 Dec 2026
+Version: v1.2.49 state · 18 Dec 2026
 
 ## Edge routing / Pages Functions scope (v1.2.45)
 

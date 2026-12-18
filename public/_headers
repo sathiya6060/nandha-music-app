@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-qjHIHyajgEJSo4FxvynPfU/sEusOW3qwaN0m3H+uGGc=' https://challenges.cloudflare.com https://eu-assets.i.posthog.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://qldhyzgpxuzpsymongvf.supabase.co; media-src 'self' https://qldhyzgpxuzpsymongvf.supabase.co https://nandha-music-audio.t3.tigrisfiles.io blob:; connect-src 'self' blob: https://qldhyzgpxuzpsymongvf.supabase.co https://nandha-music-audio.t3.tigrisfiles.io https://*.upstash.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://challenges.cloudflare.com https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to csp-endpoint; report-uri https://nandhamusic.pages.dev/api/csp-report
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-qjHIHyajgEJSo4FxvynPfU/sEusOW3qwaN0m3H+uGGc=' https://challenges.cloudflare.com https://eu-assets.i.posthog.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://qldhyzgpxuzpsymongvf.supabase.co; media-src 'self' https://qldhyzgpxuzpsymongvf.supabase.co https://nandha-music-audio.t3.tigrisfiles.io blob:; connect-src 'self' blob: https://qldhyzgpxuzpsymongvf.supabase.co https://nandha-music-audio.t3.tigrisfiles.io https://easy-mallard-223080.upstash.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://challenges.cloudflare.com https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to csp-endpoint; report-uri https://nandhamusic.pages.dev/api/csp-report
   Reporting-Endpoints: csp-endpoint="https://nandhamusic.pages.dev/api/csp-report"
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   X-Frame-Options: DENY
@@ -8,6 +8,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-site
+  Cross-Origin-Embedder-Policy: credentialless
   X-Permitted-Cross-Domain-Policies: none
 # CSP notes (security fix 10 Dec 2026): media-src/connect-src pin the
 #   exact production Supabase project host instead of *.supabase.co, so
@@ -35,7 +36,7 @@
 # - /api/csp-report is a real collector: functions/api/csp-report.js
 #   (Cloudflare Pages Function, 204 + bounded log). It only deploys
 #   when wrangler runs from the repo root so ./functions is picked up.
-# - connect-src keeps https://*.upstash.io: the browser reads the Home
+# - connect-src keeps https://easy-mallard-223080.upstash.io: the browser reads the Home
 #   cache direct from Upstash (read-only token path); the full-access
 #   token is server-side only in the redis-cache Edge Function and
 #   never appears in the bundle (verified 29 Nov 2026).
@@ -86,6 +87,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-site
+  Cross-Origin-Embedder-Policy: credentialless
   X-Permitted-Cross-Domain-Policies: none
 # App (non-SEO) routes are served statically via _redirects (no Pages Function
 # invocation since v1.2.45); keep their noindex signal here instead of in the

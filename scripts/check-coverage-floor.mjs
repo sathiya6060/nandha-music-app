@@ -3,7 +3,7 @@
 // produced by vitest --coverage (json-summary reporter).
 import { existsSync, readFileSync } from 'node:fs'
 
-const FLOORS = { lines: 20, statements: 20, functions: 20, branches: 15 }
+const FLOORS = { lines: 70, statements: 67, functions: 64, branches: 60 }
 const path = 'coverage/coverage-summary.json'
 if (!existsSync(path)) {
   console.error('COVERAGE FAIL summary missing:', path)
