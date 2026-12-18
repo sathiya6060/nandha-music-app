@@ -137,3 +137,16 @@ describe('ZAP warning gate', () => {
     expect(read('.github/workflows/security-scan.yml')).not.toContain("cmd_options: '-I'")
   })
 })
+describe('bug class gate (preview only, never production)', () => {
+  const wf = read('.github/workflows/security-scan.yml')
+  it('covers IDOR, XSS, SQLi, SSRF, auth, business logic, file upload, GraphQL, race', () => {
+    const classes = { IDOR: 'ffuf', XSS: 'dalfox', SQLi: 'sqlmap', SSRF: 'nuclei', auth: 'nuclei', 'business logic': 'semgrep', 'file upload': 'ffuf', GraphQL: 'nuclei', race: 'k6' }
+    for (const [cls, tool] of Object.entries(classes)) expect(wf, cls).toContain(tool)
+    expect(wf).toContain('gate-preview.nandhamusic.pages.dev')
+    expect(wf).not.toContain('https://nandhamusic.pages.dev')
+  })
+  it('no GraphQL route is exposed to invoke a Function', () => {
+    expect(invokesFunction('/graphql')).toBe(false)
+    expect(invokesFunction('/api/graphql')).toBe(false)
+  })
+})
