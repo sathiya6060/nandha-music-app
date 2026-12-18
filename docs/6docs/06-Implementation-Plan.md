@@ -46,3 +46,4 @@ Oru oru change/deploy-kum affected documents same work-la update pannanum — ve
 
 ## UI/UX v1.2.44 (17 Dec 2026)
 - Consent CLS reserve, TopBar live search, 44px tap targets, meaningful alt; pre-deploy + CI + live CLS/search/alt/tap/console/play verify before complete.
+- 18 Dec 2026 (v1.2.46): routes overlap fix (25 rules, Cloudflare 8000057) + deploy-stop preview gates (PageSpeed/SEO/Search Console/all-API/click-to-play enforced/E2E full-cover strengthened). Gate fail = deploy stop, no skip. Version: v1.2.46 state · 18 Dec 2026.

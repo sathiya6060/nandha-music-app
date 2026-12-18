@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.45 state · 18 Dec 2026
+Version: v1.2.46 state · 18 Dec 2026
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
@@ -17,7 +17,7 @@ No new infra/service without Sathiya's say-so. Free tier only.
 - Observability: Sentry + PostHog; SonarQube zero open issues gate. VM-proxy Sentry cert artifact reported separately, not an app issue unless proven on real browser.
 
 ## Edge routing / Pages Functions scope (v1.2.45, 18 Dec 2026)
-- `public/_routes.json` scopes Function invocation to 26 rules only: `/`, `/sitemap.xml`, static SEO pages (`/discover`, `/epk`, `/privacy`, `/terms`, `/cookies`, `/refund` + trailing-slash forms), `/track/*`, `/album/*`, `/artist/*`, aliases (`/artist`, `/signup`, `/press`, `/about` + slash forms) and `/api/csp-report`. NEVER re-add a catch-all include: with no _routes.json the default include /* invoked `functions/_middleware.js` for every static asset and unknown probe path (125,712 bot requests on 17 Dec 2026, Workers free-tier limit exceeded).
+- `public/_routes.json` scopes Function invocation to 25 rules only (v1.2.46 removed overlapping /artist/, Cloudflare 8000057): `/`, `/sitemap.xml`, static SEO pages (`/discover`, `/epk`, `/privacy`, `/terms`, `/cookies`, `/refund` + trailing-slash forms), `/track/*`, `/album/*`, `/artist/*`, aliases (`/artist`, `/signup`, `/press`, `/about` + slash forms) and `/api/csp-report`. NEVER re-add a catch-all include: with no _routes.json the default include /* invoked `functions/_middleware.js` for every static asset and unknown probe path (125,712 bot requests on 17 Dec 2026, Workers free-tier limit exceeded).
 - Known app routes (search/library/liked/playlists/profile/submit/settings/login/forgot-password/reset-password/admin + admin/*, playlist/*, mix/*) serve the SPA shell statically via `public/_redirects` 200 rewrites; their noindex + shell-revalidate headers live in `public/_headers`. Unknown/probe paths serve static `public/404.html` (+ `404.css`, external for strict CSP) with a real 404 status. No Function invocation for static assets, app routes or probes.
 - Middleware edge cache (Cache API): query-normalized key (bot cache-busting cannot force repeat DB subrequests), GET+HEAD, prerender `public, max-age=300, stale-while-revalidate=3600`, unknown detail slug 404 negative-cached 60s. Sitemap stays dynamic (14 URLs), share meta/JSON-LD/prerender unchanged. Regression gate: `middlewareScope.test.js`.
 
@@ -36,6 +36,7 @@ Branch off fresh main (one branch at a time) → PR → CI/SQL/Lighthouse/Sonar 
 Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/deep-link, backup restore proof. Not production-ready.
 
 ## Changelog
+- 18 Dec 2026 (v1.2.46): routes overlap fix (25 rules) + deploy-stop preview gates: PageSpeed (Perf>=80, CLS<=0.05, LCP<=5.5s ratchet target 2.5s, FCP<=1.8s, TBT<=200ms, unused JS/cache/image budgets, SEO/A11y/BP=100), SEO/Search Console pre-submit gate, all-API read+write gate, click-to-play enforced, E2E full-cover strengthened. Gate fail = deploy stop.
 - 18 Dec 2026 (v1.2.45): Pages Functions scope fix — _routes.json (26 SEO/detail/sitemap/alias/api rules), _redirects static app routes, _headers noindex, static 404.html/404.css, normalized edge cache key + HEAD + SWR + 60s negative cache. Root cause: missing _routes.json defaulted to include /* (125,712 bot requests 17 Dec, Workers limit). Gate: middlewareScope.test.js.
 - 17 Dec 2026 (v1.2.40): smoke propagation window (12 attempts, 5s->10s->20s backoff, fresh shell per asset attempt, exact hashed-asset URL) after v1.2.39 smoke CSS 404 rollback; asset was in dist/, Pages propagation outlasted old 6x10 s window. Gate: smokePropagationContract.test.js.
 - 16 Dec 2026 (v1.2.30): CI `pr rules` gate, post-deploy live playback check (alert-only), scheduled synthetic workflow; N+1 batch writes/reads in adminAlbums + userLibrary merge. No schema/architecture change.
