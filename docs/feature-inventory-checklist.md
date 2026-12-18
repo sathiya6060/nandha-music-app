@@ -38,7 +38,7 @@ exact Tigris keys, Supabase fallback/rollback stays until required-mode
 live proof. Evidence/status: deployment manifest row
 `tigris-private-audio` (not PASS by listing).
 
-Version: v1.2.45 state · 18 Dec 2026
+Version: v1.2.46 state · 18 Dec 2026
 
 ## Edge routing files (added v1.2.45, 18 Dec 2026)
 
@@ -392,7 +392,7 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `smokePropagationContract.test.js`
 - [ ] `tsconfig.json` (strict checkJS allowlist, v1.2.43)
 - [ ] `typecheckContract.test.js`
-## Gate files (added v1.2.46, 18 Dec 2026)
+## Gate files (added v1.2.46, 18 Dec 2026) (5)
 
 Version: v1.2.46 state · 18 Dec 2026
 
