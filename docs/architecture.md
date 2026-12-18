@@ -176,3 +176,6 @@ calls are skipped. Everything renders and plays without any account.
 | `supabase/migrations/001_schema.sql` | Postgres DDL + RLS |
 | `docs/architecture.md` | This document |
 | `docs/spec.md` | Product spec (PRD) |
+
+- 18 Dec 2026 (v1.2.46): routes 25 rules (overlap fix) + deploy-stop preview gates (PageSpeed/SEO/Search Console/all-API/click-to-play/E2E full-cover). Version: v1.2.46 state · 18 Dec 2026.
+
