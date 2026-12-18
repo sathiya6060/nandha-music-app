@@ -1,9 +1,10 @@
 // M1/M2 read layer: mapTrack serves the 800px WebP for cards, keeps
 // the original for OG, and reads the 002 columns instead of hardcoded
 // hook values.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { mapTrack, slugify, findByIdOrSlug, getCatalogSource, setCatalogSource, onCatalogSourceChange, isCatalogSourceSettled } from '../supabaseCatalog.js'
 
+beforeEach(() => { setCatalogSource('loading') })
 const baseRow = {
   id: '33333333-4444-5555-6666-777777777777',
   slug: 'test-song',
