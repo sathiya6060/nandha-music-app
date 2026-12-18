@@ -38,7 +38,7 @@ exact Tigris keys, Supabase fallback/rollback stays until required-mode
 live proof. Evidence/status: deployment manifest row
 `tigris-private-audio` (not PASS by listing).
 
-Version: v1.2.46 state · 18 Dec 2026
+Version: v1.2.47 state · 18 Dec 2026
 
 ## Edge routing files (added v1.2.45, 18 Dec 2026)
 
@@ -392,9 +392,9 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `smokePropagationContract.test.js`
 - [ ] `tsconfig.json` (strict checkJS allowlist, v1.2.43)
 - [ ] `typecheckContract.test.js`
-## Gate files (added v1.2.46, 18 Dec 2026) (5)
+## Gate files (added v1.2.46, 18 Dec 2026) (9)
 
-Version: v1.2.46 state · 18 Dec 2026
+Version: v1.2.47 state · 18 Dec 2026
 
 - [ ] `lighthouserc.pagespeed.cjs` — PageSpeed deploy-stop gate (Perf>=80, CLS<=0.05, LCP<=5.5s ratchet, FCP<=1.8s, TBT<=200ms, unused JS/cache/image budgets, SEO/A11y/BP=100)
 - [ ] `seo-gate.mjs` — SEO + Search Console pre-submit gate (sitemap 14, schema, canonical, robots, noindex, 404, internal links)
@@ -405,3 +405,7 @@ Version: v1.2.46 state · 18 Dec 2026
 ## Changelog
 
 - 18 Dec 2026 (v1.2.46): gate files declared above; deploy-stop preview gates.
+- [ ] `check-architecture.mjs` — architecture layer-violation lint gate (v1.2.47)
+- [ ] `check-api-contract.mjs` — OpenAPI lint + breaking-change diff gate (v1.2.47)
+- [ ] `check-coverage-floor.mjs` — coverage floor ratchet gate (v1.2.47)
+- [ ] `release.yml` — tag-to-release automation with version/changelog gate (v1.2.47)
