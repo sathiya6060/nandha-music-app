@@ -122,3 +122,11 @@ for (const vp of VIEWPORTS) {
     }
   })
 }
+test('detail routes real slug + unknown 404 shell', async ({ page }) => {
+  for (const route of ['/track/therum-therum', '/album/therum-therum', '/artist/nandha', '/playlist/demo', '/mix/demo']) {
+    await page.goto(route)
+    await page.waitForLoadState('domcontentloaded')
+    await expect(page.locator('body')).toBeVisible()
+    await expect(page).toHaveTitle(/Nandha Music/)
+  }
+})
