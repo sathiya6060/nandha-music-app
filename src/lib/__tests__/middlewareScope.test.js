@@ -117,3 +117,16 @@ describe('edge response cache', () => {
     expect(mw).toContain("headers.set('cache-control', 'public, max-age=60')")
   })
 })
+describe('scanner probe block (quota protect)', () => {
+  it('scanner paths never invoke the Function and are static-blocked in _redirects', () => {
+    const redirects = read('public/_redirects')
+    const scanner = ['/wp-admin', '/wp-admin/admin-ajax.php', '/wp-login.php', '/.env', '/index.php', '/login.php', '/xmlrpc.php', '/.git/config', '/phpmyadmin/', '/cgi-bin/test']
+    for (const p of scanner) expect(invokesFunction(p), p).toBe(false)
+    for (const rule of ['/wp-admin/* /404.html 308', '/.env /404.html 308', '/index.php /404.html 308', '/wp-login.php /404.html 308']) expect(redirects).toContain(rule)
+  })
+  it('security scan workflow never targets production (quota protect)', () => {
+    const wf = read('.github/workflows/security-scan.yml')
+    expect(wf).not.toContain('https://nandhamusic.pages.dev')
+    expect(wf).not.toContain('https://nandhamusic.com')
+  })
+})
