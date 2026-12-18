@@ -56,6 +56,7 @@ describe('like tombstones + chunked id lookups (13 Dec 2026)', () => {
     calls.length = 0
     results.clear()
     clearSyncUser()
+    stubStorage()
   })
 
   async function signIn(remoteLikes) {
@@ -121,6 +122,7 @@ describe('syncAllOnSignIn playlist pull', () => {
     calls.length = 0
     results.clear()
     clearSyncUser()
+    stubStorage()
   })
 
   it('skips a playlist whose tracks fail to read — nothing is wiped', async () => {
@@ -194,6 +196,7 @@ describe('pruneLikedIds (#8/H11)', () => {
     calls.length = 0
     results.clear()
     clearSyncUser()
+    stubStorage()
   })
 
   it('drops only ids missing from the catalog', () => {
@@ -221,6 +224,7 @@ describe('syncPlaylists is serialised (review #13)', () => {
     calls.length = 0
     results.clear()
     clearSyncUser()
+    stubStorage()
   })
 
   it('two overlapping calls create the remote playlist once', async () => {
@@ -247,6 +251,7 @@ describe('syncPlaylists is serialised (review #13)', () => {
     expect(first).toEqual({ ok: true })
     expect(second).toEqual({ ok: true })
     clearSyncUser()
+    stubStorage()
   })
 })
 
@@ -261,6 +266,7 @@ describe('follow sync: unfollow write-through + ordering', () => {
     calls.length = 0
     results.clear()
     clearSyncUser()
+    stubStorage()
   })
 
   async function signIn(remoteFollows = []) {
@@ -363,6 +369,7 @@ describe('sign-in merge batches (N+1 regression gate)', () => {
     calls.length = 0
     results.clear()
     clearSyncUser()
+    stubStorage()
   })
 
   it('deletes tombstoned likes and follows in one batch each, pushes follows in one upsert', async () => {
