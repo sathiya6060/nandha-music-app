@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "include": [
+    "/",
+    "/sitemap.xml",
+    "/discover",
+    "/discover/",
+    "/epk",
+    "/epk/",
+    "/privacy",
+    "/privacy/",
+    "/terms",
+    "/terms/",
+    "/cookies",
+    "/cookies/",
+    "/refund",
+    "/refund/",
+    "/track/*",
+    "/album/*",
+    "/artist/*",
+    "/artist",
+    "/artist/",
+    "/signup",
+    "/signup/",
+    "/press",
+    "/press/",
+    "/about",
+    "/about/",
+    "/api/csp-report"
+  ],
+  "exclude": []
+}
