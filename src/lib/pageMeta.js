@@ -136,7 +136,7 @@ export function setCanonical(url) {
     el.setAttribute('rel', 'canonical')
     document.head.appendChild(el)
   }
-  el.setAttribute('href', url ? SITE_URL + new URL(absoluteUrl(url)).pathname : SITE_URL)
+  el.setAttribute('href', url ? SITE_URL + (new URL(absoluteUrl(url)).pathname === '/' ? '' : new URL(absoluteUrl(url)).pathname) : SITE_URL)
 }
 
 /** Structured data for the current route (P-M4). The dynamic block is
