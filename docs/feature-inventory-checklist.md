@@ -397,8 +397,8 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 Version: v1.2.46 state · 18 Dec 2026
 
 - [ ] `lighthouserc.pagespeed.cjs` — PageSpeed deploy-stop gate (Perf>=80, CLS<=0.05, LCP<=5.5s ratchet, FCP<=1.8s, TBT<=200ms, unused JS/cache/image budgets, SEO/A11y/BP=100)
-- [ ] `scripts/seo-gate.mjs` — SEO + Search Console pre-submit gate (sitemap 14, schema, canonical, robots, noindex, 404, internal links)
-- [ ] `scripts/api-status-gate.mjs` — all-API read+write status gate
+- [ ] `seo-gate.mjs` — SEO + Search Console pre-submit gate (sitemap 14, schema, canonical, robots, noindex, 404, internal links)
+- [ ] `api-status-gate.mjs` — all-API read+write status gate
 - [ ] `pagespeedGate.test.js` — gate contract + routes-overlap regression
 - [ ] `e2e/full-cover.spec.js` — strengthened full-cover E2E (routes, clicks, search, cards, share, next/prev, timing, console zero)
 
