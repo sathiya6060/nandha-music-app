@@ -5,8 +5,8 @@
 // (name "Nandha Music"), favicon, sitemap exactly 14 URLs, robots.txt,
 // noindex on private pages, unknown slug 404, unknown path 404,
 // song-page share meta. Usage: node scripts/seo-gate.mjs [baseUrl]
-const base = (process.argv[2] || process.env.SEO_GATE_URL || 'https://nandhamusic.pages.dev').replace(/\/$/, '')
-const baseHost = new URL(base).hostname; if (!['nandhamusic.com', 'www.nandhamusic.com', 'nandhamusic.pages.dev', 'localhost'].includes(baseHost) && !baseHost.endsWith('.nandhamusic.pages.dev')) { console.error('SEO GATE FAIL base host not allowlisted', baseHost); process.exit(1) } let failures = 0
+let base = (process.argv[2] || process.env.SEO_GATE_URL || 'https://nandhamusic.pages.dev').replace(/\/$/, '')
+const baseHost = new URL(base).hostname; if (!['nandhamusic.com', 'www.nandhamusic.com', 'nandhamusic.pages.dev', 'localhost'].includes(baseHost) && !baseHost.endsWith('.nandhamusic.pages.dev')) { console.error('SEO GATE FAIL base host not allowlisted', baseHost); process.exit(1) } base = baseHost === 'localhost' ? 'http://localhost' : 'https://' + baseHost; let failures = 0
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
   if (!ok) failures += 1
