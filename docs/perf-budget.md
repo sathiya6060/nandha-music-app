@@ -264,3 +264,12 @@ v1.2.19 (13 Dec 2026): code-split batch — Tamil/Hindi locales, Search, MobileP
 v1.2.22 (14 Dec 2026): hls.js added as a lazy chunk loaded only for signed-in protected HLS playback (guest shell unchanged, index chunk within budget). Total JS/dist budgets re-baselined to measured 2,143.6 kB raw / 656.0 kB gzip / 4,387.5 kB dist + ~5%.
 
 - v1.2.33 (16 Dec 2026, PR #115 fix): PostHog slim SDK as a consent-only lazy chunk (`posthogSdk` 258.8 kB raw / 90.5 kB gzip, measured local build). Index chunk unchanged (698.1 kB raw / 205.7 kB gzip, inside existing budget) — guests/decliners never download it, so first paint and click-to-play are untouched. Total JS/dist budgets raised to measured + ~10% per the Rule; index budgets NOT raised.
+## PageSpeed deploy gate (v1.2.46, 18 Dec 2026)
+
+Version: v1.2.46 state · 18 Dec 2026. Baseline PageSpeed mobile 18 Dec 11:34: Performance 80, CLS 0.017, LCP 5.3s, FCP 0.9s, TBT 0ms, unused JS 231KiB, cache lifetimes 398KiB, image delivery 108KiB, critical path 3863ms, render-blocking 120ms.
+
+Gate `lighthouserc.pagespeed.cjs` runs on the preview deployment in deploy.yml BEFORE production deploy; failure stops deploy (no skip): Performance >=80, CLS <=0.05, LCP <=5.5s (ratchet; target 2.5s), FCP <=1.8s, TBT <=200ms, unused JS <=256KiB, cache lifetimes <=448KiB, image delivery <=128KiB, render-blocking <=200ms, SEO =100, Accessibility =100, Best Practices =100. CWV (CLS/LCP) included. Contract: pagespeedGate.test.js.
+
+## Changelog
+
+- 18 Dec 2026 (v1.2.46): PageSpeed deploy-stop gate added with baseline + thresholds above.
