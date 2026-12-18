@@ -94,7 +94,7 @@ jobs:
         with:
           target: https://gate-preview.nandhamusic.pages.dev
           rules_file_name: .zap/rules.tsv
-          cmd_options: '-I'
+          cmd_options: '' # ZAP warnings FAIL CI (owner order 18 Dec); no -I
           fail_action: true
           allow_issue_writing: false
           artifact_name: zap_scan
