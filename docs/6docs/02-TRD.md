@@ -68,3 +68,12 @@ Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs o
 - Pre-paint consent reserve: CSS `--consent-banner-h` default 122px/84px + sync `public/consent-reserve.js`; ConsentBanner explicit 0px when hidden.
 - TopBar live search on `/search` (300ms debounce `?q=` replace); server search 6s timeout.
 - Regression: protectionGatesContract pre-paint/topbar/tap-target/alt tests.
+## Navidrome-level quality gates (v1.2.47, 18 Dec 2026)
+- Architecture layer-violation lint: scripts/check-architecture.mjs (functions/src isolation, lib < components < pages, scripts standalone).
+- API contract: docs/openapi.yaml + docs/api-contract-baseline.json; scripts/check-api-contract.mjs lints OpenAPI structure and fails on breaking-change diff (removed operation/required field).
+- Coverage floor ratchet: lines/statements/functions >=20%, branches >=15% via pinned @vitest/coverage-v8@5.1.2 in CI/deploy; scripts/check-coverage-floor.mjs. Raise only.
+- Race/shuffle: seeded shuffle vitest run in pre-deploy-check.sh.
+- Zero-warning lint (oxlint --max-warnings 0) + type-check (tsc --noEmit) enforced in pre-deploy.
+- Security automation: security-scan PR/push/weekly 13 jobs + CodeQL + Dependabot + secret scanning/push protection.
+- Release automation: .github/workflows/release.yml tag vX.Y.Z -> GitHub Release, gated on package version + CHANGELOG section.
+- All gates wired into scripts/pre-deploy-check.sh: gate fail = deploy stop, no skip.
