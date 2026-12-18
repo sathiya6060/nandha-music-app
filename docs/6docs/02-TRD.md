@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.46 state · 18 Dec 2026
+Version: v1.2.49 state · 18 Dec 2026
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
@@ -68,7 +68,7 @@ Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs o
 - Pre-paint consent reserve: CSS `--consent-banner-h` default 122px/84px + sync `public/consent-reserve.js`; ConsentBanner explicit 0px when hidden.
 - TopBar live search on `/search` (300ms debounce `?q=` replace); server search 6s timeout.
 - Regression: protectionGatesContract pre-paint/topbar/tap-target/alt tests.
-## Navidrome-level quality gates (v1.2.47, 18 Dec 2026)
+## Nandha-level quality gates (v1.2.47, 18 Dec 2026)
 - Architecture layer-violation lint: scripts/check-architecture.mjs (functions/src isolation, lib < components < pages, scripts standalone).
 - API contract: docs/openapi.yaml + docs/api-contract-baseline.json; scripts/check-api-contract.mjs lints OpenAPI structure and fails on breaking-change diff (removed operation/required field).
 - Coverage floor ratchet: lines/statements/functions >=20%, branches >=15% via pinned @vitest/coverage-v8@5.1.2 in CI/deploy; scripts/check-coverage-floor.mjs. Raise only.
