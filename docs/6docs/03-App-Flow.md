@@ -1,6 +1,6 @@
 # 3. App Flow — Nandha Music App
 
-Version: v1.2.28 state · 16 Dec 2026
+Version: v1.2.45 state · 18 Dec 2026
 
 ## Guest journey
 Home → song tap → 5-sec preview plays → gate sheet → sign-in → full song unlocks. Guest click-to-play measured 538–945ms (v1.2.28).
@@ -21,11 +21,13 @@ Sign in (allowlisted email) → add/edit track, album, artist, playlist, lyrics 
 - Slow/blocked load: app must self-recover (old service-worker cache lesson) — no user cache-clear workaround.
 - Redis down: home falls back to Postgres; UI never blocked.
 - Console must stay zero errors/warnings; fixed issues gated in CI so they cannot return.
+- Unknown/probe URL (v1.2.45): static branded 404 page with real 404 status and home link, served without invoking a Pages Function. Unknown song/album/artist slug: middleware 404 shell (noindex). Known app routes (search/library/login/admin/playlist/mix etc.) load the SPA shell statically via _redirects — play/pause/next/prev/playlist/share/search/nav/cards/login/admin flows unchanged.
 
 ## Pending / unverified
 Signed-in HLS track-change proof (v1.2.27 had ~5–8s change, stalls, queue/card faults); alarm song-required decision; visible back-to-top decision.
 
 ## Changelog
+- 18 Dec 2026 (v1.2.45): edge routing scope fix — app routes static via _redirects, unknown paths static 404.html, middleware only for SEO/detail/sitemap/alias/api routes. No journey change.
 - 16 Dec 2026: pack created from App Flow page (27 Nov 2026) + v1.2.28 verified behaviour.
 
 ---

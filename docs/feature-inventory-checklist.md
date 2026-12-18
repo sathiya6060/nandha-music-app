@@ -38,6 +38,22 @@ exact Tigris keys, Supabase fallback/rollback stays until required-mode
 live proof. Evidence/status: deployment manifest row
 `tigris-private-audio` (not PASS by listing).
 
+Version: v1.2.45 state · 18 Dec 2026
+
+## Edge routing files (added v1.2.45, 18 Dec 2026)
+
+- [ ] `public/_routes.json` — Pages Functions invocation scope: 26 SEO/detail/sitemap/alias/api rules only, no catch-all (gate: middlewareScope.test.js)
+- [ ] `public/_redirects` — known app routes rewrite 200 to SPA shell statically, no Function invocation
+- [ ] `public/_headers` — security/CSP, immutable assets, app-route noindex + shell revalidate, 404 cache
+- [ ] `public/404.html` — static branded 404 for unknown/probe paths, real 404 status, noindex
+- [ ] `public/404.css` — external 404 stylesheet (strict CSP, no inline style)
+- [ ] `functions/_middleware.js` — SEO prerender/meta/JSON-LD, dynamic sitemap, alias 301s, unknown-slug 404, normalized edge cache key + HEAD + SWR + 60s negative cache
+- [ ] `middlewareScope.test.js` — regression gate for invocation scope, redirects, headers, 404 and edge cache
+
+## Changelog
+
+- 18 Dec 2026 (v1.2.45): edge routing files declared above; middleware scope fix after 125,712 bot requests on 17 Dec 2026 exhausted Workers free-tier limit.
+
 ## Returning-user / deployment journeys (added 6 Dec 2026 incident)
 - [ ] Returning phone with stale/corrupt service-worker cache boots or self-recovers once (bootRecoveryContract.test.js)
 - [ ] Corrupt cached JavaScript is rejected and refetched (bootRecoveryContract.test.js)

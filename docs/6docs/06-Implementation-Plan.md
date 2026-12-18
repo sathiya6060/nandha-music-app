@@ -1,6 +1,6 @@
 # 6. Implementation Plan — Nandha Music
 
-Version: v1.2.35 state · 16 Dec 2026
+Version: v1.2.45 state · 18 Dec 2026
 
 ## Standing flow (every change, no exceptions)
 1. Skill-first: find+read relevant skill, check fastest/best route, start only that route.
@@ -29,6 +29,7 @@ Version: v1.2.35 state · 16 Dec 2026
 Oru oru change/deploy-kum affected documents same work-la update pannanum — version/date/changelog oda. Stale document vida kudathu. Check all 6 docs each change; update affected ones, note "no change" for the rest. Change complete-nu solla munnadi docs updated-nu verify pannanum.
 
 ## Changelog
+- 18 Dec 2026 (v1.2.45): middleware scope fix (MEASURE 125,712 bot requests 17 Dec + live sitemap 14 URLs -> IDENTIFY missing public/_routes.json default include /* -> FIX _routes.json 26 SEO rules + _redirects static app routes + _headers noindex + static 404.html/404.css + normalized edge cache key/HEAD/SWR/60s negative cache -> VERIFY CI + live home/song meta/sitemap/unknown 404/static/play -> GUARD middlewareScope.test.js). Affected docs updated: PRD, TRD, App Flow, this plan, architecture.md, feature-inventory-checklist.md. Design Brief: no UI system change (404 page reuses brand tokens, external CSS for strict CSP). Backend Schema ERD: no schema/RLS change.
 - 16 Dec 2026 (v1.2.35): Lighthouse slow items — CSS 3->1 render-blocking, middleware Cache API 300s prerender, es2022 target, png cache 30d. Live Lighthouse re-measure after deploy.
 - 16 Dec 2026 (v1.2.34): track_played at play start (was 30 s DB-count wiring, live verify missed it) + CI playback median gate. After merge+deploy: live PostHog track_played proof, set PLAYBACK_GATE_ENFORCE=true, tag v1.2.34.
 - 16 Dec 2026 (v1.2.33): PR #115 PostHog wizard fixed (3 CI fails root-caused: console gate, inventory, pr-rules docs; Deno age-policy pin; bundle lazy slim). After merge+deploy: accept banner on live site, verify $pageview/track_played/log/exception in PostHog, tag v1.2.33. Other docs: TRD updated; PRD/App Flow/Design/ERD no change.
