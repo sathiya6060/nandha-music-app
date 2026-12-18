@@ -71,7 +71,7 @@ for (const u of urls) { const p = new URL(u).pathname; const r = await get(p); c
 const faviconHref = (home.text.match(/<link[^>]+rel="(?:icon|shortcut icon)"[^>]+href="([^"]+)"/) || [])[1] || '/favicon.ico'
 const favicon = await fetch(new URL(faviconHref, base))
 check('favicon crawlable', favicon.status === 200, `${faviconHref} ${favicon.status}`)
-const favBuf = Buffer.from(await favicon.arrayBuffer()) let favSquare = false if (favBuf[0] === 0x89) favSquare = favBuf.readUInt32BE(16) === favBuf.readUInt32BE(20) else if (favBuf[0] === 0 && favBuf[2] === 1) favSquare = favBuf[6] === favBuf[7] else { const m = favBuf.toString('utf8').match(/viewBox="[\d.]+ [\d.]+ ([\d.]+) ([\d.]+)"/); favSquare = !!m && m[1] === m[2] } check('favicon square', favSquare, faviconHref) const internal = [...home.text.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]).filter((h) => !h.startsWith('//')).slice(0, 12)
+const favBuf = Buffer.from(await favicon.arrayBuffer()); let favSquare = false; if (favBuf[0] === 0x89) favSquare = favBuf.readUInt32BE(16) === favBuf.readUInt32BE(20); else if (favBuf[0] === 0 && favBuf[2] === 1) favSquare = favBuf[6] === favBuf[7]; else { const parts = (favBuf.toString('utf8').split('viewBox="')[1] || '').split('"')[0].split(' '); favSquare = parts.length === 4 && parts[2] === parts[3] } check('favicon square', favSquare, faviconHref); const internal = home.text.split('href="/').slice(1).map((s) => '/' + s.split('"')[0]).filter((h) => !h.startsWith('//')).slice(0, 12)
 for (const href of internal) { const r = await get(href.split('#')[0] || '/'); check(`internal link ${href}`, r.res.status < 400, String(r.res.status)) }
 console.log(failures === 0 ? 'SEO GATE PASS' : `SEO GATE FAIL (${failures})`)
 process.exit(failures === 0 ? 0 : 1)
