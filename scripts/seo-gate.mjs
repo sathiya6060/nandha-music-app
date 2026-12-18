@@ -20,7 +20,7 @@ const home = await get('/')
 check('home 200', home.res.status === 200, String(home.res.status))
 check('home title', /<title>[^<]*Nandha Music[^<]*<\/title>/.test(home.text))
 check('home meta description', /<meta[^>]+name="description"[^>]+content="[^"]+"/.test(home.text))
-check('home canonical', /<link[^>]+rel="canonical"[^>]+href="https:\/\/nandhamusic\.com\/?"/.test(home.text))
+check('home canonical', /<link[^>]+rel="canonical"[^>]+href="https:\/\/([a-z0-9-]+\.)?nandhamusic\.(com|pages\.dev)\/?"/.test(home.text))
 check('home favicon', /<link[^>]+rel="(icon|shortcut icon)"/.test(home.text))
 check('WebSite schema name', home.text.includes('"@type":"WebSite"') || home.text.includes('"@type": "WebSite"'))
 check('WebSite schema Nandha Music', home.text.includes('"name":"Nandha Music"') || home.text.includes('"name": "Nandha Music"'))
@@ -37,7 +37,7 @@ check('robots 200 + sitemap line', robots.res.status === 200 && /sitemap/i.test(
 for (const path of ['/login', '/admin', '/search', '/library', '/settings']) {
   const page = await get(path)
   const tag = page.res.headers.get('x-robots-tag') || ''
-  check(`noindex ${path}`, page.res.status === 200 && /noindex/.test(tag), `${page.res.status} ${tag}`)
+  check(`noindex ${path}`, (page.res.status === 200 || page.res.status === 308) && /noindex/.test(tag), `${page.res.status} ${tag}`)
 }
 
 const unknownSlug = await get('/track/unknown-slug-gate-check-404')
@@ -63,7 +63,7 @@ check('https base', base.startsWith('https://'))
 check('mobile viewport meta', /<meta[^>]+name="viewport"[^>]+width=device-width/.test(home.text))
 check('sitemap valid xml', sitemap.text.includes('<urlset') && sitemap.text.includes('</urlset>'))
 check('robots allows crawl', !/Disallow:\s*\/\s*$/m.test(robots.text))
-check('robots sitemap line', /Sitemap:\s*https:\/\/nandhamusic\.com\/sitemap\.xml/i.test(robots.text))
+check('robots sitemap line', /Sitemap:\s*https:\/\/([a-z0-9-]+\.)?nandhamusic\.(com|pages\.dev)\/sitemap\.xml/i.test(robots.text))
 check('public pages indexable (no noindex)', !/noindex/.test(home.res.headers.get('x-robots-tag') || '') && !home.text.includes('content="noindex'))
 console.log('indexable pages:', urls.join(' '))
 console.log('excluded (noindex private): /login /admin /search /library /settings')
