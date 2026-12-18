@@ -27,6 +27,7 @@ Sign in (allowlisted email) → add/edit track, album, artist, playlist, lyrics 
 Signed-in HLS track-change proof (v1.2.27 had ~5–8s change, stalls, queue/card faults); alarm song-required decision; visible back-to-top decision.
 
 ## Changelog
+- 19 Dec 2026 (v1.2.51): Home cards play inside their section list so Next/Previous work; E2E cover gate covers play/pause/next/prev, search-as-you-type, nav, detail pages.
 - 18 Dec 2026 (v1.2.45): edge routing scope fix — app routes static via _redirects, unknown paths static 404.html, middleware only for SEO/detail/sitemap/alias/api routes. No journey change.
 - 16 Dec 2026: pack created from App Flow page (27 Nov 2026) + v1.2.28 verified behaviour.
 

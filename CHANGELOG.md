@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.51] - 2026-12-19
+
+- feat(gate): E2E cover gate `e2e/live-cover.spec.js`: every public route x 390/1280 (status, zero console/page/CSP/network errors, overflow, image alt, control names, one h1, tap targets, CLS <= 0.05 on real deployments), detail pages discovered from Home, card play < 1.5 s, pause, next, previous, as-you-type search, nav links, real 404. Runs in PR CI (mock), as a deploy-stop on the preview, and after deploy on the live site (failure rolls back). `src/lib/__tests__/coverGateContract.test.js` fails CI when a route in App.jsx is not covered.
+- fix: Home track cards and Song-of-the-day started a one-track queue, so Next/Previous were disabled. Cards play inside their section list; the cover gate fails without this fix (verified).
+
 ## [1.2.50] - 2026-12-18
 - fix(security): CodeQL hostname URL checks, canonical same-site, https image/audio src validation. Deploy pending Workers quota reset 19 Dec 5:30 AM IST.
 

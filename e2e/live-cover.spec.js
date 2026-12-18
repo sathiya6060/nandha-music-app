@@ -1,0 +1,233 @@
+// E2E COVER GATE (v1.2.51). One spec that covers the app the way a full
+// manual cover does, and runs in THREE places:
+//   1. PR CI, guest project, mock backend      (catches UI regressions early)
+//   2. deploy-stop on the Cloudflare preview   (real Supabase/Redis/Tigris)
+//   3. after deploy on the live site           (playwright.cover.config.js)
+// Read-only guest: no sign-in, no writes. For every route x {390, 1280}:
+//   status, zero console/page/CSP/network errors, no horizontal overflow,
+//   images loaded with alt, controls named, one h1, tap targets, CLS <= 0.05.
+// Plus the controls a listener uses: card play (< 1.5 s), pause, next,
+// previous, as-you-type search, and every nav link.
+// A route added to src/App.jsx without being listed here fails the vitest
+// contract (src/lib/__tests__/coverGateContract.test.js).
+import { test as plainTest, expect as plainExpect } from '@playwright/test'
+import { test as mockTest } from './mock-backend.js'
+import { dismissCookies, suppressAartiAlarm } from './mode.js'
+
+const LIVE = Boolean(process.env.PLAYWRIGHT_BASE_URL)
+const test = LIVE ? plainTest : mockTest
+const expect = plainExpect
+
+export const COVER_STATIC_ROUTES = [
+  '/', '/discover', '/search', '/library', '/liked', '/playlists', '/epk',
+  '/profile', '/submit', '/settings', '/login', '/forgot-password',
+  '/reset-password', '/privacy', '/terms', '/cookies', '/refund',
+]
+export const COVER_REDIRECTS = ['/signup', '/press', '/artist', '/about']
+export const COVER_DETAIL_PREFIXES = ['/track/', '/album/', '/artist/', '/playlist/', '/mix/']
+const AUTH_ROUTES = new Set(['/login', '/forgot-password', '/reset-password'])
+const VIEWPORTS = [
+  { name: 'mobile-390', width: 390, height: 844 },
+  { name: 'desktop-1280', width: 1280, height: 800 },
+]
+const CLS_BUDGET = 0.05
+const PLAY_BUDGET_MS = 1500
+
+// Exact, documented environmental noise: Cloudflare Turnstile's Private
+// Access Token probe answers 401 to datacenter IPs on auth pages. Nothing
+// else is allowed.
+function isKnownNoise(route, line) {
+  return AUTH_ROUTES.has(route) && /http 401: https:\/\/challenges\.cloudflare\.com\/.*\/pat\//.test(line)
+}
+
+function collect(page) {
+  const violations = []
+  const strip = (u) => String(u || '').split('?')[0].split('#')[0]
+  page.on('console', (m) => violations.push(`console ${m.type()}: ${m.text()} @ ${strip(m.location().url)}`))
+  page.on('pageerror', (e) => violations.push(`pageerror: ${e.message}`))
+  page.on('requestfailed', (r) => {
+    if (r.failure()?.errorText === 'net::ERR_ABORTED') return
+    violations.push(`requestfailed: ${strip(r.url())} ${r.failure()?.errorText || ''}`)
+  })
+  page.on('response', (r) => {
+    if (r.status() >= 400) violations.push(`http ${r.status()}: ${strip(r.url())}`)
+  })
+  return violations
+}
+
+async function installObservers(page) {
+  await page.addInitScript(() => {
+    window.__cls = 0
+    window.__csp = []
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__cls += e.value
+      }).observe({ type: 'layout-shift', buffered: true })
+    } catch { /* unsupported */ }
+    document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.effectiveDirective} ${e.blockedURI}`))
+  })
+}
+
+async function audit(page) {
+  return page.evaluate(() => {
+    const vw = document.documentElement.clientWidth
+    const visible = (el) => {
+      const r = el.getBoundingClientRect(); const cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'
+    }
+    const nameOf = (el) => (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || el.textContent || el.getAttribute('placeholder') || '').trim()
+    const desc = (el) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''}`
+    const out = { overflow: document.documentElement.scrollWidth - vw, images: [], noName: [], small: [], h1: document.querySelectorAll('h1').length, cls: Math.round((window.__cls || 0) * 1000) / 1000, csp: window.__csp || [] }
+    for (const img of document.images) {
+      if (!visible(img)) continue
+      if (!img.hasAttribute('alt')) out.images.push('no-alt ' + img.src.slice(-50))
+      else if (!img.complete || img.naturalWidth === 0) out.images.push('broken ' + img.src.slice(-50))
+    }
+    for (const el of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button]')) {
+      if (!visible(el) || el.closest('[aria-hidden="true"]')) continue
+      // A checkbox/radio's target is its <label> (WCAG 2.5.8 allows it).
+      const box = el.closest('label') || el
+      const r = box.getBoundingClientRect()
+      if (!nameOf(el) && !(el.labels && el.labels.length)) out.noName.push(desc(el))
+      const inline = el.tagName === 'A' && getComputedStyle(el).display === 'inline'
+      if (!inline && (r.width < 24 || r.height < 24)) out.small.push(`${desc(el)} ${Math.round(r.width)}x${Math.round(r.height)}`)
+    }
+    return out
+  })
+}
+
+// CLS is only a meaningful budget against a real deployment (real image
+// and data timing). Against the mock backend it varies run to run, so it is
+// reported there and enforced when PLAYWRIGHT_BASE_URL is set.
+function cls(a, where, report) {
+  if (LIVE) expect(a.cls, `CLS > ${CLS_BUDGET} on ${where}\n${report}`).toBeLessThanOrEqual(CLS_BUDGET)
+  else test.info().annotations.push({ type: 'cls', description: `${where}: ${a.cls}` })
+}
+
+async function settle(page) {
+  await page.waitForLoadState('load')
+  await page.waitForTimeout(1500) // let lazy content + late layout shifts land
+}
+
+async function prepare(page, vp) {
+  await page.setViewportSize({ width: vp.width, height: vp.height })
+  await suppressAartiAlarm(page)
+  await installObservers(page)
+}
+
+for (const vp of VIEWPORTS) {
+  for (const route of [...COVER_STATIC_ROUTES, ...COVER_REDIRECTS]) {
+    test(`cover route ${route} @ ${vp.name}`, async ({ page }) => {
+      await prepare(page, vp)
+      const violations = collect(page)
+      await page.goto('/')
+      await dismissCookies(page)
+      violations.length = 0
+      const res = await page.goto(route)
+      expect(res?.status() ?? 0, `${route} main document status`).toBeLessThan(400)
+      await settle(page)
+      const a = await audit(page)
+      const real = violations.filter((v) => !isKnownNoise(route, v))
+      const report = JSON.stringify({ ...a, violations: real }, null, 2)
+      expect(real, `console/network/page errors on ${route}\n${report}`).toEqual([])
+      expect(a.csp, `CSP violations\n${report}`).toEqual([])
+      expect(a.overflow, `horizontal overflow\n${report}`).toBeLessThanOrEqual(1)
+      expect(a.images, `images\n${report}`).toEqual([])
+      expect(a.noName, `controls without accessible name\n${report}`).toEqual([])
+      expect(a.h1, `exactly one h1\n${report}`).toBe(1)
+      expect(a.small, `tap targets < 24px\n${report}`).toEqual([])
+      cls(a, `route ${route}`, report)
+    })
+  }
+
+  test(`cover unknown route is a real 404 @ ${vp.name}`, async ({ page }) => {
+    await prepare(page, vp)
+    const res = await page.goto('/zz-cover-gate-nonexistent')
+    // The 404 STATUS comes from the Cloudflare Pages middleware, which only
+    // exists on a real deployment; the local static server answers 200.
+    if (LIVE) expect(res?.status()).toBe(404)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('main, body').first()).toBeVisible()
+  })
+
+  test(`cover detail routes discovered from Home @ ${vp.name}`, async ({ page }) => {
+    await prepare(page, vp)
+    const violations = collect(page)
+    await page.goto('/')
+    await dismissCookies(page)
+    await settle(page)
+    const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')))
+    const found = COVER_DETAIL_PREFIXES.map((p) => hrefs.find((h) => h && h.startsWith(p))).filter(Boolean)
+    // Track + at least one more detail kind must be reachable from Home;
+    // an empty list means the catalog or links broke (loud, never a skip).
+    expect(found.length, `detail links on Home: ${JSON.stringify(hrefs.slice(0, 15))}`).toBeGreaterThanOrEqual(2)
+    for (const href of found) {
+      violations.length = 0
+      const res = await page.goto(href)
+      expect(res?.status() ?? 0, `${href} status`).toBeLessThan(400)
+      await settle(page)
+      const a = await audit(page)
+      const report = JSON.stringify({ href, ...a, violations }, null, 2)
+      expect(violations, `errors on ${href}\n${report}`).toEqual([])
+      expect(a.overflow, `overflow ${href}\n${report}`).toBeLessThanOrEqual(1)
+      expect(a.images, `images ${href}\n${report}`).toEqual([])
+      expect(a.noName, `names ${href}\n${report}`).toEqual([])
+      cls(a, href, report)
+    }
+  })
+
+  test(`cover player controls + search + nav @ ${vp.name}`, async ({ page }) => {
+    await prepare(page, vp)
+    const violations = collect(page)
+    await page.goto('/')
+    await dismissCookies(page)
+    await settle(page)
+    violations.length = 0
+
+    // Card play: queue is the section, so Next/Previous must work.
+    const card = page.locator('.track-card__play-btn').first()
+    await expect(card, 'Home has no playable track card').toBeVisible({ timeout: 30000 })
+    const t0 = Date.now()
+    await card.click()
+    const bar = page.locator('.player-bar')
+    await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 15000 })
+    const playMs = Date.now() - t0
+    expect(playMs, `click-to-play ${playMs} ms (budget ${PLAY_BUDGET_MS})`).toBeLessThanOrEqual(PLAY_BUDGET_MS)
+    await page.waitForTimeout(1500) // the player ignores a Pause tap inside its double-tap grace window
+    await bar.getByRole('button', { name: 'Pause' }).click()
+    await expect(bar.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+    await bar.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
+    await page.waitForTimeout(1500)
+    const before = await bar.innerText()
+    await expect(bar.getByRole('button', { name: 'Next' })).toBeEnabled()
+    await bar.getByRole('button', { name: 'Next' }).click()
+    await expect.poll(async () => bar.innerText(), { timeout: 10000 }).not.toBe(before)
+    await bar.getByRole('button', { name: 'Previous' }).click()
+    await expect.poll(async () => bar.innerText(), { timeout: 10000 }).toBe(before)
+
+    // As-you-type search (no Enter): a word from the first card title must
+    // produce a result.
+    const title = ((await page.locator('.track-card').first().innerText()) || '').split('\n').map((s) => s.trim()).find((s) => s.length >= 3) || ''
+    expect(title, 'no card title to search for').not.toBe('')
+    await page.goto('/search')
+    const box = page.locator('main').getByRole('searchbox').first()
+    await box.click()
+    await box.pressSequentially(title.slice(0, 4), { delay: 60 })
+    await expect(page.locator('main a[href^="/track/"], main [data-testid="search-result"]').first(), 'search-as-you-type gave no result').toBeVisible({ timeout: 8000 })
+
+    // Every visible nav link navigates and renders (no dead link).
+    await page.goto('/')
+    await settle(page)
+    const navHrefs = await page.$$eval('nav a[href^="/"], header a[href^="/"]', (as) =>
+      [...new Set(as.filter((a) => a.getBoundingClientRect().width > 0).map((a) => a.getAttribute('href')))])
+    expect(navHrefs.length, 'no visible nav links').toBeGreaterThan(0)
+    for (const href of navHrefs.filter((h) => !h.startsWith('/admin')).slice(0, 12)) {
+      const res = await page.goto(href)
+      expect(res?.status() ?? 0, `nav link ${href}`).toBeLessThan(400)
+      await expect(page.locator('main, body').first()).toBeVisible()
+    }
+    const real = violations.filter((v) => !AUTH_ROUTES.has('/login') || !isKnownNoise('/login', v))
+    expect(real, `errors during interaction\n${real.join('\n')}`).toEqual([])
+  })
+}

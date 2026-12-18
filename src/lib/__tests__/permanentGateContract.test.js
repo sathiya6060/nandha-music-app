@@ -25,6 +25,7 @@ describe('permanent gate spec discovery', () => {
 
   it('keeps the signed-playback synthetic in its own config', () => {
     const synthetic = read('playwright.synthetic.config.js')
+    const cover = read('playwright.cover.config.js')
     expect(synthetic).toContain('signed-playback.spec.js')
     expect(synthetic).toContain("trace: 'off'")
     expect(synthetic).toContain('retries: 0')
@@ -70,6 +71,17 @@ describe('permanent gate spec discovery', () => {
     )
     for (const spec of specs) {
       if (synthetic.includes(spec)) continue
+      // The cover spec also runs against REAL deployments, where gate.js's
+      // mock backend must not be installed. It carries its own zero-error
+      // collector (console, pageerror, requestfailed, http>=400, CSP) and
+      // is only exempt while it keeps one.
+      if (cover.includes(spec)) {
+        const own = read(`e2e/${spec}`)
+        expect(own, `${spec} needs its own console collector`).toContain("page.on('console'")
+        expect(own).toContain("page.on('pageerror'")
+        expect(own).toContain("page.on('response'")
+        continue
+      }
       expect(
         read(`e2e/${spec}`),
         `${spec} must import test from './gate.js' (zero console gate)`,

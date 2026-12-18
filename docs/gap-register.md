@@ -15,7 +15,8 @@ listed until their proof exists.
 | API | contract OpenAPI + breaking diff | ADDED v1.2.47 | docs/openapi.yaml, docs/api-contract-baseline.json, scripts/check-api-contract.mjs |
 | API | all-API read+write status | PASS gate | scripts/api-status-gate.mjs in deploy preview gates |
 | E2E | full-cover mobile 390 + desktop, console zero, click-to-play <1.5s | PASS gate | e2e/full-cover.spec.js + e2e/gate.js in CI |
-| E2E | detail/playlist/mix/admin-edit real-slug routes | OPEN gap | conditional-visibility clicks; real-slug detail E2E not yet asserted |
+| E2E | detail routes (track/album/artist/playlist/mix) discovered from Home links, asserted on preview + live | ADDED v1.2.51 | e2e/live-cover.spec.js; admin-edit real-slug still OPEN |
+| E2E | cover gate on preview (deploy-stop) + live (rollback) + route-coverage contract | ADDED v1.2.51, first real run pending deploy | deploy.yml, coverGateContract.test.js |
 | SEO | title/meta/canonical/sitemap 14/robots/schema/favicon square/noindex/404 | PASS gate | scripts/seo-gate.mjs; preview-host fixes 18 Dec |
 | SEO | SEO/A11y/Best Practices = 100 | PASS gate | lighthouserc.pagespeed.cjs minScore 1 exact |
 | Console | 0 errors 0 warnings | PASS gate | e2e/gate.js console-zero on core specs |
