@@ -150,7 +150,7 @@ async function loadAlbumsRows() {
 
 // Test/shuffle isolation: restore the initial unsettled source state.
 export function resetCatalogSource() {
-  catalogSource = 'unknown'
+  lastSource = 'unknown'
   catalogSourceSettled = false
 }
 
