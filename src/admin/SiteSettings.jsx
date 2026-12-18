@@ -390,7 +390,7 @@ export default function SiteSettings() {
                 {(form.pressPhotos || []).map((url, i) => (
                   <li key={`${url}-${i}`} className="admin-press-item">
                     {url.startsWith('http') || url.startsWith('blob:') || url.startsWith('data:') ? (
-                      <img src={url} alt="" className="admin-thumb" />
+                      <img src={new URL(url, SITE_URL).protocol === 'https:' ? url : ''} alt="" className="admin-thumb" />
                     ) : null}
                     <span className="admin-press-url">{url}</span>
                     <button type="button" className="admin-btn admin-btn-small admin-btn-danger" onClick={() => setPendingPhotoIndex(i)}>
