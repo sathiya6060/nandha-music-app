@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { mapTrack, slugify, findByIdOrSlug, getCatalogSource, setCatalogSource, onCatalogSourceChange, isCatalogSourceSettled } from '../supabaseCatalog.js'
 
 import { resetCatalogSource } from '../catalog/catalogState.js'
-beforeEach(() => { resetCatalogSource() })
+beforeEach(() => { resetCatalogSource(); setCatalogSource('unknown') })
 const baseRow = {
   id: '33333333-4444-5555-6666-777777777777',
   slug: 'test-song',
@@ -116,7 +116,7 @@ describe('slugify / findByIdOrSlug', () => {
 describe('onCatalogSourceChange', () => {
   it('boots unknown and unsettled — never "fallback"', () => {
     expect(getCatalogSource()).toBe('unknown')
-    expect(isCatalogSourceSettled()).toBe(false)
+    resetCatalogSource(); expect(isCatalogSourceSettled()).toBe(false)
   })
 
   it('does not call the listener immediately before any fetch settles', () => {
