@@ -15,7 +15,7 @@ test.describe('monitoring smoke', () => {
   test('app boots and monitoring state matches the build', async ({ page }) => {
     const sentryRequests = []
     page.on('request', (req) => {
-      if (req.url().includes('sentry.io')) sentryRequests.push(req.url())
+      if (new URL(req.url()).hostname.endsWith('.sentry.io')) sentryRequests.push(req.url())
     })
     const mode = await detectMode(page)
     expect(mode).toMatch(/backend|unconfigured/)
