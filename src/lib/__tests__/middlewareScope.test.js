@@ -1,0 +1,119 @@
+// Regression gate (v1.2.45): Pages Functions must only be invoked for
+// SEO/detail/sitemap/alias/api routes. On 2026-12-17 bot traffic made
+// 125,712 requests and the default _routes.json (include /*) invoked the
+// middleware for every static asset and unknown probe path, exhausting
+// the Workers free-tier limit. This test fails if the scope widens again.
+import { describe, expect, it } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { edgeCacheKey, isEdgeCacheable } from '../../../functions/_middleware.js'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
+const routes = JSON.parse(read('public/_routes.json'))
+
+function patternToRegExp(pattern) {
+  const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`^${escaped.replace(/\\\*/g, '.*')}$`)
+}
+const invokesFunction = (pathname) =>
+  routes.include.some((p) => patternToRegExp(p).test(pathname)) &&
+  !routes.exclude.some((p) => patternToRegExp(p).test(pathname))
+
+describe('middleware scope gate (_routes.json)', () => {
+  it('never includes a catch-all and stays within the 100-rule limit', () => {
+    expect(routes.include).not.toContain('/*')
+    expect(routes.include).not.toContain('*')
+    expect(routes.include.length + routes.exclude.length).toBeLessThanOrEqual(100)
+  })
+
+  it('invokes the Function for SEO, detail, sitemap, alias and api routes', () => {
+    const seo = [
+      '/', '/sitemap.xml', '/discover', '/discover/', '/epk', '/privacy',
+      '/terms', '/cookies', '/refund', '/track/therum-therum',
+      '/album/some-album', '/artist/some-artist', '/artist', '/signup',
+      '/press', '/about', '/api/csp-report',
+    ]
+    expect(seo.filter((p) => !invokesFunction(p))).toEqual([])
+  })
+
+  it('does not invoke the Function for static assets or probe paths', () => {
+    const statik = [
+      '/assets/index-abc123.js', '/assets/index-abc123.css', '/version.json',
+      '/sw.js', '/robots.txt', '/favicon.ico', '/manifest.webmanifest',
+      '/.env', '/wp-admin', '/wp-login.php', '/random-probe-path',
+      '/.git/config', '/phpmyadmin',
+    ]
+    expect(statik.filter((p) => invokesFunction(p))).toEqual([])
+  })
+
+  it('does not invoke the Function for known app routes', () => {
+    const app = [
+      '/search', '/library', '/liked', '/playlists', '/profile', '/submit',
+      '/settings', '/login', '/forgot-password', '/reset-password',
+      '/admin', '/admin/tracks', '/playlist/abc', '/mix/abc',
+    ]
+    expect(app.filter((p) => invokesFunction(p))).toEqual([])
+  })
+})
+
+describe('static app-route serving (_redirects + _headers + 404)', () => {
+  const redirects = read('public/_redirects')
+  const headers = read('public/_headers')
+
+  it('rewrites every known app route to the SPA shell, with no catch-all', () => {
+    const app = [
+      '/search', '/library', '/liked', '/playlists', '/profile', '/submit',
+      '/settings', '/login', '/forgot-password', '/reset-password', '/admin',
+    ]
+    for (const route of app) {
+      expect(redirects).toContain(`${route} /index.html 200`)
+      expect(redirects).toContain(`${route}/ /index.html 200`)
+    }
+    expect(redirects).toContain('/admin/* /index.html 200')
+    expect(redirects).toContain('/playlist/* /index.html 200')
+    expect(redirects).toContain('/mix/* /index.html 200')
+    expect(redirects).not.toMatch(/^\/\* /m)
+  })
+
+  it('keeps noindex headers for app routes and immutable asset caching', () => {
+    for (const route of ['/login', '/admin/*', '/playlist/*', '/mix/*']) {
+      expect(headers).toContain(`${route}\n  X-Robots-Tag: noindex, nofollow`)
+    }
+    expect(headers).toContain('immutable')
+  })
+
+  it('ships a static noindex 404 page with an external stylesheet (strict CSP)', () => {
+    expect(existsSync(path.join(root, 'public/404.html'))).toBe(true)
+    expect(existsSync(path.join(root, 'public/404.css'))).toBe(true)
+    const page = read('public/404.html')
+    expect(page).toContain('noindex')
+    expect(page).toContain('/404.css')
+    expect(page).not.toContain('<style')
+  })
+})
+
+describe('edge response cache', () => {
+  it('normalizes the cache key so query-busting cannot force DB subrequests', () => {
+    expect(edgeCacheKey(new Request('https://nandhamusic.com/track/x?utm=1&r=2')))
+      .toBe('https://nandhamusic.com/track/x')
+    expect(edgeCacheKey(new Request('https://nandhamusic.com/?r=99')))
+      .toBe('https://nandhamusic.com/')
+  })
+
+  it('only edge-caches SEO routes', () => {
+    expect(isEdgeCacheable('/')).toBe(true)
+    expect(isEdgeCacheable('/sitemap.xml')).toBe(true)
+    expect(isEdgeCacheable('/track/x')).toBe(true)
+    expect(isEdgeCacheable('/search')).toBe(false)
+    expect(isEdgeCacheable('/login')).toBe(false)
+  })
+
+  it('serves stale-while-revalidate and negative-caches unknown slugs', () => {
+    const mw = read('functions/_middleware.js')
+    expect(mw).toContain('stale-while-revalidate=3600')
+    expect(mw).toContain('res.status === 200 || res.status === 404')
+    expect(mw).toContain("headers.set('cache-control', 'public, max-age=60')")
+  })
+})
