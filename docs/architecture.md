@@ -21,6 +21,22 @@ Brand: Amber Gold `#F59E0B`, Charcoal Slate `#1E293B`, Warm Sand `#FEF3C7`,
 Steel Grey `#64748B`, White `#FFFFFF`. Tamil text: `Noto Sans Tamil`
 (fallback `system-ui`).
 
+Version: v1.2.45 state · 18 Dec 2026
+
+## Edge routing / Pages Functions scope (v1.2.45)
+
+Request routing on Cloudflare Pages is split so the middleware Function is invoked only where server rendering earns its cost:
+
+- `public/_routes.json` (26 include rules): `/`, `/sitemap.xml`, static SEO pages (`/discover`, `/epk`, `/privacy`, `/terms`, `/cookies`, `/refund` + slash forms), `/track/*`, `/album/*`, `/artist/*`, aliases (`/artist`, `/signup`, `/press`, `/about` + slash forms), `/api/csp-report`. `functions/_middleware.js` prerenders home/detail/static SEO (meta, JSON-LD, crawler body), builds the dynamic sitemap (14 URLs), 301s aliases, and 404s unknown detail slugs (noindex, 60s negative edge cache). Edge Cache API key is query-normalized; GET+HEAD; prerender `max-age=300, stale-while-revalidate=3600`.
+- `public/_redirects`: known app routes (search/library/liked/playlists/profile/submit/settings/login/forgot-password/reset-password/admin, admin/*, playlist/*, mix/*) rewrite 200 to the SPA shell statically — no Function invocation. `public/_headers` carries their `X-Robots-Tag: noindex` + shell revalidate headers, plus immutable hashed-asset caching.
+- `public/404.html` + `404.css`: unknown and bot-probe paths return a real static 404, no Function invocation.
+
+Why: before v1.2.45 there was no `_routes.json`, so Pages defaulted to include /* and every static asset/probe invoked the middleware — 125,712 bot requests on 17 Dec 2026 exhausted the Workers free-tier limit. Never re-add a catch-all include; `middlewareScope.test.js` is the regression gate.
+
+## Changelog
+
+- 18 Dec 2026 (v1.2.45): edge routing scope section added (above); _routes/_redirects/_headers/404 split documented.
+
 ## Data flow
 
 There are two paths, deliberately separate:
