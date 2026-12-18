@@ -37,7 +37,7 @@ const ID_LOOKUP_CHUNK = 100
 // PostgREST returns at most this many rows per request (max-rows).
 const REMOTE_ROW_CAP = 1000
 
-let currentUserId = null
+let currentUserId = null; unlikedThisSession.clear()
 let remoteOff = false // set when a table is missing; stays off for the session
 // M13: the sign-in merge runs a long await chain — without an abort
 // signal a sign-out mid-merge let it keep writing the OLD user's
@@ -489,7 +489,7 @@ async function runSyncPlaylists() {
  */
 export async function syncAllOnSignIn(user) {
   if (!isRemoteSyncOn(user) || !supabase) {
-    currentUserId = null
+    currentUserId = null; unlikedThisSession.clear()
     return { ok: false, reason: 'local-only' }
   }
   // A second sign-in cancels the first merge before starting its own.
@@ -788,7 +788,7 @@ export function clearSyncUser() {
   // M13: cancel any in-flight merge — its later writes must never
   // land after sign-out (cross-account contamination).
   abortMerge()
-  currentUserId = null
+  currentUserId = null; unlikedThisSession.clear()
 }
 
 /**
