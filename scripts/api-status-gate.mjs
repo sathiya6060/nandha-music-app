@@ -9,7 +9,7 @@
 let base = (process.argv[2] || process.env.API_GATE_URL || 'https://nandhamusic.pages.dev').replace(/\/$/, '')
 const supabase = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
 const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || ''
-const baseHost = new URL(base).hostname; if (!['nandhamusic.com', 'www.nandhamusic.com', 'nandhamusic.pages.dev', 'localhost'].includes(baseHost) && !baseHost.endsWith('.nandhamusic.pages.dev')) { console.error('API GATE FAIL base host not allowlisted', baseHost); process.exit(1) } base = baseHost === 'localhost' ? 'http://localhost' : 'https://' + baseHost; let failures = 0
+const hostMatch = base.match(/^https:[/][/]([a-z0-9-]+[.]nandhamusic[.]pages[.]dev|nandhamusic[.]pages[.]dev|nandhamusic[.]com|www[.]nandhamusic[.]com)$/); if (!hostMatch) { console.error('API GATE FAIL base host not allowlisted', base); process.exit(1) } base = 'https://' + hostMatch[1]; let failures = 0
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
   if (!ok) failures += 1
