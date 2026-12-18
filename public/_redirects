@@ -1,0 +1,28 @@
+# Known app (non-SEO) routes serve the SPA shell statically, without invoking a Pages Function.
+# SEO/detail/sitemap/alias routes are handled by functions/_middleware.js via public/_routes.json.
+# Unknown paths fall through to the static 404.html with a real 404 status.
+/search /index.html 200
+/search/ /index.html 200
+/library /index.html 200
+/library/ /index.html 200
+/liked /index.html 200
+/liked/ /index.html 200
+/playlists /index.html 200
+/playlists/ /index.html 200
+/profile /index.html 200
+/profile/ /index.html 200
+/submit /index.html 200
+/submit/ /index.html 200
+/settings /index.html 200
+/settings/ /index.html 200
+/login /index.html 200
+/login/ /index.html 200
+/forgot-password /index.html 200
+/forgot-password/ /index.html 200
+/reset-password /index.html 200
+/reset-password/ /index.html 200
+/admin /index.html 200
+/admin/ /index.html 200
+/admin/* /index.html 200
+/playlist/* /index.html 200
+/mix/* /index.html 200
