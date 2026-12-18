@@ -100,7 +100,7 @@ jobs:
       - name: PageSpeed gate on preview (deploy-stop)
         env:
           PAGESPEED_URL: ${{ steps.preview.outputs.url }}/
-        run: npx lhci autorun --config=lighthouserc.pagespeed.cjs
+        run: ./node_modules/.bin/lhci autorun --config=lighthouserc.pagespeed.cjs
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
