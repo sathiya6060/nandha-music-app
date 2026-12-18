@@ -72,7 +72,7 @@ jobs:
           # PR head SHA (github.sha is the synthetic merge commit on
           # PRs) so version.json provenance names the real commit.
           NANDHA_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: bash scripts/pre-deploy-check.sh
+        run: npm install --no-save --ignore-scripts @vitest/coverage-v8@5.1.2 && bash scripts/pre-deploy-check.sh
       - name: Install Playwright browser
         run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: E2E tests

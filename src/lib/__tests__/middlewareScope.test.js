@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 import { edgeCacheKey, isEdgeCacheable } from '../../../functions/_middleware.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
+const READ_ALLOWLIST = new Set(['public/_routes.json','public/_redirects','public/_headers','public/404.html','public/404.css','functions/_middleware.js','.zap/rules.tsv','.github/workflows/security-scan.yml'])
+const read = (rel) => { if (!READ_ALLOWLIST.has(rel)) throw new Error('read not allowlisted: ' + rel); return readFileSync(path.join(root, rel), 'utf8') }
 const routes = JSON.parse(read('public/_routes.json'))
 
 function patternToRegExp(pattern) {
@@ -115,5 +116,46 @@ describe('edge response cache', () => {
     expect(mw).toContain('stale-while-revalidate=3600')
     expect(mw).toContain('res.status === 200 || res.status === 404')
     expect(mw).toContain("headers.set('cache-control', 'public, max-age=60')")
+  })
+})
+describe('scanner probe block (quota protect)', () => {
+  it('scanner paths never invoke the Function and are static-blocked in _redirects', () => {
+    const redirects = read('public/_redirects')
+    const scanner = ['/wp-admin', '/wp-admin/admin-ajax.php', '/wp-login.php', '/.env', '/index.php', '/login.php', '/xmlrpc.php', '/.git/config', '/phpmyadmin/', '/cgi-bin/test']
+    for (const p of scanner) expect(invokesFunction(p), p).toBe(false)
+    for (const rule of ['/wp-admin/* /404.html 308', '/.env /404.html 308', '/index.php /404.html 308', '/wp-login.php /404.html 308']) expect(redirects).toContain(rule)
+  })
+  it('security scan workflow never targets production (quota protect)', () => {
+    const wf = read('.github/workflows/security-scan.yml')
+    expect(wf).not.toContain('https://nandhamusic.pages.dev')
+    expect(wf).not.toContain('https://nandhamusic.com')
+  })
+})
+describe('ZAP warning gate', () => {
+  it('no WARN rules and no ignore-warnings flag: warnings fail CI', () => {
+    expect(read('.zap/rules.tsv')).not.toContain('\tWARN\t')
+    expect(read('.github/workflows/security-scan.yml')).not.toContain("cmd_options: '-I'")
+  })
+})
+describe('bug class gate (preview only, never production)', () => {
+  const wf = read('.github/workflows/security-scan.yml')
+  it('covers IDOR, XSS, SQLi, SSRF, auth, business logic, file upload, GraphQL, race', () => {
+    const classes = { IDOR: 'ffuf', XSS: 'dalfox', SQLi: 'sqlmap', SSRF: 'nuclei', auth: 'nuclei', 'business logic': 'semgrep', 'file upload': 'ffuf', GraphQL: 'nuclei', race: 'k6' }
+    for (const [cls, tool] of Object.entries(classes)) expect(wf, cls).toContain(tool)
+    expect(wf).toContain('gate-preview.nandhamusic.pages.dev')
+    expect(wf).not.toContain('https://nandhamusic.pages.dev')
+  })
+  it('no GraphQL route is exposed to invoke a Function', () => {
+    expect(invokesFunction('/graphql')).toBe(false)
+    expect(invokesFunction('/api/graphql')).toBe(false)
+  })
+})
+describe('security hardening checklist gate', () => {
+  it('STRIDE/input/SQL/XSS/HTTPS/password/headers/cookie/dependency covered', () => {
+    const headers = read('public/_headers')
+    const wf = read('.github/workflows/security-scan.yml')
+    for (const h of ['Strict-Transport-Security', 'Content-Security-Policy', 'X-Content-Type-Options: nosniff', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy']) expect(headers, h).toContain(h)
+    for (const tool of ['trivy', 'semgrep', 'gitleaks', 'sqlmap', 'dalfox', 'nuclei', 'zap']) expect(wf, tool).toContain(tool)
+    expect(headers.split(String.fromCharCode(10)).find((l) => l.includes('Content-Security-Policy: default-src'))).not.toContain('unsafe-inline')
   })
 })

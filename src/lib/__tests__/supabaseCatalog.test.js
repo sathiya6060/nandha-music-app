@@ -1,9 +1,11 @@
 // M1/M2 read layer: mapTrack serves the 800px WebP for cards, keeps
 // the original for OG, and reads the 002 columns instead of hardcoded
 // hook values.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { mapTrack, slugify, findByIdOrSlug, getCatalogSource, setCatalogSource, onCatalogSourceChange, isCatalogSourceSettled } from '../supabaseCatalog.js'
 
+import { resetCatalogSource } from '../catalog/catalogState.js'
+beforeEach(() => { resetCatalogSource() })
 const baseRow = {
   id: '33333333-4444-5555-6666-777777777777',
   slug: 'test-song',
@@ -114,7 +116,7 @@ describe('slugify / findByIdOrSlug', () => {
 describe('onCatalogSourceChange', () => {
   it('boots unknown and unsettled — never "fallback"', () => {
     expect(getCatalogSource()).toBe('unknown')
-    expect(isCatalogSourceSettled()).toBe(false)
+    resetCatalogSource(); expect(isCatalogSourceSettled()).toBe(false)
   })
 
   it('does not call the listener immediately before any fetch settles', () => {
@@ -135,6 +137,7 @@ describe('onCatalogSourceChange', () => {
   })
 
   it('notifies on flips but not on repeats of the same value', () => {
+    setCatalogSource('unknown')
     const seen = []
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
     // Already settled, so subscribing calls back immediately.
@@ -157,6 +160,7 @@ describe('onCatalogSourceChange', () => {
   })
 
   it('stops notifying after unsubscribe', () => {
+    setCatalogSource('error')
     const seen = []
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
     expect(seen).toEqual(['error'])

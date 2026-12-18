@@ -43,4 +43,4 @@ if [[ -n "${VITE_SUPABASE_URL:-}" || "${PREDEPLOY_PRODUCTION:-}" = "1" ]]; then
   node scripts/check-build-env.mjs
 fi
 
-echo "pre-deploy check: OK"
+echo "== architecture layer-violation lint =="; node scripts/check-architecture.mjs; echo "== API contract lint + breaking-change diff =="; node scripts/check-api-contract.mjs; echo "== coverage floor (vitest v8, json-summary) =="; ./node_modules/.bin/vitest run --coverage --coverage.provider=v8 --coverage.reporter=json-summary --coverage.reportsDirectory=coverage; node scripts/check-coverage-floor.mjs; echo "== race/shuffle test (seeded shuffle, parallel workers) =="; ./node_modules/.bin/vitest run --isolate --sequence.shuffle --sequence.seed=20261218; echo "pre-deploy check: OK"

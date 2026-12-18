@@ -489,7 +489,7 @@ async function runSyncPlaylists() {
  */
 export async function syncAllOnSignIn(user) {
   if (!isRemoteSyncOn(user) || !supabase) {
-    currentUserId = null
+    currentUserId = null; unlikedThisSession.clear()
     return { ok: false, reason: 'local-only' }
   }
   // A second sign-in cancels the first merge before starting its own.
@@ -788,7 +788,7 @@ export function clearSyncUser() {
   // M13: cancel any in-flight merge — its later writes must never
   // land after sign-out (cross-account contamination).
   abortMerge()
-  currentUserId = null
+  currentUserId = null; unlikedThisSession.clear()
 }
 
 /**

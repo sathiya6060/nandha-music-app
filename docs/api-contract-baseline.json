@@ -1,0 +1,16 @@
+{
+  "version": "1.2.47",
+  "operations": [
+    "POST /api/csp-report",
+    "POST /functions/v1/get-audio-url",
+    "GET /rest/v1/tracks",
+    "GET /rest/v1/albums",
+    "GET /rest/v1/artists"
+  ],
+  "requiredRequestFields": {
+    "POST /functions/v1/get-audio-url": ["action", "track"]
+  },
+  "requiredResponseFields": {
+    "POST /functions/v1/get-audio-url": ["url"]
+  }
+}

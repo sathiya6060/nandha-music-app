@@ -1,0 +1,77 @@
+openapi: 3.0.3
+info:
+  title: Nandha Music API
+  version: 1.2.47
+  description: Public API contract. Breaking changes fail the API contract gate against docs/api-contract-baseline.json.
+servers:
+  - url: https://nandhamusic.com
+paths:
+  /api/csp-report:
+    post:
+      operationId: postCspReport
+      summary: Receive Content-Security-Policy violation reports
+      requestBody:
+        required: false
+        content:
+          application/csp-report:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Report accepted
+  /functions/v1/get-audio-url:
+    post:
+      operationId: postGetAudioUrl
+      summary: Mint a signed audio URL (Supabase Edge Function)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - action
+                - track
+              properties:
+                action:
+                  type: string
+                  enum:
+                    - preview
+                    - play
+                track:
+                  type: string
+      responses:
+        '200':
+          description: Signed URL minted
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - url
+                properties:
+                  url:
+                    type: string
+        '401':
+          description: Unauthorized
+  /rest/v1/tracks:
+    get:
+      operationId: getTracks
+      summary: List tracks (Supabase REST, RLS enforced)
+      responses:
+        '200':
+          description: Track rows
+  /rest/v1/albums:
+    get:
+      operationId: getAlbums
+      summary: List albums (Supabase REST, RLS enforced)
+      responses:
+        '200':
+          description: Album rows
+  /rest/v1/artists:
+    get:
+      operationId: getArtists
+      summary: List artists (Supabase REST, RLS enforced)
+      responses:
+        '200':
+          description: Artist rows

@@ -26,3 +26,23 @@
 /admin/* /index.html 200
 /playlist/* /index.html 200
 /mix/* /index.html 200
+# Scanner probe paths (RCA 18 Dec: wp/php/env probes from US cloud IPs): static block, never a Function, quota protect.
+/wp-admin /404.html 308
+/wp-admin/* /404.html 308
+/wp-login.php /404.html 308
+/wp-content/* /404.html 308
+/wp-includes/* /404.html 308
+/xmlrpc.php /404.html 308
+/.env /404.html 308
+/.env.* /404.html 308
+/.git/* /404.html 308
+/.aws/* /404.html 308
+/.svn/* /404.html 308
+/index.php /404.html 308
+/login.php /404.html 308
+/admin.php /404.html 308
+/config.php /404.html 308
+/phpmyadmin/* /404.html 308
+/pma/* /404.html 308
+/cgi-bin/* /404.html 308
+/vendor/* /404.html 308

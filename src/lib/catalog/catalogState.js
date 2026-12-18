@@ -147,3 +147,14 @@ async function loadAlbumsRows() {
   albumsRowsCache = { at: Date.now(), rows: data }
   return { rows: data, source: 'supabase' }
 }
+
+// Test/shuffle isolation: restore the initial unsettled source state.
+export function resetCatalogSource() {
+  lastSource = 'unknown'
+  catalogSourceSettled = false
+}
+
+
+
+
+

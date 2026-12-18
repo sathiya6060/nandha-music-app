@@ -47,6 +47,7 @@ const MARAKKA = { id: 't4', audio128: 'audio/marakka-mudiyuma.mp3', audio320: 'a
 let signedAudio
 
 beforeEach(async () => {
+  vi.doMock('../config.js', async (importOriginal) => { const actual = await importOriginal(); return { ...actual, config: { ...actual.config, supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-anon-key' } } })
   vi.resetModules()
   setSignedIn()
   signedAudio = await import('../signedAudio.js')

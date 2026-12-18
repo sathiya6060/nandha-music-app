@@ -32,7 +32,7 @@ describe('security scan workflow contract', () => {
   })
 
   it('scans own site only, hardcoded (no variable/input target)', () => {
-    expect(wf).toContain('https://nandhamusic.pages.dev')
+    expect(wf).toContain('https://gate-preview.nandhamusic.pages.dev')
     expect(wf).not.toMatch(/target:\s*\$\{\{/)
     expect(wf).not.toMatch(/-u\s+\$\{\{/)
     expect(wf).not.toContain('workflow_dispatch:\n    inputs')

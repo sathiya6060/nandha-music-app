@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SITE_URL: https://nandhamusic.pages.dev
+  SITE_URL: https://gate-preview.nandhamusic.pages.dev
 
 jobs:
   trivy:
@@ -92,9 +92,9 @@ jobs:
       - name: ZAP baseline scan (FAIL rules gate, warnings reported)
         uses: zaproxy/action-baseline@1355148dda559b29fb67296652cf58de654715c6
         with:
-          target: https://nandhamusic.pages.dev
+          target: https://gate-preview.nandhamusic.pages.dev
           rules_file_name: .zap/rules.tsv
-          cmd_options: '-I'
+          cmd_options: '' # ZAP warnings FAIL CI (owner order 18 Dec); no -I
           fail_action: true
           allow_issue_writing: false
           artifact_name: zap_scan
@@ -113,7 +113,7 @@ jobs:
         uses: projectdiscovery/nuclei-action@b5cad2ce0285c9d0c60402ee5972e40c08b3a47c
         with:
           args: >-
-            -u https://nandhamusic.pages.dev
+            -u https://gate-preview.nandhamusic.pages.dev
             -severity medium,high,critical
             -tags cve,misconfig,exposure
             -exclude-tags dos,fuzz,intrusive
@@ -152,9 +152,9 @@ jobs:
             },
           };
           export default function () {
-            const home = http.get('https://nandhamusic.pages.dev/');
+            const home = http.get('https://gate-preview.nandhamusic.pages.dev/');
             check(home, { 'home 200': (r) => r.status === 200 });
-            const ver = http.get('https://nandhamusic.pages.dev/version.json');
+            const ver = http.get('https://gate-preview.nandhamusic.pages.dev/version.json');
             check(ver, { 'version 200': (r) => r.status === 200 });
             sleep(1);
           }
@@ -204,7 +204,7 @@ jobs:
       - name: Lychee broken-link check (own site sitemap only)
         uses: lycheeverse/lychee-action@649b0e4890508ea3e11ea6b3ee35ce899a25afd5
         with:
-          args: --no-progress --max-concurrency 5 https://nandhamusic.pages.dev/sitemap.xml
+          args: --no-progress --max-concurrency 5 https://gate-preview.nandhamusic.pages.dev/sitemap.xml
           fail: true
   katana:
     name: katana crawl (own site)
@@ -216,7 +216,7 @@ jobs:
       - name: Katana crawl (fqdn scope, rate-limited, own site only)
         run: |
           docker run --rm projectdiscovery/katana:latest \
-            -u https://nandhamusic.pages.dev -d 2 -fs fqdn \
+            -u https://gate-preview.nandhamusic.pages.dev -d 2 -fs fqdn \
             -rl 10 -c 5 -timeout 10 -silent > katana-urls.txt
           wc -l katana-urls.txt
           test -s katana-urls.txt
@@ -262,9 +262,9 @@ jobs:
           # SPA fallback returns the shell for unknown paths: measure its
           # size once and filter it out, so only a real exposed file
           # (different size) is reported.
-          BASE_SIZE=$(curl -s -o /dev/null -w '%{size_download}' https://nandhamusic.pages.dev/ffuf-baseline-nonexistent)
+          BASE_SIZE=$(curl -s -o /dev/null -w '%{size_download}' https://gate-preview.nandhamusic.pages.dev/ffuf-baseline-nonexistent)
           echo "SPA baseline size: $BASE_SIZE"
-          ~/go/bin/ffuf -u https://nandhamusic.pages.dev/FUZZ \
+          ~/go/bin/ffuf -u https://gate-preview.nandhamusic.pages.dev/FUZZ \
             -w /tmp/ffuf-paths.txt -rate 10 -t 5 -timeout 10 \
             -mc 200,301,302,401,403 -fs "$BASE_SIZE" \
             -of json -o ffuf-findings.json -s || true
@@ -304,7 +304,7 @@ jobs:
           # Own-site search param surface only. Real DB is Supabase
           # PostgREST (third-party, parameterized) - never scanned here.
           # Detection only: no enumeration/extraction flags.
-          sqlmap -u 'https://nandhamusic.pages.dev/search?q=test' -p q \
+          sqlmap -u 'https://gate-preview.nandhamusic.pages.dev/search?q=test' -p q \
             --batch --level=1 --risk=1 --threads=1 --delay=1 \
             --timeout=10 --retries=1 --disable-coloring \
             --output-dir=/tmp/sqlmap-out 2>&1 | tee sqlmap.log
@@ -322,7 +322,7 @@ jobs:
       - name: Dalfox XSS scan (workers/delay limited, own site only)
         run: |
           docker run --rm ghcr.io/hahwul/dalfox:latest ./dalfox scan \
-            'https://nandhamusic.pages.dev/search?q=test' \
+            'https://gate-preview.nandhamusic.pages.dev/search?q=test' \
             --workers 5 --delay 100 --timeout 10 \
             --only-poc v,r 2>&1 | tee dalfox.log
           if grep -qiE '\[POC\]|verified.*xss|reflected.*xss' dalfox.log; then

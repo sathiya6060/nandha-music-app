@@ -179,3 +179,5 @@ calls are skipped. Everything renders and plays without any account.
 
 - 18 Dec 2026 (v1.2.46): routes 25 rules (overlap fix) + deploy-stop preview gates (PageSpeed/SEO/Search Console/all-API/click-to-play/E2E full-cover). Version: v1.2.46 state · 18 Dec 2026.
 
+## Quality gate architecture (v1.2.47, 18 Dec 2026)
+Layer rules enforced by scripts/check-architecture.mjs: functions/ and src/ isolated, src/lib below src/components below src/pages, scripts standalone. API contract in docs/openapi.yaml with breaking-change baseline diff. Coverage floor ratchet + seeded shuffle test + zero-warning lint + type-check in pre-deploy-check.sh. Security automation PR/push/weekly; release automation tag-to-release. Gate fail = deploy stop.
