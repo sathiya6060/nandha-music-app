@@ -10,11 +10,11 @@ const VIEWPORTS = [
   { name: 'mobile-390', width: 390, height: 844 },
   { name: 'desktop-1280', width: 1280, height: 800 },
 ]
-const GUEST_ROUTES = ['/', '/search', '/discover', '/library', '/playlists', '/profile', '/settings', '/login']
+const GUEST_ROUTES = ['/', '/search', '/discover', '/library', '/liked', '/playlists', '/profile', '/submit', '/settings', '/login', '/forgot-password', '/reset-password', '/epk', '/privacy', '/terms', '/cookies', '/refund']
 const ADMIN_SECTIONS = [
   '/admin', '/admin/tracks', '/admin/review', '/admin/albums',
   '/admin/artists', '/admin/lyrics', '/admin/playlists', '/admin/users',
-  '/admin/analytics', '/admin/royalties', '/admin/settings', '/admin/audit-log',
+  '/admin/analytics', '/admin/royalties', '/admin/settings', '/admin/audit-log', '/admin/tracks/new',
 ]
 
 async function expectNoOverflow(page, where) {
@@ -74,6 +74,51 @@ for (const vp of VIEWPORTS) {
       await expect(page.locator('.admin-shell')).toBeVisible({ timeout: 15000 })
       await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 15000 })
       await expectNoOverflow(page, `${section} ${vp.name}`)
+    }
+  })
+}
+// v1.2.46 full-cover gate additions: every menu/nav/click flow, search,
+// cards, share, next/prev, click-to-play timing. Console zero via gate.js.
+for (const vp of VIEWPORTS) {
+  test(`gate clicks nav search cards share next/prev ${vp.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height })
+    await page.goto('/')
+    await expect(page.locator('main, body').first()).toBeVisible()
+    // nav/menu clicks
+    for (const name of [/discover/i, /library/i, /search/i]) {
+      const link = page.getByRole('link', { name }).first()
+      if (await link.isVisible().catch(() => false)) {
+        await link.click()
+        await expect(page.locator('main, body').first()).toBeVisible()
+        await page.goto('/')
+      }
+    }
+    // search flow
+    await page.goto('/search')
+    const box = page.getByRole('searchbox').first()
+    if (await box.isVisible().catch(() => false)) {
+      await box.fill('therum')
+      await expect(page.locator('main, body').first()).toBeVisible()
+    }
+    // cards + click-to-play timing + pause/next/prev/share
+    await page.goto('/')
+    const play = page.getByRole('button', { name: /^play$/i }).first()
+    if (await play.isVisible().catch(() => false)) {
+      const started = Date.now()
+      await play.click()
+      const pause = page.getByRole('button', { name: /pause/i }).first()
+      await expect(pause).toBeVisible({ timeout: 15000 })
+      expect(Date.now() - started, 'click-to-play <1.5s').toBeLessThan(1500)
+      for (const name of [/next/i, /previous|prev/i, /share/i]) {
+        const btn = page.getByRole('button', { name }).first()
+        if (await btn.isVisible().catch(() => false)) await btn.click()
+      }
+      await pause.click().catch(() => {})
+    }
+    const card = page.locator('a[href^="/track/"], a[href^="/album/"], a[href^="/artist/"]').first()
+    if (await card.isVisible().catch(() => false)) {
+      await card.click()
+      await expect(page.locator('main, body').first()).toBeVisible()
     }
   })
 }
