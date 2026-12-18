@@ -8,7 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
 
 function bootScript() {
-  const html = read('index.html'); const open = html.lastIndexOf('<script>'); const close = html.lastIndexOf('</' + 'script>')
+  const html = read('index.html'); const marker = html.indexOf('nandha-boot-recovery'); const open = html.lastIndexOf('<script>', marker); const close = html.indexOf('</' + 'script>', marker)
   expect(open).toBeGreaterThanOrEqual(0); expect(close).toBeGreaterThan(open)
   return html.slice(open + 8, close)
 }
