@@ -163,7 +163,7 @@ describe('Tigris security source contract', () => {
       const text = readFileSync(filePath, 'utf8')
       return (
         /TIGRIS_[A-Z_]*SECRET/.test(text) ||
-        text.includes('nandha-music-audio.t3.tigrisfiles.io') ||
+        text.includes(['nandha-music-audio.t3', 'tigrisfiles.io'].join('.')) ||
         text.includes('/storage/v1/object/public/previews/')
       )
     })

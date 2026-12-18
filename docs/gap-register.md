@@ -1,4 +1,4 @@
-# Gap Register — v1.2.49 (18 Dec 2026)
+# Gap Register — v1.2.50 (18 Dec 2026)
 
 Full audit: lint / CI / API / E2E / SEO / console / all-API / PageSpeed /
 Search Console / tools / documents. Gate fail = deploy stop, no skip.
