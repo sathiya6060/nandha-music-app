@@ -6,7 +6,7 @@
 // track/album/artist lists, internal links) on home + detail routes.
 // The prerender is the same visible content the SPA shows; main.jsx
 // removes it synchronously before React mounts (no cloaking, no
-// hidden text, guest gate/player untouched).
+// hidden text, guest gate/player untouched). v1.2.45: _routes.json scopes invocation to SEO routes; see docs/architecture.md.
 import { SITE, slugify, istToday, released, buildSitemapXml } from './_sitemap.js'
 export { slugify, istToday, buildSitemapXml }
 const BRAND = 'Nandha Music'
@@ -405,17 +405,17 @@ export function isEdgeCacheable(pathname) {
     || Boolean(STATIC_PAGES[pathname.replace(/\/$/, '')])
     || /^\/(track|album|artist)\/[^/]+\/?$/.test(pathname)
 }
-export async function onRequest(context) {
-  const reqUrl = new URL(context.request.url)
-  const cacheable = context.request.method === 'GET' && isEdgeCacheable(reqUrl.pathname)
+// v1.2.45: query-normalized cache key — bot cache-busting (?x=random) cannot force repeat DB subrequests; SEO meta/prerender never depends on the query string. export function edgeCacheKey(request) { const u = new URL(request.url); return u.origin + u.pathname } export async function onRequest(context) {
+  export function edgeCacheKey(request) { const u = new URL(request.url); return u.origin + u.pathname } export async function onRequest(context) { const reqUrl = new URL(context.request.url)
+  const cacheable = (context.request.method === 'GET' || context.request.method === 'HEAD') && isEdgeCacheable(reqUrl.pathname)
   const edgeCache = cacheable && typeof caches !== 'undefined' ? caches.default : null
   if (edgeCache) {
-    const hit = await edgeCache.match(context.request).catch(() => null)
+    const hit = await edgeCache.match(edgeCacheKey(context.request)).catch(() => null)
     if (hit) return hit
   }
   const res = await handleRequest(context)
-  if (edgeCache && res.status === 200) {
-    const put = edgeCache.put(context.request, res.clone()).catch(() => {})
+  if (edgeCache && (res.status === 200 || res.status === 404)) {
+    const put = edgeCache.put(edgeCacheKey(context.request), res.clone()).catch(() => {})
     if (typeof context.waitUntil === 'function') context.waitUntil(put)
   }
   return res
@@ -431,13 +431,13 @@ async function handleRequest(context) {
         fetchRows(cfg, 'tracks?select=slug,status,release_date,scheduled_at,updated_at&status=eq.published&limit=1000'),
         fetchRows(cfg, 'artists?select=name,updated_at&limit=1000'),
         fetchRows(cfg, 'albums?select=title_en,status,release_date,updated_at&limit=1000')])
-      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
-    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300' } }) }
+      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600, stale-while-revalidate=86400' } })
+    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300, stale-while-revalidate=3600' } }) }
   }
   if (pathname === '/' && cfg) {
     try {
       const home = await homePage(cfg)
-      return await shellResponse(context, url, (html) => injectPrerender(html, home), 'public, max-age=300')
+      return await shellResponse(context, url, (html) => injectPrerender(html, home), 'public, max-age=300, stale-while-revalidate=3600')
     } catch { /* fall through to the plain shell */ }
   }
   const staticPage = STATIC_PAGES[pathname.replace(/\/$/, '')]
@@ -451,16 +451,16 @@ async function handleRequest(context) {
         bodyHtml: prerenderStaticPage(pathname, staticPage, catalog),
       }
       return await shellResponse(context, url,
-        (html) => injectPrerender(injectMeta(html, page), page), 'public, max-age=300')
+        (html) => injectPrerender(injectMeta(html, page), page), 'public, max-age=300, stale-while-revalidate=3600')
     } catch { /* fall through to the plain shell */ }
   }
   const detail = pathname.match(/^\/(track|album|artist)\/([^/]+)\/?$/)
   if (detail && cfg) {
     try {
       const page = await catalogPage(cfg, detail[1], decodeURIComponent(detail[2]))
-      if (!page) { try { const shell = await context.env.ASSETS.fetch(new URL('/index.html', url)); const headers = new Headers(shell.headers); headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', 'no-cache'); return new Response(shell.body, { status: 404, headers }) } catch { return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } }) } } if (page) {
+      if (!page) { try { const shell = await context.env.ASSETS.fetch(new URL('/index.html', url)); const headers = new Headers(shell.headers); headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', 'public, max-age=60'); return new Response(shell.body, { status: 404, headers }) } catch { return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } }) } } if (page) {
         return await shellResponse(context, url,
-          (html) => injectPrerender(injectMeta(html, page), page), 'public, max-age=300')
+          (html) => injectPrerender(injectMeta(html, page), page), 'public, max-age=300, stale-while-revalidate=3600')
       }
     } catch { /* fall through */ }
   }
@@ -468,7 +468,7 @@ async function handleRequest(context) {
     try {
       const shell = await context.env.ASSETS.fetch(new URL('/index.html', url))
       const headers = new Headers(shell.headers)
-      headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', 'no-cache')
+      headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', 'public, max-age=60')
       headers.set('x-robots-tag', 'noindex, nofollow')
       return new Response(injectNoindex(await shell.text()), { status: 200, headers })
     } catch { /* fall through */ }
@@ -483,7 +483,7 @@ async function handleRequest(context) {
   try {
     const shell = await context.env.ASSETS.fetch(new URL('/index.html', url))
     const headers = new Headers(shell.headers)
-    headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', 'no-cache')
+    headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', 'public, max-age=60')
     return new Response(shell.body, { status: 404, headers })
   } catch { return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } }) }
 }
