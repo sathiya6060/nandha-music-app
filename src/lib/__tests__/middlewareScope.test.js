@@ -130,3 +130,9 @@ describe('scanner probe block (quota protect)', () => {
     expect(wf).not.toContain('https://nandhamusic.com')
   })
 })
+describe('ZAP warning gate', () => {
+  it('no WARN rules and no ignore-warnings flag: warnings fail CI', () => {
+    expect(read('.zap/rules.tsv')).not.toContain('\tWARN\t')
+    expect(read('.github/workflows/security-scan.yml')).not.toContain("cmd_options: '-I'")
+  })
+})
