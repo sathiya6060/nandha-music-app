@@ -58,5 +58,20 @@ if (trackUrl) {
 const version = await get('/version.json')
 check('static asset 200', version.res.status === 200, String(version.res.status))
 
+// Google Search Console pre-submit verification (v1.2.46): fail = no submit/deploy.
+check('https base', base.startsWith('https://'))
+check('mobile viewport meta', /<meta[^>]+name="viewport"[^>]+width=device-width/.test(home.text))
+check('sitemap valid xml', sitemap.text.includes('<urlset') && sitemap.text.includes('</urlset>'))
+check('robots allows crawl', !/Disallow:\s*\/\s*$/m.test(robots.text))
+check('robots sitemap line', /Sitemap:\s*https:\/\/nandhamusic\.com\/sitemap\.xml/i.test(robots.text))
+check('public pages indexable (no noindex)', !/noindex/.test(home.res.headers.get('x-robots-tag') || '') && !home.text.includes('content="noindex'))
+console.log('indexable pages:', urls.join(' '))
+console.log('excluded (noindex private): /login /admin /search /library /settings')
+for (const u of urls) { const p = new URL(u).pathname; const r = await get(p); check(`sitemap fetch ok ${p}`, r.res.status === 200, String(r.res.status)) }
+const faviconHref = (home.text.match(/<link[^>]+rel="(?:icon|shortcut icon)"[^>]+href="([^"]+)"/) || [])[1] || '/favicon.ico'
+const favicon = await fetch(new URL(faviconHref, base))
+check('favicon crawlable', favicon.status === 200, `${faviconHref} ${favicon.status}`)
+const internal = [...home.text.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]).filter((h) => !h.startsWith('//')).slice(0, 12)
+for (const href of internal) { const r = await get(href.split('#')[0] || '/'); check(`internal link ${href}`, r.res.status < 400, String(r.res.status)) }
 console.log(failures === 0 ? 'SEO GATE PASS' : `SEO GATE FAIL (${failures})`)
 process.exit(failures === 0 ? 0 : 1)
