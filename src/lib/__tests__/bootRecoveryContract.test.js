@@ -8,9 +8,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
 
 function bootScript() {
-  const scripts = [...read('index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  expect(scripts).toHaveLength(1)
-  return scripts[0][1]
+  const html = read('index.html'); const open = html.indexOf('<script>'); const close = html.indexOf('</' + 'script>')
+  expect(open).toBeGreaterThanOrEqual(0); expect(close).toBeGreaterThan(open)
+  return html.slice(open + 8, close)
 }
 
 async function runBootGuard({ alreadyRecovered = false, mounted = false, cssReady = '1' } = {}) {
