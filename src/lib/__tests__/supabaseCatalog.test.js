@@ -4,7 +4,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mapTrack, slugify, findByIdOrSlug, getCatalogSource, setCatalogSource, onCatalogSourceChange, isCatalogSourceSettled } from '../supabaseCatalog.js'
 
-beforeEach(() => { setCatalogSource('loading') })
+import { resetCatalogSource } from '../catalog/catalogState.js'
+beforeEach(() => { resetCatalogSource() })
 const baseRow = {
   id: '33333333-4444-5555-6666-777777777777',
   slug: 'test-song',
