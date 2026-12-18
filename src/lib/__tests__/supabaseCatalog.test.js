@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { mapTrack, slugify, findByIdOrSlug, getCatalogSource, setCatalogSource, onCatalogSourceChange, isCatalogSourceSettled } from '../supabaseCatalog.js'
 
 import { resetCatalogSource } from '../catalog/catalogState.js'
-beforeEach(() => { resetCatalogSource(); setCatalogSource('unknown') })
+beforeEach(() => { resetCatalogSource() })
 const baseRow = {
   id: '33333333-4444-5555-6666-777777777777',
   slug: 'test-song',
@@ -137,6 +137,7 @@ describe('onCatalogSourceChange', () => {
   })
 
   it('notifies on flips but not on repeats of the same value', () => {
+    setCatalogSource('unknown')
     const seen = []
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
     // Already settled, so subscribing calls back immediately.
@@ -159,6 +160,7 @@ describe('onCatalogSourceChange', () => {
   })
 
   it('stops notifying after unsubscribe', () => {
+    setCatalogSource('error')
     const seen = []
     const unsubscribe = onCatalogSourceChange((source) => seen.push(source))
     expect(seen).toEqual(['error'])
