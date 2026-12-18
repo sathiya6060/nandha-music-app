@@ -98,7 +98,7 @@ function stubFetch() {
     if (typeof init?.body === "string") {
       fetchBodies.push({ url, body: init.body });
     }
-    if (url.includes(TIGRIS_HOST)) {
+    if (new URL(url).hostname === TIGRIS_HOST) {
       tigrisCalls.push({ url, method });
       if (tigrisFails) throw new TypeError("tigris unreachable");
       if (method === "GET") {
@@ -306,7 +306,7 @@ Deno.test("account deletion runs storage + Tigris cleanup before deleting the au
   assertEquals(res.status, 200);
   const idx = (pred: (c: { url: string; method: string }) => boolean) => fetchCalls.findIndex(pred);
   const storageList = idx((c) => c.url.includes("/storage/v1/object/list/audio"));
-  const tigrisList = idx((c) => c.url.includes(TIGRIS_HOST) && c.method === "GET");
+  const tigrisList = idx((c) => c.new URL(url).hostname === TIGRIS_HOST && c.method === "GET");
   const authDelete = idx((c) => c.method === "DELETE" && c.url.includes(`/auth/v1/admin/users/${USER_ID}`));
   assert(storageList >= 0, "legacy storage cleanup was not called");
   assert(tigrisList >= 0, "Tigris cleanup was not called");
