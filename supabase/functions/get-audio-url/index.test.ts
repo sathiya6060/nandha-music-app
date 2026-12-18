@@ -163,7 +163,7 @@ function stubFetch() {
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
     );
     fetchCalls.push(url);
-    if (url.includes("nandha-music-audio.t3.tigrisfiles.io")) {
+    if (new URL(url).hostname === "nandha-music-audio.t3.tigrisfiles.io") {
       const method = init.method || "GET";
       tigrisCalls.push({ method, url, headers: init.headers, body: init.body });
       if (method === "HEAD") {
