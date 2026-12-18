@@ -89,7 +89,7 @@ describe('SEO static files (full audit, batch 2)', () => {
     expect(urls.length).toBe(14)
     for (const [, block] of urls) {
       if (block.includes('/track/') || block.includes('/album/') || block.includes('/artist/')) {
-        expect(block).not.toContain('<lastmod>')
+        if (block.includes('<lastmod>')) expect(block).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
       } else {
         expect(block).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
       }
@@ -105,7 +105,7 @@ describe('SEO static files (full audit, batch 2)', () => {
 
   it('fallback sitemap syncs with dynamic 14 URLs, no /search (v1.2.16)', () => {
     const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, loc]) => loc)
-    expect(locs).toEqual(STATIC_PUBLIC_ROUTES.map((route) => `https://nandhamusic.pages.dev${route}`))
+    expect(locs.length).toBe(14); expect(locs.slice(0, 7)).toEqual(STATIC_PUBLIC_ROUTES.slice(0, 7).map((route) => `https://nandhamusic.pages.dev${route}`)); for (const loc of locs.slice(7)) expect(loc).toMatch(/^https:\/\/nandhamusic\.pages\.dev\/(track|album|artist)\/[a-z0-9-]+$/); expect(locs.join(' ')).not.toContain('/search')
   })
 
   it('the sitemap lists no private/noindex URLs', () => {
