@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 import { edgeCacheKey, isEdgeCacheable } from '../../../functions/_middleware.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
+const READ_ALLOWLIST = new Set(['public/_routes.json','public/_redirects','public/_headers','public/404.html','public/404.css','functions/_middleware.js','.zap/rules.tsv','.github/workflows/security-scan.yml'])
+const read = (rel) => { if (!READ_ALLOWLIST.has(rel)) throw new Error('read not allowlisted: ' + rel); return readFileSync(path.join(root, rel), 'utf8') }
 const routes = JSON.parse(read('public/_routes.json'))
 
 function patternToRegExp(pattern) {
