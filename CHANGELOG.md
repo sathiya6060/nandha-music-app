@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.50] - 2026-12-18
+- fix(security): CodeQL hostname URL checks, canonical same-site, https image/audio src validation. Deploy pending Workers quota reset 19 Dec 5:30 AM IST.
+
 ## [1.2.49] - 2026-12-18
 - fix(gate): Nandha quality gate naming cleanup, coverage floor 70/67/64/60, COEP credentialless, Upstash CSP host pinned, E2E detail routes, boot HTML-regex CodeQL fix. Deploy pending Workers quota reset 19 Dec 5:30 AM IST.
 
