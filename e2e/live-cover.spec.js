@@ -37,7 +37,7 @@ const PLAY_BUDGET_MS = 1500
 // Access Token probe answers 401 to datacenter IPs on auth pages. Nothing
 // else is allowed.
 function isKnownNoise(route, line) {
-  return AUTH_ROUTES.has(route) && /http 401: https:\/\/challenges\.cloudflare\.com\/.*\/pat\//.test(line)
+  return line.includes('[Cloudflare Turnstile] Debug:') || (AUTH_ROUTES.has(route) && /http 401: https:\/\/challenges\.cloudflare\.com\/.*\/pat\//.test(line))
 }
 
 function collect(page) {
@@ -156,7 +156,8 @@ for (const vp of VIEWPORTS) {
     await page.goto('/')
     await dismissCookies(page)
     await settle(page)
-    const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')))
+    let hrefs = []
+  await expect.poll(async () => { hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href'))); return hrefs.filter((h) => h && h.startsWith('/track/')).length }, { timeout: 20000 }).toBeGreaterThan(0)
     const found = COVER_DETAIL_PREFIXES.map((p) => hrefs.find((h) => h && h.startsWith(p))).filter(Boolean)
     // Track + at least one more detail kind must be reachable from Home;
     // an empty list means the catalog or links broke (loud, never a skip).
@@ -212,7 +213,8 @@ for (const vp of VIEWPORTS) {
     expect(title, 'no card title to search for').not.toBe('')
     await page.goto('/search')
     const box = page.locator('main').getByRole('searchbox').first()
-    await box.click()
+    await expect(box, 'search page searchbox').toBeVisible({ timeout: 20000 })
+  await box.click()
     await box.pressSequentially(title.slice(0, 4), { delay: 60 })
     await expect(page.locator('main a[href^="/track/"], main [data-testid="search-result"]').first(), 'search-as-you-type gave no result').toBeVisible({ timeout: 8000 })
 

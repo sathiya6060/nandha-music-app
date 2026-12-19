@@ -204,6 +204,7 @@ export function PlayerProvider({ children }) {
   // tap inside DOUBLE_TAP_GRACE_MS is a double-tap, not a Pause /
   // restart — see the guards in play() and playPause().
   const lastPlayRequestAtRef = useRef(0)
+  const pendingPauseRef = useRef(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolumeState] = useState(readVolume)
@@ -465,7 +466,13 @@ export function PlayerProvider({ children }) {
     // "dead 10s, then the second tap started it"). While loading, the
     // tap is a no-op — the button is disabled in the UI too, and this
     // guard covers keyboard / Media Session / programmatic calls.
-    if (isLoadingRef.current) return
+    if (!audio) return
+    if (isLoadingRef.current) {
+      if (Date.now() - lastPlayRequestAtRef.current < DOUBLE_TAP_GRACE_MS) return
+      pendingPauseRef.current = !pendingPauseRef.current
+      setIsPlaying(!pendingPauseRef.current)
+      return
+    }
     if (audio.paused) {
       // Item 19: resume also works for a catalog-less pinned track
       // playing offline (same bypass as loadTrackAt).
@@ -1081,7 +1088,14 @@ export function PlayerProvider({ children }) {
     const onWaiting = () => {
       if (trackRef.current && isPlayingRef.current) setIsBuffering(true)
     }
-    const onPlaying = () => setIsBuffering(false)
+    const onPlaying = () => {
+      if (pendingPauseRef.current) {
+        pendingPauseRef.current = false
+        audio.pause()
+        setIsPlaying(false)
+      }
+      setIsBuffering(false)
+    }
     const onCanPlay = () => {
       setIsBuffering(false)
       if (audio.paused) setIsLoading(false)

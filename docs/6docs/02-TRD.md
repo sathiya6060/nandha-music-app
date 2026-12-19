@@ -79,3 +79,7 @@ Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs o
 - Security automation: security-scan PR/push/weekly 13 jobs + CodeQL + Dependabot + secret scanning/push protection.
 - Release automation: .github/workflows/release.yml tag vX.Y.Z -> GitHub Release, gated on package version + CHANGELOG section.
 - All gates wired into scripts/pre-deploy-check.sh: gate fail = deploy stop, no skip.
+
+- v1.2.53 (19 Dec 2026): PageSpeed preview SEO audits, preview-origin CORS, pause-during-buffering pending intent + test, mobile 390 UX E2E gate, gaps gate (deploy proof, logo bare-N, console 0/0, LCP budget).
+
+- 19 Dec 2026 v1.2.54: deploy #28 cover-gate fix (PostHog webdriver guard + regression test, cover-gate async locator races, Turnstile Debug known-noise), PRD gate matrix merged.

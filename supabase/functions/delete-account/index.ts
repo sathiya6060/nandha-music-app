@@ -51,13 +51,16 @@ const ALLOWED_ORIGINS = new Set(
 // A4-2: unknown or missing origins get NO Access-Control-Allow-Origin
 // header at all (fail closed) instead of defaulting to the production
 // origin.
+function isPreviewOrigin(origin: string): boolean {
+  try { const u = new URL(origin); return u.protocol === 'https:' && u.hostname.endsWith('.nandhamusic.pages.dev') } catch { return false }
+}
 function corsHeaders(origin: string | null) {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && (ALLOWED_ORIGINS.has(origin) || isPreviewOrigin(origin))) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
   return headers;
@@ -166,7 +169,10 @@ async function tigrisSignedRequest(options: {
   const query = options.query || {};
   const canonicalQuery = Object.keys(query)
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-    .map((name) => `${encodeRfc3986(name)}=${encodeRfc3986(query[name])}`)
+    .map((name) => `${encodeRfc3986(name)}=${encodeRfc3986(query[name])
+
+
+}`)
     .join("&");
   const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
   const canonicalHeaders = `host:${TIGRIS_HOST}\n` +
