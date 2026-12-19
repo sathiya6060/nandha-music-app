@@ -54,3 +54,5 @@ Oru oru change/deploy-kum affected documents same work-la update pannanum — ve
 - v1.2.53 (19 Dec 2026): PageSpeed preview SEO audits, preview-origin CORS, pause-during-buffering pending intent + test, mobile 390 UX E2E gate, gaps gate (deploy proof, logo bare-N, console 0/0, LCP budget).
 
 - 19 Dec 2026 v1.2.54: deploy #28 cover-gate fix (PostHog webdriver guard + regression test, cover-gate async locator races, Turnstile Debug known-noise), PRD gate matrix merged.
+
+- 19 Dec 2026 v1.2.55: deploy #29 cover fixes (_routes mix/playlist, Turnstile mount after settings, DetailLoading min-height CLS).

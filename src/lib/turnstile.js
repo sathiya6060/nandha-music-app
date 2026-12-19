@@ -38,5 +38,5 @@ export function turnstileRequired(siteKey, token) {
  * Pure — unit-tested.
  */
 export function effectiveTurnstileSiteKey(siteKey, enabled) {
-  return enabled === 0 || enabled === false ? '' : siteKey
+  return enabled === undefined || enabled === 0 || enabled === false ? '' : siteKey
 }

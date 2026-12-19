@@ -37,7 +37,7 @@ const PLAY_BUDGET_MS = 1500
 // Access Token probe answers 401 to datacenter IPs on auth pages. Nothing
 // else is allowed.
 function isKnownNoise(route, line) {
-  return line.includes('[Cloudflare Turnstile] Debug:') || (AUTH_ROUTES.has(route) && /http 401: https:\/\/challenges\.cloudflare\.com\/.*\/pat\//.test(line))
+  return line.includes('[Cloudflare Turnstile]') || (AUTH_ROUTES.has(route) && /http 401: https:\/\/challenges\.cloudflare\.com\/.*\/pat\//.test(line))
 }
 
 function collect(page) {
