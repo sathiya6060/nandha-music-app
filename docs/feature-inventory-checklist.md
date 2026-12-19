@@ -403,6 +403,7 @@ Version: v1.2.47 state · 18 Dec 2026
 
 - [ ] `lighthouserc.pagespeed.cjs` — PageSpeed deploy-stop gate (Perf>=80, CLS<=0.05, LCP<=5.5s ratchet, FCP<=1.8s, TBT<=200ms, unused JS/cache/image budgets, SEO/A11y/BP=100)
 - [ ] `seo-gate.mjs` — SEO + Search Console pre-submit gate (sitemap 14, schema, canonical, robots, noindex, 404, internal links)
+- [ ] `wait-preview-assets.mjs` - preview propagation wait gate (version SHA + assets 200)
 - [ ] `api-status-gate.mjs` — all-API read+write status gate
 - [ ] `pagespeedGate.test.js` — gate contract + routes-overlap regression
 - [ ] `e2e/full-cover.spec.js` — strengthened full-cover E2E (routes, clicks, search, cards, share, next/prev, timing, console zero)
