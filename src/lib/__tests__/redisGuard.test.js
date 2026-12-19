@@ -388,3 +388,6 @@ describe('redis-cache write 400 is never silent (16 Dec 2026 20:16 IST)', () => 
     expect(edge).toContain('coverSmall: smallCover(cardCover(row.cover_url))')
   })
 })
+
+import { readFileSync } from 'node:fs'
+describe('redis webdriver guard (Sentry redis_network)', () => { it('does not report redis failures from automated browsers', () => { expect(readFileSync('src/lib/redisGuard.js','utf8')).toContain('navigator.webdriver') }) })

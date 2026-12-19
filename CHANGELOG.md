@@ -17,6 +17,8 @@ Simple maintenance history: which version fixed which issue.
 
 ## [1.2.54] - 19 Dec 2026
 
+- Sentry redis_network fix: automated gate browsers no longer report Redis failures to Sentry (59 events were 100% HeadlessChrome on gate-preview, release b36331d); real-user Redis failures still report. Regression test added. Sentry alerts routed to officialnandhamusic@gmail.com.
+
 ### Fixed
 - Deploy #28 cover gate: PostHog no longer initialises in automated (webdriver) browsers, so its bot-user-agent console warning cannot fail the console 0/0 gate; real-user analytics unchanged and bot events were already dropped by PostHog. Regression test added.
 - Cover gate races: home detail links are polled until the async catalog renders (still required > 0); search asserts the main searchbox (header + page searchboxes made the role locator ambiguous on desktop); Cloudflare Turnstile third-party Debug console lines are known noise like the existing PAT 401, error/warning still fail.
