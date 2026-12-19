@@ -11,6 +11,8 @@ for fp in pathlib.Path('supabase/functions').glob('*/index.ts'):
             skip=2; continue
         out.append(l)
     idx=[i for i,l in enumerate(out) if l.startswith('function corsHeaders')]
+    if not idx:
+        idx=[i for i,l in enumerate(out) if l.startswith('async function')]
     assert idx, fp
     out=out[:idx[0]]+fn+out[idx[0]:]
     s='\n'.join(out)+'\n'
