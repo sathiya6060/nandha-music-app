@@ -530,3 +530,6 @@ run status is proven only by CI/deploy logs, not by this file.
 | scripts/lib/seoGate.test.js | 25 | 4 |
 
 Total E2E test declarations: 126
+
+## CLS Reserve Follow-up (PR #151, 20 Dec 2026)
+- Locked .topbar__actions and .topbar__auth to 44px (lex-wrap: nowrap), main to 100dvh, and .discover-card__body / .discover-card__actions / .detail-head min-heights after profiling Deploy #35 (50532011661) shifts on /signup, /artist, and /mix.
