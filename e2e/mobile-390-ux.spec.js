@@ -1,5 +1,5 @@
 // Mobile 390px UX gate (v1.2.53): overflow, bottom-nav fit, tap targets, clipped text.
-import { test, expect } from '@playwright/test'
+import { test, expect } from './gate.js'
 const ROUTES = ['/', '/search', '/library', '/settings']
 test.describe('mobile 390 UX gate', () => {
   test.use({ viewport: { width: 390, height: 844 } })

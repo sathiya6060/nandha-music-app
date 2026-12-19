@@ -1,5 +1,5 @@
 // Gaps gate (v1.2.53): deploy proof, logo bare-N, console 0/0, LCP budget.
-import { test, expect } from '@playwright/test'
+import { test, expect } from './gate.js'
 test.describe('gaps gate', () => {
   test('deploy proof: version.json has version and buildId', async ({ request }) => {
     const res = await request.get('/version.json')

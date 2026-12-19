@@ -138,7 +138,7 @@ function isAuthenticatedCaller(req: Request): boolean {
 // public.security_events (migration 020) — best-effort, raw fetch so
 // the logger needs no extra dependency. A log failure must never
 // change the response: the caller still gets its 429.
-function isPreviewOrigin(origin) {
+function isPreviewOrigin(origin: string): boolean {
   try { const u = new URL(origin); return u.protocol === 'https:' && u.hostname.endsWith('.nandhamusic.pages.dev') } catch { return false }
 }
 async function logRateLimited(

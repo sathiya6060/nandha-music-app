@@ -51,7 +51,7 @@ const ALLOWED_ORIGINS = new Set(
 // A4-2: unknown or missing origins get NO Access-Control-Allow-Origin
 // header at all (fail closed) instead of defaulting to the production
 // origin.
-function isPreviewOrigin(origin) {
+function isPreviewOrigin(origin: string): boolean {
   try { const u = new URL(origin); return u.protocol === 'https:' && u.hostname.endsWith('.nandhamusic.pages.dev') } catch { return false }
 }
 function corsHeaders(origin: string | null) {

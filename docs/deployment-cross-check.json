@@ -2087,6 +2087,8 @@
         "category": "Protection-gate inventory extension",
         "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
         "id": "permanent-gate.spec.js",
+        "id": "mobile-390-ux.spec.js",
+        "id": "gaps-gate.spec.js",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
         "status": "unverified"
       },
