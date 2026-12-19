@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { previewMintTrack } from './lib/apiGateMint.mjs';
 // All-API status gate (v1.2.46): read + write path proof for every API in
 // docs/monitoring.md inventory. Runs against the PREVIEW deployment in
 // deploy.yml BEFORE production deploy; any failure stops the deploy.
@@ -17,12 +18,13 @@ const check = (name, ok, detail = '') => {
 check('supabase env present', Boolean(supabase && anon))
 const headers = { apikey: anon, Authorization: `Bearer ${anon}` }
 let firstTrackId = ''
+let firstTrackSlug = ''
 for (const table of ['tracks', 'albums', 'artists', 'lyrics', 'playlists']) {
-  const res = await fetch(`${supabase}/rest/v1/${table}?select=id&limit=1`, { headers })
+  const res = await fetch(`${supabase}/rest/v1/${table}?select=${table === 'tracks' ? 'id,slug' : 'id'}&limit=1`, { headers })
   const body = await res.text()
   check(`read ${table}`, res.status === 200, String(res.status))
   if (table === 'tracks' && res.status === 200) {
-    try { firstTrackId = JSON.parse(body)[0]?.id || '' } catch { firstTrackId = '' }
+    try { const row = JSON.parse(body)[0]; firstTrackId = row?.id || ''; firstTrackSlug = row?.slug || '' } catch { firstTrackId = ''; firstTrackSlug = '' }
   }
 }
 const authHealth = await fetch(`${supabase}/auth/v1/health`, { headers })
@@ -48,7 +50,7 @@ if (firstTrackId) {
   const mint = await fetch(`${supabase}/functions/v1/get-audio-url`, {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'preview', track: firstTrackId }),
+    body: JSON.stringify({ action: 'preview', track: previewMintTrack({ slug: firstTrackSlug }) }),
   })
   check('write signed-audio mint POST', mint.status === 200, String(mint.status))
 } else {
