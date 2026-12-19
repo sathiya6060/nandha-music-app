@@ -374,6 +374,7 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `deploy-pages.sh`
 - [ ] `e2e-server.mjs`
 - [ ] `e2e-visual-baselines.mjs`
+- [ ] `e2e-visual-baselines.test.js`
 - [ ] `encode-hls.mjs`
 - [ ] `generate-icons.mjs`
 - [ ] `generate-sitemap.mjs`

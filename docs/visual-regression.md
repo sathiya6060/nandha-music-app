@@ -91,6 +91,11 @@ E2E_PROXY=http://127.0.0.1:18080 E2E_PORT=4174 npx playwright test e2e/visual.sp
 git status e2e/visual-baselines/   # review exactly what changed
 ```
 
+Each committed `.png` has a `.png.b64` mirror used by the Playwright
+global setup. Keep both files byte-identical when updating a baseline;
+the setup now fails on a mismatch rather than silently replacing the PNG
+with stale screenshot data.
+
 Never run `--update-snapshots` in CI (no backend there) or against an
 error state — that would bake the error page in as the baseline.
 

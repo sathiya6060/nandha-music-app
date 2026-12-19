@@ -205,7 +205,9 @@ test.describe('playlist CRUD (signed-in)', () => {
     await page.getByRole('button', { name: /More options/ }).first().click()
     await page.getByRole('menuitem', { name: 'Add to playlist' }).click()
     const dialog = page.getByRole('dialog', { name: /Add to playlist/ })
-    await dialog.getByRole('button', { name: new RegExp(name) }).click()
+    const playlist = dialog.getByRole('button', { name: `${name} — 1 song`, exact: true })
+    await expect(playlist).toHaveCount(1)
+    await playlist.click()
     await expect(page.getByText('Added to playlist')).toBeVisible()
     // Detail: Vaazhvinil first; move it down and assert order flips.
     await page.goto('/playlists')

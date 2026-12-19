@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.62] - 19 Dec 2026
+- Fix E2E visual baseline drift: keep committed PNGs and their base64 mirrors identical, and fail setup on divergence instead of silently comparing stale screenshots. Refresh affected mirrors for the CLS layout fix.
+- Fix listener playlist reorder coverage by selecting the exact one-song playlist row; preserve the order and saved-toast assertions.
+- SQL, lint, build, and existing E2E thresholds/assertions are unchanged; no product runtime behavior changed.
 
 ## [1.2.58] - 19 Dec 2026
 - 20-row PRD mismatch fix: Tamil lyrics SQL gate 039, Daily Mix/Aarti/HLS/PR-template/doc-claim contracts, matrix resolution table with honest UNVERIFIED blockers (secrets, phone, MFA, drills).

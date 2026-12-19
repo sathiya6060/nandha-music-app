@@ -2288,6 +2288,13 @@
       },
       {
         "category": "Protection-gate inventory extension",
+        "evidence": "v1.2.62; baseline PNG/base64 divergence is now a regression failure",
+        "id": "e2e-visual-baselines.test.js",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
         "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
         "id": "encode-hls.mjs",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
@@ -3237,5 +3244,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.58"
+  "updatedForVersion": "1.2.62"
 }
