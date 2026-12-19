@@ -4,7 +4,7 @@ do $$
 declare v_artist uuid; v_track uuid; v_text text;
 begin
   insert into public.artists (name) values ('Gate Test Artist 039') returning id into v_artist;
-  insert into public.tracks (title_en, slug, artist_id, status) values ('Gate Test Track', 'gate-test-track-039', v_artist, 'published') returning id into v_track;
+  insert into public.tracks (title_en, slug, artist_id, status) values ('Gate Test Track', 'gate-test-track-039', v_artist, 'draft') returning id into v_track;
   insert into public.lyrics (track_id, lang, lines, synced)
   values (v_track, 'ta', '[{"text":"tamil-lyrics-gate","startSec":0}]'::jsonb, true);
   select lines->0->>'text' into v_text from public.lyrics where track_id = v_track and lang = 'ta';

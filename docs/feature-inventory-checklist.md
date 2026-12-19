@@ -418,6 +418,6 @@ Version: v1.2.47 state · 18 Dec 2026
 
 | clsReserves.test.js | CLS source reserves regression (deploy #34) |
 
-| supabase/tests/039_tamil_lyrics.test.sql | B10 Tamil lyrics SQL gate |
+- [ ] `039_tamil_lyrics.test.sql` - B10 Tamil lyrics roundtrip + uniqueness; unverified until SQL CI green
 
 | docs/6docs/09-E2E-Report.md | E2E file-wise line-wise report |
