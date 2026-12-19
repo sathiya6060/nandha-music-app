@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.52] — 19 Dec 2026
+- **API gate mint payload fix (deploy run #26):** preview API gate sent the first track UUID as `track` to `get-audio-url` action=preview, which requires `<slug>.mp3` and refused 403 `track_not_allowed`, skipping production after SEO gate passed. Gate now selects `id,slug` and sends `previewMintTrack({slug})` (`scripts/lib/apiGateMint.mjs`); regression `scripts/lib/apiGateMint.test.js`.
+
 ## [1.2.51] - 2026-12-19
 
 - **SEO preview gate fix (19 Dec 2026, deploy run #25):** Cloudflare adds `X-Robots-Tag: noindex` to every preview deployment, which failed the preview `public pages indexable` check and skipped production. `scripts/seo-gate.mjs` now exempts only that platform header on `*.nandhamusic.pages.dev` preview hosts (`scripts/lib/seoGate.mjs`); meta noindex still fails anywhere and production hosts (`nandhamusic.pages.dev`, custom domain) stay strict. Regression: `scripts/lib/seoGate.test.js` (preview pass, production noindex fail). Security Scan (ZAP/ffuf/sqlmap) targets `gate-preview` preview only, never production; scanner paths outside `public/_routes.json` include list stay static and do not invoke Functions.

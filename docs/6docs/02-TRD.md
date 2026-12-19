@@ -36,6 +36,7 @@ Branch off fresh main (one branch at a time) → PR → CI/SQL/Lighthouse/Sonar 
 Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/deep-link, backup restore proof. Not production-ready.
 
 ## Changelog
+- 19 Dec 2026 (v1.2.52): API gate signed-audio mint sends `<slug>.mp3` not track UUID (deploy #26 403 fix, `apiGateMint.test.js`).
 - 19 Dec 2026 (v1.2.51): SEO gate exempts only Cloudflare preview-host `X-Robots-Tag: noindex` (`*.nandhamusic.pages.dev`); meta noindex and production-host noindex still fail (`scripts/lib/seoGate.test.js`). Security Scan targets gate-preview only; `_routes.json` keeps scanner paths off Functions.
 - 18 Dec 2026 (v1.2.46): routes overlap fix (25 rules) + deploy-stop preview gates: PageSpeed (Perf>=80, CLS<=0.05, LCP<=5.5s ratchet target 2.5s, FCP<=1.8s, TBT<=200ms, unused JS/cache/image budgets, SEO/A11y/BP=100), SEO/Search Console pre-submit gate, all-API read+write gate, click-to-play enforced, E2E full-cover strengthened. Gate fail = deploy stop.
 - 18 Dec 2026 (v1.2.45): Pages Functions scope fix — _routes.json (26 SEO/detail/sitemap/alias/api rules), _redirects static app routes, _headers noindex, static 404.html/404.css, normalized edge cache key + HEAD + SWR + 60s negative cache. Root cause: missing _routes.json defaulted to include /* (125,712 bot requests 17 Dec, Workers limit). Gate: middlewareScope.test.js.
