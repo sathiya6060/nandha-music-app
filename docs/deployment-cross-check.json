@@ -1902,13 +1902,6 @@
         "status": "unverified"
       },
       {
-        "category": "Migrations",
-        "evidence": "Written 17 Dec 2026 v1.2.38 (PR #122): audit settings.update action for Site Settings / Turnstile toggle",
-        "id": "039_audit_settings_action.sql",
-        "knownGap": "Not applied/verified on production; listing is not PASS",
-        "status": "unverified"
-      },
-      {
         "category": "Workflows",
         "evidence": "Added 16 Dec 2026 v1.2.30 (PR #109): 6-hourly signed-in playback synthetic, schedule + manual dispatch only",
         "id": "synthetic.yml",
@@ -2490,10 +2483,9 @@
         "status": "unverified"
       },
       {
-        "id": "039-tamil-lyrics-sql",
-        "path": "supabase/tests/039_tamil_lyrics.test.sql",
-        "status": "unverified",
-        "knownGap": "live proof pending SQL CI on PR #150"
+        "id": "039_tamil_lyrics.test.sql",
+        "knownGap": "Live proof pending SQL CI on PR #150",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
