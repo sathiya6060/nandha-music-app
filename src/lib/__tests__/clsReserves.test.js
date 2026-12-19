@@ -6,4 +6,4 @@ describe('CLS source reserves (deploy #34)',()=>{
 })
 it('locks topbar actions/auth height, 100dvh main, discover and detail reserves (deploy #35)',()=>{const c=readFileSync('src/styles/theme.css','utf8');expect(c).toContain('min-height: 100dvh');expect(c).toContain('.topbar .topbar__actions{height:44px');expect(c).toContain('.topbar__auth{height:44px');expect(c).toContain('.detail-head{min-height:160px')})
 it('matches LoadingFallback top margin to 12px and reserves auth-captcha-slot',()=>{const a=readFileSync('src/App.jsx','utf8');const c=readFileSync('src/styles/theme.css','utf8');const l=readFileSync('src/pages/Login.jsx','utf8');expect(a).toContain('marginTop: 12');expect(c).toContain('.auth-captcha-slot');expect(l).toContain('auth-captcha-slot')})
-it('keeps LoadingFallback at 60vh so main does not shrink from 1052px to 844px',()=>{const a=readFileSync('src/App.jsx','utf8');expect(a).toContain("minHeight: '60vh'")})
+it('offsets main bottom padding on LoadingFallback so main does not shrink',()=>{const c=readFileSync('src/styles/theme.css','utf8');expect(c).toContain('margin-bottom: -180px')})
