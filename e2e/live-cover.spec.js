@@ -231,7 +231,8 @@ for (const vp of VIEWPORTS) {
     // produce a result.
     const title = ((await page.locator('.track-card').first().innerText()) || '').split('\n').map((s) => s.trim()).find((s) => s.length >= 3) || ''
     expect(title, 'no card title to search for').not.toBe('')
-    await page.goto('/search')
+    await page.getByRole('link', { name: 'Search', exact: true }).first().click()
+    await expect(page).toHaveURL(/\/search/)
     const box = page.locator('main').getByRole('searchbox').first()
     await expect(box, 'search page searchbox').toBeVisible({ timeout: 20000 })
   await box.click()
