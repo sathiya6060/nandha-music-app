@@ -91,3 +91,30 @@ SCHED = scheduled workflow. Evidence paths are checked to exist by
 - 19 Dec 2026 v1.2.58: deploy #34 CLS source fix (captcha settings-loading hide, topbar/footer/discover reserves) + gate-rules audit. PR gates 10/10 on #149; deploy #34 cover 44/48 CLS fail, production skipped, live v1.2.44. Security Scan disabled by owner, preview-only.
 
 - Gate-vs-code audit 113 checks: 99 PASS, 14 MISS = 3 e2e gate.js imports (fixed v1.2.58), 10 private routes not in _routes include by design (static SPA, no Function quota; public SEO routes included), 1 deploy-step name expectation (actual step exists with different name). PRD PARTIAL/UNVERIFIED rows unchanged, no fake green.
+
+
+## 20-row mismatch resolution (20 Dec 2026, v1.2.58)
+
+| Row | Resolution | Status |
+|---|---|---|
+| A3 signed-in live | E2E listener secrets empty = exact blocker, never invent | UNVERIFIED |
+| A5 admin live | live smoke after deploy; secrets blocker for full E2E | UNVERIFIED |
+| B4 card toggle | cover player play/pause + pause-buffering unit; card-specific live assert pending | PARTIAL |
+| B7 Daily Mix | daypart content contract in prdGatesContract | GATE |
+| B9 signed-in playback | secrets blocker as A3 | UNVERIFIED |
+| B10 Tamil lyrics | supabase/tests/039_tamil_lyrics.test.sql in SQL CI | GATE |
+| B11 Aarti | song optional is current decision; alarm save contract | GATE |
+| B12 admin scheduled | publish-scheduled workflow history + live smoke after deploy | UNVERIFIED |
+| C1 phone | physical device manual, owner | UNVERIFIED |
+| C5 free tier | freeTierContract + service list; console tier owner-verified | PARTIAL |
+| C6 admin MFA | owner console manual | UNVERIFIED |
+| D1 no new features | PR template checklist contract | GATE |
+| D2 PR72 rule | PR template + pr-rules R1/R2 | GATE |
+| D3 never claim | doc claim contract, UNVERIFIED rows stay | GATE |
+| D4 HLS_ENFORCE OFF | code default OFF contract; live env value not readable | GATE code / UNVERIFIED live env |
+| E1 HLS live | signed playback after deploy | UNVERIFIED |
+| E2 guest 401 | redis-cache-auth + protection gates | GATE |
+| E4 rollback drill | manual drill pending owner window | UNVERIFIED |
+| E5 private audio | manual proof pending | UNVERIFIED |
+| E6 stale cache | phone manual pending | UNVERIFIED |
+| E7 scheduled publish | workflow run history checked after deploy | UNVERIFIED |

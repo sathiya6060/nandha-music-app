@@ -2488,6 +2488,12 @@
         "id": "wait-preview-assets.mjs",
         "knownGap": "Live proof pending deploy run",
         "status": "unverified"
+      },
+      {
+        "id": "039-tamil-lyrics-sql",
+        "path": "supabase/tests/039_tamil_lyrics.test.sql",
+        "status": "unverified",
+        "knownGap": "live proof pending SQL CI on PR #150"
       }
     ],
     "journeyMatrix": [
