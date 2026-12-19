@@ -87,3 +87,5 @@ SCHED = scheduled workflow. Evidence paths are checked to exist by
 
 ## Changelog
 - 19 Dec 2026 (v1.2.53): matrix created from PRD v1.2.28 state; every evidence path checked by a contract test.
+
+- 19 Dec 2026 v1.2.58: deploy #34 CLS source fix (captcha settings-loading hide, topbar/footer/discover reserves) + gate-rules audit. PR gates 10/10 on #149; deploy #34 cover 44/48 CLS fail, production skipped, live v1.2.44. Security Scan disabled by owner, preview-only.

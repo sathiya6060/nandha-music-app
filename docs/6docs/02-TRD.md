@@ -89,3 +89,5 @@ Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs o
 - 19 Dec 2026 v1.2.56: preview asset propagation wait gate before deploy-stop gates (version.json SHA + hashed assets 200), regression test previewAssets.test.js.
 
 - 19 Dec 2026 v1.2.57: cover CLS reserves (main/Turnstile/detail skeleton) + search nav-link flow.
+
+- 19 Dec 2026 v1.2.58: deploy #34 CLS source fix (captcha settings-loading hide, topbar/footer/discover reserves) + gate-rules audit. PR gates 10/10 on #149; deploy #34 cover 44/48 CLS fail, production skipped, live v1.2.44. Security Scan disabled by owner, preview-only.

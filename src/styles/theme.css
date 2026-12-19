@@ -2253,3 +2253,8 @@ span.pinned-row__main { cursor: default; }
 /* cover-cls-reserve: deploy #33 artist/mix/signup CLS - footer stable during async load */
 main { min-height: calc(100dvh - 170px); }
 .cf-turnstile { min-height: 65px; }
+
+/* cls-source-reserve: deploy #34 measured shifts - topbar language expand, footer late height, discover card grow */
+.topbar{height:69px;min-height:69px}
+.app-footer{min-height:36px}
+@media (max-width:700px){.topbar__actions{min-width:272px;justify-content:flex-end}.app-footer{min-height:107px}.discover-card__body{min-height:199px}}

@@ -15,6 +15,10 @@ Simple maintenance history: which version fixed which issue.
 - After merge + deploy, tag the release `v<version>` in Git.
 
 
+## [1.2.58] - 19 Dec 2026
+- Deploy #34 cover 44/48 CLS fix from measured layout-shift sources: captcha widget/notice hidden while site settings load (default-ON flash caused signup CLS 0.126), topbar/footer/discover-card CLS reserves (artist 0.288, mix 0.069). Assertions unchanged.
+- Gate-rules one-time audit: PR gates 10/10, deploy gates list, PRD matrix in docs/6docs/07-PRD-Gates.md; Security Scan stays disabled by owner order, preview-only target. Correction: v1.2.57 changelog signup-noise line had no matching diff.
+
 ## [1.2.57] - 19 Dec 2026
 
 - Deploy #33 E2E cover fixes: main min-height reserve + Turnstile 65px reserve + detail skeleton 60vh (artist/mix/signup CLS), search test navigates via Search link, signup auth-route Turnstile noise. CLS/search assertions unchanged.

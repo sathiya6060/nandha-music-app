@@ -415,3 +415,5 @@ Version: v1.2.47 state · 18 Dec 2026
 - [ ] `check-api-contract.mjs` — OpenAPI lint + breaking-change diff gate (v1.2.47)
 - [ ] `check-coverage-floor.mjs` — coverage floor ratchet gate (v1.2.47)
 - [ ] `release.yml` — tag-to-release automation with version/changelog gate (v1.2.47)
+
+| clsReserves.test.js | CLS source reserves regression (deploy #34) |
