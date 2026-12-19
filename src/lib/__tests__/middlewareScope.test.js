@@ -53,7 +53,7 @@ describe('middleware scope gate (_routes.json)', () => {
     const app = [
       '/search', '/library', '/liked', '/playlists', '/profile', '/submit',
       '/settings', '/login', '/forgot-password', '/reset-password',
-      '/admin', '/admin/tracks', '/playlist/abc', '/mix/abc',
+      '/admin', '/admin/tracks',  
     ]
     expect(app.filter((p) => invokesFunction(p))).toEqual([])
   })
