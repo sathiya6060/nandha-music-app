@@ -16,6 +16,7 @@ Simple maintenance history: which version fixed which issue.
 
 ## [1.2.51] - 2026-12-19
 
+- **SEO preview gate fix (19 Dec 2026, deploy run #25):** Cloudflare adds `X-Robots-Tag: noindex` to every preview deployment, which failed the preview `public pages indexable` check and skipped production. `scripts/seo-gate.mjs` now exempts only that platform header on `*.nandhamusic.pages.dev` preview hosts (`scripts/lib/seoGate.mjs`); meta noindex still fails anywhere and production hosts (`nandhamusic.pages.dev`, custom domain) stay strict. Regression: `scripts/lib/seoGate.test.js` (preview pass, production noindex fail). Security Scan (ZAP/ffuf/sqlmap) targets `gate-preview` preview only, never production; scanner paths outside `public/_routes.json` include list stay static and do not invoke Functions.
 - feat(gate): E2E cover gate `e2e/live-cover.spec.js`: every public route x 390/1280 (status, zero console/page/CSP/network errors, overflow, image alt, control names, one h1, tap targets, CLS <= 0.05 on real deployments), detail pages discovered from Home, card play < 1.5 s, pause, next, previous, as-you-type search, nav links, real 404. Runs in PR CI (mock), as a deploy-stop on the preview, and after deploy on the live site (failure rolls back). `src/lib/__tests__/coverGateContract.test.js` fails CI when a route in App.jsx is not covered.
 - fix: Home track cards and Song-of-the-day started a one-track queue, so Next/Previous were disabled. Cards play inside their section list; the cover gate fails without this fix (verified).
 

@@ -33,10 +33,10 @@ listed until their proof exists.
 | Tools | Better Stack | ACTIVE 4/4 monitors up 14d+ | live check 18 Dec |
 | Tools | Supabase | HEALTHY 100% success 60m | live check 18 Dec |
 | Tools | Upstash Redis | ACTIVE 470 commands/month | live check 18 Dec |
-| Tools | Cloudflare | ACTIVE 20,664/100,000 requests today | live check 18 Dec |
+| Tools | Cloudflare | ACTIVE 1,134/100,000 requests today UTC 19 Dec (reset midnight UTC); last-24h production Functions 91,915 — old live middleware still billing until v1.2.51 deploys | live check 18 Dec |
 | Documents | 6 docs + architecture/checklists read; affected updated version/date/changelog | PASS | TRD, Plan, architecture, inventory, cross-check, CHANGELOG per release |
 | Release | tag-to-release automation | ADDED v1.2.47 | .github/workflows/release.yml; first tag pending |
-| Deploy | middleware scope v1.2.46 production | OPEN | deploy #22 stopped by SEO preview gate (deploy-stop proof); gate fixed in v1.2.47, redeploy pending |
+| Deploy | middleware scope v1.2.46 production | OPEN | deploy #22 stopped by SEO preview gate (deploy-stop proof); gate fixed in v1.2.51 (preview-host X-Robots exemption + regression test), redeploy pending |
 | Domain | nandhamusic.com DNS in this browser | OPEN not-verified | pages.dev verified; custom domain did not resolve here |
 
 ## Open gaps (not empty until proof)
