@@ -116,6 +116,9 @@ function rateLimited(ip: string): boolean {
 // A4-2: unknown or missing origins get NO Access-Control-Allow-Origin
 // header at all (fail closed) instead of defaulting to the production
 // origin.
+function isPreviewOrigin(origin) {
+  try { const u = new URL(origin); return u.protocol === 'https:' && u.hostname.endsWith('.nandhamusic.pages.dev') } catch { return false }
+}
 function corsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
@@ -123,7 +126,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     Vary: "Origin",
   };
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && (ALLOWED_ORIGINS.has(origin) || isPreviewOrigin(origin))) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
   return headers;
@@ -348,7 +351,10 @@ function parseInfoMemory(info: string): { used: number; max: number } | null {
   const used = /used_memory:(\d+)/.exec(info);
   const max = /maxmemory:(\d+)/.exec(info);
   if (!used || !max) return null;
-  const u = Number(used[1]);
+  const u = Number(used[1])
+
+
+;
   const m = Number(max[1]);
   if (!Number.isFinite(u) || !Number.isFinite(m) || m <= 0) return null;
   return { used: u, max: m };

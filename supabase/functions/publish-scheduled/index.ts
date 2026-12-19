@@ -87,7 +87,7 @@ function responder(origin: string | null) {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     Vary: "Origin",
   };
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && (ALLOWED_ORIGINS.has(origin) || isPreviewOrigin(origin))) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
   const send = (status: number, body: unknown): Response =>
@@ -138,6 +138,9 @@ function isAuthenticatedCaller(req: Request): boolean {
 // public.security_events (migration 020) — best-effort, raw fetch so
 // the logger needs no extra dependency. A log failure must never
 // change the response: the caller still gets its 429.
+function isPreviewOrigin(origin) {
+  try { const u = new URL(origin); return u.protocol === 'https:' && u.hostname.endsWith('.nandhamusic.pages.dev') } catch { return false }
+}
 async function logRateLimited(
   functionName: string,
   ip: string,
@@ -183,7 +186,7 @@ function isCronCaller(req: Request): boolean {
   return diff === 0;
 }
 
-async function logCronPublish(count: number, slugs: string[]): Promise<void> {
+async function logCronPublish(count: number, slugs: string[]) : Promise<void> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceKey) return;

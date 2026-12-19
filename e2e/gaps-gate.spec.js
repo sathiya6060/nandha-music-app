@@ -1,26 +1,11 @@
-import pathlib, re
-fn='''function isPreviewOrigin(origin) {
-  try { const u = new URL(origin); return u.protocol === 'https:' && u.hostname.endsWith('.nandhamusic.pages.dev') } catch { return false }
-}
-'''
-for fp in pathlib.Path('supabase/functions').glob('*/index.ts'):
-    s=fp.read_text()
-    if 'ALLOWED_ORIGINS' not in s: continue
-    s=re.sub(r'function isPreviewOrigin\(origin\) \{[^}]*\}\n', '', s)
-    s=re.sub(r'function isPreviewOrigin\(origin\) \{\n[^\n]*\n\}\n', '', s)
-    if 'ALLOWED_ORIGINS.has(origin)' in s and 'isPreviewOrigin(origin)' not in s:
-        s=s.replace('ALLOWED_ORIGINS.has(origin)','(ALLOWED_ORIGINS.has(origin) || isPreviewOrigin(origin))')
-    i=s.index('const ALLOWED_ORIGINS'); j=s.index('])',i)+2
-    s=s[:j]+'\n'+fn+s[j:]
-    fp.write_text(s); print('cors',fp, s.count('function isPreviewOrigin'))
-pathlib.Path('e2e/gaps-gate.spec.js').write_text('''// Gaps gate (v1.2.53): deploy proof, logo bare-N, console 0/0, LCP budget.
+// Gaps gate (v1.2.53): deploy proof, logo bare-N, console 0/0, LCP budget.
 import { test, expect } from '@playwright/test'
 test.describe('gaps gate', () => {
   test('deploy proof: version.json has version and buildId', async ({ request }) => {
     const res = await request.get('/version.json')
     expect(res.ok()).toBeTruthy()
     const body = await res.json()
-    expect(body.version).toMatch(/^\\d+\\.\\d+\\.\\d+$/)
+    expect(body.version).toMatch(/^\d+\.\d+\.\d+$/)
     expect(String(body.buildId || '').length).toBeGreaterThan(3)
   })
   test('logo bare-N check: header uses bare N, no lockup', async ({ page }) => {
@@ -55,12 +40,3 @@ test.describe('gaps gate', () => {
     expect(lcp, 'LCP ms').toBeLessThan(4000)
   })
 })
-''')
-p=pathlib.Path('playwright.config.js'); s=p.read_text()
-if 'gaps-gate' not in s:
-    s=s.replace("'**/mobile-390-ux.spec.js',", "'**/mobile-390-ux.spec.js',\n      '**/gaps-gate.spec.js',",1)
-    p.write_text(s)
-print('gaps registered', 'gaps-gate' in p.read_text())
-for f in ['fix153.py','fixcors.py','fixpw.py']:
-    pathlib.Path(f).unlink(missing_ok=True)
-print('DONE')

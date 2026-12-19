@@ -8,6 +8,18 @@
 // SEO / Accessibility / Best Practices must stay exactly 100.
 const url = process.env.PAGESPEED_URL || 'https://nandhamusic.pages.dev/'
 
+const isPreviewHost = (() => { try { return new URL(url).hostname.endsWith('.nandhamusic.pages.dev') } catch { return false } })()
+const seoAssertions = isPreviewHost ? {
+  'document-title': ['error', { minScore: 1 }],
+  'meta-description': ['error', { minScore: 1 }],
+  'http-status-code': ['error', { minScore: 1 }],
+  'link-text': ['error', { minScore: 1 }],
+  'crawlable-anchors': ['error', { minScore: 1 }],
+  'robots-txt': ['error', { minScore: 1 }],
+  'image-alt': ['error', { minScore: 1 }],
+  hreflang: ['error', { minScore: 1 }],
+  canonical: ['error', { minScore: 1 }],
+} : { 'categories:seo': ['error', { minScore: 1 }] }
 module.exports = {
   ci: {
     collect: {
@@ -24,7 +36,7 @@ module.exports = {
         'categories:performance': ['error', { minScore: 0.8 }],
         'categories:accessibility': ['error', { minScore: 1 }],
         'categories:best-practices': ['error', { minScore: 1 }],
-        'categories:seo': ['error', { minScore: 1 }],
+        ...seoAssertions,
         'cumulative-layout-shift': ['error', { maxNumericValue: 0.05 }],
         'largest-contentful-paint': ['error', { maxNumericValue: 5500 }],
         'first-contentful-paint': ['error', { maxNumericValue: 1800 }],

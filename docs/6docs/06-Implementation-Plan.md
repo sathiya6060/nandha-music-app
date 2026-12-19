@@ -50,3 +50,5 @@ Oru oru change/deploy-kum affected documents same work-la update pannanum — ve
 - Consent CLS reserve, TopBar live search, 44px tap targets, meaningful alt; pre-deploy + CI + live CLS/search/alt/tap/console/play verify before complete.
 - 18 Dec 2026 (v1.2.46): routes overlap fix (25 rules, Cloudflare 8000057) + deploy-stop preview gates (PageSpeed/SEO/Search Console/all-API/click-to-play enforced/E2E full-cover strengthened). Gate fail = deploy stop, no skip. Version: v1.2.46 state · 18 Dec 2026.
 - 18 Dec 2026 (v1.2.47): Navidrome-level gates added — architecture layer lint, API contract OpenAPI + breaking-change diff, coverage floor ratchet, race/shuffle seeded run, zero-warning lint + type-check, security automation (existing PR/push/weekly), release automation tag-to-release. All in pre-deploy-check.sh; gate fail = deploy stop. Design Brief: no UI change. Backend Schema: no schema/RLS change.
+
+- v1.2.53 (19 Dec 2026): PageSpeed preview SEO audits, preview-origin CORS, pause-during-buffering pending intent + test, mobile 390 UX E2E gate, gaps gate (deploy proof, logo bare-N, console 0/0, LCP budget).
