@@ -4,9 +4,9 @@ import { describe, it, expect } from 'vitest'
 import { effectiveTurnstileSiteKey, turnstileRequired } from '../turnstile.js'
 
 describe('turnstile admin toggle', () => {
-  it('ON / unset keeps the site key (login never breaks by default)', () => {
+  it('ON keeps the site key; unset (settings loading) hides widget, no flash', () => {
     expect(effectiveTurnstileSiteKey('key', 1)).toBe('key')
-    expect(effectiveTurnstileSiteKey('key', undefined)).toBe('key')
+    expect(effectiveTurnstileSiteKey('key', undefined)).toBe('')
     expect(turnstileRequired(effectiveTurnstileSiteKey('key', undefined), null)).toBe(true)
   })
   it('OFF hides the widget: no key, never blocked, no token needed', () => {
