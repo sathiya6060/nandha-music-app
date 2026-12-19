@@ -537,3 +537,7 @@ Total E2E test declarations: 126
 ## CLS Margin-Collapse & Captcha Slot Fix (PR #152, 20 Dec 2026)
 - Added display: flow-root on main to prevent child top-margin collapse from shifting <main> (81px -> 73px) when Discover replaces LoadingFallback.
 - Added .auth-captcha-slot (min-height: 112px) around Turnstile + notice in Login.jsx to prevent submit-button CLS on /login and /signup.
+
+## LoadingFallback 60vh & Topbar Specificity Fix (PR #153, 20 Dec 2026)
+- Changed LoadingFallback minHeight from 100dvh to 60vh so <main> stays 100dvh (844px) instead of expanding to 1052px (100dvh + padding-bottom) and shrinking back to 844px on route mount.
+- Raised specificity to .topbar .topbar__actions (lex-wrap: nowrap; height: 44px) and .auth-captcha-slot to 132px.
