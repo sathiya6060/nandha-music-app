@@ -14,6 +14,13 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.53] - 19 Dec 2026
+- Gaps gate E2E (`e2e/gaps-gate.spec.js`): deploy proof via version.json, logo bare-N check, console error/warning 0/0, LCP budget <4000ms.
+- Deploy #27 PageSpeed gate fix: preview SEO assertions check every SEO audit except platform-noindex is-crawlable (production categories:seo=1 unchanged); Edge Functions allow Cloudflare preview origins for CORS.
+- Pause during buffering/loading records pending-pause intent, applied on playing (playerPauseBuffering regression).
+- Mobile 390px UX gate in CI E2E (e2e/mobile-390-ux.spec.js): overflow, bottom-nav fit, tap targets, clipped text.
+- CAPTCHA disabled both sides by Sathiya approval; login PASS admin 12/12 parent-verified. Security Scan remains disabled at his order.
+
 ## [1.2.52] — 19 Dec 2026
 - **API gate mint payload fix (deploy run #26):** preview API gate sent the first track UUID as `track` to `get-audio-url` action=preview, which requires `<slug>.mp3` and refused 403 `track_not_allowed`, skipping production after SEO gate passed. Gate now selects `id,slug` and sends `previewMintTrack({slug})` (`scripts/lib/apiGateMint.mjs`); regression `scripts/lib/apiGateMint.test.js`.
 

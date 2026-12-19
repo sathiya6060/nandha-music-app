@@ -151,12 +151,17 @@ const AUDIO_CONTENT_TYPES = new Map([
   ["audio/ogg", "audio/ogg"],
   ["audio/flac", "audio/flac"],
   ["audio/x-flac", "audio/flac"],
-]);
+])
+
+
+;
 
 // A4-2: unknown or missing origins get NO Access-Control-Allow-Origin
 // header at all (fail closed) instead of defaulting to the production
 // origin. A browser on an unknown origin is refused; curl/same-origin
 // callers are unaffected by CORS.
+// Self-contained for dashboard paste deploy (no _shared import).
+const isPreviewOrigin = (origin: string): boolean => { try { const u = new URL(origin); return u.protocol === 'https:' && u.hostname.endsWith('.nandhamusic.pages.dev') } catch { return false } }
 function corsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
@@ -164,7 +169,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     Vary: "Origin",
   };
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && (ALLOWED_ORIGINS.has(origin) || isPreviewOrigin(origin))) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
   return headers;

@@ -351,6 +351,8 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `no-demo-data.spec.js`
 - [ ] `offline.spec.js`
 - [ ] `permanent-gate.spec.js`
+- [ ] `mobile-390-ux.spec.js`
+- [ ] `gaps-gate.spec.js`
 - [ ] `playlists.spec.js`
 - [ ] `privacy.spec.js`
 - [ ] `redis-cache-auth.spec.js`
