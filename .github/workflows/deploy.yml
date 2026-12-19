@@ -101,6 +101,15 @@ jobs:
         env:
           PAGESPEED_URL: ${{ steps.preview.outputs.url }}/
         run: ./node_modules/.bin/lhci autorun --config=lighthouserc.pagespeed.cjs
+      - name: Install Playwright browser (E2E cover gate)
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: E2E cover gate on preview (deploy-stop)
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ steps.preview.outputs.url }}
+        # Every route x 390/1280 + detail pages + play/pause/next/prev +
+        # as-you-type search + nav links, zero console/network errors,
+        # overflow/alt/names/tap targets, CLS <= 0.05, click-to-play < 1.5 s.
+        run: ./node_modules/.bin/playwright test --config=playwright.cover.config.js
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -120,8 +129,13 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: node scripts/live-playback-check.mjs
+      - name: E2E cover gate on live site
+        id: cover_live
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ env.SITE_URL }}
+        run: ./node_modules/.bin/playwright test --config=playwright.cover.config.js
       - name: Roll back to the previous deployment if smoke failed
-        if: failure() && (steps.smoke.outcome == 'failure' || steps.playback.outcome == 'failure') && steps.prev.outputs.id != ''
+        if: failure() && (steps.smoke.outcome == 'failure' || steps.playback.outcome == 'failure' || steps.cover_live.outcome == 'failure') && steps.prev.outputs.id != ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

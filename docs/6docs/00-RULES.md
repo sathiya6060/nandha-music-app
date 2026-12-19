@@ -13,6 +13,7 @@ human/Claude must do it and say PASS/FAIL/UNVERIFIED; nothing blocks it yet.
 | 2 | Runtime code change (src, functions, supabase) must update a `docs/6docs/*.md` (version/date/changelog) | `scripts/check-pr-rules.mjs` R2, CI job `pr rules` | GATE |
 | 3 | Lint, unit tests, build, bundle budget green | `scripts/pre-deploy-check.sh` in CI | GATE |
 | 4 | Every guest/listener/admin flow works (play, pause, next, prev, playlist, share, search, nav, cards, login, admin) | Playwright E2E, mock backend, `no-skips` check | GATE (mock backend only) |
+| 4b | E2E COVER: every route x 390/1280, details, play/pause/next/prev, search, nav, console/network zero, CLS | `e2e/live-cover.spec.js` + `coverGateContract.test.js` | GATE: PR CI (mock), deploy-stop on preview, post-deploy on live (rollback) |
 | 5 | Zero console/network/CSP errors in E2E | `e2e/gate.js` permanent gate | GATE |
 | 6 | SQL migrations + RLS tests | CI job `sql` | GATE |
 | 7 | Edge functions tested | CI job `edge function deno tests` | GATE |
@@ -42,6 +43,7 @@ never reverts a good release.
   any live gate yet (FAIL/UNVERIFIED in the Implementation Plan).
 
 ## Changelog
+- 19 Dec 2026 (v1.2.51): E2E cover gate wired into CI, deploy preview and live; route-coverage contract.
 - 16 Dec 2026 (v1.2.30): rebased onto v1.2.29 main; scheduled synthetic workflow added (rule 12 runner, unverified); N+1 batch fix (admin album membership, sign-in library merge).
 - 16 Dec 2026 (v1.2.29): rules table created; gates R1/R2 and the live playback check added.
 - 16 Dec 2026 (v1.2.29): Sonar fixes in the new scripts (regex grouping, fixed git path/PATH, exact audio-host rebuild); playback budget now includes catalog time; R1 matches fix wording anywhere in the title.

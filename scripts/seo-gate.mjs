@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isPublicPagesIndexable } from './lib/seoGate.mjs';
 // SEO deploy gate (v1.2.46): runs against the PREVIEW deployment in
 // deploy.yml BEFORE production deploy; any failure stops the deploy.
 // Checks: title, meta description, canonical, WebSite structured data
@@ -64,7 +65,7 @@ check('mobile viewport meta', /<meta[^>]+name="viewport"[^>]+width=device-width/
 check('sitemap valid xml', sitemap.text.includes('<urlset') && sitemap.text.includes('</urlset>'))
 check('robots allows crawl', !/Disallow:\s*\/\s*$/m.test(robots.text))
 check('robots sitemap line', /Sitemap:\s*https:\/\/([a-z0-9-]+\.)?nandhamusic\.(com|pages\.dev)\/sitemap\.xml/i.test(robots.text))
-check('public pages indexable (no noindex)', !/noindex/.test(home.res.headers.get('x-robots-tag') || '') && !home.text.includes('content="noindex'))
+check('public pages indexable (no noindex)', isPublicPagesIndexable({ hostname: new URL(base).hostname, xRobotsTag: home.res.headers.get('x-robots-tag') || '', html: home.text }));
 console.log('indexable pages:', urls.join(' '))
 console.log('excluded (noindex private): /login /admin /search /library /settings')
 for (const u of urls) { const p = new URL(u).pathname; const r = await get(p); check(`sitemap fetch ok ${p}`, r.res.status === 200, String(r.res.status)) }

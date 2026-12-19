@@ -65,11 +65,23 @@ describe('permanent gate spec discovery', () => {
     // warning on that route would never fail CI. Synthetic live specs
     // (own config, deliberate 4xx probes) are the only exception.
     const synthetic = read('playwright.synthetic.config.js')
+    const cover = read('playwright.cover.config.js')
     const specs = readdirSync(new URL('e2e/', root)).filter((name) =>
       name.endsWith('.spec.js'),
     )
     for (const spec of specs) {
       if (synthetic.includes(spec)) continue
+      // The cover spec also runs against REAL deployments, where gate.js's
+      // mock backend must not be installed. It carries its own zero-error
+      // collector (console, pageerror, requestfailed, http>=400, CSP) and
+      // is only exempt while it keeps one.
+      if (cover.includes(spec)) {
+        const own = read(`e2e/${spec}`)
+        expect(own, `${spec} needs its own console collector`).toContain("page.on('console'")
+        expect(own).toContain("page.on('pageerror'")
+        expect(own).toContain("page.on('response'")
+        continue
+      }
       expect(
         read(`e2e/${spec}`),
         `${spec} must import test from './gate.js' (zero console gate)`,

@@ -388,6 +388,7 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `_sitemap.js`
 - [ ] `csp-report.js`
 - [ ] `protection-gates.spec.js`
+- [ ] `live-cover.spec.js`
 - [ ] `protectionGatesContract.test.js`
 - [ ] `smokePropagationContract.test.js`
 - [ ] `tsconfig.json` (strict checkJS allowlist, v1.2.43)

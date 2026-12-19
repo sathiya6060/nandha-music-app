@@ -14,7 +14,7 @@ import Spinner from './Spinner.jsx'
  * the first Play click used to look dead for ~10s with a stale Play
  * state and no feedback at all.
  */
-export default function TrackCard({ track }) {
+export default function TrackCard({ track, queue }) {
   const { t } = useI18n()
   const player = usePlayer()
 
@@ -28,7 +28,9 @@ export default function TrackCard({ track }) {
     // and preserves the queue, instead of restarting it as a
     // single-track queue.
     if (isCurrent) player?.playPause?.()
-    else player?.play?.(track, [track])
+    // v1.2.30: play inside the section's list so Next/Previous work
+    // (a lone [track] queue left both buttons dead after a card tap).
+    else player?.play?.(track, Array.isArray(queue) && queue.length > 0 ? queue : [track])
   }
 
   return (
@@ -46,7 +48,7 @@ export default function TrackCard({ track }) {
         }
       >
         {track.cover ? (
-          <img className="track-card__cover" src={track.coverSmall || track.cover} onError={(e) => { if (track.cover && e.currentTarget.src !== track.cover) e.currentTarget.src = track.cover }} alt={`${track.titleEn || track.titleTa || 'Song'} cover`} decoding="async" loading="lazy" width={800} height={800} />
+          <img className="track-card__cover" src={track.cover} alt={`${track.titleEn || track.titleTa || 'Song'} cover`} decoding="async" loading="lazy" width={800} height={800} />
         ) : (
           <span
             className="cover-placeholder track-card__cover"

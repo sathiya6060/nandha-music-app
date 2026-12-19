@@ -111,6 +111,7 @@ export default defineConfig({
       name: 'guest',
       testMatch: [
         '**/permanent-gate.spec.js',
+        '**/live-cover.spec.js',
         '**/guest.spec.js',
         '**/no-demo-data.spec.js',
         '**/auth-hardening.spec.js',

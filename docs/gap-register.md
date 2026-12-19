@@ -15,7 +15,8 @@ listed until their proof exists.
 | API | contract OpenAPI + breaking diff | ADDED v1.2.47 | docs/openapi.yaml, docs/api-contract-baseline.json, scripts/check-api-contract.mjs |
 | API | all-API read+write status | PASS gate | scripts/api-status-gate.mjs in deploy preview gates |
 | E2E | full-cover mobile 390 + desktop, console zero, click-to-play <1.5s | PASS gate | e2e/full-cover.spec.js + e2e/gate.js in CI |
-| E2E | detail/playlist/mix/admin-edit real-slug routes | OPEN gap | conditional-visibility clicks; real-slug detail E2E not yet asserted |
+| E2E | detail routes (track/album/artist/playlist/mix) discovered from Home links, asserted on preview + live | ADDED v1.2.51 | e2e/live-cover.spec.js; admin-edit real-slug still OPEN |
+| E2E | cover gate on preview (deploy-stop) + live (rollback) + route-coverage contract | ADDED v1.2.51, first real run pending deploy | deploy.yml, coverGateContract.test.js |
 | SEO | title/meta/canonical/sitemap 14/robots/schema/favicon square/noindex/404 | PASS gate | scripts/seo-gate.mjs; preview-host fixes 18 Dec |
 | SEO | SEO/A11y/Best Practices = 100 | PASS gate | lighthouserc.pagespeed.cjs minScore 1 exact |
 | Console | 0 errors 0 warnings | PASS gate | e2e/gate.js console-zero on core specs |
@@ -32,10 +33,10 @@ listed until their proof exists.
 | Tools | Better Stack | ACTIVE 4/4 monitors up 14d+ | live check 18 Dec |
 | Tools | Supabase | HEALTHY 100% success 60m | live check 18 Dec |
 | Tools | Upstash Redis | ACTIVE 470 commands/month | live check 18 Dec |
-| Tools | Cloudflare | ACTIVE 20,664/100,000 requests today | live check 18 Dec |
+| Tools | Cloudflare | ACTIVE 1,134/100,000 requests today UTC 19 Dec (reset midnight UTC); last-24h production Functions 91,915 — old live middleware still billing until v1.2.51 deploys | live check 18 Dec |
 | Documents | 6 docs + architecture/checklists read; affected updated version/date/changelog | PASS | TRD, Plan, architecture, inventory, cross-check, CHANGELOG per release |
 | Release | tag-to-release automation | ADDED v1.2.47 | .github/workflows/release.yml; first tag pending |
-| Deploy | middleware scope v1.2.46 production | OPEN | deploy #22 stopped by SEO preview gate (deploy-stop proof); gate fixed in v1.2.47, redeploy pending |
+| Deploy | middleware scope v1.2.46 production | OPEN | deploy #22 stopped by SEO preview gate (deploy-stop proof); gate fixed in v1.2.51 (preview-host X-Robots exemption + regression test), redeploy pending |
 | Domain | nandhamusic.com DNS in this browser | OPEN not-verified | pages.dev verified; custom domain did not resolve here |
 
 ## Open gaps (not empty until proof)
