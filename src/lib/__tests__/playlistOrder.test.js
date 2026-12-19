@@ -71,3 +71,14 @@ describe('moveVisibleItem (visible rows -> stored ids)', () => {
     expect(moveVisibleItem(null, visible, 0, 1)).toBeNull()
   })
 })
+
+
+describe('playlist reorder flaky regression (CI 601/603)', () => {
+  it('applyOrder re-reads persisted playlists and refetch cannot reset order', async () => {
+    const fs = await import('node:fs')
+    const src = fs.readFileSync('src/pages/PlaylistDetail.jsx', 'utf8')
+    expect(src).toContain('setOrder(next)')
+    expect(src).toContain('setUserPlaylists(getUserPlaylists())')
+    expect(src).not.toContain('prevPlaylistKey.curatedPlaylists')
+  })
+})

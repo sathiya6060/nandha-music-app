@@ -16,6 +16,7 @@ Simple maintenance history: which version fixed which issue.
 
 
 ## [1.2.58] - 19 Dec 2026
+- Listener reorder flaky fixed genuinely: catalog refetch no longer resets playlist order override; applyOrder re-reads persisted user playlists; E2E waits dialog close + both rows + saved toast with real timeouts; regression contract added.
 - Deploy #34 cover 44/48 CLS fix from measured layout-shift sources: captcha widget/notice hidden while site settings load (default-ON flash caused signup CLS 0.126), topbar/footer/discover-card CLS reserves (artist 0.288, mix 0.069). Assertions unchanged.
 - Gate-rules one-time audit: PR gates 10/10, deploy gates list, PRD matrix in docs/6docs/07-PRD-Gates.md; Security Scan stays disabled by owner order, preview-only target. Correction: v1.2.57 changelog signup-noise line had no matching diff.
 
