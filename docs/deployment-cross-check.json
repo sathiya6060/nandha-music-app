@@ -2481,6 +2481,13 @@
         "id": "mobile-390-ux.spec.js",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
         "status": "unverified"
+      },
+      {
+        "category": "Gate files",
+        "evidence": "Preview propagation wait gate; proof in deploy run",
+        "id": "wait-preview-assets.mjs",
+        "knownGap": "Live proof pending deploy run",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
@@ -3223,5 +3230,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.55"
+  "updatedForVersion": "1.2.56"
 }

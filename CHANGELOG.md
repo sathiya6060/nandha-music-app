@@ -15,6 +15,10 @@ Simple maintenance history: which version fixed which issue.
 - After merge + deploy, tag the release `v<version>` in Git.
 
 
+## [1.2.56] - 19 Dec 2026
+
+- Deploy gate: wait for Cloudflare preview asset propagation before SEO/API/PageSpeed/cover gates. New scripts/wait-preview-assets.mjs polls cache-busted version.json (commit must match deploy SHA) and every hashed JS/CSS asset in index.html until all return 200 (max 6 min, then fails). Fixes deploy run 50502866307 PageSpeed best-practices 0.96 from stale JS 404. Gate thresholds unchanged, no bypass. Regression test scripts/lib/previewAssets.test.js.
+
 ## [1.2.55] - 19 Dec 2026
 
 - Deploy #29 cover gate (40/48) fixes: _routes adds /mix/* and /playlist/* (weekly-mix direct link was 404); Turnstile widget mounts only after site settings load (no console/CLS flash when CAPTCHA disabled); DetailLoading reserves viewport height (artist CLS); cover gate treats all third-party Turnstile console lines as known noise.

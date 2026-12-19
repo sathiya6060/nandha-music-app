@@ -88,6 +88,10 @@ jobs:
           test -n "$url"
           echo "preview gate URL: $url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Wait preview assets propagate (deploy-stop)
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: node scripts/wait-preview-assets.mjs "${{ steps.preview.outputs.url }}"
       - name: SEO + API + click-to-play gates on preview (deploy-stop)
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
