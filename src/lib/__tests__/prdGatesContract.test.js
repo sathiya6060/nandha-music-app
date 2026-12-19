@@ -32,7 +32,7 @@ describe('PRD gate matrix', () => {
 describe('20-row mismatch contracts (20 Dec 2026)', () => {
   const read = async (p) => (await import('node:fs')).readFileSync(p, 'utf8')
   it('B7 daily mix daypart windows exist in catalog', async () => {
-    expect(await read('src/lib/catalog.js')).toContain('daypart')
+    expect(await read('src/data/catalog.js')).toContain('daypart')
   })
   it('B11 aarti alarm save exists in Settings', async () => {
     expect(await read('src/pages/Settings.jsx')).toContain('saveAartiAlarm')
