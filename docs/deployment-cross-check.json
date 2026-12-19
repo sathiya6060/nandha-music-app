@@ -2358,6 +2358,20 @@
       },
       {
         "category": "Protection-gate inventory extension",
+        "evidence": "Written 19 Dec 2026 (v1.2.53); checks every evidence path in docs/6docs/07-PRD-Gates.md exists",
+        "id": "prdGatesContract.test.js",
+        "knownGap": "Proves repo side only; first CI run pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "Written 19 Dec 2026 (v1.2.53); blocks payment SDKs in dependencies (PRD C5)",
+        "id": "freeTierContract.test.js",
+        "knownGap": "Proves repo side only; first CI run pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
         "evidence": "Declare-gate v1.2.39; CI contract test enforces listing",
         "id": "protectionGatesContract.test.js",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
@@ -3126,5 +3140,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.52"
+  "updatedForVersion": "1.2.53"
 }

@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.53] - 2026-12-19
+
+- docs/6docs/07-PRD-Gates.md: every PRD line mapped to the gate that enforces it (GATE / PARTIAL / MANUAL / NONE / UNVERIFIED) with open actions. `prdGatesContract.test.js` fails CI when the matrix names a file that does not exist; `freeTierContract.test.js` blocks payment SDKs (PRD: free tier only).
+
 ## [1.2.52] — 19 Dec 2026
 - **API gate mint payload fix (deploy run #26):** preview API gate sent the first track UUID as `track` to `get-audio-url` action=preview, which requires `<slug>.mp3` and refused 403 `track_not_allowed`, skipping production after SEO gate passed. Gate now selects `id,slug` and sends `previewMintTrack({slug})` (`scripts/lib/apiGateMint.mjs`); regression `scripts/lib/apiGateMint.test.js`.
 
