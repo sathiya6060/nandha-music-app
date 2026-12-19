@@ -1,0 +1,141 @@
+# Gate Rules - all gates, one list
+
+Created 19 Dec 2026 (v1.2.58, PR #150) at owner order. Source of truth is code:
+workflows in `.github/workflows`, gate scripts in `scripts/`, E2E specs in `e2e/`,
+contract tests beside the code, PRD matrix in `07-PRD-Gates.md`. No gate may be
+skipped, bypassed, weakened or removed to get green. Merge only when required
+PR checks are green. Deploy only through the Deploy production workflow.
+
+## 1. PR required checks (10/10 must pass)
+
+1. CI `lint + tests + build + e2e` - lint 0 errors, unit/contract tests, build,
+   bundle budgets, Playwright E2E (guest + listener + admin + full-cover projects).
+2. SQL migrations + RLS checks.
+3. Lighthouse mobile Slow 4G.
+4. SonarCloud - quality gate incl. duplication on new code <= 3%, security rating.
+5. CodeQL actions.
+6. CodeQL javascript-typescript.
+7. CodeQL python.
+8. Code scanning results (CodeQL aggregate).
+9. Edge function Deno tests (Supabase functions typecheck/test).
+10. PR rules - 6-docs checklist, version/changelog/manifest consistency,
+    feature-inventory mapping, permanent-gate contract.
+
+Optional, NOT required: Security Scan (ZAP/ffuf/sqlmap). It targets preview only
+(`gate-preview.nandhamusic.pages.dev`), never production. Owner disabled it
+manually on 19 Dec 2026 - do not re-enable without owner order.
+
+## 2. Deploy production workflow gates, in order (all deploy-stop)
+
+1. Record currently live deployment / rollback target.
+2. Pre-deploy gate: lint + tests + build + budgets (`scripts/pre-deploy-check.sh`).
+3. Refuse production build without Supabase URL + Turnstile site key.
+4. Deploy preview for gates (Cloudflare Pages preview).
+5. Wait preview assets propagate (`scripts/wait-preview-assets.mjs`): preview
+   `/version.json` commit must equal deploy SHA and every hashed JS/CSS asset
+   in index.html must return 200 (max 6 min, then fail). Added v1.2.56 after
+   deploy run 50502866307 PageSpeed stale-JS 404.
+6. SEO gate (`scripts/seo-gate.mjs`): public pages indexable. Only exemption:
+   Cloudflare preview host (`*.nandhamusic.pages.dev`) platform
+   `X-Robots-Tag: noindex`. Meta `noindex` fails everywhere; production host
+   `nandhamusic.pages.dev` and custom domain `noindex` fail strict.
+7. API gate (`scripts/api-status-gate.mjs`): all-API status where a route
+   exists; signed-audio mint sends `<slug>.mp3`, never the track UUID
+   (UUID is refused 403 `track_not_allowed`).
+8. Click-to-play gate: playback starts, budget < 1.5s.
+9. PageSpeed gate on preview (`lighthouserc.pagespeed.cjs`): best-practices
+   = 1 strict; SEO = 1 strict on production host, on preview every SEO audit
+   except platform `is-crawlable` asserted = 1.
+10. E2E cover gate on preview (`playwright.cover.config.js`,
+    `e2e/live-cover.spec.js`, 48 tests desktop+mobile): every route renders,
+    console error/warning = 0 (only known third-party noise exempt: Turnstile
+    console lines + PAT 401 on auth routes), CLS <= 0.05 per route, no
+    horizontal overflow, images load, exactly one h1, CSP violations = 0,
+    detail links present, search + player controls work.
+11. Production environment approval in browser (owner rule: do not wait).
+12. Deploy to Cloudflare Pages (production).
+13. Smoke test live site.
+14. Live playback check.
+15. E2E cover gate on live site (same 48 tests).
+16. Roll back if live smoke failed.
+
+## 3. CI E2E specs (registered in Playwright configs, import `./gate.js`)
+
+- `live-cover.spec.js` - deploy preview + live cover gate (above).
+- `gaps-gate.spec.js` - deploy proof (`/version.json` semver + buildId),
+  logo bare-N (`nandha-logo-192.png`, never lockup on dark), console 0/0,
+  LCP budget < 4000ms.
+- `mobile-390-ux.spec.js` - 390x844: no horizontal overflow on /, /search,
+  /library, /settings; bottom-nav inside viewport, tap targets >= 40px,
+  no clipped nav text.
+- `visual.spec.js` - visual baselines 6 routes x 390/768/1440, maxDiffPixelRatio
+  0.05. Baseline change only for intentional layout change, inspected.
+- `a11y.spec.js` - axe, no serious/critical violations.
+- `guest.spec.js`, `listener.spec.js`, `admin.spec.js`, `full-cover.spec.js`
+  (signed-in/admin need E2E secrets; empty secret = exact blocker, never invent).
+- `auth-hardening`, `monitoring`, `no-demo-data`, `permanent-gate`,
+  `playlists`, `privacy`, `protection-gates`, `release-scheduling`,
+  `search-server`, `security`, `offline`, `delete-account`,
+  `redis-cache-auth`, `signed-playback` specs.
+- Pause-during-buffering: unit regression
+  `src/player/__tests__/playerPauseBuffering.test.js` (pending pause recorded
+  while loading outside double-tap grace, applied on playing).
+
+## 4. Unit / contract regression tests for gates
+
+- `scripts/lib/seoGate.test.js` - preview noindex pass, production/custom/
+  other-project noindex fail, meta noindex fail everywhere.
+- `scripts/lib/apiGateMint.test.js` - mint payload `<slug>.mp3`, malformed slug refused.
+- `scripts/lib/previewAssets.test.js` - asset parsing, stale version mismatch,
+  SSRF host allowlist (https `*.nandhamusic.pages.dev` only).
+- `src/lib/__tests__/clsReserves.test.js` - captcha hidden while site settings
+  load + submit blocked, topbar/footer/discover CLS reserves present.
+- `src/lib/__tests__/turnstileToggle.test.js` - CAPTCHA off hides widget;
+  settings loading (undefined) hides widget, no flash.
+- `src/lib/__tests__/posthog.test.js` - automated browsers (`navigator.webdriver`)
+  never initialise PostHog (bot warning = console noise, events dropped anyway).
+- `src/lib/__tests__/redisGuard.test.js` - automated browsers never report
+  Redis failures to Sentry; real users still report (throttled, no token in event).
+- `src/lib/__tests__/prdGatesContract.test.js`, `freeTierContract.test.js` -
+  PRD gate matrix + free-tier contracts (see `07-PRD-Gates.md`).
+- Version consistency: `package.json` = `package-lock.json` =
+  `docs/deployment-cross-check.json` `updatedForVersion`, CHANGELOG entry exists.
+- Feature inventory: every new spec/script mapped in
+  `docs/feature-inventory-checklist.md` + deployment cross-check coverage.
+
+## 5. Platform / quota rules
+
+- `public/_routes.json`: only listed public/API routes invoke Functions.
+  Scanner paths outside the include list stay static (no Function billing).
+  Private app routes (/admin, /search, /library, /liked, /playlists, /profile,
+  /settings, /submit, /forgot-password, /reset-password) are static SPA by
+  design - no Function quota. `/mix/*` and `/playlist/*` are included so
+  direct detail links work.
+- Edge Function CORS: production origins + `https://*.nandhamusic.pages.dev`
+  preview origins only. Functions are self-contained for dashboard paste
+  deploy (no `_shared` import). Repo change alone does not deploy a function.
+- Cloudflare free WAF/Bot Fight needs a zone; `pages.dev` is not a customer
+  zone and no zone exists in the account, so no WAF rule is applied.
+- Alerts route to `officialnandhamusic@gmail.com` (Sentry verified 19 Dec 2026).
+
+## 6. One-time gate-vs-code audit (19 Dec 2026, PR #150)
+
+113 checks: 99 PASS, 14 MISS before fix.
+- 3 E2E specs not importing `./gate.js` (delete-account, redis-cache-auth,
+  signed-playback) - fixed v1.2.58.
+- 10 private routes not in `_routes.json` include - by design, see section 5.
+- 1 deploy-step name expectation in the audit script - gate exists, name differed.
+PRD PARTIAL/UNVERIFIED rows in `07-PRD-Gates.md` stay honest: no fake green.
+Tamil lyrics SQL, Daily Mix content, Aarti validation (song optional),
+free tier, PR72/no-new-features, signed-in/Redis/listener, admin/scheduled/HLS
+are classified PASS / PARTIAL / UNVERIFIED there with evidence.
+
+## 7. Live-verify proof required after every production deploy
+
+Version/buildId/commit changed on `https://nandhamusic.pages.dev/version.json`;
+headers (security, cache, no production noindex); literal console error 0 /
+warning 0; click-to-play < 1.5s measured; play/pause/next/prev/card toggle;
+search/nav/login/admin smoke; all-API status; PageSpeed/SEO + LCP; logo bare-N;
+mobile 390 UX; Redis/Sentry status; gate table PASS/FAIL/UNVERIFIED with n/n;
+explicit not-verified line. Never claim production-grade/zero-gap while any
+gap (Sentry, CodeQL, LCP, admin, phone, ZAP, secrets) remains.
