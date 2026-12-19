@@ -2252,6 +2252,7 @@ span.pinned-row__main { cursor: default; }
 
 /* cover-cls-reserve: deploy #33 artist/mix/signup CLS - footer stable during async load */
 main { min-height: 100dvh; }
+.auth-captcha-slot { min-height: 112px; }
 .cf-turnstile { min-height: 65px; }
 
 /* cls-source-reserve: deploy #34 + #35 measured shifts - lock topbar__actions/auth height (44px, no wrap), footer below 100dvh, discover card body/actions min-height */

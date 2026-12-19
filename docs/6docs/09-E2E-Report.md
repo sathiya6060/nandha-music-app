@@ -533,3 +533,7 @@ Total E2E test declarations: 126
 
 ## CLS Reserve Follow-up (PR #151, 20 Dec 2026)
 - Locked .topbar__actions and .topbar__auth to 44px (lex-wrap: nowrap), main to 100dvh, and .discover-card__body / .discover-card__actions / .detail-head min-heights after profiling Deploy #35 (50532011661) shifts on /signup, /artist, and /mix.
+
+## CLS Margin-Collapse & Captcha Slot Fix (PR #152, 20 Dec 2026)
+- Added display: flow-root on main to prevent child top-margin collapse from shifting <main> (81px -> 73px) when Discover replaces LoadingFallback.
+- Added .auth-captcha-slot (min-height: 112px) around Turnstile + notice in Login.jsx to prevent submit-button CLS on /login and /signup.

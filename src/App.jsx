@@ -100,7 +100,7 @@ function LoadingFallback() {
   // so the chunk swap has no layout jump. CLS reserve (#134): the 100dvh min-height keeps the footer below the fold while the chunk loads — a visible footer pushed offscreen by home content was the entire 0.125 CLS shift.
   return (
        <div aria-live="polite" style={{ minHeight: '100dvh' }}>
-      <div className="page-head">
+      <div className="page-head" style={{ marginTop: 12 }}>
         <Skeleton width="55%" height={28} />
         <div style={{ marginTop: 8 }}><Skeleton width="40%" height={16} /></div>
       </div>
