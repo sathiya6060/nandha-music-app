@@ -65,7 +65,7 @@ export default function Login() {
   // login never breaks). Supabase Attack Protection is separate.
   const siteSettings = useSiteSettings()
   const settingsLoading = Boolean(siteSettings.isLoading ?? siteSettings.isPending)
-  const turnstileSiteKey = effectiveTurnstileSiteKey(
+  const turnstileSiteKey = settingsLoading ? '' : effectiveTurnstileSiteKey(
     config.turnstileSiteKey,
     siteSettings.data?.settings?.turnstileEnabled,
   )
