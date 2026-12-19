@@ -1,0 +1,10 @@
+import pathlib, os
+NL = chr(10)
+p = pathlib.Path('supabase/tests/039_tamil_lyrics.test.sql')
+p.write_text(p.read_text().replace("'published'", "'draft'"))
+inv = pathlib.Path('docs/feature-inventory-checklist.md')
+s = inv.read_text()
+s = s.replace('| supabase/tests/039_tamil_lyrics.test.sql | B10 Tamil lyrics SQL gate |', '- [ ] `039_tamil_lyrics.test.sql` - B10 Tamil lyrics roundtrip + uniqueness; unverified until SQL CI green')
+inv.write_text(s)
+os.remove(__file__)
+print('done')
