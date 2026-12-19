@@ -126,6 +126,8 @@ function openCircuit() {
 let lastRedisReportAt = 0
 let lastRedisReportReason = ''
 function reportRedisFailure(reason, status) {
+  // Automated gate browsers (19 Dec: 59 redis_network events, 100% HeadlessChrome on gate-preview) must not page Sentry; real users still report.
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return
   const nowMs = Date.now()
   if (reason === lastRedisReportReason && nowMs - lastRedisReportAt < CIRCUIT_OPEN_MS) return
   lastRedisReportAt = nowMs

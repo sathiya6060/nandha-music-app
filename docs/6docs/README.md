@@ -11,6 +11,7 @@ Current state: **v1.2.29** live 16 Dec 2026; **v1.2.30** in PR #109 (rules gates
 | 4 | Design Brief | [04-Design-Brief.md](04-Design-Brief.md) |
 | 5 | Backend Schema (ERD) | [05-Backend-Schema-ERD.md](05-Backend-Schema-ERD.md) |
 | 6 | Implementation Plan | [06-Implementation-Plan.md](06-Implementation-Plan.md) |
+| 7 | PRD Gate Matrix (every PRD line → its gate) | [07-PRD-Gates.md](07-PRD-Gates.md) |
 
 Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction.md`, Supabase migrations 001–011 (local copy `workspace/nandha-music-app/` — stale-copy risk noted; cross-checked against frozen architecture + v1.2.28 state in AGENTS/MEMORY). Pending/unverified items are marked honestly in each doc. No invented features.
 

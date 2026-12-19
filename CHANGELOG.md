@@ -14,12 +14,27 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+
+## [1.2.54] - 19 Dec 2026
+
+- Sentry redis_network fix: automated gate browsers no longer report Redis failures to Sentry (59 events were 100% HeadlessChrome on gate-preview, release b36331d); real-user Redis failures still report. Regression test added. Sentry alerts routed to officialnandhamusic@gmail.com.
+
+### Fixed
+- Deploy #28 cover gate: PostHog no longer initialises in automated (webdriver) browsers, so its bot-user-agent console warning cannot fail the console 0/0 gate; real-user analytics unchanged and bot events were already dropped by PostHog. Regression test added.
+- Cover gate races: home detail links are polled until the async catalog renders (still required > 0); search asserts the main searchbox (header + page searchboxes made the role locator ambiguous on desktop); Cloudflare Turnstile third-party Debug console lines are known noise like the existing PAT 401, error/warning still fail.
+- PRD gate matrix (PR #145) merged with main; version bumped to 1.2.54.
+
+## [1.2.53] - 2026-12-19
+
+- docs/6docs/07-PRD-Gates.md: every PRD line mapped to the gate that enforces it (GATE / PARTIAL / MANUAL / NONE / UNVERIFIED) with open actions. `prdGatesContract.test.js` fails CI when the matrix names a file that does not exist; `freeTierContract.test.js` blocks payment SDKs (PRD: free tier only).
+
 ## [1.2.53] - 19 Dec 2026
 - Gaps gate E2E (`e2e/gaps-gate.spec.js`): deploy proof via version.json, logo bare-N check, console error/warning 0/0, LCP budget <4000ms.
 - Deploy #27 PageSpeed gate fix: preview SEO assertions check every SEO audit except platform-noindex is-crawlable (production categories:seo=1 unchanged); Edge Functions allow Cloudflare preview origins for CORS.
 - Pause during buffering/loading records pending-pause intent, applied on playing (playerPauseBuffering regression).
 - Mobile 390px UX gate in CI E2E (e2e/mobile-390-ux.spec.js): overflow, bottom-nav fit, tap targets, clipped text.
 - CAPTCHA disabled both sides by Sathiya approval; login PASS admin 12/12 parent-verified. Security Scan remains disabled at his order.
+
 
 ## [1.2.52] — 19 Dec 2026
 - **API gate mint payload fix (deploy run #26):** preview API gate sent the first track UUID as `track` to `get-audio-url` action=preview, which requires `<slug>.mp3` and refused 403 `track_not_allowed`, skipping production after SEO gate passed. Gate now selects `id,slug` and sends `previewMintTrack({slug})` (`scripts/lib/apiGateMint.mjs`); regression `scripts/lib/apiGateMint.test.js`.

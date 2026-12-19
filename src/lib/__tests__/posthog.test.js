@@ -177,3 +177,12 @@ describe('track_played at play start (16 Dec 2026 fix)', () => {
     expect(src).not.toContain("captureEvent('track_played'")
   })
 })
+
+
+describe('posthog webdriver guard (deploy #28 cover gate)', () => {
+  it('does not initialise PostHog in automated browsers', async () => {
+    const fs = await import('node:fs')
+    const src = fs.readFileSync('src/lib/posthog.js', 'utf8')
+    expect(src).toContain('navigator.webdriver')
+  })
+})

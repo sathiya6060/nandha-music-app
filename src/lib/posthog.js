@@ -124,6 +124,9 @@ async function start() {
     return
   }
   if (loading || !hasAccepted()) return
+  // Automated browsers: PostHog drops bot-UA events and warns to console;
+  // do not initialise at all (real users unaffected, console stays 0/0).
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return
   const { token, host } = config()
   if (!token || !host) return
   loading = (async () => {
