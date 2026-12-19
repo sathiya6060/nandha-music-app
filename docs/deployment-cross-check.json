@@ -2483,6 +2483,15 @@
         "status": "unverified"
       },
       {
+        "category": "Migrations",
+        "evidence": "Written 19 Dec 2026 (migration 039, audit trail for settings changes).",
+        "id": "039_audit_settings_action.sql",
+        "knownGap": "Live run on production not yet recorded.",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 20 Dec 2026 v1.2.58 (PR #150): Tamil lyrics roundtrip + uniqueness SQL gate.",
         "id": "039_tamil_lyrics.test.sql",
         "knownGap": "Live proof pending SQL CI on PR #150",
         "status": "unverified"
