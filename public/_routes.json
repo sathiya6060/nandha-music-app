@@ -25,7 +25,9 @@
     "/press/",
     "/about",
     "/about/",
-    "/api/csp-report"
+    "/api/csp-report",
+    "/mix/*",
+    "/playlist/*"
   ],
   "exclude": []
 }

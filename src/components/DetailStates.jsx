@@ -10,7 +10,7 @@ import EmptyState, { Skeleton } from './EmptyState.jsx'
 export function DetailLoading() {
   const { t } = useI18n()
   return (
-    <div>
+    <div style={{ minHeight: '100vh' }}>
       <div className="page-head">
         <h1 className="page-head__title">{t('common.loading')}</h1>
       </div>

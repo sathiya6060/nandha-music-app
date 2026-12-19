@@ -15,6 +15,10 @@ Simple maintenance history: which version fixed which issue.
 - After merge + deploy, tag the release `v<version>` in Git.
 
 
+## [1.2.55] - 19 Dec 2026
+
+- Deploy #29 cover gate (40/48) fixes: _routes adds /mix/* and /playlist/* (weekly-mix direct link was 404); Turnstile widget mounts only after site settings load (no console/CLS flash when CAPTCHA disabled); DetailLoading reserves viewport height (artist CLS); cover gate treats all third-party Turnstile console lines as known noise.
+
 ## [1.2.54] - 19 Dec 2026
 
 - Sentry redis_network fix: automated gate browsers no longer report Redis failures to Sentry (59 events were 100% HeadlessChrome on gate-preview, release b36331d); real-user Redis failures still report. Regression test added. Sentry alerts routed to officialnandhamusic@gmail.com.
