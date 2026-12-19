@@ -2249,3 +2249,7 @@ span.pinned-row__main { cursor: default; }
    ghost button is already hidden and the bar must fit. */
 .topbar__auth { min-width: 168px; white-space: nowrap; }
 @media (max-width: 360px) { .topbar__auth { min-width: 0; } }
+
+/* cover-cls-reserve: deploy #33 artist/mix/signup CLS - footer stable during async load */
+main { min-height: calc(100dvh - 170px); }
+.cf-turnstile { min-height: 65px; }
