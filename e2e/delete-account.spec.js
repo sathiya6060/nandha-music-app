@@ -10,7 +10,7 @@
 // confirm it is gone. The client flow (request → confirmation →
 // cleared local data) is covered by vitest
 // (src/lib/__tests__/deleteAccount.test.js).
-import { test, expect } from '@playwright/test'
+import { test, expect } from './gate.js'
 import { envValue } from './env.js'
 
 const SUPABASE_URL = envValue('VITE_SUPABASE_URL')

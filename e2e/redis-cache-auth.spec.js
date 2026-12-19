@@ -18,7 +18,7 @@
 //
 // NOTE: these tests FAIL until the new function code is deployed —
 // deploy the function first, then run the suite.
-import { test, expect } from '@playwright/test'
+import { test, expect } from './gate.js'
 import { envValue } from './env.js'
 
 const SUPABASE_URL = envValue('VITE_SUPABASE_URL')

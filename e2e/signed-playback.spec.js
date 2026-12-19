@@ -9,7 +9,7 @@
 // No-log rules: credentials come only from env and are never echoed;
 // network listeners record counts/statuses only; the signed URL and
 // session token never leave the page (srcKind is computed in-page).
-import { test, expect } from '@playwright/test'
+import { test, expect } from './gate.js'
 import { accountMenuButton, listenerCreds, signIn, signOut } from './auth.js'
 import { TRACK_TA, dismissCookies, suppressAartiAlarm } from './mode.js'
 
