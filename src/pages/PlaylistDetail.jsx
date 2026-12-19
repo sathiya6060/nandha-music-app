@@ -72,9 +72,9 @@ export default function PlaylistDetail() {
   const [userPlaylists, setUserPlaylists] = useState(() => getUserPlaylists())
   const playlist = useMemo(() => findPlaylist(id, curatedPlaylists, userPlaylists), [id, curatedPlaylists, userPlaylists])
   const [order, setOrder] = useState(null) // user reordering (array of ids)
-  const [prevPlaylistKey, setPrevPlaylistKey] = useState({ id, curatedPlaylists })
-  if (prevPlaylistKey.id !== id || prevPlaylistKey.curatedPlaylists !== curatedPlaylists) {
-    setPrevPlaylistKey({ id, curatedPlaylists })
+  const [prevPlaylistKey, setPrevPlaylistKey] = useState(id)
+  if (prevPlaylistKey !== id) {
+    setPrevPlaylistKey(id)
     setOrder(null)
   }
   const [shareMsg, setShareMsg] = useState('')
@@ -161,6 +161,7 @@ export default function PlaylistDetail() {
       return
     }
     setOrder(next)
+    setUserPlaylists(getUserPlaylists())
     showToast?.(t('toast.playlistReordered'))
   }
 

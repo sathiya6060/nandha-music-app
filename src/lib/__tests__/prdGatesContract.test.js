@@ -27,3 +27,30 @@ describe('PRD gate matrix', () => {
     }
   })
 })
+
+
+describe('20-row mismatch contracts (20 Dec 2026)', () => {
+  const read = async (p) => (await import('node:fs')).readFileSync(p, 'utf8')
+  it('B7 daily mix daypart windows exist in catalog', async () => {
+    expect(await read('src/data/catalog.js')).toContain('getDaypart')
+  })
+  it('B11 aarti alarm save exists in Settings', async () => {
+    expect(await read('src/pages/Settings.jsx')).toContain('saveAartiAlarm')
+  })
+  it('D4 HLS enforce flag exists in edge function', async () => {
+    expect(await read('supabase/functions/get-audio-url/index.ts')).toContain('HLS_ENFORCE')
+  })
+  it('D1 D2 PR template carries feature checklist', async () => {
+    expect((await read('.github/pull_request_template.md')).toLowerCase()).toContain('new feature')
+  })
+  it('D3 gate doc keeps UNVERIFIED rows honest', async () => {
+    const src = await read('docs/6docs/07-PRD-Gates.md')
+    expect(src).toContain('UNVERIFIED')
+    expect(src).not.toContain('production-ready: yes')
+  })
+  it('B10 tamil lyrics sql gate exists', async () => {
+    const src = await read('supabase/tests/039_tamil_lyrics.test.sql')
+    expect(src).toContain("lang = 'ta'")
+    expect(src).toContain('unique_violation')
+  })
+})

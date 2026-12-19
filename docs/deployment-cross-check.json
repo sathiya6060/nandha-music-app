@@ -1902,13 +1902,6 @@
         "status": "unverified"
       },
       {
-        "category": "Migrations",
-        "evidence": "Written 17 Dec 2026 v1.2.38 (PR #122): audit settings.update action for Site Settings / Turnstile toggle",
-        "id": "039_audit_settings_action.sql",
-        "knownGap": "Not applied/verified on production; listing is not PASS",
-        "status": "unverified"
-      },
-      {
         "category": "Workflows",
         "evidence": "Added 16 Dec 2026 v1.2.30 (PR #109): 6-hourly signed-in playback synthetic, schedule + manual dispatch only",
         "id": "synthetic.yml",
@@ -2487,6 +2480,20 @@
         "evidence": "Preview propagation wait gate; proof in deploy run",
         "id": "wait-preview-assets.mjs",
         "knownGap": "Live proof pending deploy run",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 19 Dec 2026 (migration 039, audit trail for settings changes).",
+        "id": "039_audit_settings_action.sql",
+        "knownGap": "Live run on production not yet recorded.",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 20 Dec 2026 v1.2.58 (PR #150): Tamil lyrics roundtrip + uniqueness SQL gate.",
+        "id": "039_tamil_lyrics.test.sql",
+        "knownGap": "Live proof pending SQL CI on PR #150",
         "status": "unverified"
       }
     ],
@@ -3230,5 +3237,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.57"
+  "updatedForVersion": "1.2.58"
 }

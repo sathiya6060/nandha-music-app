@@ -40,7 +40,8 @@ export default function ForgotPassword() {
   // and sends no captchaToken. Loading/error keeps ON (safe default,
   // login never breaks). Supabase Attack Protection is separate.
   const siteSettings = useSiteSettings()
-  const turnstileSiteKey = effectiveTurnstileSiteKey(
+  const settingsLoading = Boolean(siteSettings.isLoading ?? siteSettings.isPending)
+  const turnstileSiteKey = settingsLoading ? '' : effectiveTurnstileSiteKey(
     config.turnstileSiteKey,
     siteSettings.data?.settings?.turnstileEnabled,
   )
