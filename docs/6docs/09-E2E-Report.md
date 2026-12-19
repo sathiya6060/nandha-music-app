@@ -541,3 +541,7 @@ Total E2E test declarations: 126
 ## LoadingFallback 60vh & Topbar Specificity Fix (PR #153, 20 Dec 2026)
 - Changed LoadingFallback minHeight from 100dvh to 60vh so <main> stays 100dvh (844px) instead of expanding to 1052px (100dvh + padding-bottom) and shrinking back to 844px on route mount.
 - Raised specificity to .topbar .topbar__actions (lex-wrap: nowrap; height: 44px) and .auth-captcha-slot to 132px.
+
+## Final CLS Anti-Collapse & 186px Captcha Slot (PR #154, 20 Dec 2026)
+- Added padding-top: 1px; margin-top: -1px; on .main to prevent child top-margin collapse from shifting <main> ( .2338 CLS on /artist) while preserving exact visual snapshot heights.
+- Raised .auth-captcha-slot to 186px so /signup submit button stays fixed when Turnstile + notice resolve.
