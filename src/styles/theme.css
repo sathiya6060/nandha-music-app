@@ -2252,12 +2252,13 @@ span.pinned-row__main { cursor: default; }
 
 /* cover-cls-reserve: deploy #33 artist/mix/signup CLS - footer stable during async load */
 main { min-height: 100dvh; }
-.auth-captcha-slot { min-height: 112px; }
+.auth-captcha-slot { min-height: 132px; }
+.main > [aria-live="polite"] { margin-bottom: -180px; }
 .cf-turnstile { min-height: 65px; }
 
 /* cls-source-reserve: deploy #34 + #35 measured shifts - lock topbar__actions/auth height (44px, no wrap), footer below 100dvh, discover card body/actions min-height */
 .topbar{height:60px;min-height:60px}
-.topbar__actions{height:44px;min-height:44px;flex-wrap:nowrap;align-items:center}
+.topbar .topbar__actions{height:44px;min-height:44px;flex-wrap:nowrap;align-items:center}
 .topbar__auth{height:44px;min-height:44px;flex-wrap:nowrap;align-items:center}
 .discover-card__body{min-height:200px}
 .discover-card__actions{min-height:168px}
