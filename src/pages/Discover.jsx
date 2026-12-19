@@ -347,7 +347,7 @@ export default function Discover() {
   return (
     <div>
       <h1 className="sr-only">{t('discover.title')}</h1>
-      <p className="page-head__sub" style={{ margin: '20px 0 12px' }}>{t(player?.isGuest ? 'discover.subtitleGuest' : 'discover.subtitle')}</p>
+      <p className="page-head__sub" style={{ margin: '12px 0' }}>{t(player?.isGuest ? 'discover.subtitleGuest' : 'discover.subtitle')}</p>
       <DiscoverFeed />
     </div>
   )
