@@ -1,4 +1,4 @@
-// E2E COVER GATE (v1.2.51). One spec that covers the app the way a full
+﻿// E2E COVER GATE (v1.2.51). One spec that covers the app the way a full
 // manual cover does, and runs in THREE places:
 //   1. PR CI, guest project, mock backend      (catches UI regressions early)
 //   2. deploy-stop on the Cloudflare preview   (real Supabase/Redis/Tigris)
@@ -107,6 +107,26 @@ function cls(a, where, report) {
 async function settle(page) {
   await page.waitForLoadState('load')
   await page.waitForTimeout(1500) // let lazy content + late layout shifts land
+  // Wait for visible images still in flight (nothing skipped or removed:
+  // broken/404/400 images still fail the audit with naturalWidth === 0).
+  await page.evaluate(async () => {
+    const imgs = [...document.images].filter((img) => {
+      const r = img.getBoundingClientRect()
+      const cs = getComputedStyle(img)
+      return !img.complete && r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'
+    })
+    await Promise.all(
+      imgs.map(
+        (img) =>
+          new Promise((resolve) => {
+            const done = () => resolve()
+            const timer = setTimeout(done, 8000)
+            img.addEventListener('load', () => { clearTimeout(timer); done() }, { once: true })
+            img.addEventListener('error', () => { clearTimeout(timer); done() }, { once: true })
+          }),
+      ),
+    )
+  })
 }
 
 async function prepare(page, vp) {
