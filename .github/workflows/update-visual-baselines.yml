@@ -26,10 +26,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: Update visual baselines
-        run: |
-          npx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://localhost:4173 >/dev/null && break || sleep 1; done
-          BASE_URL=http://localhost:4173 npx playwright test e2e/visual.spec.js --update-snapshots
+        run: npx playwright test e2e/visual.spec.js --update-snapshots
       - name: Commit baselines
         run: |
           git config user.name github-actions
