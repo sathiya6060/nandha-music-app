@@ -246,17 +246,19 @@ export default function Login() {
         {/* Item 06: Turnstile renders only when a site key is
             configured; otherwise nothing appears here and the form
             works exactly as before. */}
-        {turnstileSiteKey && (
-          <TurnstileWidget
-            key={captchaNonce}
-            siteKey={turnstileSiteKey}
-            onToken={setCaptchaToken}
-            onUnavailable={() => setCaptchaUnavailable(true)}
-          />
-        )}
-        {captchaBlocked && (
-          <p role="status" className="topbar__notice">{t('auth.captchaRequired')}</p>
-        )}
+        <div className={config.turnstileSiteKey ? 'auth-captcha-slot' : undefined}>
+          {turnstileSiteKey && (
+            <TurnstileWidget
+              key={captchaNonce}
+              siteKey={turnstileSiteKey}
+              onToken={setCaptchaToken}
+              onUnavailable={() => setCaptchaUnavailable(true)}
+            />
+          )}
+          {captchaBlocked && (
+            <p role="status" className="topbar__notice">{t('auth.captchaRequired')}</p>
+          )}
+        </div>
         <button type="submit" className="btn btn-primary" disabled={busy || configError || captchaBlocked}>
           {busy ? t('common.loading') : mode === 'signup' ? t('auth.signUp') : t('common.signIn')}
         </button>
