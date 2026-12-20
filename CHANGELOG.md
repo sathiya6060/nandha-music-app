@@ -16,7 +16,7 @@ Simple maintenance history: which version fixed which issue.
 
 ## [1.2.66] - 20 Dec 2026
 
-- Deploy #41 (main 272377f, after #157) stopped at the preview cover gate: /signup mobile 0.126, /artist mobile 0.288 / desktop 0.098, /signup 320px 0.197 (live untouched, rollback not needed). Largest source in the report: the footer entering the viewport (0.2338 on /artist, 0.03 on /signup) when a short page replaces the lazy skeleton. Fix: footer keeps its box but is invisible until initial data loads finish (`useIsFetching`, data undefined) and while the route skeleton shows (`[data-route-loading]`). A node that appears is not a layout shift.
+- Deploy #41 (main 272377f, after #157) stopped at the preview cover gate: /signup mobile 0.126, /artist mobile 0.288 / desktop 0.098, /signup 320px 0.197 (live untouched, rollback not needed). Largest source in the report: the footer entering the viewport (0.2338 on /artist, 0.03 on /signup) when a short page replaces the lazy skeleton. Fix: footer keeps its box but is invisible until initial data loads finish (`useIsFetching`, data undefined). A node that appears is not a layout shift.
 - Cover gate failure report now also carries the shift time, a 5-level DOM path per source and a `chrome` block (what stacks above `<main>`, main/footer position). Budget unchanged (0.05). The remaining signup button shifts (+73/-126 px) and the topbar first shift are not reproducible with the mock backend; this report names them on the next preview run.
 - Not proven: live CLS (UNVERIFIED until a deploy passes the cover gate).
 

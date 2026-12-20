@@ -5,15 +5,12 @@ const root = new URL('../../../', import.meta.url)
 const read = (path) => readFileSync(new URL(path, root), 'utf8')
 
 describe('footer never moves into view while content loads (deploy #40: 0.2338 on /artist)', () => {
-  it('footer is invisible until initial queries finish and while the lazy-route skeleton shows', () => {
+  it('footer is invisible until initial queries finish (the lazy skeleton keeps it below the fold)', () => {
     const footer = read('src/components/Footer.jsx')
     const css = read('src/styles/theme.css')
-    const app = read('src/App.jsx')
     expect(footer).toContain('useIsFetching')
     expect(footer).toContain('data-ready')
-    expect(css).toContain('.app-footer[data-ready="false"] { visibility: hidden; }')
-    expect(css).toContain('[data-route-loading]) .app-footer { visibility: hidden; }')
-    expect(app).toContain('data-route-loading=""')
+    expect(css).toContain('.app-footer[data-ready="false"]{visibility:hidden}')
   })
 })
 
