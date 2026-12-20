@@ -102,6 +102,7 @@ html, body { overflow-x: clip; }
    is not). Over-padding while the player is hidden is harmless —
    the element simply stops a little higher, still fully visible. */
 html {
+  scroll-padding-top: var(--topbar-h, 60px);
   scroll-padding-bottom: calc(var(--chrome-bottom, 64px) + var(--consent-banner-h, 0px) + env(safe-area-inset-bottom, 0px));
 }
 
