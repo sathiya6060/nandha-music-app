@@ -357,7 +357,7 @@ test('signup and artist layouts are measured at 320/390/1280px', async ({ page }
 })
 
 test('signup and artist layout reserves hold at 320px', async ({ page }) => {
-  test.skip(test.info().project.name !== 'mobile-390', 'one narrow viewport proof')
+  
   await page.setViewportSize({ width: 320, height: 700 })
   for (const route of ['/signup', '/artist']) {
     const errors = collect(page)
