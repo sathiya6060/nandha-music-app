@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [Unreleased] - 2026-12-21
+- Added proprietary copyright LICENSE, all rights reserved; no code, design, branding, logo, or content reuse without prior written permission. Docs-only, no version bump.
+
 ## [1.2.68] - 20 Dec 2026
 - PR #165 (Deploy run `50645875250`, live `b1cd89f`): Playwright 25-route × 4-viewport (`1440`, `1280`, `390`, `320`) UI/UX overlap & alignment audit found sticky topbar overlap on scrolled `320×568` `/discover` (`scroll-padding-top: var(--topbar-h, 60px)` added on `html` in `src/styles/theme.css`, regression test in `clsReserves.test.js`). Preserved intentional `<=360px` `101px` topbar reserve (`Sign in` hidden), `61px` mobile topbar CLS reserve, and `404` middleware. Verified **50/50** on preview (`2.8m`) and **50/50** on live (`2.8m`), live `version.json` at `1.2.68` (`b1cd89f`).
 - Deploy #44 CLS: inline reserve styles on topbar/actions/auth (CSS cascade was not applying on signup/artist), login captcha slot height 186 inline. Regression contract. Security Scan disabled preview-only.
