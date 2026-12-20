@@ -101,6 +101,19 @@ locally against `vite preview` (`npm run preview`, port 4173) with
 `CHROME_PATH` pointing at the Playwright Chromium when no Chrome is
 installed.
 
+### Home lazy-route CLS fix (19 Dec 2026, v1.2.63)
+
+Issue #155's repeated CI failure (CLS **0.1008505467800729** in all
+three runs) was attributed by Lighthouse to `footer.app-footer`. A
+mobile 412×823 trace reproduced the footer entering at y=740 while the
+generic lazy-route fallback was displayed; when the Home chunk resolved,
+the 2,050px Home loading panel moved it below the viewport. The Home
+fallback now reserves the same panel height before that chunk resolves.
+The 0.08 Lighthouse assertion is unchanged. Re-running the production
+build locally with the same mobile/Slow-4G settings produced CLS **0,
+0, 0** across all three runs; the first-frame footer reserve and observed
+CLS are also covered by a delayed-Home-chunk E2E test.
+
 ### Measured baseline (29 Nov 2026, local vite preview through the proxy, median of 3 runs)
 
 Two runs were taken. The first (no proxy) is a sandbox artifact and is

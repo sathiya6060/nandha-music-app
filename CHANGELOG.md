@@ -14,6 +14,14 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.63] - 19 Dec 2026
+- Fix Home CLS: the generic lazy-route fallback showed the footer at y=740px before Home's 2,050px loading panel moved it below the viewport. The Home-specific fallback now reserves that panel height; mobile Slow-4G Lighthouse source was `footer.app-footer` (previous CLS 0.1008505467800729). Updated local Lighthouse runs measured CLS 0 / 0 / 0; budget stays at 0.08.
+- Add a delayed-Home-chunk E2E regression gate that verifies the footer reserve and observed Home CLS; no Lighthouse threshold or assertion was weakened.
+
+## [1.2.62] - 19 Dec 2026
+- Fix E2E visual baseline drift: keep committed PNGs and their base64 mirrors identical, and fail setup on divergence instead of silently comparing stale screenshots. Refresh affected mirrors for the CLS layout fix.
+- Fix listener playlist reorder coverage by selecting the exact one-song playlist row; preserve the order and saved-toast assertions.
+- SQL, lint, build, and existing E2E thresholds/assertions are unchanged; no product runtime behavior changed.
 
 ## [1.2.58] - 19 Dec 2026
 - 20-row PRD mismatch fix: Tamil lyrics SQL gate 039, Daily Mix/Aarti/HLS/PR-template/doc-claim contracts, matrix resolution table with honest UNVERIFIED blockers (secrets, phone, MFA, drills).

@@ -130,3 +130,48 @@ test('detail routes real slug + unknown 404 shell', async ({ page }) => {
     await expect(page).toHaveTitle(/Nandha Music/)
   }
 })
+
+test('Home lazy fallback keeps the footer below the fold without layout shift', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 823 })
+  await page.addInitScript(() => {
+    window.__homeLayoutShifts = []
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (!entry.hadRecentInput) window.__homeLayoutShifts.push(entry.value)
+      }
+    }).observe({ type: 'layout-shift', buffered: true })
+  })
+
+  let releaseHomeChunk
+  let resolveHomeChunkRequest
+  const homeChunkRequest = new Promise((resolve) => { resolveHomeChunkRequest = resolve })
+  const homeChunkGate = new Promise((resolve) => { releaseHomeChunk = resolve })
+  await page.route(/\/assets\/Home-[^/]+\.js$/, async (route) => {
+    const response = await route.fetch()
+    resolveHomeChunkRequest()
+    await homeChunkGate
+    await route.fulfill({ response })
+  })
+
+  const navigation = page.goto('/')
+  try {
+    await homeChunkRequest
+    const fallback = page.locator('main > [aria-live="polite"]')
+    await expect(fallback).toBeVisible()
+    const reserve = await fallback.evaluate((element) => ({
+      minHeight: Number.parseFloat(getComputedStyle(element).minHeight),
+      viewportHeight: window.innerHeight,
+      footerTop: document.querySelector('.app-footer').getBoundingClientRect().top,
+    }))
+    expect(reserve.minHeight, 'Home fallback must reserve its loading panel').toBeGreaterThanOrEqual(reserve.viewportHeight + 2050)
+    expect(reserve.footerTop, 'the lazy Home fallback must reserve its downstream content').toBeGreaterThanOrEqual(823)
+  } finally {
+    releaseHomeChunk()
+  }
+
+  await navigation
+  await expect(page.locator('.home-tabs')).toBeVisible()
+  await page.waitForTimeout(1000)
+  const shifts = await page.evaluate(() => window.__homeLayoutShifts)
+  expect(shifts.reduce((total, shift) => total + shift, 0), 'Home CLS while its lazy chunk and catalog resolve').toBeLessThanOrEqual(0.08)
+})

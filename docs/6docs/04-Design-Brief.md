@@ -1,6 +1,6 @@
 # 4. Design Brief — Nandha Music
 
-Version: v1.2.28 state · 16 Dec 2026
+Version: v1.2.63 state · 19 Dec 2026
 
 ## Brand (locked — do not change)
 - Logo: orange stylised N, single cream tile, orange N perusa clear; outside/second box vadam. Never redesign/replace; rejected black-background gold NM logo never re-pushed. Fake plain-N tile not acceptable — actual logo only.
@@ -15,8 +15,10 @@ Cinematic unique background (no repeat, no blur), dress-matching studio backgrou
 
 ## App UI
 Mobile-first 390px, responsive 320/390/1280. No flicker, no UI bugs, ultra fast. Screenshot-viewed testing at 390 + 1280, rendered boxes measured — DOM checks alone are not testing. PR #72 new UI ON HOLD; live UI as-is. docs/design-direction.md proposal (Tamil poster direction, Anek Tamil) is PROPOSAL only, not approved/live — do not treat as current design.
+- v1.2.63 loading-state check: Home lazy fallback keeps its footer below the viewport at 320px (y=2667), 390px (y=2811), and 1280px (y=2782); screenshot-reviewed at each width. No settled-page design tokens or visual baselines changed.
 
 ## Changelog
+- 19 Dec 2026 (v1.2.63, issue #155): loading-state-only reserve for Home's lazy chunk; mobile Slow-4G local CLS 0/0/0 after the fix, threshold unchanged.
 - 16 Dec 2026: pack created from brand guidelines + Sony model rules.
 
 ---

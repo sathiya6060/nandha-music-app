@@ -2252,7 +2252,8 @@ span.pinned-row__main { cursor: default; }
 
 /* cover-cls-reserve: deploy #33 artist/mix/signup CLS - footer stable during async load */
 main { min-height: 100dvh; }
-.auth-captcha-slot { min-height: 132px; }
+.auth-captcha-slot { min-height: 186px; }
+.main { padding-top: 1px; margin-top: -1px; }
 .main > [aria-live="polite"] { margin-bottom: -180px; }
 .cf-turnstile { min-height: 65px; }
 

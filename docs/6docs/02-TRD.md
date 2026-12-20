@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.50 state · 18 Dec 2026
+Version: v1.2.63 state · 19 Dec 2026
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
@@ -24,7 +24,7 @@ No new infra/service without Sathiya's say-so. Free tier only.
 ## Performance requirements
 - Click-to-play < 1.5s live-measured every deploy (guest + signed-in); slow play = release blocker.
 - Play counts buffered: prompt on count, 5-min backstop flush.
-- Caching layers fail gracefully; Redis failure never blocks UI. - Home CLS (#134, 17 Dec 2026): consent height publishes quantized to 8px with hysteresis (ignore <8px changes); announcement slot always reserves 80px; home skeleton mirrors all sections (panel min-height 2050px); topbar auth reserves 168px; metric-matched font fallbacks + Noto preloads. Live mobile CLS re-measured after deploy.
+- Caching layers fail gracefully; Redis failure never blocks UI. - Home CLS: consent height publishes quantized to 8px with hysteresis (ignore <8px changes); announcement slot always reserves 80px; home skeleton mirrors all sections (panel min-height 2050px); topbar auth reserves 168px; metric-matched font fallbacks + Noto preloads. v1.2.63 additionally gives the Home lazy-route fallback that same panel reserve after mobile Slow-4G Lighthouse identified `footer.app-footer` entering at y=740px then shifting below the viewport (CLS 0.1008505467800729); the 0.08 assertion is unchanged and local reruns measured 0/0/0.
 
 ## Security requirements
 Server-side enforcement, least privilege, strict validation, privacy-safe logs, signed/short-lived audio, rate limits, audit/monitoring, dependency/release controls, regression-gate proof. Secrets never in repo; publishable Supabase key is public-safe by design (RLS-gated).
@@ -36,6 +36,7 @@ Branch off fresh main (one branch at a time) → PR → CI/SQL/Lighthouse/Sonar 
 Signed-in HLS proof, guest 401 source, aria-label gap, Android CI, phone notify/deep-link, backup restore proof. Not production-ready.
 
 ## Changelog
+- 19 Dec 2026 (v1.2.63, issue #155): reserve the Home loading panel during lazy-route fallback to prevent the measured footer CLS; delayed-chunk E2E and mobile Slow-4G Lighthouse regression checks added.
 - 19 Dec 2026 (v1.2.52): API gate signed-audio mint sends `<slug>.mp3` not track UUID (deploy #26 403 fix, `apiGateMint.test.js`).
 - 19 Dec 2026 (v1.2.51): SEO gate exempts only Cloudflare preview-host `X-Robots-Tag: noindex` (`*.nandhamusic.pages.dev`); meta noindex and production-host noindex still fail (`scripts/lib/seoGate.test.js`). Security Scan targets gate-preview only; `_routes.json` keeps scanner paths off Functions.
 - 18 Dec 2026 (v1.2.46): routes overlap fix (25 rules) + deploy-stop preview gates: PageSpeed (Perf>=80, CLS<=0.05, LCP<=5.5s ratchet target 2.5s, FCP<=1.8s, TBT<=200ms, unused JS/cache/image budgets, SEO/A11y/BP=100), SEO/Search Console pre-submit gate, all-API read+write gate, click-to-play enforced, E2E full-cover strengthened. Gate fail = deploy stop.
