@@ -2266,18 +2266,12 @@ main { min-height: 100dvh; }
 .detail-head{min-height:160px}
 .app-footer{min-height:95px}
 @media (max-width:700px){.app-footer{min-height:95px}.discover-card__body{min-height:200px}.topbar{height:61px;min-height:61px}}@media (min-width:361px) and (max-width:700px){.topbar__actions{min-width:314px;gap:7px;justify-content:flex-end}}
-
-/* async-cls-reserve v1.2.65: deploy #40 preview async settings/session/catalog shifts */
-main{min-height:100dvh}
-.auth-captcha-slot{min-height:186px}
-main>[aria-live]{margin-bottom:-180px}
-.topbar{height:60px;min-height:60px}
+/*async-cls-reserve*/
 .topbar__actions{min-height:44px;flex-wrap:nowrap}
-.topbar__auth{height:44px;min-height:44px;flex-wrap:nowrap}
-.discover-card__body{height:200px;min-height:200px}
+.topbar__auth{height:44px;flex-wrap:nowrap}
+.discover-card__body{height:200px}
 .discover-card__actions{min-height:168px}
-.detail-head{min-height:160px}
 .app-footer{min-height:124px}
-@media (max-width:700px){.app-footer{min-height:124px}.discover-card__body{height:200px;min-height:200px}.topbar{height:61px;min-height:61px}}
-@media (min-width:361px) and (max-width:700px){.topbar__actions{min-width:314px}}
-@media (max-width:700px){.page-head{min-height:212px}}
+main>[aria-live]{margin-bottom:-180px}
+@media(max-width:700px){.page-head{min-height:212px}}
+@media(min-width:361px) and (max-width:700px){.topbar__actions{min-width:314px}}
