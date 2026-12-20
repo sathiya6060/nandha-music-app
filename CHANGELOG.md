@@ -16,6 +16,7 @@ Simple maintenance history: which version fixed which issue.
 
 ## [1.2.68] - 20 Dec 2026
 - Deploy #44 CLS: inline reserve styles on topbar/actions/auth (CSS cascade was not applying on signup/artist), login captcha slot height 186 inline. Regression contract. Security Scan disabled preview-only.
+- PR #161 & PR #163 (Deploy #47, run 50635307519): fixed `functions/_middleware.js` `handleRequest()` alias 301 redirects (`/signup`, `/artist`, `/press`, `/about`) to use `url.origin` instead of hardcoded `SITE` (and fixed `reqUrl.origin` ReferenceError); fixed `src/pages/MixPage.jsx` loading skeleton DOM order so `.page-head` (child 0) and `.list-stack` (child 1) stay stable across loading -> loaded; added runtime `onRequest` regression test in `src/lib/__tests__/clsReserves.test.js`. Verified **50/50** on `E2E cover gate on preview`, **50/50** on `E2E cover gate on live site`, and live `https://nandhamusic.pages.dev/version.json` at `1.2.68` (`9cd5864`).
 
 ## [1.2.67] - 20 Dec 2026
 - Deploy #43 cover CLS source fix: topbar actions selector typo (.topbar.topbar__actions never matched) corrected so nowrap/44px reserve applies; auth loading skeleton min-width; detail-head reserve 184px; discover-card body min-height 200px; login captcha slot always reserved (was collapsing when CAPTCHA disabled, shifting submit). Regression contract in clsReserves. Security Scan stays disabled, preview-only.

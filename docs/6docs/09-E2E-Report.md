@@ -551,7 +551,9 @@ Total E2E test declarations: 126
 - Deploy #41 (272377f) preview cover gate: signup mobile 0.126, artist 0.288/0.098, signup 320px 0.197; live not deployed (deploy-stop worked). Shift sources: footer entering viewport 0.2338 (artist) / 0.03 (signup), signup button +73/-126px, topbar first shift 0.0157.
 - Fix: footer invisible (box kept) until initial data loads finish (the lazy skeleton already keeps it below the fold); unused .settings-seg CSS removed to stay inside the CSS budget. Cover report now lists shift time, DOM path and a `chrome` block. UNVERIFIED on live; the mock backend does not reproduce signup button / topbar shifts.
 
-## Deploy #45 Root-Cause Fix (20 Dec 2026)
-- unctions/_middleware.js: Alias 301 redirects (/signup, /artist, /press, /about) now use ${reqUrl.origin} instead of ${SITE} so Cloudflare preview deploys test preview code instead of bouncing to stale live 1.2.44.
-- src/pages/MixPage.jsx: Moved <span className="sr-only"> after .list-stack in the loading branch so .page-head (child 0) and .list-stack (child 1) keep stable DOM indices across loading -> loaded transition (eliminates  .1307 CLS).
-<!-- deploy-46-fix: _middleware handleRequest uses url.origin so /signup,/press,/artist,/about return 301 on preview instead of 500 -->
+## Deploy #45–#47 Root-Cause Fixes & Live Verification (20 Dec 2026)
+- `functions/_middleware.js` (`handleRequest`): Alias 301 redirects (`/signup`, `/artist`, `/press`, `/about`) now use `${url.origin}${alias}` instead of hardcoded `${SITE}` (which bounced preview gates to stale live `v1.2.44`) or undefined `reqUrl.origin` (which caused HTTP 500 in Deploy #46).
+- `src/pages/MixPage.jsx`: Moved `<span className="sr-only" role="status">` after `.list-stack` in the loading branch so `.page-head` (child 0) and `.list-stack` (child 1) keep stable DOM indices across `loading -> loaded` (eliminates `0.1307` CLS).
+- `src/lib/__tests__/clsReserves.test.js`: Added runtime `onRequest` test verifying `/signup` and `/artist` return `301` on the request's own origin (`16/16` passing with `coverGateLayoutContract.test.js`).
+- **PR #161 & PR #163**: All 10/10 CI checks passed (`lint + tests + build + e2e`, `lighthouse (mobile, Slow 4G)`, `SonarCloud`, `CodeQL`, `Analyze`, `pr rules`, `sql migrations + RLS tests`, `edge function deno tests`) and squash-merged to `main` (`9cd5864d5ca3c7196524276afeea9c851e9122ac`).
+- **Deploy #47 (`run 50635307519`)**: Completed with `success` across all 17 active steps — `E2E cover gate on preview (deploy-stop)`: **50 passed (2.8m)**; `E2E cover gate on live site`: **50 passed (2.6m)**; live `https://nandhamusic.pages.dev/version.json` verified at `1.2.68` (`buildId: mxvx97kj-3dc37597`, `commitSha: 9cd5864d5ca3c7196524276afeea9c851e9122ac`).
