@@ -1,6 +1,6 @@
-# E2E detailed report - file-wise, line-wise (20 Dec 2026, v1.2.58)
+# E2E detailed report - file-wise, line-wise (19 Dec 2026, v1.2.63)
 
-Generated from code on branch fix/v1.2.58-cls-gates. Status = gate wiring in code;
+Generated from code on branch fix/v1.2.62-cls-final. Status = gate wiring in code;
 run status is proven only by CI/deploy logs, not by this file.
 
 ## e2e/a11y.spec.js - 169 lines, 3 tests
@@ -63,7 +63,7 @@ run status is proven only by CI/deploy logs, not by this file.
 | e2e/delete-account.spec.js:52 | garbage Bearer token returns 401 unauthorized |
 | e2e/delete-account.spec.js:64 | GET returns 405 method_not_allowed |
 
-## e2e/full-cover.spec.js - 132 lines, 5 tests
+## e2e/full-cover.spec.js - 171 lines, 6 tests
 
 - gate.js import: YES
 - registered in: playwright.config.js
@@ -76,6 +76,7 @@ run status is proven only by CI/deploy logs, not by this file.
 | e2e/full-cover.spec.js:68 | signed-in admin every section ${vp.name} |
 | e2e/full-cover.spec.js:83 | gate clicks nav search cards share next/prev ${vp.name} |
 | e2e/full-cover.spec.js:125 | detail routes real slug + unknown 404 shell |
+| e2e/full-cover.spec.js:134 | Home lazy fallback keeps the footer below the fold without layout shift |
 
 ## e2e/gaps-gate.spec.js - 42 lines, 5 tests
 

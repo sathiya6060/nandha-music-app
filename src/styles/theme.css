@@ -21,6 +21,7 @@
      get 0px from public/consent-reserve.js; ConsentBanner overwrites
      with the measured value. */
   --consent-banner-h: 122px;
+  --home-loading-panel-min-height: 2050px;
   /* Primitive — approved brand palette, exact hex (do not change) */
   --gold: #F59E0B;
   /* Text-safe shade of brand gold (Amber 800) — Amber Gold #F59E0B on
@@ -2228,7 +2229,8 @@ span.pinned-row__main { cursor: default; }
 /* CLS reserve (v1.2.37): home loading panel mirrors loaded
    Song-of-the-Day + mixes height so catalog arrival swaps in
    place instead of shifting #home-panel. */
-.home-loading-panel { min-height: 2050px; }
+.home-loading-panel { min-height: var(--home-loading-panel-min-height); }
+.home-route-fallback { min-height: calc(100dvh + var(--home-loading-panel-min-height)); }
 .home-loading-panel__sotd { min-height: 230px; margin-bottom: 24px; }
 .home-loading-panel__mixes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; min-height: 296px; margin-bottom: 24px; }
 @media (min-width: 768px) { .home-loading-panel__mixes { grid-template-columns: repeat(4, 1fr); } }

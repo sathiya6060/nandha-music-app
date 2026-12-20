@@ -46,7 +46,9 @@ describe('protection gates (all places)', () => {
   it('CLS reserves stay: main viewport, home loading panel, EPK aspect, consent pre-paint', () => {
     const css = read('src/styles/theme.css')
     expect(css).toMatch(/\.main \{[^}]*min-height: 100svh;/s)
-    expect(css).toContain('.home-loading-panel { min-height: 2050px; }')
+    expect(css).toContain('--home-loading-panel-min-height: 2050px;')
+    expect(css).toContain('.home-loading-panel { min-height: var(--home-loading-panel-min-height); }')
+    expect(css).toContain('.home-route-fallback { min-height: calc(100dvh + var(--home-loading-panel-min-height)); }')
     expect(css).toMatch(/\.epk-photo \{ aspect-ratio: 1;/)
     const consent = read('src/components/ConsentBanner.jsx')
     // Height must publish before paint or the footer shifts.

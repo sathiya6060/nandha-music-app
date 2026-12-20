@@ -92,14 +92,22 @@ const queryClient = new QueryClient(queryClientOptions)
 bindQueryClient(queryClient)
 
 function LoadingFallback() {
+  const { pathname } = useLocation()
+  const isHomeRoute = pathname === '/'
   // Page-shaped skeleton (Spotify batch, 27 Nov 2026 — no-flicker rule):
   // the old fallback was a bare "Loading…" line, so every lazy route
   // change flashed a one-line stub before the page's own skeleton
   // appeared (the same flash that made Search eager). These bars match
   // the standard page layout — page-head title + subtitle + list rows —
-  // so the chunk swap has no layout jump. CLS reserve (#134): the 100dvh min-height keeps the footer below the fold while the chunk loads — a visible footer pushed offscreen by home content was the entire 0.125 CLS shift.
+  // so the chunk swap has no layout jump. Home needs the same panel
+  // reserve as its data-loading shell; otherwise its lazy chunk moves
+  // the footer from the viewport to below the fold.
   return (
-       <div aria-live="polite" style={{ minHeight: '100dvh' }}>
+    <div
+      className={isHomeRoute ? 'home-route-fallback' : undefined}
+      aria-live="polite"
+      style={isHomeRoute ? undefined : { minHeight: '100dvh' }}
+    >
       <div className="page-head" style={{ marginTop: 12 }}>
         <Skeleton width="55%" height={28} />
         <div style={{ marginTop: 8 }}><Skeleton width="40%" height={16} /></div>

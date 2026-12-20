@@ -1,6 +1,6 @@
 # 6. Implementation Plan — Nandha Music
 
-Version: v1.2.45 state · 18 Dec 2026
+Version: v1.2.63 state · 19 Dec 2026
 
 ## Standing flow (every change, no exceptions)
 1. Skill-first: find+read relevant skill, check fastest/best route, start only that route.
@@ -29,6 +29,7 @@ Version: v1.2.45 state · 18 Dec 2026
 Oru oru change/deploy-kum affected documents same work-la update pannanum — version/date/changelog oda. Stale document vida kudathu. Check all 6 docs each change; update affected ones, note "no change" for the rest. Change complete-nu solla munnadi docs updated-nu verify pannanum.
 
 ## Changelog
+- 19 Dec 2026 (v1.2.63, issue #155): mobile Slow-4G Lighthouse attributed CLS 0.1008505467800729 to `footer.app-footer` moving from y=740px when the Home lazy-route fallback was replaced by the 2,050px Home loading shell. Give only the Home route fallback the same panel reserve; keep the 0.08 Lighthouse budget and add delayed-chunk E2E coverage. Updated local runs: 0 / 0 / 0 CLS. PRD and Backend Schema ERD: no scope/schema change.
 - 19 Dec 2026 (v1.2.52): API gate signed-audio mint sends `<slug>.mp3` not track UUID (deploy #26 403 fix, `apiGateMint.test.js`).
 - 19 Dec 2026 (v1.2.51): SEO gate exempts only Cloudflare preview-host `X-Robots-Tag: noindex` (`*.nandhamusic.pages.dev`); meta noindex and production-host noindex still fail (`scripts/lib/seoGate.test.js`). Security Scan targets gate-preview only; `_routes.json` keeps scanner paths off Functions.
 - 18 Dec 2026 (v1.2.45): middleware scope fix (MEASURE 125,712 bot requests 17 Dec + live sitemap 14 URLs -> IDENTIFY missing public/_routes.json default include /* -> FIX _routes.json 26 SEO rules + _redirects static app routes + _headers noindex + static 404.html/404.css + normalized edge cache key/HEAD/SWR/60s negative cache -> VERIFY CI + live home/song meta/sitemap/unknown 404/static/play -> GUARD middlewareScope.test.js). Affected docs updated: PRD, TRD, App Flow, this plan, architecture.md, feature-inventory-checklist.md. Design Brief: no UI system change (404 page reuses brand tokens, external CSS for strict CSP). Backend Schema ERD: no schema/RLS change.
