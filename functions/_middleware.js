@@ -424,7 +424,7 @@ async function handleRequest(context) {
   const url = new URL(context.request.url); const { pathname } = url
   const cfg = supabaseEnv(context.env || {})
   const alias = aliasTarget(pathname)
-  if (alias) return Response.redirect(`${reqUrl.origin}${alias}`, 301)
+  if (alias) return Response.redirect(`${url.origin}${alias}`, 301)
   if (pathname === '/sitemap.xml') {
     try {
       const [tracks, artists, albums] = await Promise.all([
