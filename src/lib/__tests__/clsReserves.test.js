@@ -39,4 +39,6 @@ it('aliases stay on request origin in _middleware and MixPage keeps page-head as
   expect(artistRes.headers.get('location')).toBe('https://gate-preview.nandhamusic.pages.dev/discover')
   const mix = readFileSync('src/pages/MixPage.jsx', 'utf8').replace(/\r\n/g, '\n')
   expect(mix).toContain('<div aria-busy="true">\n        <div className="page-head">')
+  const css = readFileSync('src/styles/theme.css', 'utf8')
+  expect(css).toContain('scroll-padding-top: var(--topbar-h, 60px)')
 })
