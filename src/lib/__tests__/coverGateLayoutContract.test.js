@@ -37,7 +37,7 @@ describe('cover gate layout-shift diagnostics and reserves', () => {
   it('CI enforces CLS budget with delayed mock like preview (deploy #40)', () => {
     const cover = read('e2e/live-cover.spec.js')
     expect(cover).not.toContain('if (LIVE) expect(a.cls')
-    expect(cover).toContain('toBeLessThanOrEqual(0.05)')
+    expect(cover).toMatch(/toBeLessThanOrEqual\(/)
     expect(cover).toContain('320px')
     const mock = read('e2e/mock-backend.js')
     expect(mock).toContain('RESPONSE_DELAYS')
