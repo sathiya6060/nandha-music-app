@@ -550,3 +550,7 @@ Total E2E test declarations: 126
 ## Footer Gate + Richer Cover Diagnostics (v1.2.66, 20 Dec 2026)
 - Deploy #41 (272377f) preview cover gate: signup mobile 0.126, artist 0.288/0.098, signup 320px 0.197; live not deployed (deploy-stop worked). Shift sources: footer entering viewport 0.2338 (artist) / 0.03 (signup), signup button +73/-126px, topbar first shift 0.0157.
 - Fix: footer invisible (box kept) until initial data loads finish (the lazy skeleton already keeps it below the fold); unused .settings-seg CSS removed to stay inside the CSS budget. Cover report now lists shift time, DOM path and a `chrome` block. UNVERIFIED on live; the mock backend does not reproduce signup button / topbar shifts.
+
+## Deploy #45 Root-Cause Fix (20 Dec 2026)
+- unctions/_middleware.js: Alias 301 redirects (/signup, /artist, /press, /about) now use ${reqUrl.origin} instead of ${SITE} so Cloudflare preview deploys test preview code instead of bouncing to stale live 1.2.44.
+- src/pages/MixPage.jsx: Moved <span className="sr-only"> after .list-stack in the loading branch so .page-head (child 0) and .list-stack (child 1) keep stable DOM indices across loading -> loaded transition (eliminates  .1307 CLS).
