@@ -109,7 +109,7 @@ function LoadingFallback() {
   return (
     <div
       aria-live="polite"
-      style={{ minHeight: isHomeRoute ? 'calc(100dvh + 2050px)' : '100dvh' }}
+      style={{ minHeight: isHomeRoute ? 'calc(100dvh + 2050px)' : 'calc(100dvh + 180px)' }}
     >
       <div className="page-head" style={{ marginTop: 12 }}>
         <Skeleton width="55%" height={28} />

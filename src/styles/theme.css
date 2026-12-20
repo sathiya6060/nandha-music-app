@@ -7,7 +7,6 @@
    colour for LIGHT surfaces (see .card-light); on the dark shell,
    secondary text uses a Warm Sand tint so it keeps 4.5:1+ contrast. */
 
-/* Typography: Tamil = Noto Sans Tamil Bold; English = Inter (clean sans). */
 /* Fonts are self-hosted: src/styles/fonts.css bundled via main.jsx
    (v1.2.35, was /fonts/fonts.css link) — no Google Fonts @import. */
 
@@ -442,7 +441,6 @@ input[type="search"]::-webkit-search-decoration {
   cursor: pointer;
 }
 
-/* The cover and the title are real <button>s (a11y: no clickable divs). */
 .track-row__cover-btn {
   all: unset;
   cursor: pointer;
@@ -2250,19 +2248,24 @@ span.pinned-row__main { cursor: default; }
   }
 }
 
-/* cover-cls-reserve: deploy #33 artist/mix/signup CLS - footer stable during async load */
 main { min-height: 100dvh; }
 .auth-captcha-slot { height: 186px; box-sizing: border-box; }
 .main { padding-top: 1px; margin-top: -1px; }
 .main > [aria-live="polite"] { margin-bottom: -180px; }
 .cf-turnstile { min-height: 65px; }
 
-/* cls-source-reserve: deploy #34 + #35 measured shifts - lock topbar__actions/auth height (44px, no wrap), footer below 100dvh, discover card body/actions min-height */
-.topbar{height:60px;min-height:60px}
+.topbar{height:60px}
 .topbar .topbar__actions{height:44px;min-height:44px;flex-wrap:nowrap;align-items:center}
 .topbar__auth{height:44px;min-height:44px;flex-wrap:nowrap;align-items:center}
-.discover-card__body{min-height:200px}
-.discover-card__actions{min-height:168px}
+
 .detail-head{min-height:160px}
-.app-footer{min-height:95px}
-@media (max-width:700px){.app-footer{min-height:95px}.discover-card__body{min-height:200px}.topbar{height:61px;min-height:61px}}@media (min-width:361px) and (max-width:700px){.topbar__actions{min-width:314px;gap:7px;justify-content:flex-end}}
+
+@media (max-width:700px){.topbar{height:61px}}@media (min-width:361px) and (max-width:700px){.topbar__actions{min-width:314px;gap:7px;justify-content:flex-end}}
+
+
+
+.discover-card__body{height:200px}
+.app-footer{min-height:124px}
+@media(min-width:361px) and (max-width:700px){.page-head{min-height:212px}.topbar__actions{min-width:314px}.main{min-height:calc(100dvh + 153px)}}
+
+/*cls-source-reserve*/

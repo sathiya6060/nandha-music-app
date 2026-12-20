@@ -47,7 +47,7 @@ describe('protection gates (all places)', () => {
     const css = read('src/styles/theme.css')
     expect(css).toMatch(/\.main \{[^}]*min-height: 100svh;/s)
     expect(css).toContain('.home-loading-panel { min-height: 2050px; }')
-    expect(read('src/App.jsx')).toContain("minHeight: isHomeRoute ? 'calc(100dvh + 2050px)' : '100dvh'")
+    expect(read('src/App.jsx')).toContain("minHeight: isHomeRoute ? 'calc(100dvh + 2050px)' : 'calc(100dvh + 180px)'")
     expect(css).toMatch(/\.epk-photo \{ aspect-ratio: 1;/)
     const consent = read('src/components/ConsentBanner.jsx')
     // Height must publish before paint or the footer shifts.

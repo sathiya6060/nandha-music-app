@@ -78,7 +78,7 @@ export default function Login() {
   // and sends no captchaToken. Loading/error keeps ON (safe default,
   // login never breaks). Supabase Attack Protection is separate.
   const siteSettings = useSiteSettings()
-  const settingsLoading = Boolean(siteSettings.isLoading ?? siteSettings.isPending)
+  const settingsLoading = Boolean(siteSettings.isLoading ?? siteSettings.isPending) || siteSettings.isFetching
   const turnstileSiteKey = settingsLoading ? '' : effectiveTurnstileSiteKey(
     config.turnstileSiteKey,
     siteSettings.data?.settings?.turnstileEnabled,
@@ -281,7 +281,7 @@ export default function Login() {
         {/* Item 06: Turnstile renders only when a site key is
             configured; otherwise nothing appears here and the form
             works exactly as before. */}
-        <div className={config.turnstileSiteKey ? 'auth-captcha-slot' : undefined} style={config.turnstileSiteKey ? authLoadingStyles.captchaSlot : undefined}>
+        <div className="auth-captcha-slot" style={config.turnstileSiteKey ? authLoadingStyles.captchaSlot : undefined}>
           {turnstileSiteKey && (
             <TurnstileWidget
               key={captchaNonce}
