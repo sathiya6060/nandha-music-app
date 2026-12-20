@@ -164,7 +164,7 @@ async function audit(page) {
 // data timing). The targeted signup/artist contract below is deterministic
 // and enforces the same budget against the mock backend in CI too.
 function cls(a, where, report) {
-  if (LIVE) expect(a.cls, `CLS > ${CLS_BUDGET} on ${where}\n${report}`).toBeLessThanOrEqual(CLS_BUDGET)
+  expect(a.cls, `CLS > ${CLS_BUDGET} on ${where}\n${report}`).toBeLessThanOrEqual(CLS_BUDGET)
 }
 
 async function settle(page) {
