@@ -96,3 +96,5 @@ Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs o
 
 - 20 Dec 2026 v1.2.66: footer hidden until initial data loads finish (deploy #41 footer CLS 0.2338); cover report diagnostics; removed unused .settings-seg CSS (CSS budget).
 - 20 Dec 2026 v1.2.65: deploy #40 async CLS fix - delayed-mock CI CLS enforcement (<=0.05), layout reserves, captcha slot; Security Scan disabled preview-only.
+
+- v1.2.67 (20 Dec 2026): deploy #43 CLS source fix (topbar selector, captcha slot, detail/discover reserves).

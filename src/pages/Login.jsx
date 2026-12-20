@@ -281,7 +281,7 @@ export default function Login() {
         {/* Item 06: Turnstile renders only when a site key is
             configured; otherwise nothing appears here and the form
             works exactly as before. */}
-        <div className="auth-captcha-slot" style={config.turnstileSiteKey ? authLoadingStyles.captchaSlot : undefined}>
+        <div className="auth-captcha-slot" style={authLoadingStyles.captchaSlot}>
           {turnstileSiteKey && (
             <TurnstileWidget
               key={captchaNonce}
