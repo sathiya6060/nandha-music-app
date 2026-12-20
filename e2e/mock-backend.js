@@ -1,6 +1,6 @@
 const RESPONSE_DELAYS = { siteSettings: 700, session: 450, artists: 300, tracks: 600, albums: 900 }
 const responseDelayMs = (route) => { const u = route.request().url(); if (u.includes('site_settings')) return RESPONSE_DELAYS.siteSettings; if (u.includes('/auth/v1/')) return RESPONSE_DELAYS.session; if (u.includes('/artists')) return RESPONSE_DELAYS.artists; if (u.includes('/tracks')) return RESPONSE_DELAYS.tracks; if (u.includes('/albums')) return RESPONSE_DELAYS.albums; return 0 }
-const delayedFulfill = async (route, options) => { const d = responseDelayMs(route); if (d) await new Promise((r) => setTimeout(r, d)); return route.fulfill(options) }
+let delaysEnabled = false; const delayedFulfill = async (route, options) => { const d = delaysEnabled ? responseDelayMs(route) : 0; if (d) await new Promise((r) => setTimeout(r, d)); return route.fulfill(options) }
 // Deterministic mock Supabase backend for the CORE Playwright suite
 // (5 Dec 2026, owner order: no skips, 100% test).
 //
@@ -609,9 +609,9 @@ export async function installMockBackend(target) {
 // Core-suite test: mock backend auto-installed on every page.
 export const test = base.extend({
   mockBackend: [
-    async ({ page }, use) => {
+    async ({ page }, use, testInfo) => { delaysEnabled = testInfo.file.includes('live-cover');
       await installMockBackend(page)
-      await use()
+      await use(); delaysEnabled = false
     },
     { auto: true },
   ],
