@@ -1,6 +1,6 @@
 # 4. Design Brief — Nandha Music
 
-Version: v1.2.63 state · 19 Dec 2026
+Version: v1.2.64 state · 20 Dec 2026
 
 ## Brand (locked — do not change)
 - Logo: orange stylised N, single cream tile, orange N perusa clear; outside/second box vadam. Never redesign/replace; rejected black-background gold NM logo never re-pushed. Fake plain-N tile not acceptable — actual logo only.
@@ -19,6 +19,7 @@ Mobile-first 390px, responsive 320/390/1280. No flicker, no UI bugs, ultra fast.
 
 ## Changelog
 - 19 Dec 2026 (v1.2.63, issue #155): loading-state-only reserve for Home's lazy chunk; mobile Slow-4G local CLS 0/0/0 after the fix, threshold unchanged.
+- 20 Dec 2026 (v1.2.64, issue #155): auth and artist placeholders reserve the final form/detail structure; the Turnstile slot remains 186px. The cover gate emits source/box measurements at 320/390/1280px. Local mock screenshots measured CLS 0.000 on both routes at every width; remote preview screenshots and CLS remain pending because preview DNS is unavailable here.
 - 16 Dec 2026: pack created from brand guidelines + Sony model rules.
 
 ---

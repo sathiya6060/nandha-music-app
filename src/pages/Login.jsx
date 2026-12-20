@@ -71,6 +71,7 @@ export default function Login() {
   )
   const captchaBlocked = settingsLoading ||
     !captchaUnavailable && turnstileRequired(turnstileSiteKey, captchaToken)
+  const showCaptchaRequired = !settingsLoading && captchaBlocked
 
   // Already signed in → go where you belong.
   useEffect(() => {
@@ -181,8 +182,28 @@ export default function Login() {
 
   if (loading) {
     return (
-      <div className="page-head">
-        <p>{t('common.loading')}</p>
+      <div className="auth-loading" aria-busy="true">
+        <span className="sr-only" role="status">{t('common.loading')}</span>
+        <div className="page-head">
+          <div className="loading-skeleton" style={{ width: '55%', height: 32 }} aria-hidden="true" />
+          <div style={{ marginTop: 8 }}><div className="loading-skeleton" style={{ width: '72%', height: 16 }} aria-hidden="true" /></div>
+        </div>
+        <div className="inline-form auth-loading__form" aria-hidden="true">
+          <div className="loading-skeleton auth-loading__label" />
+          <div className="loading-skeleton auth-loading__input" />
+          <div className="loading-skeleton auth-loading__label" />
+          <div className="loading-skeleton auth-loading__input" />
+          {config.turnstileSiteKey && (
+            <div className="auth-captcha-slot">
+              <div className="loading-skeleton auth-loading__captcha" />
+              <div className="loading-skeleton auth-loading__captcha-note" />
+            </div>
+          )}
+          <div className="loading-skeleton auth-loading__button" />
+        </div>
+        {mode === 'signin' && <div className="loading-skeleton auth-loading__link" />}
+        <div className="loading-skeleton auth-loading__consent" />
+        <div className="loading-skeleton auth-loading__button auth-loading__switch" />
       </div>
     )
   }
@@ -255,7 +276,7 @@ export default function Login() {
               onUnavailable={() => setCaptchaUnavailable(true)}
             />
           )}
-          {captchaBlocked && (
+          {showCaptchaRequired && (
             <p role="status" className="topbar__notice">{t('auth.captchaRequired')}</p>
           )}
         </div>

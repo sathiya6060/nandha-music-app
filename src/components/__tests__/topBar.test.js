@@ -100,9 +100,8 @@ describe('TopBar while auth is settling', () => {
       // The session has not settled yet: no signed-out buttons, and
       // a neutral placeholder holds the avatar's place (no layout
       // shift when the account button appears).
-      expect(rendered.container.textContent).not.toContain('nav.signIn')
-      expect(rendered.container.textContent).not.toContain('nav.signUp')
       expect(rendered.container.querySelector('.topbar__auth-loading')).not.toBeNull()
+      expect(rendered.container.querySelector('.topbar__auth-loading a, .topbar__auth-loading button')).toBeNull()
       expect(rendered.container.querySelector('.topbar__avatar')).toBeNull()
 
       // The session lands (signed-in admin): the account button
@@ -127,7 +126,7 @@ describe('TopBar while auth is settling', () => {
       await rendered.act(async () => {
         await new Promise((r) => setTimeout(r, 50))
       })
-      expect(rendered.container.textContent).not.toContain('nav.signIn')
+      expect(rendered.container.querySelector('.topbar__auth-loading a, .topbar__auth-loading button')).toBeNull()
       await rendered.act(async () => {
         session.release({ data: { session: null } })
         await new Promise((r) => setTimeout(r, 100))

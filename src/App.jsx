@@ -21,6 +21,7 @@ import Footer from './components/Footer.jsx'
 import ConsentBanner from './components/ConsentBanner.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { Skeleton } from './components/EmptyState.jsx'
+import { ArtistLoading } from './components/DetailStates.jsx'
 import PlayerBar from './player/PlayerBar.jsx'
 import { ToastProvider } from './lib/ToastProvider.jsx'
 import { syncAllOnSignIn, clearSyncUser } from './lib/userLibrary.js'
@@ -94,6 +95,7 @@ bindQueryClient(queryClient)
 function LoadingFallback() {
   const { pathname } = useLocation()
   const isHomeRoute = pathname === '/'
+  const isArtistRoute = pathname.startsWith('/artist/')
   // Page-shaped skeleton (Spotify batch, 27 Nov 2026 — no-flicker rule):
   // the old fallback was a bare "Loading…" line, so every lazy route
   // change flashed a one-line stub before the page's own skeleton
@@ -102,6 +104,8 @@ function LoadingFallback() {
   // so the chunk swap has no layout jump. Home needs the same panel
   // reserve as its data-loading shell; otherwise its lazy chunk moves
   // the footer from the viewport to below the fold.
+  if (isArtistRoute) return <ArtistLoading />
+
   return (
     <div
       aria-live="polite"

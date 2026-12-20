@@ -4,7 +4,7 @@ import { useI18n } from '../lib/i18n.js'
 import { useAlbums, useArtists, useTracks, findByIdOrSlug } from '../lib/supabaseCatalog.js'
 import TrackRow from '../components/TrackRow.jsx'
 import EmptyState from '../components/EmptyState.jsx'
-import { DetailLoading, DetailLoadError } from '../components/DetailStates.jsx'
+import { ArtistLoading, DetailLoadError } from '../components/DetailStates.jsx'
 import { getFollowedArtistIds, FOLLOWED_KEY } from '../lib/libraryData.js'
 import { usePlayer } from '../player/usePlayer.js'
 import { useToast } from '../lib/toast.jsx'
@@ -69,7 +69,7 @@ export default function Artist() {
   // M17: while the lists are still loading and the artist has not
   // resolved yet, show a loading state — never "No results found".
   if ((artistsLoading || albumsLoading || tracksLoading) && !artist) {
-    return <DetailLoading />
+    return <ArtistLoading />
   }
 
   if (artistsError && !artist) {
