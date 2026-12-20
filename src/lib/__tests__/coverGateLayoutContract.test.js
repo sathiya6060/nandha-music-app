@@ -1,46 +1,55 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const read = (p) => readFileSync(p, 'utf8')
+const root = new URL('../../../', import.meta.url)
+const read = (path) => readFileSync(new URL(path, root), 'utf8')
 
-describe('cover gate async CLS contract (deploy #40)', () => {
-  it('CI enforces CLS budget, not annotation only', () => {
+describe('cover gate layout-shift diagnostics and reserves', () => {
+  it('reports layout-shift sources and page geometry on signup and artist routes', () => {
+    const spec = read('e2e/live-cover.spec.js')
+    expect(spec).toContain('window.__layoutShifts = []')
+    expect(spec).toContain('previousRect')
+    expect(spec).toContain('currentRect')
+    expect(spec).toContain("['/signup', '/artist'].includes(route)")
+    expect(spec).toContain('geometry: a.geometry, layoutShifts: a.layoutShifts')
+  })
+
+  it('reserves the auth loading form and Turnstile slot before they render', () => {
+    const login = read('src/pages/Login.jsx')
+    const css = read('src/styles/theme.css')
+    expect(login).toContain('auth-loading__form')
+    expect(login).toContain('auth-captcha-slot')
+    expect(login).toContain('const showCaptchaRequired = !settingsLoading && captchaBlocked')
+    expect(login).toContain('auth-loading__captcha-note')
+    expect(css).toContain('.auth-captcha-slot { height: 186px; box-sizing: border-box; }')
+  })
+
+  it('uses an artist-shaped loading skeleton with a reserved detail header', () => {
+    const app = read('src/App.jsx')
+    const artist = read('src/pages/Artist.jsx')
+    const states = read('src/components/DetailStates.jsx')
+    expect(app).toContain('if (isArtistRoute) return <ArtistLoading />')
+    expect(artist).toContain('return <ArtistLoading />')
+    expect(states).toContain('artist-loading__cover')
+    expect(states).toContain('artist-loading__tracks')
+    expect(states).toContain('artist-loading__albums')
+  })
+  it('CI enforces CLS budget with delayed mock like preview (deploy #40)', () => {
     const cover = read('e2e/live-cover.spec.js')
     expect(cover).not.toContain('if (LIVE) expect(a.cls')
     expect(cover).toContain('toBeLessThanOrEqual(0.05)')
     expect(cover).toContain('320px')
-  })
-  it('mock backend delays settings/session/catalog like preview', () => {
     const mock = read('e2e/mock-backend.js')
     expect(mock).toContain('RESPONSE_DELAYS')
     expect(mock).toContain('siteSettings: 700')
-    expect(mock).not.toContain('turnstileEnabled: 1')
+    expect(mock).toContain('delayedFulfill')
   })
-  it('async layout reserves exist', () => {
+  it('async layout reserves exist (deploy #40)', () => {
     const css = read('src/styles/theme.css')
     expect(css).toContain('async-cls-reserve')
-    expect(css).toContain('.auth-captcha-slot{min-height:186px}')
     expect(css).toContain('.topbar__actions{min-width:314px}')
     expect(css).toContain('.app-footer{min-height:124px}')
-    expect(css).toContain('main{min-height:100dvh}')
-  })
-  it('login hides captcha while settings fetch', () => {
+    expect(css).toContain('.page-head{min-height:212px}')
     expect(read('src/pages/Login.jsx')).toContain('siteSettings.isFetching')
-  })
-  it('reports shift sources and geometry when the budget fails', () => {
-    const cover = read('e2e/live-cover.spec.js')
-    expect(cover).toContain('layout-shift sources:')
-    expect(cover).toContain('topbarGeometry')
-    expect(cover).toContain('layout geometry:')
-  })
-  it('reserves the auth captcha slot at its loading height', () => {
-    const css = read('src/styles/theme.css')
-    expect(css).toContain('.auth-captcha-slot { height: 186px; box-sizing: border-box; }')
-  })
-  it('keeps the artist skeleton geometry stable', () => {
-    const css = read('src/styles/theme.css')
-    expect(css).toContain('main { min-height: 100dvh; }')
-    expect(css).toContain('.detail-head { min-height: 160px; }')
-    expect(css).toContain('.app-footer { min-height: 95px; }')
   })
 })
