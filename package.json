@@ -1,7 +1,7 @@
 {
   "name": "nandha-music-app",
   "private": true,
-  "version": "1.2.66",
+  "version": "1.2.67",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

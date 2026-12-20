@@ -120,3 +120,5 @@ SCHED = scheduled workflow. Evidence paths are checked to exist by
 | E7 scheduled publish | workflow run history checked after deploy | UNVERIFIED |
 
 - 20 Dec 2026 v1.2.65: deploy #40 async CLS fix - delayed-mock CI CLS enforcement (<=0.05), layout reserves, captcha slot; Security Scan disabled preview-only.
+
+- v1.2.67 (20 Dec 2026): deploy #43 CLS source fix (topbar selector, captcha slot, detail/discover reserves).
