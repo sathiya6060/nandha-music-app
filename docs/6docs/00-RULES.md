@@ -20,7 +20,7 @@ human/Claude must do it and say PASS/FAIL/UNVERIFIED; nothing blocks it yet.
 | 8 | Sonar zero new issues, Lighthouse budget | CI jobs Sonar, Lighthouse | GATE |
 | 9 | Every new file/table/workflow listed in the inventory + deployment manifest | `featureInventoryContract` + `deploymentCrossCheckContract` tests | GATE |
 | 10 | Deploy only through `deploy.yml` (approval, smoke, rollback target) | `deploy.yml`; `version.json` commit must be on main | GATE for the workflow; MANUAL for "nobody runs wrangler by hand" |
-| 11 | After deploy the REAL path works: catalog -> mint -> first audio bytes, under 1.5 s | `scripts/live-playback-check.mjs` in `deploy.yml` | **GATE, enforced** (v1.2.46) -- a failure rolls back unconditionally; no `PLAYBACK_GATE_ENFORCE` variable exists |
+| 11 | After deploy the REAL path works: catalog -> mint -> first audio bytes, under 1.5 s | `scripts/live-playback-check.mjs` in `deploy.yml` | **GATE, enforced** (v1.2.46) -- a failure rolls back unconditionally; no `playback-gate opt-in` variable exists |
 | 12 | Signed-in playback works on the live site | `e2e/signed-playback.spec.js` via `.github/workflows/synthetic.yml` (6-hourly, listener secrets) | GATE (scheduled) / UNVERIFIED — secrets + first green run pending |
 | 13 | Redis HIT verified for the catalog | `e2e/redis-cache-auth.spec.js` (live) | MANUAL / UNVERIFIED — no scheduled runner yet |
 | 14 | 390 px + desktop screenshots, not DOM only | `e2e/visual.spec.js` baselines (shell pages only) | PARTIAL |
@@ -46,7 +46,7 @@ never reverts a good release.
 - 20 Dec 2026 (v1.2.52): rule 11 corrected to match `deploy.yml` -- the live
   playback gate has been unconditionally enforced since v1.2.46
   (`continue-on-error: false`); the doc and a stale workflow comment still
-  described a `PLAYBACK_GATE_ENFORCE` opt-in that was never read anywhere in
+  described a `playback-gate opt-in` opt-in that was never read anywhere in
   the workflow. See `prRulesGate.test.js` for the regression check.
 - 19 Dec 2026 (v1.2.51): E2E cover gate wired into CI, deploy preview and live; route-coverage contract.
 - 16 Dec 2026 (v1.2.30): rebased onto v1.2.29 main; scheduled synthetic workflow added (rule 12 runner, unverified); N+1 batch fix (admin album membership, sign-in library merge).
