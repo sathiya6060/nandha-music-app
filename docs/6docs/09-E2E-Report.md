@@ -558,3 +558,10 @@ Total E2E test declarations: 126
 - **PR #161 & PR #163**: All 10/10 CI checks passed (`lint + tests + build + e2e`, `lighthouse (mobile, Slow 4G)`, `SonarCloud`, `CodeQL`, `Analyze`, `pr rules`, `sql migrations + RLS tests`, `edge function deno tests`) and squash-merged to `main` (`9cd5864d5ca3c7196524276afeea9c851e9122ac`).
 - **Deploy #47 (`run 50635307519`)**: Completed with `success` across all 17 active steps — `E2E cover gate on preview (deploy-stop)`: **50 passed (2.8m)**; `E2E cover gate on live site`: **50 passed (2.6m)**; live `https://nandhamusic.pages.dev/version.json` verified at `1.2.68` (`buildId: mxvx97kj-3dc37597`, `commitSha: 9cd5864d5ca3c7196524276afeea9c851e9122ac`).
 - `src/styles/theme.css`: Added `scroll-padding-top: var(--topbar-h, 60px)` on `html` so scrolled/focused controls (e.g., `.discover-card__action` at 320px) never slide behind the sticky topbar.
+
+## UI/UX Overlap & Alignment Audit + PR #165 (20 Dec 2026)
+- **Audited:** 25 routes across `1440×900`, `1280×800`, `390×844`, `320×568` on live `https://nandhamusic.pages.dev` (`0` horizontal overflow, `0` out-of-bounds, `0` clipped text, `0` broken images, `0` undersized mobile touch targets).
+- **Bug 1 (Fixed in PR #165):** Scrolled `320×568` `/discover` buttons overlapped sticky topbar — fixed via `scroll-padding-top: var(--topbar-h, 60px)` on `html` in `src/styles/theme.css` + `clsReserves.test.js` assertion.
+- **Bugs 2–4 (Preserved / Non-bugs):** `Sign in` hidden at `<=360px` (intentional `101px` CLS reserve), `61px` mobile topbar (`@media (max-width:700px)` CLS reserve), `404` console error (intentional `/nonexistent-404-page` route only; `/` has `0` 404s).
+- **Deploy (`run 50645875250`, live `b1cd89fe8983c9422e92dbc97a43ad35d39b5161`):** `E2E cover gate on preview`: **50 passed (2.8m)**; `E2E cover gate on live site`: **50 passed (2.8m)**; `version.json`: `1.2.68` (`mxw0rmkc-ac6f0c6d`).
+- **Pending / Unverified:** Authenticated `/admin/*` & signed-in listener UI/UX audit, scheduled `Synthetic (signed-in playback)` failure on `main`, and Encrypted HLS (`038_audio_keys`) live proof.
