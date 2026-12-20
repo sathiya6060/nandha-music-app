@@ -546,3 +546,7 @@ Total E2E test declarations: 126
 ## Final CLS Anti-Collapse & 186px Captcha Slot (PR #154, 20 Dec 2026)
 - Added padding-top: 1px; margin-top: -1px; on .main to prevent child top-margin collapse from shifting <main> ( .2338 CLS on /artist) while preserving exact visual snapshot heights.
 - Raised .auth-captcha-slot to 186px so /signup submit button stays fixed when Turnstile + notice resolve.
+
+## Footer Gate + Richer Cover Diagnostics (v1.2.66, 20 Dec 2026)
+- Deploy #41 (272377f) preview cover gate: signup mobile 0.126, artist 0.288/0.098, signup 320px 0.197; live not deployed (deploy-stop worked). Shift sources: footer entering viewport 0.2338 (artist) / 0.03 (signup), signup button +73/-126px, topbar first shift 0.0157.
+- Fix: footer invisible (box kept) until initial data loads finish and while the lazy-route skeleton shows. Cover report now lists shift time, DOM path and a `chrome` block. UNVERIFIED on live; the mock backend does not reproduce signup button / topbar shifts.

@@ -4,6 +4,19 @@ import { describe, expect, it } from 'vitest'
 const root = new URL('../../../', import.meta.url)
 const read = (path) => readFileSync(new URL(path, root), 'utf8')
 
+describe('footer never moves into view while content loads (deploy #40: 0.2338 on /artist)', () => {
+  it('footer is invisible until initial queries finish and while the lazy-route skeleton shows', () => {
+    const footer = read('src/components/Footer.jsx')
+    const css = read('src/styles/theme.css')
+    const app = read('src/App.jsx')
+    expect(footer).toContain('useIsFetching')
+    expect(footer).toContain('data-ready')
+    expect(css).toContain('.app-footer[data-ready="false"] { visibility: hidden; }')
+    expect(css).toContain('[data-route-loading]) .app-footer { visibility: hidden; }')
+    expect(app).toContain('data-route-loading=""')
+  })
+})
+
 describe('cover gate layout-shift diagnostics and reserves', () => {
   it('reports layout-shift sources and page geometry on signup and artist routes', () => {
     const spec = read('e2e/live-cover.spec.js')
@@ -11,7 +24,8 @@ describe('cover gate layout-shift diagnostics and reserves', () => {
     expect(spec).toContain('previousRect')
     expect(spec).toContain('currentRect')
     expect(spec).toContain("['/signup', '/artist'].includes(route)")
-    expect(spec).toContain('geometry: a.geometry, layoutShifts: a.layoutShifts')
+    expect(spec).toContain('geometry: a.geometry, chrome: a.chrome, layoutShifts: a.layoutShifts')
+    expect(spec).toContain('pathOf')
   })
 
   it('reserves the auth loading form and Turnstile slot before they render', () => {

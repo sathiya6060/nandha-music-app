@@ -59,8 +59,10 @@ async function installObservers(page) {
         for (const e of list.getEntries()) {
           if (e.hadRecentInput) continue
           window.__cls += e.value
+          const pathOf = (n) => { const out = []; for (let i = 0, x = n; x && x.tagName && i < 5; i += 1, x = x.parentElement) out.push(`${x.tagName.toLowerCase()}${x.id ? '#' + x.id : ''}${typeof x.className === 'string' && x.className ? '.' + x.className.split(' ')[0] : ''}`); return out.join(' < ') }
           window.__layoutShifts.push({
             value: Math.round(e.value * 10000) / 10000,
+            at: Math.round(e.startTime),
             sources: (e.sources || []).map(({ node, previousRect, currentRect }) => ({
               element: node
                 ? {
@@ -68,6 +70,7 @@ async function installObservers(page) {
                     id: node.id || '',
                     className: typeof node.className === 'string' ? node.className : '',
                     text: (node.textContent || '').trim().slice(0, 80),
+                    path: pathOf(node),
                   }
                 : null,
               previous: previousRect && {
@@ -139,6 +142,16 @@ async function audit(page) {
       h1: document.querySelectorAll('h1').length,
       cls: Math.round((window.__cls || 0) * 1000) / 1000,
       layoutShifts: window.__layoutShifts || [],
+      // Diagnostics only: everything stacked above <main> and where <main>
+      // and the footer ended up, so a failing deploy names the culprit.
+      chrome: (() => {
+        const m = document.querySelector('main'); const f = document.querySelector('.app-footer')
+        const above = []
+        for (let x = m; x && x !== document.body; x = x.parentElement) {
+          for (let sib = x.previousElementSibling; sib; sib = sib.previousElementSibling) above.push(`${sib.tagName.toLowerCase()}${typeof sib.className === 'string' && sib.className ? '.' + sib.className.split(' ')[0] : ''}:${Math.round(sib.getBoundingClientRect().height)}`)
+        }
+        return { mainTop: m ? Math.round(m.getBoundingClientRect().top + scrollY) : null, mainH: m ? Math.round(m.getBoundingClientRect().height) : null, footerTop: f ? Math.round(f.getBoundingClientRect().top + scrollY) : null, footerVisibility: f ? getComputedStyle(f).visibility : null, above }
+      })(),
       geometry,
       csp: window.__csp || [],
     }
@@ -211,7 +224,7 @@ for (const vp of VIEWPORTS) {
       await settle(page)
       const a = await audit(page)
       if (['/signup', '/artist'].includes(route)) {
-        console.log(`[cover-cls] ${JSON.stringify({ route, viewport: vp.name, cls: a.cls, geometry: a.geometry, layoutShifts: a.layoutShifts })}`)
+        console.log(`[cover-cls] ${JSON.stringify({ route, viewport: vp.name, cls: a.cls, geometry: a.geometry, chrome: a.chrome, layoutShifts: a.layoutShifts })}`)
       }
       const real = violations.filter((v) => !isKnownNoise(route, v))
       const report = JSON.stringify({ ...a, violations: real }, null, 2)

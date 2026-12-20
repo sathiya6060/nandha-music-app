@@ -2266,6 +2266,10 @@ main { min-height: 100dvh; }
 
 .discover-card__body{height:200px}
 .app-footer{min-height:124px}
+/* Footer stays invisible (box kept) until the page above it has its final
+   height: initial data loads, or the lazy-route skeleton still showing. */
+.app-footer[data-ready="false"] { visibility: hidden; }
+.app-main-wrap:has([data-route-loading]) .app-footer { visibility: hidden; }
 @media(min-width:361px) and (max-width:700px){.page-head{min-height:212px}.topbar__actions{min-width:314px}.main{min-height:calc(100dvh + 153px)}}
 
 /*cls-source-reserve*/
