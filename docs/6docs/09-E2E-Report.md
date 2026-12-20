@@ -554,3 +554,4 @@ Total E2E test declarations: 126
 ## Deploy #45 Root-Cause Fix (20 Dec 2026)
 - unctions/_middleware.js: Alias 301 redirects (/signup, /artist, /press, /about) now use ${reqUrl.origin} instead of ${SITE} so Cloudflare preview deploys test preview code instead of bouncing to stale live 1.2.44.
 - src/pages/MixPage.jsx: Moved <span className="sr-only"> after .list-stack in the loading branch so .page-head (child 0) and .list-stack (child 1) keep stable DOM indices across loading -> loaded transition (eliminates  .1307 CLS).
+<!-- deploy-46-fix: _middleware handleRequest uses url.origin so /signup,/press,/artist,/about return 301 on preview instead of 500 -->
