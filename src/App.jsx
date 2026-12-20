@@ -104,9 +104,8 @@ function LoadingFallback() {
   // the footer from the viewport to below the fold.
   return (
     <div
-      className={isHomeRoute ? 'home-route-fallback' : undefined}
       aria-live="polite"
-      style={isHomeRoute ? undefined : { minHeight: '100dvh' }}
+      style={{ minHeight: isHomeRoute ? 'calc(100dvh + 2050px)' : '100dvh' }}
     >
       <div className="page-head" style={{ marginTop: 12 }}>
         <Skeleton width="55%" height={28} />

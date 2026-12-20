@@ -8,8 +8,7 @@ const fontsCss = readFileSync(new URL('../../styles/fonts.css', import.meta.url)
 const indexHtml = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8'); const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8')
 
 describe('home CLS reserve (v1.2.37)', () => { it('lazy fallback reserves the Home panel while retaining other routes viewport height', () => {
-    expect(app).toContain("style={isHomeRoute ? undefined : { minHeight: '100dvh' }}")
-    expect(css).toContain('.home-route-fallback { min-height: calc(100dvh + var(--home-loading-panel-min-height)); }')
+  expect(app).toContain("minHeight: isHomeRoute ? 'calc(100dvh + 2050px)' : '100dvh'")
   })
   it('loading state renders the real static shell, not a short skeleton', () => {
     const loading = home.slice(home.indexOf('if (isLoading)'), home.indexOf('H13: a failed tracks'))
@@ -26,10 +25,7 @@ describe('home CLS reserve (v1.2.37)', () => { it('lazy fallback reserves the Ho
   })
 
   it('panel height is reserved in CSS', () => {
-    expect(css).toContain('--home-loading-panel-min-height: 2050px;')
-    expect(css).toContain('.home-loading-panel { min-height: var(--home-loading-panel-min-height); }')
-    expect(css).toContain('.home-route-fallback { min-height: calc(100dvh + var(--home-loading-panel-min-height)); }')
-    expect(app).toContain("className={isHomeRoute ? 'home-route-fallback' : undefined}")
+    expect(css).toMatch(/\.home-loading-panel \{ min-height: 2050px; \}/)
     expect(css).toContain('.home-loading-panel__sotd')
     expect(css).toContain('.home-loading-panel__mixes')
     expect(css).toContain('.announcement-slot { min-height: 80px; }')

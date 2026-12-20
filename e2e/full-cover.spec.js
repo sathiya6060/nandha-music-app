@@ -156,9 +156,15 @@ test('Home lazy fallback keeps the footer below the fold without layout shift', 
   const navigation = page.goto('/')
   try {
     await homeChunkRequest
-    await expect(page.locator('.home-route-fallback')).toBeVisible()
-    const footerTop = await page.locator('.app-footer').evaluate((footer) => footer.getBoundingClientRect().top)
-    expect(footerTop, 'the lazy Home fallback must reserve its downstream content').toBeGreaterThanOrEqual(823)
+    const fallback = page.locator('main > [aria-live="polite"]')
+    await expect(fallback).toBeVisible()
+    const reserve = await fallback.evaluate((element) => ({
+      minHeight: Number.parseFloat(getComputedStyle(element).minHeight),
+      viewportHeight: window.innerHeight,
+      footerTop: document.querySelector('.app-footer').getBoundingClientRect().top,
+    }))
+    expect(reserve.minHeight, 'Home fallback must reserve its loading panel').toBeGreaterThanOrEqual(reserve.viewportHeight + 2050)
+    expect(reserve.footerTop, 'the lazy Home fallback must reserve its downstream content').toBeGreaterThanOrEqual(823)
   } finally {
     releaseHomeChunk()
   }
