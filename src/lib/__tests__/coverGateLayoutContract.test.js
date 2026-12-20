@@ -48,7 +48,7 @@ describe('cover gate layout-shift diagnostics and reserves', () => {
     const css = read('src/styles/theme.css')
     expect(css).toContain('.topbar__actions{min-width:314px}')
     expect(css).toContain('.app-footer{min-height:124px}')
-    expect(css).toContain('.page-head{min-height:212px}')
+    expect(css).toContain('.page-head{min-height:212px}'); expect(css).toContain('.main{min-height:calc(100dvh + 153px)}')
     expect(read('src/pages/Login.jsx')).toContain('siteSettings.isFetching')
   })
 })
