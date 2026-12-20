@@ -975,33 +975,11 @@ input[type="search"]::-webkit-search-decoration {
   font-weight: 400;
 }
 .settings-hint { font-size: 13px; line-height: 1.55; color: var(--muted); }
-.settings-seg {
-  display: inline-flex;
-  flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.settings-seg button {
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 8px 14px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.settings-seg button.is-active { background: var(--gold); color: var(--slate); }
-/* Narrow screens: the quality segmented control ("128 kbps — Data
-   saver" / "320 kbps — Best quality") is ~330px wide — it overflowed
-   the 320px viewport (right edge 402px, found by the item-12
-   diagnostic). Let settings rows wrap and give the seg the full row
-   width so its buttons share it and their labels wrap instead. */
+/* Narrow screens: let settings rows wrap. (The unused .settings-seg
+   segmented control CSS was removed in v1.2.66 to pay for the footer gate
+   inside the CSS budget.) */
 @media (max-width: 480px) {
   .settings-row { flex-wrap: wrap; }
-  .settings-seg { width: 100%; }
-  .settings-seg button { flex: 1; white-space: normal; }
 }
 .settings-check {
   display: flex;
@@ -2266,6 +2244,12 @@ main { min-height: 100dvh; }
 
 .discover-card__body{height:200px}
 .app-footer{min-height:124px}
+/* Footer keeps its box but is invisible until initial data loads finish. The lazy-route skeleton already keeps it below the fold (min-height). */
+.app-footer[data-ready="false"]{visibility:hidden}
+/* Footer stays invisible (box kept) until the page above it has its final
+   height: initial data loads, or the lazy-route skeleton still showing. */
+.app-footer[data-ready="false"] { visibility: hidden; }
+.app-main-wrap:has([data-route-loading]) .app-footer { visibility: hidden; }
 @media(min-width:361px) and (max-width:700px){.page-head{min-height:212px}.topbar__actions{min-width:314px}.main{min-height:calc(100dvh + 153px)}}
 
 /*cls-source-reserve*/
