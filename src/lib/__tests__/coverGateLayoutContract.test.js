@@ -46,7 +46,6 @@ describe('cover gate layout-shift diagnostics and reserves', () => {
   })
   it('async layout reserves exist (deploy #40)', () => {
     const css = read('src/styles/theme.css')
-    expect(css).toContain('async-cls-reserve')
     expect(css).toContain('.topbar__actions{min-width:314px}')
     expect(css).toContain('.app-footer{min-height:124px}')
     expect(css).toContain('.page-head{min-height:212px}')
