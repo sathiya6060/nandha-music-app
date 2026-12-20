@@ -11,4 +11,17 @@ it('prevents main margin-collapse without altering visual height and reserves 18
 
 describe('deploy43 cls sources', () => { it('reserves apply', () => { const css=readFileSync('src/styles/theme.css','utf8'); const login=readFileSync('src/pages/Login.jsx','utf8'); expect(css).not.toContain('.topbar.topbar__actions'); expect(css).toContain('.detail-head{min-height:184px}'); expect(css).toContain('topbar__auth-loading .btn-primary'); expect(login).toContain('style={authLoadingStyles.captchaSlot}'); expect(login).not.toContain('turnstileSiteKey ? styles.captchaSlot'); }) })
 
-describe('deploy44 inline reserves', () => { it('topbar inline nowrap', () => { const tb=readFileSync('src/components/TopBar.jsx','utf8'); expect(tb).toContain("flexWrap:'nowrap'"); expect(tb).toContain('minHeight:61'); }) })
+describe('deploy44 inline reserves', () => {
+  it('topbar inline nowrap without forcing desktop height to 61px', () => {
+    const tb = readFileSync('src/components/TopBar.jsx', 'utf8')
+    expect(tb).toContain("flexWrap:'nowrap'")
+    expect(tb).not.toContain('minHeight:61')
+  })
+  it('discover and mix loading skeletons reserve full layout height', () => {
+    const disc = readFileSync('src/pages/Discover.jsx', 'utf8')
+    const mix = readFileSync('src/pages/MixPage.jsx', 'utf8')
+    expect(disc).toContain('className="discover-feed"')
+    expect(mix).toContain('className="mix-hero')
+    expect(mix).toContain('className="list-stack"')
+  })
+})

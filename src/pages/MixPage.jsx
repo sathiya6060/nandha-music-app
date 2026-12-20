@@ -96,9 +96,24 @@ export default function MixPage() {
 
   if (tracksQuery.isLoading) {
     return (
-      <div className="page-head">
-        <Skeleton width="55%" height={28} />
-        <div style={{ marginTop: 8 }}><Skeleton width="40%" height={16} /></div>
+      <div aria-busy="true">
+        <span className="sr-only" role="status">{t('common.loading')}</span>
+        <div className="page-head">
+          <div className="mix-hero loading-skeleton" style={{ minHeight: 112 }}>
+            <div style={{ width: '100%' }}>
+              <Skeleton width="30%" height={12} />
+              <div style={{ marginTop: 8 }}><Skeleton width="55%" height={28} /></div>
+              <div style={{ marginTop: 8 }}><Skeleton width="40%" height={16} /></div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+            <Skeleton width={104} height={44} />
+            <Skeleton width={88} height={44} />
+          </div>
+        </div>
+        <div className="list-stack" aria-hidden="true">
+          <Skeleton height={64} lines={4} />
+        </div>
       </div>
     )
   }

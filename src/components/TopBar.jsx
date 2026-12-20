@@ -121,7 +121,7 @@ export default function TopBar() {
   const initial = (user?.email || user?.name || 'N').trim().charAt(0).toUpperCase()
 
   return (
-    <header className="topbar" style={{minHeight:61}}>
+    <header className="topbar">
       <Link to="/" aria-label="Nandha Music" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
         <Logo size={44} />
       </Link>
