@@ -1,0 +1,22 @@
+name: update-visual-baselines-temp
+on:
+  push:
+    branches: [fix/v1.2.65-cover-async-cls]
+    paths: ['.github/workflows/update-visual-baselines.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/v1.2.65-cover-async-cls
+      - run: |
+          for f in e2e/visual-baselines/*.png; do base64 -w0 "$f" > "$f.b64"; done
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add e2e/visual-baselines
+          git diff --cached --quiet || git commit -m 'test visual baselines b64 sync'
+          git push origin HEAD:fix/v1.2.65-cover-async-cls
