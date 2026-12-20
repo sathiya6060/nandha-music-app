@@ -422,3 +422,4 @@ Version: v1.2.47 state · 18 Dec 2026
 
 
 | docs/6docs/09-E2E-Report.md | E2E file-wise line-wise report |
+| src/lib/__tests__/coverGateLayoutContract.test.js | Async CLS cover gate contract (deploy #40) |

@@ -1,3 +1,6 @@
+const RESPONSE_DELAYS = { siteSettings: 700, session: 450, artists: 300, tracks: 600, albums: 900 }
+const responseDelayMs = (route) => { const u = route.request().url(); if (u.includes('site_settings')) return RESPONSE_DELAYS.siteSettings; if (u.includes('/auth/v1/')) return RESPONSE_DELAYS.session; if (u.includes('/artists')) return RESPONSE_DELAYS.artists; if (u.includes('/tracks')) return RESPONSE_DELAYS.tracks; if (u.includes('/albums')) return RESPONSE_DELAYS.albums; return 0 }
+const delayedFulfill = async (route, options) => { const d = responseDelayMs(route); if (d) await new Promise((r) => setTimeout(r, d)); return route.fulfill(options) }
 // Deterministic mock Supabase backend for the CORE Playwright suite
 // (5 Dec 2026, owner order: no skips, 100% test).
 //
@@ -225,7 +228,7 @@ function project(db, table, row, selectParam) {
 }
 
 function json(route, status, body, headers = {}) {
-  return route.fulfill({
+  return delayedFulfill(route, {
     status,
     contentType: 'application/json',
     headers: { 'Access-Control-Allow-Origin': '*', ...headers },
@@ -461,7 +464,7 @@ async function handleStorage(route, url) {
     return json(route, 200, { Key: url.pathname.replace('/storage/v1/object/', '') })
   }
   if (req.method() === 'DELETE') return json(route, 200, [])
-  return route.fulfill({
+  return delayedFulfill(route, {
     status: 200,
     contentType: 'image/png',
     headers: { 'Access-Control-Allow-Origin': '*' },
@@ -558,7 +561,7 @@ export async function installMockBackend(target) {
   await target.route(`${MOCK_TIGRIS_URL}/**`, async (route) => {
     const req = route.request()
     if (req.method() === 'OPTIONS') {
-      return route.fulfill({
+      return delayedFulfill(route, {
         status: 204,
         headers: {
           'Access-Control-Allow-Origin': '*',
@@ -568,9 +571,9 @@ export async function installMockBackend(target) {
       })
     }
     if (req.method() === 'PUT') {
-      return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' } })
+      return delayedFulfill(route, { status: 200, headers: { 'Access-Control-Allow-Origin': '*' } })
     }
-    return route.fulfill({
+    return delayedFulfill(route, {
       status: 200,
       contentType: 'audio/mpeg',
       headers: {
@@ -584,7 +587,7 @@ export async function installMockBackend(target) {
   await target.route(`${MOCK_SUPABASE_URL}/**`, async (route) => {
     const url = new URL(route.request().url())
     if (route.request().method() === 'OPTIONS') {
-      return route.fulfill({
+      return delayedFulfill(route, {
         status: 204,
         headers: {
           'Access-Control-Allow-Origin': '*',

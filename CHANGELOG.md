@@ -14,6 +14,10 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.65] - 20 Dec 2026
+
+- Deploy #40 cover gate CLS fix: CI mock now delays site-settings/session/catalog like preview and enforces CLS <= 0.05 in CI (was annotation-only); async layout reserves for topbar auth, footer, captcha slot, discover card and mix hero; login hides captcha while settings fetch. Assertions unchanged, Security Scan stays disabled preview-only.
+
 ## [1.2.64] - 20 Dec 2026
 - Reserve the signup/loading geometry, keep the 186px Turnstile slot stable (including its status), and use the same artist-shaped skeleton during lazy loading and data loading. Keep the topbar auth footprint fixed across session states.
 - Report source nodes and before/after boxes for `/signup` and `/artist/nandha-music` at 320px, 390px, and 1280px; enforce the unchanged CLS budget of 0.05 in the cover gate.

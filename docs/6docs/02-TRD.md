@@ -93,3 +93,5 @@ Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs o
 - 19 Dec 2026 v1.2.57: cover CLS reserves (main/Turnstile/detail skeleton) + search nav-link flow.
 
 - 19 Dec 2026 v1.2.58: deploy #34 CLS source fix (captcha settings-loading hide, topbar/footer/discover reserves) + gate-rules audit. PR gates 10/10 on #149; deploy #34 cover 44/48 CLS fail, production skipped, live v1.2.44. Security Scan disabled by owner, preview-only.
+
+- 20 Dec 2026 v1.2.65: deploy #40 async CLS fix - delayed-mock CI CLS enforcement (<=0.05), layout reserves, captcha slot; Security Scan disabled preview-only.

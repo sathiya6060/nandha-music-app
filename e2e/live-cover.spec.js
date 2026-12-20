@@ -165,7 +165,6 @@ async function audit(page) {
 // and enforces the same budget against the mock backend in CI too.
 function cls(a, where, report) {
   if (LIVE) expect(a.cls, `CLS > ${CLS_BUDGET} on ${where}\n${report}`).toBeLessThanOrEqual(CLS_BUDGET)
-  else test.info().annotations.push({ type: 'cls', description: `${where}: ${a.cls}` })
 }
 
 async function settle(page) {
@@ -354,5 +353,18 @@ test('signup and artist layouts are measured at 320/390/1280px', async ({ page }
       expect(a.cls, `CLS > ${CLS_BUDGET} on ${route} @ ${vp.width}px\n${report}`).toBeLessThanOrEqual(CLS_BUDGET)
       cls(a, `route ${route} @ ${vp.width}px`, report)
     }
+  }
+})
+
+test('signup and artist layout reserves hold at 320px', async ({ page }) => {
+  test.skip(test.info().project.name !== 'mobile-390', 'one narrow viewport proof')
+  await page.setViewportSize({ width: 320, height: 700 })
+  for (const route of ['/signup', '/artist']) {
+    const errors = collect(page)
+    await page.goto(route)
+    await settle(page)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow, route + ' horizontal overflow at 320px').toBeLessThanOrEqual(1)
+    expect(errors, route + ' console at 320px').toEqual([])
   }
 })
