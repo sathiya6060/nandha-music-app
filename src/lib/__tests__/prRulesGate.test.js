@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { evaluateRules } from '../../../scripts/check-pr-rules.mjs'
 import { runLivePlaybackCheck } from '../../../scripts/live-playback-check.mjs'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
+const read = (p) => readFileSync(`${repoRoot}${p}`, 'utf8')
 
 describe('PR rules gate', () => {
   it('fail PR without a test is rejected (R1)', () => {
@@ -22,6 +27,41 @@ describe('PR rules gate', () => {
     expect(evaluateRules({ title: 'docs: x', files: ['docs/6docs/01-PRD.md'] })).toEqual([])
     expect(evaluateRules({ title: 'test: x', files: ['src/lib/__tests__/a.test.js'] })).toEqual([])
     expect(evaluateRules({ title: 'chore(deps): bump', files: ['package.json', 'src/x.js'] })).toEqual([])
+  })
+})
+
+// 20 Dec 2026 (v1.2.52): deploy.yml's live-playback-check step was
+// hardcoded `continue-on-error: false` in v1.2.46 (always enforced), but
+// a stale comment above it and docs/6docs/00-RULES.md rule 11 still
+// described an opt-in PLAYBACK_GATE_ENFORCE repo variable that is never
+// read anywhere in the workflow -- the doc/comment drifted from the
+// actual gate behaviour. These checks keep the two in sync.
+describe('live-playback-check gate: workflow and docs agree (v1.2.52)', () => {
+  const deployYml = read('.github/workflows/deploy.yml')
+  const rulesDoc = read('docs/6docs/00-RULES.md')
+
+  it('deploy.yml never references a PLAYBACK_GATE_ENFORCE variable', () => {
+    // No such variable is read (vars./secrets.) anywhere in the workflow,
+    // and no comment should claim one exists or gates behaviour.
+    expect(deployYml).not.toMatch(/PLAYBACK_GATE_ENFORCE/)
+  })
+
+  it('the live playback check step is unconditionally enforced', () => {
+    const stepMatch = deployYml.match(
+      /- name: Live playback check\n\s*id: playback\n\s*continue-on-error: (\S+)/,
+    )
+    expect(stepMatch).not.toBeNull()
+    expect(stepMatch[1]).toBe('false')
+    // Its failure must be part of the rollback condition.
+    expect(deployYml).toMatch(/steps\.playback\.outcome == 'failure'/)
+  })
+
+  it('00-RULES.md rule 11 does not describe a PLAYBACK_GATE_ENFORCE opt-in', () => {
+    expect(rulesDoc).not.toMatch(/PLAYBACK_GATE_ENFORCE/)
+    const rule11 = rulesDoc.split('\n').find((line) => line.startsWith('| 11 |'))
+    expect(rule11).toBeTruthy()
+    expect(rule11).toMatch(/enforced/i)
+    expect(rule11).not.toMatch(/alert-only/i)
   })
 })
 
