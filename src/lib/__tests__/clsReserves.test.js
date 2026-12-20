@@ -19,9 +19,16 @@ describe('deploy44 inline reserves', () => {
   })
   it('discover and mix loading skeletons reserve full layout height', () => {
     const disc = readFileSync('src/pages/Discover.jsx', 'utf8')
-    const mix = readFileSync('src/pages/MixPage.jsx', 'utf8')
+    const mix = readFileSync('src/pages/MixPage.jsx', 'utf8').replace(/\r\n/g, '\n')
     expect(disc).toContain('className="discover-feed"')
     expect(mix).toContain('className="mix-hero')
     expect(mix).toContain('className="list-stack"')
   })
+})
+
+it('aliases stay on request origin in _middleware and MixPage keeps page-head as child 0', () => {
+  const mw = readFileSync('functions/_middleware.js', 'utf8')
+  const mix = readFileSync('src/pages/MixPage.jsx', 'utf8').replace(/\r\n/g, '\n')
+  expect(mw).toContain('Response.redirect(`${reqUrl.origin}${alias}`, 301)')
+  expect(mix).toContain('<div aria-busy="true">\n        <div className="page-head">')
 })
