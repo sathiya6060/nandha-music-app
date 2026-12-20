@@ -1,6 +1,6 @@
 # Nandha Music — 6-Document Pack
 
-Current state: **v1.2.29** live 16 Dec 2026; **v1.2.30** in PR #109 (rules gates + synthetic + N+1 batch, not yet merged/deployed). Pack date: 16 Dec 2026. Stored in GitHub under docs/6docs/ (PR #106).
+Current state: **v1.2.68** live 20 Dec 2026 (`9cd5864`, Deploy #47 `50635307519`, 50/50 E2E cover gate on preview & live). Pack stored in GitHub under `docs/6docs/`.
 
 | # | Document | File |
 |---|---|---|
