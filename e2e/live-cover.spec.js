@@ -13,6 +13,7 @@
 import { test as plainTest, expect as plainExpect } from '@playwright/test'
 import { test as mockTest } from './mock-backend.js'
 import { dismissCookies, suppressAartiAlarm } from './mode.js'
+import { isKnownNoise } from './cover-gate-noise.js'
 
 const LIVE = Boolean(process.env.PLAYWRIGHT_BASE_URL)
 const test = LIVE ? plainTest : mockTest
@@ -33,13 +34,6 @@ const VIEWPORTS = [
 const CLS_BUDGET = 0.05
 const PLAY_BUDGET_MS = 1500
 
-// Exact, documented environmental noise: Cloudflare Turnstile's Private
-// Access Token probe answers 401 to datacenter IPs on auth pages. Nothing
-// else is allowed.
-function isKnownNoise(route, line) {
-  return line.includes('[Cloudflare Turnstile]') || (AUTH_ROUTES.has(route) && /http 401: https:\/\/challenges\.cloudflare\.com\/.*\/pat\//.test(line))
-}
-
 function collect(page) {
   const violations = []
   const strip = (u) => String(u || '').split('?')[0].split('#')[0]
@@ -58,10 +52,39 @@ function collect(page) {
 async function installObservers(page) {
   await page.addInitScript(() => {
     window.__cls = 0
+    window.__layoutShifts = []
     window.__csp = []
     try {
       new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__cls += e.value
+        for (const e of list.getEntries()) {
+          if (e.hadRecentInput) continue
+          window.__cls += e.value
+          window.__layoutShifts.push({
+            value: Math.round(e.value * 10000) / 10000,
+            sources: (e.sources || []).map(({ node, previousRect, currentRect }) => ({
+              element: node
+                ? {
+                    tag: node.tagName?.toLowerCase() || '',
+                    id: node.id || '',
+                    className: typeof node.className === 'string' ? node.className : '',
+                    text: (node.textContent || '').trim().slice(0, 80),
+                  }
+                : null,
+              previous: previousRect && {
+                x: Math.round(previousRect.x),
+                y: Math.round(previousRect.y),
+                width: Math.round(previousRect.width),
+                height: Math.round(previousRect.height),
+              },
+              current: currentRect && {
+                x: Math.round(currentRect.x),
+                y: Math.round(currentRect.y),
+                width: Math.round(currentRect.width),
+                height: Math.round(currentRect.height),
+              },
+            })),
+          })
+        }
       }).observe({ type: 'layout-shift', buffered: true })
     } catch { /* unsupported */ }
     document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.effectiveDirective} ${e.blockedURI}`))
@@ -77,7 +100,48 @@ async function audit(page) {
     }
     const nameOf = (el) => (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || el.textContent || el.getAttribute('placeholder') || '').trim()
     const desc = (el) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''}`
-    const out = { overflow: document.documentElement.scrollWidth - vw, images: [], noName: [], small: [], h1: document.querySelectorAll('h1').length, cls: Math.round((window.__cls || 0) * 1000) / 1000, csp: window.__csp || [] }
+    const geometry = {}
+    for (const selector of [
+      '.topbar',
+      '.topbar__actions',
+      '.topbar__auth',
+      '.topbar__auth-loading',
+      '.topbar__account',
+      '.auth-captcha-slot',
+      '[data-testid="turnstile-widget"]',
+      '.cf-turnstile',
+      '.artist-loading',
+      '.detail-head',
+      '.detail-head__cover',
+      '.app-footer',
+    ]) {
+      const el = document.querySelector(selector)
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      geometry[selector] = {
+        x: Math.round(r.x),
+        y: Math.round(r.y),
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+        minHeight: style.minHeight,
+        display: style.display,
+        flexWrap: style.flexWrap,
+        boxSizing: style.boxSizing,
+        lineHeight: style.lineHeight,
+      }
+    }
+    const out = {
+      overflow: document.documentElement.scrollWidth - vw,
+      images: [],
+      noName: [],
+      small: [],
+      h1: document.querySelectorAll('h1').length,
+      cls: Math.round((window.__cls || 0) * 1000) / 1000,
+      layoutShifts: window.__layoutShifts || [],
+      geometry,
+      csp: window.__csp || [],
+    }
     for (const img of document.images) {
       if (!visible(img)) continue
       if (!img.hasAttribute('alt')) out.images.push('no-alt ' + img.src.slice(-50))
@@ -96,9 +160,9 @@ async function audit(page) {
   })
 }
 
-// CLS is only a meaningful budget against a real deployment (real image
-// and data timing). Against the mock backend it varies run to run, so it is
-// reported there and enforced when PLAYWRIGHT_BASE_URL is set.
+// General route CLS is enforced against a real deployment (real image and
+// data timing). The targeted signup/artist contract below is deterministic
+// and enforces the same budget against the mock backend in CI too.
 function cls(a, where, report) {
   if (LIVE) expect(a.cls, `CLS > ${CLS_BUDGET} on ${where}\n${report}`).toBeLessThanOrEqual(CLS_BUDGET)
   else test.info().annotations.push({ type: 'cls', description: `${where}: ${a.cls}` })
@@ -147,6 +211,9 @@ for (const vp of VIEWPORTS) {
       expect(res?.status() ?? 0, `${route} main document status`).toBeLessThan(400)
       await settle(page)
       const a = await audit(page)
+      if (['/signup', '/artist'].includes(route)) {
+        console.log(`[cover-cls] ${JSON.stringify({ route, viewport: vp.name, cls: a.cls, geometry: a.geometry, layoutShifts: a.layoutShifts })}`)
+      }
       const real = violations.filter((v) => !isKnownNoise(route, v))
       const report = JSON.stringify({ ...a, violations: real }, null, 2)
       expect(real, `console/network/page errors on ${route}\n${report}`).toEqual([])
@@ -254,3 +321,38 @@ for (const vp of VIEWPORTS) {
     expect(real, `errors during interaction\n${real.join('\n')}`).toEqual([])
   })
 }
+
+test('signup and artist layouts are measured at 320/390/1280px', async ({ page }) => {
+  const measuredViewports = [
+    { name: 'mobile-320', width: 320, height: 800 },
+    ...VIEWPORTS,
+  ]
+  for (const vp of measuredViewports) {
+    await prepare(page, vp)
+    const violations = collect(page)
+    for (const route of ['/signup', '/artist/nandha-music']) {
+      violations.length = 0
+      const response = await page.goto(route)
+      expect(response?.status() ?? 0, `${route} status at ${vp.width}px`).toBeLessThan(400)
+      await settle(page)
+      const a = await audit(page)
+      const real = violations.filter((line) => !isKnownNoise(route, line))
+      const report = JSON.stringify({ route, viewport: vp, ...a, violations: real }, null, 2)
+      console.log(`[cover-layout] ${report}`)
+      await test.info().attach(`${route.slice(1).replaceAll('/', '-')}-${vp.width}px.json`, {
+        body: report,
+        contentType: 'application/json',
+      })
+      await page.screenshot({
+        path: test.info().outputPath(`${route.slice(1).replaceAll('/', '-')}-${vp.width}px.png`),
+        fullPage: true,
+      })
+      expect(real, `console/network/page errors on ${route}\n${report}`).toEqual([])
+      expect(a.csp, `CSP violations on ${route}\n${report}`).toEqual([])
+      expect(a.overflow, `horizontal overflow on ${route}\n${report}`).toBeLessThanOrEqual(1)
+      expect(a.h1, `exactly one h1 on ${route}\n${report}`).toBe(1)
+      expect(a.cls, `CLS > ${CLS_BUDGET} on ${route} @ ${vp.width}px\n${report}`).toBeLessThanOrEqual(CLS_BUDGET)
+      cls(a, `route ${route} @ ${vp.width}px`, report)
+    }
+  }
+})

@@ -1,6 +1,6 @@
 # 3. App Flow — Nandha Music App
 
-Version: v1.2.63 state · 19 Dec 2026
+Version: v1.2.64 state · 20 Dec 2026
 
 ## Guest journey
 Home → song tap → 5-sec preview plays → gate sheet → sign-in → full song unlocks. Guest click-to-play measured 538–945ms (v1.2.28).
@@ -28,6 +28,7 @@ Signed-in HLS track-change proof (v1.2.27 had ~5–8s change, stalls, queue/card
 
 ## Changelog
 - 19 Dec 2026 (v1.2.63, issue #155): while Home's lazy chunk loads, its route fallback reserves the Home loading-panel height so `footer.app-footer` does not jump from the viewport below the fold. Settled Home/playback/navigation flows are unchanged; regression: delayed-chunk CLS E2E.
+- 20 Dec 2026 (v1.2.64, issue #155): signup and artist loading states reserve their final geometry; auth/session and catalog flows are unchanged. No auth, artist actions, or listener flows are bypassed. The cover gate logs source boxes at 320/390/1280px and enforces CLS <=0.05. Local mock E2E: CLS 0.000, no shift entries, and zero console/network/page violations across both routes; preview is still unverified.
 - 19 Dec 2026 (v1.2.51): Home cards play inside their section list so Next/Previous work; E2E cover gate covers play/pause/next/prev, search-as-you-type, nav, detail pages.
 - 18 Dec 2026 (v1.2.45): edge routing scope fix — app routes static via _redirects, unknown paths static 404.html, middleware only for SEO/detail/sitemap/alias/api routes. No journey change.
 - 16 Dec 2026: pack created from App Flow page (27 Nov 2026) + v1.2.28 verified behaviour.

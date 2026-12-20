@@ -26,8 +26,8 @@ export default function TopBar() {
   // Sign up" after sign-in, before the account button appeared —
   // user is null while the session is still settling, and the old
   // render keyed the signed-out buttons off user alone. While
-  // loading is true the header shows a neutral 40px placeholder
-  // (the avatar's exact footprint) and NEVER the signed-out buttons.
+  // loading is true the header shows a CTA-shaped skeleton that
+  // preserves the action footprint without exposing signed-out links.
   const { user, isAdmin, signOut, loading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -142,7 +142,10 @@ export default function TopBar() {
       <div className="topbar__actions">
         <LanguageSwitcher />
         {loading ? (
-          <div className="topbar__auth-loading" aria-hidden="true" />
+          <div className="topbar__auth topbar__auth-loading" aria-hidden="true">
+            <span className="btn btn-ghost topbar__auth-btn loading-skeleton">{t('nav.signIn')}</span>
+            <span className="btn btn-primary topbar__auth-btn loading-skeleton">{t('nav.signUp')}</span>
+          </div>
         ) : !user ? (
           <div className="topbar__auth">
             <Link className="btn btn-ghost topbar__auth-btn" to="/login">

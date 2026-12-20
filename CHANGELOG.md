@@ -14,6 +14,12 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.64] - 20 Dec 2026
+- Reserve the signup/loading geometry, keep the 186px Turnstile slot stable (including its status), and use the same artist-shaped skeleton during lazy loading and data loading. Keep the topbar auth footprint fixed across session states.
+- Report source nodes and before/after boxes for `/signup` and `/artist/nandha-music` at 320px, 390px, and 1280px; enforce the unchanged CLS budget of 0.05 in the cover gate.
+- Ignore only challenge-platform console messages, the exact Turnstile PAT 401, and challenge-host DNS failures on auth routes. App-origin errors and unrelated responses still fail.
+- Add unit and E2E regression coverage. Local mock E2E measured CLS 0.000 at all six route/viewport pairs with zero layout-shift entries and zero console/network/page violations; this run had no Turnstile site key. Post-fix preview measurements remain unverified because the preview hostname did not resolve from this environment.
+
 ## [1.2.63] - 19 Dec 2026
 - Fix Home CLS: the generic lazy-route fallback showed the footer at y=740px before Home's 2,050px loading panel moved it below the viewport. The Home-specific fallback now reserves that panel height; mobile Slow-4G Lighthouse source was `footer.app-footer` (previous CLS 0.1008505467800729). Updated local Lighthouse runs measured CLS 0 / 0 / 0; budget stays at 0.08.
 - Add a delayed-Home-chunk E2E regression gate that verifies the footer reserve and observed Home CLS; no Lighthouse threshold or assertion was weakened.

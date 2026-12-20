@@ -1,6 +1,6 @@
 # 1. PRD — Nandha Music App
 
-Version: v1.2.45 state · 18 Dec 2026
+Version: v1.2.64 state · 20 Dec 2026
 
 ## Objective
 Spotify-style streaming web app/PWA for Nandha Music — Tamil devotional, love and melody songs. Free to listen, fast on mobile, manageable by the label without a developer. Site: https://nandhamusic.pages.dev
@@ -39,6 +39,7 @@ Spotify-style streaming web app/PWA for Nandha Music — Tamil devotional, love 
 - Phone notification/deep-link, fresh APK proof, confirmation-mail proof, backup-restore proof, scheduled-publish proof.
 
 ## Changelog
+- 20 Dec 2026 (v1.2.64, issue #155): reserve signup/Turnstile and artist loading geometry; cover-gate diagnostics report layout-shift sources and boxes at 320/390/1280px, with the 0.05 CLS limit unchanged. Local mock measurements were 0.000 for signup and artist at all widths, with no layout-shift entries or console/network/page violations (Turnstile site key absent). Preview verification remains pending because its hostname does not resolve from this environment.
 - 18 Dec 2026 (v1.2.45): Pages Functions invocation scoped to SEO/detail/sitemap/alias/api routes via public/_routes.json; static assets, known app routes and unknown/probe paths no longer invoke the middleware, protecting the free-tier Workers limit. No user-facing flow change.
 - 16 Dec 2026: pack created from docs/spec.md (v1, outdated) updated to v1.2.28 state.
 

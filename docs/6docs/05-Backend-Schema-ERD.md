@@ -1,6 +1,6 @@
 # 5. Backend Schema (ERD) — Nandha Music
 
-Version: v1.2.28 state · 16 Dec 2026 · Source: Supabase migrations 001–011 (local copy; verify against live DB before schema work — stale-copy risk)
+Version: v1.2.64 state · 20 Dec 2026 · Source: Supabase migrations 001–011 (local copy; verify against live DB before schema work — stale-copy risk)
 
 ## Entities (11 tables, public schema)
 profiles · user_roles · artists · albums · tracks · lyrics · playlists · playlist_tracks · liked_tracks · followed_artists · play_events
@@ -38,6 +38,7 @@ erDiagram
 Live-DB column-level diff vs migrations 001–011 not re-verified in this pack; backup-restore proof pending.
 
 ## Changelog
+- 20 Dec 2026 (v1.2.64): no schema or migration change; issue #155 is a frontend layout and E2E gate fix. Local visual E2E measured CLS 0.000 for signup and artist at 320/390/1280px; preview measurements remain unverified.
 - 16 Dec 2026: ERD created from migrations 001–011 (first single ERD document).
 
 ---
