@@ -97,7 +97,6 @@ export default function MixPage() {
   if (tracksQuery.isLoading) {
     return (
       <div aria-busy="true">
-        <span className="sr-only" role="status">{t('common.loading')}</span>
         <div className="page-head">
           <div className="mix-hero loading-skeleton" style={{ minHeight: 112 }}>
             <div style={{ width: '100%' }}>
@@ -114,6 +113,7 @@ export default function MixPage() {
         <div className="list-stack" aria-hidden="true">
           <Skeleton height={64} lines={4} />
         </div>
+        <span className="sr-only" role="status">{t('common.loading')}</span>
       </div>
     )
   }
