@@ -123,9 +123,9 @@ jobs:
         id: smoke
         run: node scripts/smoke-test.mjs "$SITE_URL" "${{ github.sha }}"
       # Real click-to-play path (catalog -> mint -> first audio bytes < 1.5 s).
-      # ALERT-ONLY by default (red annotation, deploy not rolled back) so a
-      # flaky check cannot revert a good release. After a stable week set
-      # repo variable PLAYBACK_GATE_ENFORCE=true: a failure then rolls back.
+      # GATE, enforced since v1.2.46 (continue-on-error: false below):
+      # a failure rolls back to the previous production deployment.
+      # There is no opt-in variable; do not re-add alert-only wording.
       - name: Live playback check
         id: playback
         continue-on-error: false # v1.2.46 gate enforced: failure rolls back, no skip
