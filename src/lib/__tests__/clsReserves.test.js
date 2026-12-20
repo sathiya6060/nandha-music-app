@@ -10,3 +10,5 @@ it('offsets main bottom padding on LoadingFallback so main does not shrink',()=>
 it('prevents main margin-collapse without altering visual height and reserves 186px captcha slot',()=>{const c=readFileSync('src/styles/theme.css','utf8');expect(c).toContain('padding-top: 1px; margin-top: -1px;');expect(c).toContain('.auth-captcha-slot { height: 186px; box-sizing: border-box; }')})
 
 describe('deploy43 cls sources', () => { it('reserves apply', () => { const css=readFileSync('src/styles/theme.css','utf8'); const login=readFileSync('src/pages/Login.jsx','utf8'); expect(css).not.toContain('.topbar.topbar__actions'); expect(css).toContain('.detail-head{min-height:184px}'); expect(css).toContain('topbar__auth-loading .btn-primary'); expect(login).toContain('style={authLoadingStyles.captchaSlot}'); expect(login).not.toContain('turnstileSiteKey ? styles.captchaSlot'); }) })
+
+describe('deploy44 inline reserves', () => { it('topbar inline nowrap', () => { const tb=readFileSync('src/components/TopBar.jsx','utf8'); expect(tb).toContain("flexWrap:'nowrap'"); expect(tb).toContain('minHeight:61'); }) })

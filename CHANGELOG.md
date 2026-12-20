@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.68] - 20 Dec 2026
+- Deploy #44 CLS: inline reserve styles on topbar/actions/auth (CSS cascade was not applying on signup/artist), login captcha slot height 186 inline. Regression contract. Security Scan disabled preview-only.
+
 ## [1.2.67] - 20 Dec 2026
 - Deploy #43 cover CLS source fix: topbar actions selector typo (.topbar.topbar__actions never matched) corrected so nowrap/44px reserve applies; auth loading skeleton min-width; detail-head reserve 184px; discover-card body min-height 200px; login captcha slot always reserved (was collapsing when CAPTCHA disabled, shifting submit). Regression contract in clsReserves. Security Scan stays disabled, preview-only.
 
