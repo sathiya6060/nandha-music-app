@@ -552,18 +552,11 @@ input[type="search"]::-webkit-search-decoration {
 
 /* Keep the guest action geometry while the session is settling without
    showing or exposing the signed-out actions. */
-.topbar__auth-loading {
-  position: relative;
-  border-radius: var(--radius);
-  background: transparent;
-  flex-shrink: 0;
-}
 .topbar__auth-loading .topbar__auth-btn {
   background: var(--surface-2);
   color: transparent;
   border-color: transparent;
   box-shadow: none;
-  pointer-events: none;
 }
 .track-card__title {
   margin: 10px 0 2px;
@@ -1221,27 +1214,6 @@ a[href^="mailto:"] { display: inline-flex; align-items: center; min-height: 44px
 .detail-head__title { margin: 0; font-size: 1.6rem; font-weight: 800; color: var(--text-strong); overflow-wrap: anywhere; }
 .detail-head__meta { margin: 6px 0 0; color: var(--muted); }
 .detail-head__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.artist-loading__cover { width: 220px; height: 220px; flex-shrink: 0; }
-.artist-loading__identity { flex: 1; min-width: 0; }
-.artist-loading__title { display: block; width: min(260px, 70vw); height: 32px; }
-.artist-loading__action { display: block; width: 92px; height: 40px; }
-.artist-loading__bio { height: 18px; margin-bottom: 8px; }
-.artist-loading__bio--short { width: 68%; }
-.artist-loading__tracks { min-height: 0; }
-.artist-loading__track { height: 64px; flex: 0 0 64px; }
-.artist-loading__albums { min-height: 0; }
-.artist-loading__album { width: 180px; height: 260px; flex: 0 0 180px; }
-.auth-loading { max-width: 420px; margin: 0 auto; }
-.auth-loading__form { flex-direction: column; align-items: stretch; }
-.auth-loading__label { width: 88px; height: 16px; }
-.auth-loading__input { height: 44px; }
-.auth-loading__captcha { width: 300px; max-width: 100%; height: 65px; }
-.auth-loading__captcha-note { width: 240px; max-width: 100%; height: 36px; }
-.auth-loading__button { width: 120px; height: 44px; }
-.auth-loading__link { width: 160px; height: 18px; margin-top: 12px; }
-.auth-loading__consent { width: 100%; height: 36px; margin-top: 16px; }
-.auth-loading__switch { margin-top: 16px; }
-
 .list-stack { display: flex; flex-direction: column; gap: 2px; }
 
 .inline-form {
@@ -2264,10 +2236,8 @@ span.pinned-row__main { cursor: default; }
 .topbar__account,
 .topbar__auth-loading {
   box-sizing: border-box;
-  width: 207px;
   min-width: 207px;
   flex: 0 0 207px;
-  white-space: nowrap;
 }
 .topbar__account,
 .topbar__auth { justify-content: flex-end; }
@@ -2275,7 +2245,6 @@ span.pinned-row__main { cursor: default; }
   .topbar__auth,
   .topbar__account,
   .topbar__auth-loading {
-    width: 101px;
     min-width: 101px;
     flex-basis: 101px;
   }
@@ -2283,7 +2252,7 @@ span.pinned-row__main { cursor: default; }
 
 /* cover-cls-reserve: deploy #33 artist/mix/signup CLS - footer stable during async load */
 main { min-height: 100dvh; }
-.auth-captcha-slot { height: 186px; min-height: 186px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+.auth-captcha-slot { height: 186px; box-sizing: border-box; }
 .main { padding-top: 1px; margin-top: -1px; }
 .main > [aria-live="polite"] { margin-bottom: -180px; }
 .cf-turnstile { min-height: 65px; }

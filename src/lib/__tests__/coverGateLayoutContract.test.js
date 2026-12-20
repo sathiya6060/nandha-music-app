@@ -21,7 +21,7 @@ describe('cover gate layout-shift diagnostics and reserves', () => {
     expect(login).toContain('auth-captcha-slot')
     expect(login).toContain('const showCaptchaRequired = !settingsLoading && captchaBlocked')
     expect(login).toContain('auth-loading__captcha-note')
-    expect(css).toContain('.auth-captcha-slot { height: 186px; min-height: 186px;')
+    expect(css).toContain('.auth-captcha-slot { height: 186px; box-sizing: border-box; }')
   })
 
   it('uses an artist-shaped loading skeleton with a reserved detail header', () => {
