@@ -139,15 +139,15 @@ export default function TopBar() {
         />
       </form>
 
-      <div className="topbar__actions">
+      <div className="topbar__actions" style={{flexWrap:'nowrap',height:44,minHeight:44,alignItems:'center'}}>
         <LanguageSwitcher />
         {loading ? (
-          <div className="topbar__auth topbar__auth-loading" aria-hidden="true">
+          <div className="topbar__auth topbar__auth-loading" style={{flexWrap:'nowrap',height:44,minHeight:44,alignItems:'center'}} aria-hidden="true">
             <span className="btn btn-ghost topbar__auth-btn loading-skeleton">{t('nav.signIn')}</span>
             <span className="btn btn-primary topbar__auth-btn loading-skeleton">{t('nav.signUp')}</span>
           </div>
         ) : !user ? (
-          <div className="topbar__auth">
+          <div className="topbar__auth" style={{flexWrap:'nowrap',height:44,minHeight:44,alignItems:'center'}}>
             <Link className="btn btn-ghost topbar__auth-btn" to="/login">
               {t('nav.signIn')}
             </Link>

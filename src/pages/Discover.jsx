@@ -282,7 +282,17 @@ export function DiscoverFeed({ style }) {
   if (feed.length === 0) {
     // M18: while the catalog is loading, say so — the old code showed
     // "No results" on every first paint, then swapped in the feed.
-    if (isLoading) return <p role="status">{t('common.loading')}</p>
+    // Reserve the full .discover-feed box while loading so the footer
+    // does not jump into the viewport and then back out (CLS <= 0.05).
+    if (isLoading) {
+      return (
+        <div className="discover-feed" role="status" aria-busy="true" aria-label={t('common.loading')}>
+          <div className="discover-card is-active" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Spinner size={32} />
+          </div>
+        </div>
+      )
+    }
     if (isError) {
       return (
         <p role="alert">

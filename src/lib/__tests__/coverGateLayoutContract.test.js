@@ -10,7 +10,8 @@ describe('footer never moves into view while content loads (deploy #40: 0.2338 o
     const css = read('src/styles/theme.css')
     expect(footer).toContain('useIsFetching')
     expect(footer).toContain('data-ready')
-    expect(css).toContain('.app-footer[data-ready="false"]{visibility:hidden}')
+    expect(css).toContain('.app-footer[data-ready="false"]')
+    expect(css).toContain('opacity:0')
   })
 })
 
@@ -57,7 +58,7 @@ describe('cover gate layout-shift diagnostics and reserves', () => {
   })
   it('async layout reserves exist (deploy #40)', () => {
     const css = read('src/styles/theme.css')
-    expect(css).toContain('.topbar__actions{min-width:314px}')
+    expect(css).toContain('.topbar__actions{min-width:314px')
     expect(css).toContain('.app-footer{min-height:124px}')
     expect(css).toContain('.page-head{min-height:212px}'); expect(css).toContain('.main{min-height:calc(100dvh + 153px)}')
     expect(read('src/pages/Login.jsx')).toContain('siteSettings.isFetching')

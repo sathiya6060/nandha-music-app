@@ -16,7 +16,7 @@ const authLoadingStyles = {
   form: { flexDirection: 'column', alignItems: 'stretch' },
   label: { width: 88, height: 16 },
   input: { height: 44 },
-  captchaSlot: { display: 'flex', flexDirection: 'column', gap: 8 },
+  captchaSlot: { height: 186, display: 'flex', flexDirection: 'column', gap: 8 },
   captcha: { width: 300, maxWidth: '100%', height: 65 },
   captchaNote: { width: 240, maxWidth: '100%', height: 36 },
   button: { width: 120, height: 44 },
