@@ -187,7 +187,7 @@ describe('21 Dec 2026 unknown-flake gate', () => {
     const { readFileSync } = await import('node:fs')
     const css = readFileSync(new URL('../../editor.css', import.meta.url), 'utf8')
     const block = css.match(/\.track-editor \.admin-input \{([^}]+)\}/)[1]
-    expect(block).toContain('background: var(--te-white)')
+    expect(block).toContain('background:#fff')
     expect(block).toContain('color: var(--te-ink)')
   })
 })
