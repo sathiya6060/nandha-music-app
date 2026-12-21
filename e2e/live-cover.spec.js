@@ -183,6 +183,20 @@ function cls(a, where, report) {
 async function settle(page) {
   await page.waitForLoadState('load')
   await page.waitForTimeout(1500) // let lazy content + late layout shifts land
+  // Broken=0 gate (21 Dec 2026): scroll the whole page so lazy
+  // below-fold covers actually load, then back to top. Without this
+  // a lazy cover that never entered the viewport reads naturalWidth=0
+  // and a real broken cover can hide below the fold uncounted.
+  await page.evaluate(async () => {
+    const step = Math.max(300, Math.floor(innerHeight * 0.8))
+    for (let y = 0; y < document.body.scrollHeight; y += step) {
+      scrollTo(0, y)
+      await new Promise((r) => setTimeout(r, 200))
+    }
+    scrollTo(0, document.body.scrollHeight)
+    await new Promise((r) => setTimeout(r, 400))
+    scrollTo(0, 0)
+  })
   // Wait for visible images still in flight (nothing skipped or removed:
   // broken/404/400 images still fail the audit with naturalWidth === 0).
   await page.evaluate(async () => {

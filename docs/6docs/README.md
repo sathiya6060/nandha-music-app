@@ -1,6 +1,6 @@
 # Nandha Music — 6-Document Pack
 
-Broken-cover fix 21 Dec 2026: dead old Supabase host cover URLs heal to live host, cache v2 purge, regression tests. Current state: **v1.2.68** live 20 Dec 2026 (`b1cd89f`, Deploy `50645875250`, 50/50 E2E cover gate on preview & live). Pack stored in GitHub under `docs/6docs/`.
+Broken-cover fix 21 Dec 2026: dead-host URLs heal to live host + service worker no longer intercepts cross-origin covers (API-branch misroute), caches v7, broken=0 gate. Current state: **v1.2.68** live 20 Dec 2026 (`b1cd89f`, Deploy `50645875250`, 50/50 E2E cover gate on preview & live). Pack stored in GitHub under `docs/6docs/`.
 
 | # | Document | File |
 |---|---|---|

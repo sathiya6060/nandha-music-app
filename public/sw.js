@@ -10,12 +10,17 @@
  *   URL — the old v1 worker cached Pages' SPA-fallback HTML under .js
  *   URLs, which then failed to parse and left a blank page.
  * - /sw.js and /version.json: network-first, NEVER cached.
- * - Covers / images: cache-first, capped at 200 entries / 30 days.
+ * - Same-origin covers / images: cache-first, capped at 200 entries /
+ *   30 days. Cross-origin covers (Supabase storage) are NEVER
+ *   intercepted: the worker routed every supabase.co request to the
+ *   API branch (5s abort) before the cover branch, so live-host
+ *   covers broke in-page while direct loads worked (21 Dec 2026).
+ *   Opaque cross-origin responses were never cacheable anyway.
  * - API / metadata: network-first, short-lived cache fallback.
  * - Audio: ONLY user-pinned tracks are served from / stored in the
  *   'nandha-audio-v2' cache. Unpinned audio is fetched from the network
  *   and NEVER cached here (pinning is done by src/lib/pwa.js).
- * - Versioned cache names (v6); activation deletes every older cache
+ * - Versioned cache names (v7); activation deletes every older cache
  *   (except pinned audio), so poisoned entries are gone for good.
  *   skipWaiting + clients.claim.
  * - Script/style bodies are validated, not just Content-Type: an
@@ -26,11 +31,11 @@
  *   network assets are discarded and refetched once bypassing cache.
  */
 
-const SHELL_CACHE = 'nandha-shell-v6'
-const API_CACHE = 'nandha-api-v6'
+const SHELL_CACHE = 'nandha-shell-v7'
+const API_CACHE = 'nandha-api-v7'
 const AUDIO_CACHE = 'nandha-audio-v2'
-const COVER_CACHE = 'nandha-covers-v6'
-const FONT_CACHE = 'nandha-fonts-v6'
+const COVER_CACHE = 'nandha-covers-v7'
+const FONT_CACHE = 'nandha-fonts-v7'
 
 const MAX_COVERS = 200
 const MAX_FONTS = 30
@@ -71,6 +76,11 @@ function isCoverRequest(request) {
 
 function isApiRequest(request) {
   const url = new URL(request.url)
+  // Storage objects (covers) are images, not API: classifying every
+  // supabase.co URL as API sent covers through the 5s-abort API
+  // branch and broke them in-page (21 Dec 2026, direct load OK).
+  if (isCoverRequest(request)) return false
+  if (url.pathname.includes('/storage/v1/')) return false
   return (
     url.pathname.startsWith('/api/') ||
     url.origin.includes('supabase.co') ||
@@ -313,6 +323,14 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  // 0a. Cross-origin images (Supabase storage covers) — do not
+  // intercept at all. Direct browser loads work; worker fetch adds
+  // the 5s abort + opaque/COEP failure modes and can never cache
+  // the opaque response. Broken=0 gate: live-cover E2E.
+  if (url.origin !== self.location.origin && isCoverRequest(request)) {
+    return
+  }
+
   // 0. Freshness files — always network, never cached.
   if (isFreshnessRequest(request)) {
     event.respondWith(fetchWithTimeout(request))
@@ -404,7 +422,8 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // 3. Covers / images — cache-first, capped at 200 entries / 30 days.
+  // 3. Same-origin covers / images — cache-first, capped 200 / 30 days.
+  //    (Cross-origin covers returned at 0a, never intercepted.)
   if (isCoverRequest(request)) {
     event.respondWith(
       (async () => {
