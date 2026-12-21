@@ -18,6 +18,28 @@ describe('PR rules gate', () => {
     expect(evaluateRules({ title: 'feat: x', files: ['src/player/a.js'] }).join()).toMatch(/R2/)
     expect(evaluateRules({ title: 'feat: x', files: ['supabase/migrations/040_a.sql'] }).join()).toMatch(/R2/)
   })
+  it('gate-code change without impact ack is rejected (R3 alert)', () => {
+    const p = evaluateRules({ title: 'chore: tweak ci', files: ['.github/workflows/ci.yml'] })
+    expect(p.join()).toMatch(/R3 GATE ALERT/)
+    expect(evaluateRules({ title: 'chore: x', files: ['scripts/check-pr-rules.mjs'] }).join()).toMatch(/R3/)
+    expect(evaluateRules({ title: 'chore: x', files: ['e2e/live-cover.spec.js'] }).join()).toMatch(/R3/)
+    expect(evaluateRules({ title: 'chore: x', files: ['lighthouserc.pagespeed.cjs'] }).join()).toMatch(/R3/)
+    expect(evaluateRules({ title: 'chore: x', files: ['.github/CODEOWNERS'] }).join()).toMatch(/R3/)
+  })
+  it('gate-code change with a real impact ack passes (R3)', () => {
+    const body = '- [x] Gate impact reviewed: adds R3 alert, no existing gate weakened'
+    expect(evaluateRules({ title: 'chore: x', body, files: ['.github/workflows/ci.yml', 'scripts/check-pr-rules.mjs'] })).toEqual([])
+  })
+  it('placeholder or unchecked gate ack still fails (R3, no rubber stamp)', () => {
+    expect(evaluateRules({ title: 'chore: x', body: '- [x] Gate impact reviewed: ok', files: ['e2e/gate.js'] }).join()).toMatch(/R3/)
+    expect(evaluateRules({ title: 'chore: x', body: '- [ ] Gate impact reviewed: real impact text here', files: ['e2e/gate.js'] }).join()).toMatch(/R3/)
+  })
+  it('dependency bump touching a workflow still alerts (R3, no bot bypass)', () => {
+    expect(evaluateRules({ title: 'chore(deps): bump actions', files: ['.github/workflows/ci.yml'] }).join()).toMatch(/R3/)
+  })
+  it('non-gate change needs no gate ack (R3)', () => {
+    expect(evaluateRules({ title: 'docs: x', files: ['docs/6docs/01-PRD.md', 'src/player/a.js', 'src/lib/__tests__/a.test.js'] })).toEqual([])
+  })
   it('docs-only, test-only and dependency bumps are exempt', () => {
     expect(evaluateRules({ title: 'docs: x', files: ['docs/6docs/01-PRD.md'] })).toEqual([])
     expect(evaluateRules({ title: 'test: x', files: ['src/lib/__tests__/a.test.js'] })).toEqual([])
