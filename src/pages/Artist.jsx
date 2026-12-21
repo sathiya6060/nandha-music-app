@@ -34,8 +34,8 @@ export default function Artist() {
   const showToast = useToast()
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   const { data: sbArtists, isLoading: artistsLoading, isError: artistsError, refetch: refetchArtists } = useArtists()
-  const { data: sbAlbums, isLoading: albumsLoading } = useAlbums()
-  const { data: sbTracks, isLoading: tracksLoading } = useTracks()
+  const { data: sbAlbums, isLoading: albumsLoading, isError: albumsError, refetch: refetchAlbums } = useAlbums()
+  const { data: sbTracks, isLoading: tracksLoading, isError: tracksError, refetch: refetchTracks } = useTracks()
   const artists = sbArtists ?? []
   const albums = sbAlbums ?? []
   const tracks = sbTracks ?? []
@@ -66,14 +66,20 @@ export default function Artist() {
     return resetPageMeta
   }, [artist])
 
-  // M17: while the lists are still loading and the artist has not
-  // resolved yet, show a loading state — never "No results found".
-  if ((artistsLoading || albumsLoading || tracksLoading) && !artist) {
+  // M17: while any list is still loading, show a loading state —
+  // never "0 songs" / empty Top tracks. Artists can resolve before
+  // tracks/albums; rendering then flashed a false empty artist
+  // (21 Dec 2026), and a tracks/albums error latched it forever.
+  if (artistsLoading || albumsLoading || tracksLoading) {
     return <ArtistLoading />
   }
 
-  if (artistsError && !artist) {
-    return <DetailLoadError onRetry={() => refetchArtists()} />
+  if ((artistsError && !artist) || (tracksError && !sbTracks) || (albumsError && !sbAlbums)) {
+    return (
+      <DetailLoadError
+        onRetry={() => { refetchArtists(); refetchAlbums(); refetchTracks() }}
+      />
+    )
   }
 
   if (!artist) {
