@@ -14,7 +14,7 @@ import { useAuth } from './lib/auth.jsx'
 import { PlayerProvider } from './player/PlayerContext.jsx'
 import { usePlayer } from './player/usePlayer.js'
 import { queryClientOptions, bindQueryClient, flushPlays } from './lib/cache.js'
-import { registerServiceWorker } from './lib/pwa.js'
+import { registerServiceWorker, hardRefreshForUpdate } from './lib/pwa.js'
 import Sidebar, { BottomNav } from './components/Sidebar.jsx'
 import TopBar from './components/TopBar.jsx'
 import Footer from './components/Footer.jsx'
@@ -178,7 +178,7 @@ function UpdateBanner() {
       <button
         type="button"
         className="update-banner__btn"
-        onClick={() => window.location.reload()}
+        onClick={() => { hardRefreshForUpdate().catch(() => window.location.reload()) }}
       >
         {t('app.refresh')}
       </button>

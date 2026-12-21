@@ -14,6 +14,8 @@ import {
   checkEdgeFunctionHealth,
   checkRedisHealth,
   checkAuthHealth,
+  probeWithRetry,
+  mergeHealthStatus,
 } from '../adminHealth.js'
 
 const EDGE_URL = 'https://example.supabase.co/functions/v1/get-audio-url'
@@ -162,5 +164,30 @@ describe('redis + auth heartbeat (16 Dec 2026 silent-fallback fix)', () => {
   it('snapshot stale when last check old', () => {
     expect(getHealthSnapshot({ redis: 'fail', lastCheckedAt: 0, nowMs: 999999 }).stale).toBe(true)
     expect(getHealthSnapshot({ redis: 'ok', lastCheckedAt: 999999, nowMs: 999999 }).redis.status).toBe('ok')
+  })
+})
+
+describe('21 Dec 2026 unknown-flake gate', () => {
+  it('retries unknown once and returns ok', async () => {
+    let n = 0
+    expect(await probeWithRetry(async () => (++n === 1 ? 'unknown' : 'ok'))).toBe('ok')
+    expect(n).toBe(2)
+  })
+  it('does not retry ok/fail', async () => {
+    let n = 0
+    expect(await probeWithRetry(async () => { n++; return 'fail' })).toBe('fail')
+    expect(n).toBe(1)
+  })
+  it('never downgrades ok to unknown, fail overrides', () => {
+    expect(mergeHealthStatus('ok', 'unknown')).toBe('ok')
+    expect(mergeHealthStatus('ok', 'fail')).toBe('fail')
+    expect(mergeHealthStatus('unknown', 'ok')).toBe('ok')
+  })
+  it('track editor inputs are light surface with dark ink (no dark-on-dark)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(new URL('../../editor.css', import.meta.url), 'utf8')
+    const block = css.match(/\.track-editor \.admin-input \{([^}]+)\}/)[1]
+    expect(block).toContain('background:#fff')
+    expect(block).toContain('color: var(--te-ink)')
   })
 })

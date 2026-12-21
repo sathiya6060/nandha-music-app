@@ -201,3 +201,17 @@ export async function checkAuthHealth(client) {
     return data?.session ? 'ok' : 'unknown'
   } catch { return 'fail' }
 }
+
+/** 21 Dec 2026: probes timed out once and strip showed "unknown" for
+ *  60s (flaky). Retry an 'unknown' once; ok/fail are final. */
+export async function probeWithRetry(probeFn, { retries = 1 } = {}) {
+  let status = await probeFn()
+  for (let i = 0; i < retries && status === 'unknown'; i++) status = await probeFn()
+  return status
+}
+/** Never downgrade a proven 'ok' to 'unknown' on a later timeout;
+ *  a real 'fail' always overrides. */
+export function mergeHealthStatus(prev, next) {
+  if (next === 'unknown' && prev === 'ok') return 'ok'
+  return next
+}

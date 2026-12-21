@@ -152,6 +152,7 @@
 }
 .track-editor .admin-input {
   min-height: 44px;
+  background:#fff;
   color: var(--te-ink);
 }
 .track-editor textarea.admin-input {
