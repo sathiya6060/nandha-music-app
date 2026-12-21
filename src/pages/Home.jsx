@@ -146,7 +146,7 @@ function SongOfTheDay({ tracksList }) {
       </div>
       <div className="sotd-card">
         {song.cover ? (
-          <img src={song.cover} alt={`${song.titleTa || song.titleEn || song.title} cover`} width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="eager" fetchPriority="high" />
+          <img src={song.coverSmall || song.cover} onError={(e) => { if (song.cover && e.currentTarget.src !== song.cover) e.currentTarget.src = song.cover }} alt={`${song.titleTa || song.titleEn || song.title} cover`} width={96} height={96} style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0 }} loading="eager" fetchPriority="high" />
         ) : (
           <span className="cover-placeholder" aria-hidden="true" style={{ width: 96, height: 96, fontSize: '2.5rem', borderRadius: 16 }}>N</span>
         )}
@@ -542,7 +542,7 @@ export default function Home() {
                     <article className="track-card" key={album.id}>
                       <Link to={`/album/${album.slug || album.id}`} className="card-link">
                         {album.cover ? (
-                          <img className="track-card__cover" src={album.cover} alt={`${album.titleTa || album.title || album.titleEn} album cover`} loading="lazy" width={800} height={800} />
+                          <img className="track-card__cover" src={album.coverSmall || album.cover} onError={(e) => { if (album.cover && e.currentTarget.src !== album.cover) e.currentTarget.src = album.cover }} alt={`${album.titleTa || album.title || album.titleEn} album cover`} loading="lazy" width={400} height={400} />
                         ) : (
                           <span className="cover-placeholder track-card__cover" aria-hidden="true" style={{ fontSize: '3rem', aspectRatio: '1', width: '100%', height: 'auto' }}>N</span>
                         )}
