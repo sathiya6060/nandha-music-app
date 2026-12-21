@@ -103,3 +103,5 @@ describe('architecture components stay connected', () => {
     )
   })
 })
+
+// forced-failure proof run
