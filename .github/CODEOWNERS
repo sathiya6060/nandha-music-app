@@ -1,3 +1,29 @@
 # Nandha Music — code owners (29 Nov 2026, backlog #16 repo hygiene).
 # Sathiya owns every path; PRs to main require his review.
 * @sathiya6060
+
+# GATE-CRITICAL paths (21 Dec 2026): these files ARE the gates. Changing
+# one can silently weaken or remove a protection (cover gate, PageSpeed
+# budget, console-zero, PR rules, deploy smoke/rollback). Do not change
+# them casually. CI rule R3 (scripts/check-pr-rules.mjs) fails any PR
+# that touches a gate path unless the PR body carries a checked
+# "Gate impact reviewed:" line explaining the impact. CODEOWNERS alone
+# cannot block a solo owner (GitHub forbids approving your own PR, so
+# required code-owner review would deadlock merges) — R3 is the alert
+# that actually fires; this list is the visible map of gate code.
+.github/workflows/ @sathiya6060
+.github/CODEOWNERS @sathiya6060
+scripts/check-*.mjs @sathiya6060
+scripts/*gate*.mjs @sathiya6060
+scripts/pre-deploy-check.sh @sathiya6060
+scripts/smoke-test.mjs @sathiya6060
+scripts/run-sql-tests.sh @sathiya6060
+scripts/live-playback-check.mjs @sathiya6060
+e2e/ @sathiya6060
+lighthouserc.cjs @sathiya6060
+lighthouserc.pagespeed.cjs @sathiya6060
+playwright.config.js @sathiya6060
+playwright.cover.config.js @sathiya6060
+playwright.synthetic.config.js @sathiya6060
+vitest.config.js @sathiya6060
+.oxlintrc.json @sathiya6060

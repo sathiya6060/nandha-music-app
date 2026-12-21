@@ -10,3 +10,4 @@
 - [ ] Monitor capture test (api_error PostHog-la vandha live proof)
 - [ ] Built-asset gate pass (shell asset existence + smoke shell-assets)
 - [ ] Fallback load = FAIL nu report panniyacha (cache/API fail silent ila)
+- [ ] Gate impact reviewed: <only if this PR changes gate code — workflows, gate scripts, e2e, gate configs; state the impact and why no gate is weakened. CI R3 fails without this line checked with real text>
