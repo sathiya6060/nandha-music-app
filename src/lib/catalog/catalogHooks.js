@@ -3,7 +3,7 @@
 // verbatim move, behaviour identical.
 
 import { useQuery } from '@tanstack/react-query'
-import { cachedFetch } from '../redisGuard.js'
+import { cachedFetch } from '../cache.js'
 import { queryClientOptions } from '../cache.js'
 import { fetchTracks, fetchTrack, fetchArtists, fetchAlbums, fetchPlaylists } from './catalogFetch.js'
 import { stripPrivateTrackFields, filterReleased } from './catalogMappers.js'
