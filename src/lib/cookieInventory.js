@@ -68,7 +68,7 @@ export const STORAGE_INVENTORY = [
   ls('nandha-streak', 'Your daily listening streak (days listened, last day).', 'src/lib/streak.js'),
   ls('nandha-aarti-alarm', 'Your morning Aarti alarm time and song.', 'src/lib/streak.js'),
   ls('nandha-aarti-fired', 'Marks that today’s Aarti alarm already rang, so it does not ring twice.', 'src/lib/streak.js'),
-  ls('nandha-cache-v1:<list>', 'Short-lived (5-minute) cache of the track lists, so pages load instantly on revisit.', 'src/lib/cache.js, src/lib/redisGuard.js', { pattern: true, codeRef: 'src/lib/cache.js (LS_PREFIX = "nandha-cache-v1:") and src/lib/redisGuard.js (lsKey). <list> is the list name, e.g. home.' }),
+  ls('nandha-cache-v2:<list>', 'Short-lived (5-minute) cache of the track lists, so pages load instantly on revisit.', 'src/lib/cache.js, src/lib/redisGuard.js', { pattern: true, codeRef: 'src/lib/cache.js (LS_PREFIX = "nandha-cache-v2:") and src/lib/redisGuard.js (lsKey). <list> is the list name, e.g. home.' }),
   ls('nandha-redis-budget:<YYYY-MM>', 'This month’s count of home-list cache reads, so the app stays inside the free Redis quota.', 'src/lib/redisGuard.js', { pattern: true, codeRef: 'src/lib/redisGuard.js — `nandha-redis-budget:${year}-${month}`.' }),
   ls('nandha-song-of-day', 'Song of the Day override chosen by the admin (cached copy of the shared server value).', 'src/lib/adminStore.js'),
   ls('nandha-site-settings', 'Site settings set by the admin (cached copy of the shared server value).', 'src/lib/adminStore.js'),

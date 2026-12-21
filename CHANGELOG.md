@@ -15,6 +15,7 @@ Simple maintenance history: which version fixed which issue.
 - After merge + deploy, tag the release `v<version>` in Git.
 
 ## [Unreleased] - 2026-12-21
+- Fixed broken covers permanently: dead old Supabase host cover URLs in stale cache heal to live host in coverUrl.js, cache version bumped v1->v2 to purge stale localStorage/Redis catalogs, regression tests added. Broken-image gate already in live-cover E2E (naturalWidth=0 fails).
 - Added proprietary copyright LICENSE, all rights reserved; no code, design, branding, logo, or content reuse without prior written permission. Docs-only, no version bump.
 
 ## [1.2.68] - 20 Dec 2026

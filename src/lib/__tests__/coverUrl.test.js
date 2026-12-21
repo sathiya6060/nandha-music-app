@@ -1,6 +1,6 @@
 // M1 — cover variants: cards/player get the 800px WebP, OG keeps the original.
 import { describe, it, expect } from 'vitest'
-import { cardCoverUrl, ogCoverUrl, smallCoverUrl } from '../coverUrl.js'
+import { cardCoverUrl, ogCoverUrl, smallCoverUrl, normalizeCoverUrl } from '../coverUrl.js'
 
 describe('cardCoverUrl', () => {
   it('maps the seeded 3000px JPG to its 800px WebP sibling', () => {
@@ -41,5 +41,18 @@ describe('smallCoverUrl (400px upload-time variant, 16 Dec 2026)', () => {
   })
   it('returns null for a missing cover', () => {
     expect(smallCoverUrl(null)).toBeNull()
+  })
+})
+
+describe('dead-host cover heal (21 Dec 2026 broken covers)', () => {
+  it('rewrites old paused Supabase host to live host + current filename', () => {
+    const dead = 'https://jswxpxowdylsdxhixnfp.supabase.co/storage/v1/object/public/covers/marakka-mudiyuma-800.jpg'
+    expect(cardCoverUrl(dead)).toBe('https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/marakka-mudiyuma-cover-800.jpg')
+    expect(ogCoverUrl(dead)).toContain('qldhyzgpxuzpsymongvf.supabase.co')
+    expect(normalizeCoverUrl(dead)).not.toContain('jswxpxowdylsdxhixnfp')
+  })
+  it('leaves live-host covers unchanged', () => {
+    const live = 'https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/marakka-mudiyuma-cover-800.jpg'
+    expect(cardCoverUrl(live)).toBe(live)
   })
 })

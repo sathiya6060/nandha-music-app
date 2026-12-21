@@ -147,7 +147,7 @@ test.describe('provoked anon rejection', () => {
     const previewBody = await preview.json()
     return [
       await call('/functions/v1/get-audio-url', { action: 'full', track: 'vaazhvinil-orumurayenum.mp3' }),
-      await call('/functions/v1/redis-cache', { op: 'set', key: 'nandha:nandha-cache-v1:home', value: '[]', ttlSeconds: 60 }),
+      await call('/functions/v1/redis-cache', { op: 'set', key: 'nandha:nandha-cache-v2:home', value: '[]', ttlSeconds: 60 }),
       preview.status,
       String(previewBody.url || '').includes('/previews/') &&
         !String(previewBody.url || '').includes('/audio/vaazhvinil-orumurayenum.mp3')
