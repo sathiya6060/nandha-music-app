@@ -2257,3 +2257,4 @@ main { min-height: 100dvh; }
 
 .topbar__auth-loading .btn-primary{min-width:92px}.topbar__auth-loading .btn-ghost{min-width:84px}
 /*cls-source-reserve*/
+/*cls21*/.artist-loading .detail-head{min-height:455px}.artist-loading__about{min-height:234px}.artist-loading__tracks-section,.epk-tracks{min-height:287px}.epk-release{min-height:432px}@media(min-width:640px){.artist-loading .detail-head{min-height:220px}.artist-loading__about{min-height:114px}.epk-release{min-height:0}}@media(min-width:361px) and (max-width:700px){.artist-loading__about{min-height:186px}}

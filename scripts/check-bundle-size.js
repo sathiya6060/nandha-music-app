@@ -39,7 +39,7 @@ const BUDGETS = {
   totalJsRaw: 2_650_000, // v1.2.33: +posthogSdk lazy chunk 258.8 kB (consent-only, never guest shell/index); measured 2,410.3 kB
   totalJsGzip: 825_000, // v1.2.33: posthogSdk lazy chunk 90.5 kB gzip; measured 747.8 kB
   // All CSS.
-  totalCssRaw: 108_000, // #134 CLS reserves (PR #135): measured 104.7 kB (1024); was 107_000
+  totalCssRaw: 108_600, // 21 Dec CLS reserves artist/epk/scrollbar: measured 105.9 kB (1024); was 108_000
   totalCssGzip: 22_500, // #134 CLS reserves (PR #135): measured 21.5 kB (1024); was 22_000
   // Whole dist/ (JS + CSS + images + manifest). Guards against a
   // large unoptimised asset landing in public/.

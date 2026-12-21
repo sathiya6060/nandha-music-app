@@ -42,3 +42,11 @@ it('aliases stay on request origin in _middleware and MixPage keeps page-head as
   const css = readFileSync('src/styles/theme.css', 'utf8')
   expect(css).toContain('scroll-padding-top: var(--topbar-h, 60px)')
 })
+
+it('artist/epk async reserves (live CLS 21 Dec 2026)', () => {
+  const css = readFileSync('src/styles/theme.css', 'utf8')
+  expect(css).toContain('.artist-loading .detail-head{min-height:455px}')
+  expect(css).toContain('.epk-tracks{min-height:287px}')
+  expect(readFileSync('src/components/DetailStates.jsx', 'utf8')).toContain('artist-loading__about')
+  expect(readFileSync('src/pages/EPK.jsx', 'utf8')).toContain('epk-tracks')
+})
