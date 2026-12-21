@@ -401,3 +401,14 @@ describe('pin owner gate (review #9)', () => {
     expect(meta[0].owner).toBe('user-a')
   })
 })
+
+describe('update banner hard refresh gate (21 Dec 2026)', () => {
+  it('banner uses hardRefresh, clears shell caches, keeps audio', async () => {
+    const { readFileSync } = await import('node:fs')
+    const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8')
+    const pwa = readFileSync(new URL('../pwa.js', import.meta.url), 'utf8')
+    expect(app).toContain('hardRefreshForUpdate')
+    expect(pwa).toContain('k !== AUDIO_CACHE')
+    expect(pwa).toContain('r.unregister()')
+  })
+})
