@@ -271,7 +271,7 @@ describe('write proxy gating', () => {
     expect(invokeCalls).toHaveLength(1)
     expect(invokeCalls[0][0]).toBe('redis-cache')
     expect(invokeCalls[0][1].body.op).toBe('del')
-    expect(invokeCalls[0][1].body.keys).toEqual(['nandha:nandha-cache-v1:home'])
+    expect(invokeCalls[0][1].body.keys).toEqual(['nandha:nandha-cache-v2:home'])
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

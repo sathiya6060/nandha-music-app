@@ -49,7 +49,7 @@ const REDIS_TIMEOUT_MS = 5_000;
 
 // Same key shape as cache.js: `nandha:<CACHE_VERSION>:<key>`.
 // Keep in sync with CACHE_VERSION in src/lib/cache.js.
-const REDIS_PREFIX = 'nandha:nandha-cache-v1:';
+const REDIS_PREFIX = 'nandha:nandha-cache-v2:';
 const BUDGET_KEY_PREFIX = 'nandha-redis-budget:';
 
 /** Full Upstash key for a cache key (shared with cache.js invalidation). */
@@ -305,7 +305,7 @@ function memorySet(key, value, ttlSeconds) {
 }
 
 function lsKey(key) {
-  return `nandha-cache-v1:${key}`;
+  return `nandha-cache-v2:${key}`;
 }
 
 function lsGet(key) {

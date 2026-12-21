@@ -23,7 +23,7 @@ import { envValue } from './env.js'
 
 const SUPABASE_URL = envValue('VITE_SUPABASE_URL')
 const ANON_KEY = envValue('VITE_SUPABASE_ANON_KEY')
-const HOME_KEY = 'nandha:nandha-cache-v1:home'
+const HOME_KEY = 'nandha:nandha-cache-v2:home'
 // Deliberately SCHEMA-INVALID home-feed value (an object, not an array
 // of tracks). The auth check runs BEFORE schema validation, so an
 // anonymous caller still gets 401 from the fixed function — while the

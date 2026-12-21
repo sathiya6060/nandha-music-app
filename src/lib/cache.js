@@ -40,7 +40,7 @@ export const TTL = {
   listsMs: 5 * 60 * 1000, // 5 min (localStorage lists)
 };
 
-export const CACHE_VERSION = 'nandha-cache-v1';
+export const CACHE_VERSION = 'nandha-cache-v2';
 const LS_PREFIX = `${CACHE_VERSION}:`;
 
 // ---------------------------------------------------------------------------
