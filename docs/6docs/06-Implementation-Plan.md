@@ -70,3 +70,5 @@ Oru oru change/deploy-kum affected documents same work-la update pannanum — ve
 - v1.2.67 (20 Dec 2026): deploy #43 CLS source fix (topbar selector, captcha slot, detail/discover reserves).
 
 - v1.2.68 (20 Dec 2026): inline CLS reserves topbar/auth/captcha.
+
+- 21 Dec 2026: admin health unknown-flake fix (probe retry + ok never downgrades), miniplayer coverSmall eager, track-editor input contrast; +4 regression gate tests, 1386/1386 local.
