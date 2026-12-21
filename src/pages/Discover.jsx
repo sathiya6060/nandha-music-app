@@ -61,7 +61,7 @@ function DiscoverCard({ track, index, isActive, onPrev, onNext, isFirst, isLast,
   return (
     <article ref={ref} className={`discover-card${isActive ? ' is-active' : ''}`} aria-label={`${title} — ${track.artist || 'Nandha Music'}`}>
       {track.cover ? (
-        <img className="discover-card__cover" src={track.cover} alt={`${title} cover`} loading={index === 0 ? 'eager' : 'lazy'} width={800} height={800} fetchPriority={index === 0 ? 'high' : undefined} />
+        <img className="discover-card__cover" src={track.coverSmall || track.cover} onError={(e) => { if (track.cover && e.currentTarget.src !== track.cover) e.currentTarget.src = track.cover }} alt={`${title} cover`} loading={index === 0 ? 'eager' : 'lazy'} width={800} height={800} fetchPriority={index === 0 ? 'high' : undefined} />
       ) : (
         <span className="cover-placeholder discover-card__cover" aria-hidden="true" style={{ fontSize: '8rem', borderRadius: 0 }}>N</span>
       )}

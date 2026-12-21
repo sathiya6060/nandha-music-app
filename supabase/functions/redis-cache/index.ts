@@ -485,8 +485,21 @@ function cardCover(cover: unknown): string | null {
 // EVERY signed-in Home SET with 400 value_not_allowed — heartbeat
 // Redis ping stayed OK while writes silently failed (Sathiya
 // DevTools screenshot 16 Dec 2026 20:16 IST).
+const SMALL_COVER_VARIANTS: Record<string, string> = {
+  "marakka-mudiyuma-cover-800.jpg":
+    "/assets/covers/marakka-mudiyuma-cover-400.webp",
+  "malaiyoram-veesiya-kaatre-cover-800.jpg":
+    "/assets/covers/malaiyoram-veesiya-kaatre-cover-400.webp",
+  "vaazhvinil-orumurayenum-1795860725160.webp":
+    "/assets/covers/vaazhvinil-orumurayenum-cover-400.webp",
+  "vaazhvinil-cover-800.webp":
+    "/assets/covers/vaazhvinil-orumurayenum-cover-400.webp",
+};
 function smallCover(cover: unknown): string | null {
   if (typeof cover !== "string" || !cover) return null;
+  for (const [file, variant] of Object.entries(SMALL_COVER_VARIANTS)) {
+    if (cover.endsWith(file)) return variant;
+  }
   if (!/-v2\.webp$/i.test(cover)) return cover;
   return cover.replace(/-v2\.webp$/i, "-v2-400.webp");
 }

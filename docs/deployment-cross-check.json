@@ -2502,6 +2502,20 @@
         "id": "039_tamil_lyrics.test.sql",
         "knownGap": "Live proof pending SQL CI on PR #150",
         "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "21 Dec 2026 PageSpeed image-delivery fix; CI contract test enforces listing",
+        "id": "generate-cover-variants.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Protection-gate inventory extension",
+        "evidence": "21 Dec 2026 PageSpeed image-delivery fix; CI contract test enforces listing",
+        "id": "coverVariantsData.mjs",
+        "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/write-version.mjs && node scripts/generate-sitemap.mjs && node scripts/generate-icons.mjs",
+    "prebuild": "node scripts/write-version.mjs && node scripts/generate-sitemap.mjs && node scripts/generate-icons.mjs && node scripts/generate-cover-variants.mjs",
     "build": "vite build",
     "lint": "oxlint --max-warnings 0",
     "typecheck": "tsc --noEmit",
@@ -23,7 +23,8 @@
     "gate:pagespeed": "lhci autorun --config=lighthouserc.pagespeed.cjs",
     "gate:arch": "node scripts/check-architecture.mjs",
     "gate:api-contract": "node scripts/check-api-contract.mjs",
-    "gate:coverage": "node scripts/check-coverage-floor.mjs"
+    "gate:coverage": "node scripts/check-coverage-floor.mjs",
+    "predev": "node scripts/generate-cover-variants.mjs"
   },
   "dependencies": {
     "@sentry/react": "^11.20.0",

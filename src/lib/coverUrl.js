@@ -61,10 +61,24 @@ export function cardCoverUrl(input) {
  * older covers have none and pass through unchanged, so no card
  * ever requests a missing file. Cards/rows fall back to `cover`
  * on img error as a second guard. */
+// Pre-v2 live covers have no upload-time sibling; their 400px WebP
+// variants ship same-origin under /assets/covers/ (21 Dec 2026:
+// PageSpeed image-delivery 384182 > 131072 once covers loaded again;
+// 800px covers ~144-155 KB each in ~165px card slots). Keyed by
+// filename so dead-host-healed and live-host URLs both map.
+const SMALL_COVER_VARIANTS = {
+  'marakka-mudiyuma-cover-800.jpg': '/assets/covers/marakka-mudiyuma-cover-400.webp',
+  'malaiyoram-veesiya-kaatre-cover-800.jpg': '/assets/covers/malaiyoram-veesiya-kaatre-cover-400.webp',
+  'vaazhvinil-orumurayenum-1795860725160.webp': '/assets/covers/vaazhvinil-orumurayenum-cover-400.webp',
+  'vaazhvinil-cover-800.webp': '/assets/covers/vaazhvinil-orumurayenum-cover-400.webp',
+}
 /** @param {string | null | undefined} input @returns {string | null} */
 export function smallCoverUrl(input) {
   const cover = normalizeCoverUrl(input)
   if (!cover || typeof cover !== 'string') return cover || null
+  for (const [file, variant] of Object.entries(SMALL_COVER_VARIANTS)) {
+    if (cover.endsWith(file)) return variant
+  }
   if (!/-v2\.webp$/i.test(cover)) return cover
   return cover.replace(/-v2\.webp$/i, '-v2-400.webp')
 }

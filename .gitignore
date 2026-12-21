@@ -71,3 +71,6 @@ public/assets/nandha-logo-192.png
 public/assets/nandha-logo-512.png
 public/favicon.ico
 .env
+
+# Generated 400px cover variants (scripts/generate-cover-variants.mjs)
+public/assets/covers/*.webp

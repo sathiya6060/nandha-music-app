@@ -23,7 +23,8 @@ describe('pagespeed + seo deploy gates', () => {
     expect(lh).toContain("'total-blocking-time': ['error', { maxNumericValue: 200 }]")
     expect(lh).toContain('unused-javascript')
     expect(lh).toContain('uses-long-cache-ttl')
-    expect(lh).toContain('modern-image-formats')
+    expect(lh).toContain("'modern-image-formats': ['error', { maxNumericValue: 131072 }]")
+    expect(lh).toContain("'uses-optimized-images': ['error', { maxNumericValue: 131072 }]")
   })
 
   it('runs gates on preview before production deploy (deploy-stop)', () => {

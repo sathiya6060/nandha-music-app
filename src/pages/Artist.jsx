@@ -205,7 +205,7 @@ export default function Artist() {
               <article className="track-card" key={album.id}>
                 <Link to={`/album/${album.slug || album.id}`} className="card-link">
                   {album.cover ? (
-                    <img className="track-card__cover" src={album.cover} alt={`${album.titleTa || album.title || album.titleEn || 'Album'} album cover`} loading="lazy" width={800} height={800} />
+                    <img className="track-card__cover" src={album.coverSmall || album.cover} onError={(e) => { if (album.cover && e.currentTarget.src !== album.cover) e.currentTarget.src = album.cover }} alt={`${album.titleTa || album.title || album.titleEn || 'Album'} album cover`} loading="lazy" width={400} height={400} />
                   ) : (
                     <span className="cover-placeholder track-card__cover" aria-hidden="true" style={{ fontSize: '3rem', aspectRatio: '1', width: '100%', height: 'auto' }}>N</span>
                   )}
