@@ -377,6 +377,8 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `e2e-visual-baselines.test.js`
 - [ ] `encode-hls.mjs`
 - [ ] `generate-icons.mjs`
+- [ ] `generate-cover-variants.mjs` — writes shipped 400px WebP card variants to public/assets/covers at prebuild/predev (21 Dec 2026 PageSpeed image delivery)
+- [ ] `coverVariantsData.mjs` — base64 400px WebP variants for pre-v2 live covers, total 89.6 KB (21 Dec 2026)
 - [ ] `generate-sitemap.mjs`
 - [ ] `live-playback-check.mjs`
 - [ ] `pre-deploy-check.sh`
