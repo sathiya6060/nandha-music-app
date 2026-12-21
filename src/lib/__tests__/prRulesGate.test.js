@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { evaluateRules } from '../../../scripts/check-pr-rules.mjs'
+import { evaluateRules, prBodyFromEvent } from '../../../scripts/check-pr-rules.mjs'
 import { runLivePlaybackCheck } from '../../../scripts/live-playback-check.mjs'
 
 describe('PR rules gate', () => {
@@ -39,6 +39,11 @@ describe('PR rules gate', () => {
   })
   it('non-gate change needs no gate ack (R3)', () => {
     expect(evaluateRules({ title: 'docs: x', files: ['docs/6docs/01-PRD.md', 'src/player/a.js', 'src/lib/__tests__/a.test.js'] })).toEqual([])
+  })
+  it('PR body is read from the Actions event payload (R3 without ci.yml edit)', () => {
+    expect(prBodyFromEvent({ pull_request: { body: 'hello' } })).toBe('hello')
+    expect(prBodyFromEvent({})).toBe('')
+    expect(prBodyFromEvent(null)).toBe('')
   })
   it('docs-only, test-only and dependency bumps are exempt', () => {
     expect(evaluateRules({ title: 'docs: x', files: ['docs/6docs/01-PRD.md'] })).toEqual([])

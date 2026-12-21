@@ -17,6 +17,7 @@
 // Exempt: dependency bumps, docs-only and test-only PRs (R2 only applies to
 // runtime code). Pure logic is exported for unit tests.
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const TEST_DIR_RE = /(?:^|\/)(?:__tests__|e2e|tests)\//
@@ -52,6 +53,13 @@ export function evaluateRules({ title = '', body = '', files = [] }) {
   return problems
 }
 
+// PR body source: PR_BODY env when set, else the Actions event payload
+// (GITHUB_EVENT_PATH) — so R3 works without editing ci.yml, which the
+// GitHub App token cannot write (no workflows permission, 403).
+export function prBodyFromEvent(event) {
+  return event?.pull_request?.body || ''
+}
+
 const SHA_RE = /^[0-9a-f]{40}$/
 
 function changedFiles(base, head) {
@@ -66,7 +74,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('PR rules gate: BASE_SHA and HEAD_SHA are required (UNVERIFIED is a failure, not a pass).')
     process.exit(2)
   }
-  const problems = evaluateRules({ title: PR_TITLE || '', body: PR_BODY || '', files: changedFiles(BASE_SHA, HEAD_SHA) })
+  let body = PR_BODY || ''
+  if (!body && process.env.GITHUB_EVENT_PATH) {
+    try { body = prBodyFromEvent(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))) } catch { body = '' }
+  }
+  const problems = evaluateRules({ title: PR_TITLE || '', body, files: changedFiles(BASE_SHA, HEAD_SHA) })
   if (problems.length) {
     for (const p of problems) console.error(`FAIL ${p}`)
     process.exit(1)
