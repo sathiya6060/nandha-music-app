@@ -68,7 +68,7 @@ export default function StatusStrip() {
         run(() => checkEdgeFunctionHealth(), setEdgeFunction),
         run(() => checkRedisHealth(), setRedis),
         run(() => checkAuthHealth(supabase), setAuth),
-      ]).then(() => { if (!cancelled) setLastCheckedAt(Date.now()) })
+      ]).then(() => { if (!cancelled) setLastCheckedAt(Date.now()) }).catch(() => {})
     }
     probe()
     const id = setInterval(probe, 60000)
