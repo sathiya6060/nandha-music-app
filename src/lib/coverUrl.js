@@ -32,6 +32,7 @@ const DEAD_COVER_FILES = {
   'malaiyoram-veesiya-kaatre-800.jpg': 'malaiyoram-veesiya-kaatre-cover-800.jpg',
   'vaazhvinil-800.jpg': 'covers/vaazhvinil-orumurayenum-1795860725160.webp',
 }
+/** @param {string | null | undefined} cover @returns {string | null} */
 export function normalizeCoverUrl(cover) {
   if (!cover || typeof cover !== 'string' || !cover.includes(DEAD_COVER_HOST)) return cover || null
   let out = cover.replace(DEAD_COVER_HOST, LIVE_COVER_HOST)
@@ -40,7 +41,7 @@ export function normalizeCoverUrl(cover) {
 }
 
 /** Small variant for cards/player. Leaves non-local and .webp URLs alone. */
-/** @param {string | null | undefined} cover @returns {string | null} */
+/** @param {string | null | undefined} input @returns {string | null} */
 export function cardCoverUrl(input) {
   const cover = normalizeCoverUrl(input)
   if (!cover || typeof cover !== 'string') return cover || null
@@ -60,7 +61,7 @@ export function cardCoverUrl(input) {
  * older covers have none and pass through unchanged, so no card
  * ever requests a missing file. Cards/rows fall back to `cover`
  * on img error as a second guard. */
-/** @param {string | null | undefined} cover @returns {string | null} */
+/** @param {string | null | undefined} input @returns {string | null} */
 export function smallCoverUrl(input) {
   const cover = normalizeCoverUrl(input)
   if (!cover || typeof cover !== 'string') return cover || null
