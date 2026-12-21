@@ -152,6 +152,13 @@
 }
 .track-editor .admin-input {
   min-height: 44px;
+  /* 21 Dec 2026: dark ink on inherited dark admin-surface was
+     dark-on-dark; editor inputs are light surface. */
+  background: var(--te-white);
+  color: var(--te-ink);
+}
+.track-editor select.admin-input option {
+  background: var(--te-white);
   color: var(--te-ink);
 }
 .track-editor textarea.admin-input {

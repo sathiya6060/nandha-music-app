@@ -206,8 +206,8 @@ export default function PlayerBar() {
         aria-label={barLabel}
       >
         <span className="player-bar-cover">
-          {track.cover ? (
-            <img src={track.cover} alt="" loading="lazy" width={800} height={800} />
+          {(track.coverSmall || track.cover) ? (
+            <img src={track.coverSmall || track.cover} onError={(e) => { if (track.cover && e.currentTarget.src !== track.cover) e.currentTarget.src = track.cover }} alt="" loading="eager" decoding="async" width={400} height={400} />
           ) : (
             <span className="player-bar-cover-fallback" aria-hidden="true">
               N

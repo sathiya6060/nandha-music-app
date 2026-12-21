@@ -88,5 +88,8 @@ describe('pre-v2 live cover 400px variants (PageSpeed image delivery)', () => {
     expect(card).toContain('src={track.coverSmall || track.cover}')
     expect(home).toContain('src={song.coverSmall || song.cover}')
     expect(home).toContain('src={album.coverSmall || album.cover}')
+    const bar = readFileSync(path.join(root, 'src/player/PlayerBar.jsx'), 'utf8')
+    expect(bar).toContain('src={track.coverSmall || track.cover}')
+    expect(bar).not.toContain('loading="lazy" width={800}')
   })
 })
