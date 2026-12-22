@@ -11,3 +11,4 @@
 - [ ] Built-asset gate pass (shell asset existence + smoke shell-assets)
 - [ ] Fallback load = FAIL nu report panniyacha (cache/API fail silent ila)
 - [ ] Gate impact reviewed: <only if this PR changes gate code — workflows, gate scripts, e2e, gate configs; state the impact and why no gate is weakened. CI R3 fails without this line checked with real text>
+- [ ] Deleted code reviewed: <only if this PR deletes old code — a whole code/test file, >=20 net lines from one code file, or >=50 net code lines total; state what was removed and why the old behaviour is not needed, or what replaces it. CI R4 DELETED CODE ALERT fails without this line checked with real text>
