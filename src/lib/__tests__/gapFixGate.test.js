@@ -37,6 +37,7 @@ describe('gap-fix gate', () => {
   it('valid-source-maps: build emits source maps for large JS', () => {
     expect(vite).toMatch(/sourcemap:\s*true|sourcemap:\s*sentryUploadEnabled \? true/)
     expect(vite).not.toContain('sourcemap: sentryUploadEnabled,')
+    expect(read('../../../scripts/check-bundle-size.js')).toContain("endsWith('.map')")
   })
 
   it('ZAP sitemap: middleware response carries XCTO/HSTS/CSP/COEP (bypasses _headers)', () => {
