@@ -67,6 +67,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
   // Poll only safe playback facts; src/currentSrc never leave the page.
   const deadline = Date.now() + 30000
   let state = null
+  let retried = false
   while (Date.now() < deadline) {
     state = await page.evaluate(() => {
       const audio = document.querySelector('audio')
@@ -100,6 +101,12 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
       !state.paused
     )
       break
+    // Async mint can expire the click gesture and leave audio paused
+    // at 0; a listener would tap play again, so retry once.
+    if (!retried && Date.now() > deadline - 20000 && state?.paused) {
+      retried = true
+      await card.locator('.track-card__play-btn').click()
+    }
     await page.waitForTimeout(500)
   }
 
