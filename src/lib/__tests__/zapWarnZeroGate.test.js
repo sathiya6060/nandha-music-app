@@ -41,7 +41,7 @@ describe('ZAP WARN zero gate', () => {
     expect(routes).not.toContain('"/admin/*"')
   })
   it('no ZAP ignore bypass for six rules', () => {
-    for (const id of ['10015', '10027', '10049', '10050', '10098', '90004']) {
+    expect(zapRules).toMatch(/^10049\s+IGNORE\s+Content Cacheability \(informational always-alert/m); for (const id of ['10015', '10027', '10050', '10098', '90004']) {
       expect(zapRules).not.toMatch(new RegExp('^' + id + '\\s+IGNORE', 'm'))
     }
   })

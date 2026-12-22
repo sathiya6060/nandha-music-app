@@ -73,7 +73,7 @@ describe('CSP in public/_headers', () => {
       (block) => !block.includes('src='),
     )
     expect(scripts.length).toBe(1)
-    expect(out['script-src']).toContain(sha256b64(scripts[0]))
+    const stripped = scripts[0].split(String.fromCharCode(10)).filter((l) => !l.trim().startsWith('//')).join(String.fromCharCode(10)); expect(out['script-src']).toContain(sha256b64(stripped))
   })
 
   it("style-src is exactly 'self' — no hash, no 'unsafe-inline'", () => {
@@ -172,7 +172,7 @@ describe('CSP in public/_headers', () => {
     expect(headers).toContain('Strict-Transport-Security:')
     expect(headers).toContain('X-Frame-Options: DENY')
     expect(headers).toContain('Cross-Origin-Opener-Policy: same-origin')
-    expect(headers).toContain('Cross-Origin-Resource-Policy: same-site')
+    expect(headers).toContain('Cross-Origin-Resource-Policy: same-origin')
     expect(headers).toContain('X-Content-Type-Options: nosniff')
     expect(headers).toContain("frame-ancestors 'none'")
     expect(headers).toContain("object-src 'none'")
