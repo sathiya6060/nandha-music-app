@@ -153,3 +153,52 @@ search/nav/login/admin smoke; all-API status; PageSpeed/SEO + LCP; logo bare-N;
 mobile 390 UX; Redis/Sentry status; gate table PASS/FAIL/UNVERIFIED with n/n;
 explicit not-verified line. Never claim production-grade/zero-gap while any
 gap (Sentry, CodeQL, LCP, admin, phone, ZAP, secrets) remains.
+
+## 7. Anti-issue-loop chain (22 Dec 2026, owner order)
+
+Standard chain added WITH existing tools (Actions/CodeQL/Dependabot/
+Gitleaks/Stryker/Lighthouse/ZAP preview-only/Sonar/CODEOWNERS+R3/R4/
+architecture/doc-vs-live/CLS gates kept, none duplicated):
+issue form -> failing regression test first -> PR gates -> ruleset
+required checks -> preview/live verify -> alert on silence/fallback ->
+issue closes only after live proof.
+
+- Intake GATE: `.github/ISSUE_TEMPLATE/regression.yml` + `bug.yml` +
+  `config.yml` (blank issues off). Regression form requires buildId,
+  first-fixed PR, recurrence count, steps, expected/actual, and which
+  gate should have caught it; labels `regression`/`repeat`/
+  `gate-missing` (labels must exist in repo settings or GitHub drops
+  them silently — owner/browser step, UNVERIFIED until seen on a test
+  issue).
+- PR template GATE fields: root cause, regression test name,
+  forced-failure proof, gate added/updated, `Fixes #N`, live proof.
+- DB GATE: `supabase/tests/040_rls_anti_loop.test.sql` runs in the
+  existing CI `sql` job (migration-from-empty on throwaway Postgres):
+  every public table RLS-on, no permissive USING(true)/WITH CHECK(true)
+  write policy for anon/authenticated/public, two-user IDOR read/delete
+  proof on `liked_tracks`, anon sees zero rows. This is the
+  Splinter/advisors-equivalent that needs no Supabase token in CI.
+  Live two-account IDOR on the real project: UNVERIFIED (no safe test
+  accounts used; do not claim).
+- Workflow hardening GATE (contract subset): `antiLoopChain.test.js`
+  fails if any action is unpinned (full SHA required), any workflow
+  lacks `permissions:`/`timeout-minutes:`, or `pull_request_target`
+  appears. Dependabot now covers `github-actions` so pins stay fresh.
+  Full actionlint + zizmor + OpenSSF Scorecard need a NEW workflow
+  file; GitHub App workflow push may 403, so that file is prepared
+  outside the repo for the owner/browser step — UNVERIFIED, not added.
+- Required-check names (ruleset must list exactly): `pr rules
+  (regression test + docs updated)`, `lint + tests + build + e2e`,
+  `sql migrations + RLS tests (throwaway Postgres)`, `edge function
+  deno tests`, `lighthouse (mobile, Slow 4G)`. Ruleset enforcement
+  itself (red PR merge-blocked, branch up-to-date, push protection)
+  is a repo-settings proof — UNVERIFIED until a throwaway failing PR
+  is seen merge-blocked.
+- Live alerts: threshold logic in `src/lib/alertRules.js` (dead-man
+  heartbeat >30 min or missing = alert; Redis fallback-served >0 =
+  degraded alert; click-to-play p95 >1.5 s or too few samples =
+  alert), guarded by `antiLoopChain.test.js`; monitor workflow keeps
+  15-min heartbeat + failure webhook. External firing (PostHog/
+  Sentry/Better Stack dashboard rules + forced-failure alert seen) =
+  UNVERIFIED owner-side config. Returning-user pre-installed-SW
+  post-deploy check = UNVERIFIED, not yet automated.

@@ -152,8 +152,9 @@ Allowlist-only; atomic writes; audit log.
 - [ ] `TracksAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `UsersAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-## Lib services (src/lib) (55)
+## Lib services (src/lib) (56)
 Unit/contract test or explicit NOT TESTED row in enterprise checklist.
+- [ ] `alertRules.js` — anti-loop alert thresholds (dead-man heartbeat, Redis fallback=degraded, play p95); external firing UNVERIFIED
 - [ ] `AuthProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `ToastProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `adminGate.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)

@@ -14,7 +14,8 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
-## [Unreleased] - 2026-12-21
+## [Unreleased] - 2026-12-22
+- Anti-issue-loop chain added with existing tools (no version bump, gate-only): regression/bug issue forms (required buildId/recurrence/gate-missing, labels regression/repeat/gate-missing), PR template root-cause/regression-test/forced-failure fields, DB RLS anti-loop SQL gate (RLS-on every public table, no permissive write policy, two-user IDOR on liked_tracks) in existing CI sql job, workflow-hardening contract (all actions SHA-pinned, permissions, no pull_request_target), Dependabot github-actions ecosystem, alert threshold logic (dead-man heartbeat, Redis fallback=degraded, play p95>1.5s). External alert firing + ruleset enforcement + actionlint/zizmor/Scorecard workflow = UNVERIFIED owner/browser steps, named in docs/6docs/08-Gate-Rules.md.
 - Fixed PageSpeed image delivery 384182 > 131072: cards/Home/Discover/Playlists/Artist now render coverSmall; pre-v2 live covers map to shipped 400px WebP variants under /assets/covers/ (23.6+26.3+39.7 KB, total 89.6 KB vs ~442 KB of 800px covers), Redis Edge mirror updated, budget guard test added. PageSpeed thresholds unchanged, no gate bypass.
 - Fixed live-host covers broken in-page (direct load OK): service worker routed every supabase.co request to the API branch (5s abort) before the cover branch. Worker no longer intercepts cross-origin cover images, caches bumped v6->v7, SW regression tests + live-cover gate scrolls lazy covers (broken=0). Other 6 documents checked, no change.
 - Fixed broken covers permanently: dead old Supabase host cover URLs in stale cache heal to live host in coverUrl.js, cache version bumped v1->v2 to purge stale localStorage/Redis catalogs, regression tests added. Broken-image gate already in live-cover E2E (naturalWidth=0 fails).

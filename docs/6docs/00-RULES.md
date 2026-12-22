@@ -30,6 +30,9 @@ human/Claude must do it and say PASS/FAIL/UNVERIFIED; nothing blocks it yet.
 | 16 | Secrets only in console/env, never chat/memory/repo | Sonar + secret hygiene tests; owner discipline | PARTIAL |
 | 17 | Never say 100% / complete without proof; report PASS / FAIL / UNVERIFIED | `docs/6docs/CHECKLIST.md` + PR template | MANUAL |
 | 18 | No new features until the existing app has zero known gaps | PR template checkbox | MANUAL |
+| 19 | Repeat bug enters via regression issue form (buildId/recurrence/gate-missing required); PR carries root cause + regression test + forced-failure proof; issue closes only after live proof | `.github/ISSUE_TEMPLATE/regression.yml`, PR template anti-loop fields, `antiLoopChain.test.js` | GATE (form/template presence); MANUAL (closing discipline) |
+| 20 | New public table without RLS, or permissive write policy, or cross-user row access must go red before merge | `supabase/tests/040_rls_anti_loop.test.sql` in CI `sql` job | GATE |
+| 21 | Workflow actions stay SHA-pinned, least-privilege permissions, no `pull_request_target`; silence/fallback is degraded, never green | `antiLoopChain.test.js` + `src/lib/alertRules.js` thresholds | GATE (contract/thresholds); UNVERIFIED (external alert firing, ruleset enforcement) |
 
 ## Rollout rule for new gates
 A new live gate starts alert-only (red annotation, no rollback) for about a

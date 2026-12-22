@@ -1,0 +1,39 @@
+name: Bug report
+description: Something broken in the live app or repo gates.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: build
+    attributes:
+      label: Live version / buildId
+      description: From https://nandhamusic.pages.dev/version.json
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour (exact error text if any)
+    validations:
+      required: true
+  - type: dropdown
+    id: recurrence
+    attributes:
+      label: Has this happened before?
+      options:
+        - "First time"
+        - "Seen before (use the Regression form instead)"
+    validations:
+      required: true
