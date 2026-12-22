@@ -432,3 +432,15 @@ Version: v1.2.47 state · 18 Dec 2026
 
 - `validate-sbom.mjs` (`scripts/validate-sbom.mjs`): SBOM validator for Security Scan SBOM job (23 Dec 2026, PR #208).
 
+
+- [x] `scripts/gate-advisor.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+
+- [x] `dangerfile.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+
+- [x] `.github/workflows/gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+
+- [x] `gate-advisor.test.js` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+
+- [x] `gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+
+- [x] `gate-advisor.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
