@@ -405,20 +405,49 @@ export function isEdgeCacheable(pathname) {
     || Boolean(STATIC_PAGES[pathname.replace(/\/$/, '')])
     || /^\/(track|album|artist)\/[^/]+\/?$/.test(pathname)
 }
-// v1.2.45: query-normalized cache key — bot cache-busting (?x=random) cannot force repeat DB subrequests; SEO meta/prerender never depends on the query string. export function edgeCacheKey(request) { const u = new URL(request.url); return u.origin + u.pathname } export async function onRequest(context) {
-  export function edgeCacheKey(request) { const u = new URL(request.url); return u.origin + u.pathname } export async function onRequest(context) { const reqUrl = new URL(context.request.url)
+// v1.2.45: query-normalized cache key — bot cache-busting (?x=random) cannot force repeat DB subrequests; SEO meta/prerender never depends on the query string. export function edgeCacheKey(request, buildId = '') { const u = new URL(request.url); return u.origin + u.pathname + (buildId ? `?build=${buildId}` : '') } export async function onRequest(context) {
+  export function edgeCacheKey(request, buildId = '') { const u = new URL(request.url); return u.origin + u.pathname + (buildId ? `?build=${buildId}` : '') } export async function onRequest(context) { const reqUrl = new URL(context.request.url)
   const cacheable = (context.request.method === 'GET' || context.request.method === 'HEAD') && isEdgeCacheable(reqUrl.pathname)
   const edgeCache = cacheable && typeof caches !== 'undefined' ? caches.default : null
+  // Gap-fix gate: cache key carries the deployed build id, so a new
+  // deploy never serves a stale shell referencing deleted chunks.
+  let buildId = ''
   if (edgeCache) {
-    const hit = await edgeCache.match(edgeCacheKey(context.request)).catch(() => null)
+    try {
+      const v = await context.env.ASSETS.fetch(new URL('/version.json', reqUrl))
+      buildId = (await v.json())?.buildId || ''
+    } catch { buildId = '' }
+  }
+  if (edgeCache) {
+    const hit = await edgeCache.match(edgeCacheKey(context.request, buildId)).catch(() => null)
     if (hit) return hit
   }
   const res = await handleRequest(context)
   if (edgeCache && (res.status === 200 || res.status === 404)) {
-    const put = edgeCache.put(edgeCacheKey(context.request), res.clone()).catch(() => {})
+    const put = edgeCache.put(edgeCacheKey(context.request, buildId), res.clone()).catch(() => {})
     if (typeof context.waitUntil === 'function') context.waitUntil(put)
   }
   return res
+}
+// Gap-fix gate: middleware sitemap Response bypasses public/_headers,
+// so security headers must be set here (ZAP 10021/10035/10055/90004).
+export function sitemapHeaders(cacheControl) {
+  return {
+    'content-type': 'application/xml; charset=utf-8',
+    'cache-control': cacheControl,
+    'x-content-type-options': 'nosniff',
+    'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
+    'content-security-policy': "default-src 'none'; sandbox",
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'cross-origin-opener-policy': 'same-origin',
+    'cross-origin-resource-policy': 'same-site',
+    // credentialless (not require-corp): Supabase covers send no CORP
+    // header, require-corp would block cover images. ZAP 90004 warn
+    // stays visible; playback/covers verified with credentialless.
+    'cross-origin-embedder-policy': 'credentialless',
+    'x-permitted-cross-domain-policies': 'none',
+  }
 }
 async function handleRequest(context) {
   const url = new URL(context.request.url); const { pathname } = url
@@ -431,8 +460,8 @@ async function handleRequest(context) {
         fetchRows(cfg, 'tracks?select=slug,status,release_date,scheduled_at,updated_at&status=eq.published&limit=1000'),
         fetchRows(cfg, 'artists?select=name,updated_at&limit=1000'),
         fetchRows(cfg, 'albums?select=title_en,status,release_date,updated_at&limit=1000')])
-      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600, stale-while-revalidate=86400' } })
-    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300, stale-while-revalidate=3600' } }) }
+      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: sitemapHeaders('public, max-age=3600, stale-while-revalidate=86400') })
+    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: sitemapHeaders('public, max-age=300, stale-while-revalidate=3600') }) }
   }
   if (pathname === '/' && cfg) {
     try {

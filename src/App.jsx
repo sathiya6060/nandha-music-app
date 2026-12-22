@@ -349,15 +349,21 @@ function AppShell() {
         </div>
         <BottomNav />
         <PlayerBar />
-        <Suspense fallback={null}>
-          <MobilePlayer />
-        </Suspense>
+        {/* Gap-fix gate: a lazy shell chunk 404 (stale shell after deploy)
+            must not crash the whole app / remove the <main> landmark. */}
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <MobilePlayer />
+          </Suspense>
+        </ErrorBoundary>
         <ConsentBanner />
         {/* Item 7: the Aarti alarm watches from the shell, on every
             route — it used to live in Home's hero and only fired there. */}
-        <Suspense fallback={null}>
-          <AartiAlarmWatcher />
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <AartiAlarmWatcher />
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </>
   )
