@@ -36,9 +36,9 @@ describe('ZAP WARN zero gate', () => {
     expect(vite).toContain('strip-html-comments')
     expect(vite).toContain('transformIndexHtml')
   })
-  it('robots and admin through middleware', () => {
-    expect(routes).toContain('"/robots.txt"')
-    expect(routes).toContain('"/admin/*"')
+  it('robots and admin static _headers, scope unchanged', () => {
+    expect(headersFile).toContain('/robots.txt')
+    expect(routes).not.toContain('"/admin/*"')
   })
   it('no ZAP ignore bypass for six rules', () => {
     for (const id of ['10015', '10027', '10049', '10050', '10098', '90004']) {
