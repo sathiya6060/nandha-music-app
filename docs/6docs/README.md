@@ -23,6 +23,7 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
 
 ## Changelog
+- **22 Dec 2026 — update-banner CLS:** banners moved to fixed `.banner-stack` overlay; in-flow banner pushed app down on async version check and broke CLS 0.05 gate. Budget unchanged, clsReserves regression test added. Other 6 documents checked — no PRD/flow/design/schema change.
 - **22 Dec 2026 — doc-vs-live gate:** `docVsLiveContract` test added; stale version lines, logo tile wording, Edge Function list, security-scan target, ERD migration range, screen map, gate list and SW cache version corrected to match code/live. CAPTCHA untouched (owner hold).
 - **21 Dec 2026 — PR #174/#175/#178:** gate-impact R3 alert, admin health/mini-player/track-form/update-banner fixes, full architecture component gate.
 

@@ -50,3 +50,14 @@ it('artist/epk async reserves (live CLS 21 Dec 2026)', () => {
   expect(readFileSync('src/components/DetailStates.jsx', 'utf8')).toContain('artist-loading__about')
   expect(readFileSync('src/pages/EPK.jsx', 'utf8')).toContain('epk-tracks')
 })
+
+it('update/session banners are fixed overlay, never in-flow (CLS gate, no relax)', () => {
+  const css = readFileSync('src/styles/theme.css', 'utf8')
+  const app = readFileSync('src/App.jsx', 'utf8')
+  const stack = css.match(/\.banner-stack\s*\{([^}]*)\}/)?.[1] || ''
+  expect(stack).toContain('position: fixed')
+  expect(stack).toContain('top: 0')
+  expect(app.match(/className="banner-stack"/g)?.length).toBe(2)
+  const live = readFileSync('e2e/live-cover.spec.js', 'utf8')
+  expect(live).toContain('const CLS_BUDGET = 0.05')
+})
