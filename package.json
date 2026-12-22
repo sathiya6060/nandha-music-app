@@ -51,7 +51,7 @@
     "@stryker-mutator/vitest-runner": "^10.2.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "danger": "^14.2.2",
+    "danger": "12.3.3",
     "jsdom": "^31.0.1",
     "oxlint": "^1.95.0",
     "typescript": "5.9.3",

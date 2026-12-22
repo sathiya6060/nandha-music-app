@@ -99,4 +99,4 @@ Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs o
 
 - v1.2.67 (20 Dec 2026): deploy #43 CLS source fix (topbar selector, captcha slot, detail/discover reserves).
 
-- v1.2.68 (20 Dec 2026): inline CLS reserves topbar/auth/captcha.
+- v1.2.69 (20 Dec 2026): inline CLS reserves topbar/auth/captcha.

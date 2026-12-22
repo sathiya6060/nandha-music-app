@@ -12,7 +12,7 @@ const path = require('node:path');
 const CATEGORIES = ['dead-code','security','tests','docs','workflow','performance','accessibility'];
 const TEST_RE = /(^|\/)(__tests__|tests|e2e)\/|\.test\.[cm]?[jt]sx?$/;
 const DOC_RE = /^docs\/6docs\//;
-const GATE_RE = /^(\.github\/workflows\/|scripts\/(check-|gate-|.*-gate\.))|(^|\/)(dangerfile|reviewdog)[^/]*$/;
+const GATE_RE = /^(?:\.github\/workflows\/|scripts\/(?:check-|gate-|.*-gate\.)|(?:.*\/)?(?:dangerfile|reviewdog)[^/]*)$/;
 const DANGEROUS_RE = /^supabase\/(migrations|functions)\/|^functions\/|auth|payment|razorpay|upload|admin|security|rls/i;
 const RUNTIME_RE = /^(src|supabase\/functions|functions)\/.*\.[cm]?[jt]sx?$/;
 

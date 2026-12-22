@@ -8,7 +8,7 @@ inventories them first and only suggests what is missing.
 
 | Tool | License | Cost / card | Account / secret | Pinned as |
 |---|---|---|---|---|
-| Danger JS (`danger/danger-js`) | MIT | Free, no card | None; built-in `GITHUB_TOKEN` only | `danger` 14.2.2 pinned devDependency, installed with `npm ci --ignore-scripts` |
+| Danger JS (`danger/danger-js`) | MIT | Free, no card | None; built-in `GITHUB_TOKEN` only | `danger` 12.3.3 pinned devDependency, installed with `npm ci --ignore-scripts` |
 | reviewdog (`reviewdog/reviewdog`) | MIT | Free, no card | None; built-in `GITHUB_TOKEN` only | `reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f` (v1.5.0), `reviewdog_version: v0.21.3` |
 
 Both were evaluated against the existing inventory (below); no better
