@@ -1,6 +1,6 @@
 name: Temp Gate Fix (one-off, self-deleting)
 on:
-  workflow_dispatch:
+  push: {branches: [feat/osv-sbom-knip-gates]}
 permissions:
   contents: write
 jobs:
