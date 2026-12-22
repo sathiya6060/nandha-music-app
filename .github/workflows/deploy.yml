@@ -30,6 +30,8 @@ jobs:
       SITE_URL: ${{ vars.SITE_URL || 'https://nandhamusic.pages.dev' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "24"
@@ -64,7 +66,7 @@ jobs:
           VITE_ANALYTICS_KEY: ${{ secrets.VITE_ANALYTICS_KEY }}
           VITE_POSTHOG_PROJECT_TOKEN: ${{ secrets.VITE_POSTHOG_PROJECT_TOKEN }}
           VITE_POSTHOG_HOST: https://eu.i.posthog.com
-        run: npm install --no-save --ignore-scripts @vitest/coverage-v8@5.1.2 && bash scripts/pre-deploy-check.sh
+        run: bash scripts/pre-deploy-check.sh
       - name: Refuse a production build without Supabase URL + Turnstile site key
         env:
           EXPECTED_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -91,15 +93,17 @@ jobs:
       - name: Wait preview assets propagate (deploy-stop)
         env:
           EXPECTED_SHA: ${{ github.sha }}
-        run: node scripts/wait-preview-assets.mjs "${{ steps.preview.outputs.url }}"
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: node scripts/wait-preview-assets.mjs "$PREVIEW_URL"
       - name: SEO + API + click-to-play gates on preview (deploy-stop)
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
         run: |
           set -euo pipefail
-          node scripts/seo-gate.mjs "${{ steps.preview.outputs.url }}"
-          node scripts/api-status-gate.mjs "${{ steps.preview.outputs.url }}"
+          node scripts/seo-gate.mjs "$PREVIEW_URL"
+          node scripts/api-status-gate.mjs "$PREVIEW_URL"
           node scripts/live-playback-check.mjs
       - name: PageSpeed gate on preview (deploy-stop)
         env:
@@ -143,9 +147,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREV_DEPLOYMENT_ID: ${{ steps.prev.outputs.id }}
         run: |
           set -euo pipefail
           curl --fail -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$CF_PROJECT/deployments/${{ steps.prev.outputs.id }}/rollback"
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$CF_PROJECT/deployments/$PREV_DEPLOYMENT_ID/rollback"
           echo
-          echo "Rolled back to ${{ steps.prev.outputs.id }}. Re-run: node scripts/smoke-test.mjs $SITE_URL"
+          echo "Rolled back to $PREV_DEPLOYMENT_ID. Re-run: node scripts/smoke-test.mjs $SITE_URL"
