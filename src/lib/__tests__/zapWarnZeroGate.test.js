@@ -47,4 +47,3 @@ describe('ZAP WARN zero gate', () => {
   })
 })
 
-}
