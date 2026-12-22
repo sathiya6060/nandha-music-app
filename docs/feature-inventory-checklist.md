@@ -249,6 +249,7 @@ CI, Lighthouse, Sonar. Scheduled signed-in synthetic re-added 16 Dec 2026 (v1.2.
 - [ ] `encode-hls.yml` — manual job encoding tracks to AES-128 HLS in Tigris; needs 4 secrets; not run against real Tigris; unverified
 - [ ] `publish-scheduled.yml` — 5-minute cron calling publish-scheduled with x-cron-secret; needs secrets; unverified
 - [ ] `synthetic.yml` — 6-hourly signed-in playback synthetic (live site, listener secrets); unverified, not required, not PASS
+- [ ]   `workflow-hardening.yml` - actionlint+zizmor, weekly Scorecard; unverified
 - [ ] `mutation.yml` — weekly Stryker mutation gate scoped to 10 files guestGate/adminGate/redisGuard/signedAudio/coverUrl/queueUtils/playerUtils/playerHelpers/playlistOrder/userPlaylists (stryker.config.mjs, thresholds.break 85, expanded score 86.25% 22 Dec 2026); manual dispatch too; not a PR gate (run ~13 min); unverified until first green scheduled/manual run
 - [ ] `security-scan.yml` — free security scan (ZAP/Nuclei/Katana/ffuf/SQLmap-detection/Dalfox/Trivy/Semgrep/Gitleaks) + k6 light load + axe/bundle-size/broken-links, own site only, PR/push/weekly/manual; unverified until first green run
 
@@ -427,3 +428,4 @@ Version: v1.2.47 state · 18 Dec 2026
 
 | docs/6docs/09-E2E-Report.md | E2E file-wise line-wise report |
 | src/lib/__tests__/coverGateLayoutContract.test.js | Async CLS cover gate contract (deploy #40) |
+`workflow-hardening.yml` — actionlint + zizmor on workflow PRs, weekly OpenSSF Scorecard SARIF; not a required check yet, unverified until 
