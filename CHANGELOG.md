@@ -15,6 +15,7 @@ Simple maintenance history: which version fixed which issue.
 - After merge + deploy, tag the release `v<version>` in Git.
 
 ## [Unreleased] - 2026-12-21
+- Fixed the live signed-in synthetic: `synthetic.yml` never passed `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` to Playwright, so every scheduled run failed at its first assertion and signed-in playback on the live site was never checked after any deploy. Regression: `syntheticWorkflowContract.test.js` (fails without the fix). Still needs `E2E_LISTENER_EMAIL` / `E2E_LISTENER_PASSWORD` secrets (owner) for a first green run.
 - Fixed PageSpeed image delivery 384182 > 131072: cards/Home/Discover/Playlists/Artist now render coverSmall; pre-v2 live covers map to shipped 400px WebP variants under /assets/covers/ (23.6+26.3+39.7 KB, total 89.6 KB vs ~442 KB of 800px covers), Redis Edge mirror updated, budget guard test added. PageSpeed thresholds unchanged, no gate bypass.
 - Fixed live-host covers broken in-page (direct load OK): service worker routed every supabase.co request to the API branch (5s abort) before the cover branch. Worker no longer intercepts cross-origin cover images, caches bumped v6->v7, SW regression tests + live-cover gate scrolls lazy covers (broken=0). Other 6 documents checked, no change.
 - Fixed broken covers permanently: dead old Supabase host cover URLs in stale cache heal to live host in coverUrl.js, cache version bumped v1->v2 to purge stale localStorage/Redis catalogs, regression tests added. Broken-image gate already in live-cover E2E (naturalWidth=0 fails).

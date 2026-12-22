@@ -565,3 +565,6 @@ Total E2E test declarations: 126
 - **Bugs 2–4 (Preserved / Non-bugs):** `Sign in` hidden at `<=360px` (intentional `101px` CLS reserve), `61px` mobile topbar (`@media (max-width:700px)` CLS reserve), `404` console error (intentional `/nonexistent-404-page` route only; `/` has `0` 404s).
 - **Deploy (`run 50645875250`, live `b1cd89fe8983c9422e92dbc97a43ad35d39b5161`):** `E2E cover gate on preview`: **50 passed (2.8m)**; `E2E cover gate on live site`: **50 passed (2.8m)**; `version.json`: `1.2.68` (`mxw0rmkc-ac6f0c6d`).
 - **Pending / Unverified:** Authenticated `/admin/*` & signed-in listener UI/UX audit, scheduled `Synthetic (signed-in playback)` failure on `main`, and Encrypted HLS (`038_audio_keys`) live proof.
+## Live Synthetic Env Wiring (22 Dec 2026)
+- `Synthetic (signed-in playback)` run 50936041861 (and earlier scheduled runs) failed at the first assertion: `VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are required for the live synthetic`. The workflow did not pass them. Fixed in `synthetic.yml`; `syntheticWorkflowContract.test.js` fails without it.
+- Status: signed-in live playback / delete-account / Redis HIT = UNVERIFIED until the owner adds `E2E_LISTENER_EMAIL` and `E2E_LISTENER_PASSWORD` secrets and one run is green.
