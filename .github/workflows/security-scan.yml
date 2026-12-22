@@ -172,7 +172,9 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Gap-fix gate: chromium install timed out at 15m; cache browsers
+    # + 25m headroom so the spec itself always runs.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -183,6 +185,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Axe accessibility spec
         run: ./node_modules/.bin/playwright test e2e/a11y.spec.js
