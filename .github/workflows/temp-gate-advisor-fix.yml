@@ -1,0 +1,37 @@
+# One-off fix 3 for PR #213 (Sonar S5850).
+name: Temp Gate Advisor Fix
+on:
+  push:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: feat/gate-advisor-danger-reviewdog
+      - name: Apply fix
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('scripts/gate-advisor.cjs')
+          t = p.read_text()
+          t2 = re.sub(r"const GATE_RE = .*;\n", "function isGateFile(f) { return f.startsWith('.github/workflows/') || /^scripts\\/(check-|gate-)/.test(f) || f.endsWith('-gate.cjs') || f.endsWith('-gate.js') || f.endsWith('-gate.mjs') || /(^|\\/)(dangerfile|reviewdog)/.test(f); }\n", t, count=1)
+          assert t2 != t
+          t = t2.replace('GATE_RE.test(f)', 'isGateFile(f)')
+          assert 'GATE_RE' not in t
+          p.write_text(t)
+          d = pathlib.Path('docs/6docs/gate-advisor.md')
+          d.write_text(d.read_text().replace('14.2.2','12.3.3'))
+          print('fix3 applied')
+          PY
+          node scripts/gate-advisor.cjs --scan --out /tmp/r.md > /tmp/s.log 2>&1; head -n 3 /tmp/s.log
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- ':!.github/workflows'
+          git commit -m "fix: split GATE_RE into isGateFile (Sonar S5850)"
+          git push origin HEAD:feat/gate-advisor-danger-reviewdog
