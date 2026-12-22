@@ -10,10 +10,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const CATEGORIES = ['dead-code','security','tests','docs','workflow','performance','accessibility'];
-const TEST_RE = /(^|\/)(__tests__|tests|e2e)\/|\.test\.[cm]?[jt]sx?$/;
+function isTestFile(f) { return /(^|\/)(__tests__|tests|e2e)\//.test(f) || /\.test\.[cm]?[jt]sx?$/.test(f); }
 const DOC_RE = /^docs\/6docs\//;
 function isGateFile(f) { return f.startsWith('.github/workflows/') || /^scripts\/(check-|gate-)/.test(f) || f.endsWith('-gate.cjs') || f.endsWith('-gate.js') || f.endsWith('-gate.mjs') || /(^|\/)(dangerfile|reviewdog)/.test(f); }
-const DANGEROUS_RE = /^supabase\/(migrations|functions)\/|^functions\/|auth|payment|razorpay|upload|admin|security|rls/i;
+function isDangerousFile(f) { return f.startsWith('supabase/migrations/') || f.startsWith('supabase/functions/') || f.startsWith('functions/') || /auth|payment|razorpay|upload|admin|security|rls/i.test(f); }
 const RUNTIME_RE = /^(src|supabase\/functions|functions)\/.*\.[cm]?[jt]sx?$/;
 
 const GATE_INVENTORY = [
@@ -39,7 +39,7 @@ function baseName(f) { return path.posix.basename(f).replace(/\.[^.]+$/, ''); }
 function evaluatePr(changedFiles, contents = {}) {
   const changed = [...new Set(changedFiles.map(String).filter(Boolean))];
   const findings = [];
-  const hasTest = changed.some((f) => TEST_RE.test(f));
+  const hasTest = changed.some((f) => isTestFile(f));
   const hasDocs = changed.some((f) => DOC_RE.test(f));
   const hasGate = changed.some((f) => isGateFile(f));
   for (const file of changed) {
@@ -48,16 +48,16 @@ function evaluatePr(changedFiles, contents = {}) {
       findings.push(finding('security','fail',file,
         'Database migration without a matching test/gate change in this PR. Add an RLS/SQL test or gate mapping.',
         'SQL/RLS contract test'));
-    } else if (DANGEROUS_RE.test(file) && RUNTIME_RE.test(file) && !hasTest && !hasGate) {
+    } else if (isDangerousFile(file) && RUNTIME_RE.test(file) && !hasTest && !hasGate) {
       findings.push(finding('security','fail',file,
         'Security-sensitive code (auth/payment/upload/admin/edge function) without a matching test/gate change in this PR.',
         'security contract test'));
-    } else if (RUNTIME_RE.test(file) && !TEST_RE.test(file) && !hasTest) {
+    } else if (RUNTIME_RE.test(file) && !isTestFile(file) && !hasTest) {
       findings.push(finding('tests','warn',file,
         'Changed runtime code with no test change in this PR. Consider a unit/e2e test for the new behaviour.',
         'unit or e2e test'));
     }
-    if (RUNTIME_RE.test(file) && !TEST_RE.test(file) && !hasDocs) {
+    if (RUNTIME_RE.test(file) && !isTestFile(file) && !hasDocs) {
       findings.push(finding('docs','warn',file,
         'Changed runtime code with no docs/6docs change in this PR (PR-rules R2 may also require it).',
         'docs/6docs entry'));
@@ -102,7 +102,7 @@ function read(root, f) { try { return fs.readFileSync(path.join(root, f), 'utf8'
 function scanRepo(root) {
   const files = walk(root, '');
   const code = files.filter((f) => /^(src|supabase|functions|scripts|e2e)\//.test(f) && /\.[cm]?[jt]sx?$/.test(f));
-  const tests = files.filter((f) => TEST_RE.test(f));
+  const tests = files.filter((f) => isTestFile(f));
   const testText = tests.map((f) => read(root, f)).join('\n');
   const inventoryText = read(root, 'package.json') + '\n' +
     files.filter((f) => /^\.github\/workflows\//.test(f)).map((f) => read(root, f)).join('\n');
@@ -110,7 +110,7 @@ function scanRepo(root) {
   for (const c of CATEGORIES) inventory[c] = [];
   for (const [cat, name, re] of GATE_INVENTORY) if (re.test(inventoryText)) inventory[cat].push(name);
   const findings = [];
-  const srcFiles = code.filter((f) => /^src\//.test(f) && !TEST_RE.test(f) && !/\.d\.ts$/.test(f));
+  const srcFiles = code.filter((f) => /^src\//.test(f) && !isTestFile(f) && !/\.d\.ts$/.test(f));
   const allText = new Map(code.map((f) => [f, read(root, f)]));
   const corpus = [...allText.values()].join('\n');
   for (const f of srcFiles) {
@@ -127,7 +127,7 @@ function scanRepo(root) {
       'Clickable <div>; prefer a <button>.','axe accessibility gate'));
     if (body.split('\n').length > 600) findings.push(finding('performance','warn',f,
       'File over 600 lines; consider splitting and a bundle-size gate check for its route.','bundle budget gate'));
-    if (DANGEROUS_RE.test(f) && !testText.toLowerCase().includes(b.toLowerCase()))
+    if (isDangerousFile(f) && !testText.toLowerCase().includes(b.toLowerCase()))
       findings.push(finding('security','warn',f,
         'Security-sensitive file with no referencing test; add a security contract test.','security contract test'));
   }
