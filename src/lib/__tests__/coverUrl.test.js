@@ -148,3 +148,13 @@ describe('coverUrl boundaries (Stryker weak-gate fix, 22 Dec 2026)', () => {
     expect(smallCoverUrl('')).toBeNull()
   })
 })
+
+describe('coverUrl regex anchors (Stryker full-list, 22 Dec 2026)', () => {
+  it('extension must be at end: .jpg.bak / -v2.webp.bak pass through', () => {
+    expect(cardCoverUrl('/assets/x.jpg.bak')).toBe('/assets/x.jpg.bak')
+    expect(cardCoverUrl('/assets/x.png.bak')).toBe('/assets/x.png.bak')
+    expect(cardCoverUrl('/assets/x.jpeg.bak')).toBe('/assets/x.jpeg.bak')
+    expect(smallCoverUrl('https://x.co/c/song-v2.webp.bak')).toBe('https://x.co/c/song-v2.webp.bak')
+    expect(smallCoverUrl('https://x.co/c/song-v2.WEBP')).toBe('https://x.co/c/song-v2-400.webp')
+  })
+})

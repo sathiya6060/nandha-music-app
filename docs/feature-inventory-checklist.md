@@ -249,7 +249,7 @@ CI, Lighthouse, Sonar. Scheduled signed-in synthetic re-added 16 Dec 2026 (v1.2.
 - [ ] `encode-hls.yml` — manual job encoding tracks to AES-128 HLS in Tigris; needs 4 secrets; not run against real Tigris; unverified
 - [ ] `publish-scheduled.yml` — 5-minute cron calling publish-scheduled with x-cron-secret; needs secrets; unverified
 - [ ] `synthetic.yml` — 6-hourly signed-in playback synthetic (live site, listener secrets); unverified, not required, not PASS
-- [ ] `mutation.yml` — weekly Stryker mutation gate scoped to guestGate/adminGate/redisGuard/signedAudio/coverUrl (stryker.config.mjs, thresholds.break floor); manual dispatch too; not a PR gate (run ~9 min); unverified until first green scheduled/manual run
+- [ ] `mutation.yml` — weekly Stryker mutation gate scoped to 10 files guestGate/adminGate/redisGuard/signedAudio/coverUrl/queueUtils/playerUtils/playerHelpers/playlistOrder/userPlaylists (stryker.config.mjs, thresholds.break 85, expanded score 86.25% 22 Dec 2026); manual dispatch too; not a PR gate (run ~13 min); unverified until first green scheduled/manual run
 - [ ] `security-scan.yml` — free security scan (ZAP/Nuclei/Katana/ffuf/SQLmap-detection/Dalfox/Trivy/Semgrep/Gitleaks) + k6 light load + axe/bundle-size/broken-links, own site only, PR/push/weekly/manual; unverified until first green run
 
 ## Migrations (supabase/migrations) (22)
