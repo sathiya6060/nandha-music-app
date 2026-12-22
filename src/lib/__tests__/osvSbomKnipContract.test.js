@@ -30,7 +30,7 @@ describe('OSV/SBOM/Knip gate contract', () => {
   });
   it('Knip job is version-pinned with exact config and no broad ignores', () => {
     expect(security).toContain('knip:');
-    expect(security).toContain('npx --yes knip@6.57.0 --config knip.json');
+    expect(security).toContain('npx --yes --ignore-scripts knip@6.57.0 --config knip.json');
     const knip = JSON.parse(read('knip.json'));
     expect(knip.entry).toContain('src/main.jsx');
     expect(knip.project).toContain('src/**/*.{js,jsx}');

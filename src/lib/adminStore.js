@@ -231,16 +231,7 @@ export function loadSyncedLyrics() {
 // ---------------------------------------------------------------- users
 // No seeded users: the list starts empty and fills only with real
 // accounts (26 Nov 2026 — dummy data removed per user instruction).
-function loadUsers() {
-  const stored = readJson(KEYS.users, null)
-  if (stored) return stored
-  return []
-}
 
-function saveUsers(users) {
-  writeJson(KEYS.users, users)
-  return users
-}
 
 // ---------------------------------------------------------------- activity log
 // No seeded activity: the log starts empty and fills only with real
