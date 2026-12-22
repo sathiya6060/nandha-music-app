@@ -773,3 +773,64 @@ describe('redisGuard cache tiers + write proxy boundaries', () => {
     expect(guard.getRedisGuardStatus().used).toBe(0)
   })
 })
+
+describe('redisGuard exact skipped reasons + ttl arithmetic (Stryker full-list)', () => {
+  it('unconfigured / budget-exhausted serve loader, fetch never called, status exact', async () => {
+    mockState.configured = false
+    await loadGuard()
+    await expect(guard.cachedFetch('uncfg', async () => 'v', { priority: 'high' })).resolves.toBe('v')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(guard.getRedisGuardStatus()).toMatchObject({ enabled: false, redisConfigured: false, circuit: 'closed' })
+
+    mockState.configured = true
+    setUsed(100)
+    await loadGuard()
+    await expect(guard.cachedFetch('budget', async () => 'v2', { priority: 'high' })).resolves.toBe('v2')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(guard.getRedisGuardStatus()).toMatchObject({ enabled: false, used: 101, pctUsed: 101 }) // +1: fire-and-forget SET counted
+  })
+
+  it('localStorage tier stores exact expiresAt = now + ttlSeconds*1000', async () => {
+    await loadGuard()
+    await guard.cachedFetch('ttlkey', async () => ({ a: 1 }), { ttlSeconds: 123, priority: 'high' })
+    const raw = lsStore.get('nandha-cache-v2:ttlkey')
+    expect(JSON.parse(raw)).toEqual({ value: { a: 1 }, expiresAt: now + 123_000 })
+  })
+
+  it('memory tier: value served at expiresAt exactly, expired 1ms after', async () => {
+    await loadGuard()
+    let calls = 0
+    const loader = async () => { calls += 1; return `v${calls}` }
+    await expect(guard.cachedFetch('memkey', loader, { ttlSeconds: 10, priority: 'high' })).resolves.toBe('v1')
+    lsStore.delete('nandha-cache-v2:memkey')
+    now += 10_000
+    await expect(guard.cachedFetch('memkey', loader, { ttlSeconds: 10, priority: 'high' })).resolves.toBe('v1')
+    now += 1
+    await expect(guard.cachedFetch('memkey', loader, { ttlSeconds: 10, priority: 'high' })).resolves.toBe('v2')
+    expect(calls).toBe(2)
+  })
+
+  it('invalidateCachedFetch(key) drops only that key; no-arg drops all', async () => {
+    await loadGuard()
+    let calls = 0
+    const loader = async () => { calls += 1; return calls }
+    await guard.cachedFetch('k1', loader, { priority: 'high' })
+    await guard.cachedFetch('k2', loader, { priority: 'high' })
+    guard.invalidateCachedFetch('k1')
+    lsStore.clear()
+    await expect(guard.cachedFetch('k1', loader, { priority: 'high' })).resolves.toBe(3)
+    await expect(guard.cachedFetch('k2', loader, { priority: 'high' })).resolves.toBe(2)
+    guard.invalidateCachedFetch()
+    await expect(guard.cachedFetch('k2', loader, { priority: 'high' })).resolves.toBe(4)
+  })
+
+  it('redis GET sends exact URL, auth header and abort signal', async () => {
+    fetchMock.mockImplementation(async () => ({ status: 200, ok: true, json: async () => ({ result: JSON.stringify({ t: 1 }) }) }))
+    await loadGuard()
+    await expect(guard.cachedFetch('home', async () => 'loader', { priority: 'high' })).resolves.toEqual({ t: 1 })
+    const [url, opts] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://example.upstash.io/get/nandha%3Anandha-cache-v2%3Ahome')
+    expect(opts.headers.Authorization).toMatch(/^Bearer .+/)
+    expect(opts.signal).toBeInstanceOf(AbortSignal)
+  })
+})

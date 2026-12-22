@@ -598,3 +598,42 @@ describe('signedAudio boundaries (Stryker weak-gate fix, 22 Dec 2026)', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe('signedAudio error exactness (Stryker full-list, 22 Dec 2026)', () => {
+  it('mint failure error message + status are exact', async () => {
+    mockFetch({ ok: false, status: 403, json: async () => ({}) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBeNull()
+    expect(mockReportCalls[0][0].message).toBe('signed_url_failed_403')
+    expect(mockReportCalls[0][0].status).toBe(403)
+  })
+
+  it('empty mint error message is exact', async () => {
+    mockFetch({ ok: true, json: async () => ({}) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBeNull()
+    expect(mockReportCalls[0][0].message).toBe('signed_url_empty')
+  })
+
+  it('stalled mint times out, aborts fetch, reports signed_url_timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      let signal
+      vi.stubGlobal('fetch', vi.fn((url, opts) => {
+        signal = opts.signal
+        return new Promise(() => {})
+      }))
+      const pending = signedAudio.resolvePlayableUrl(SIGNED)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await expect(pending).resolves.toBeNull()
+      expect(signal.aborted).toBe(true)
+      expect(mockReportCalls[0][0].message).toBe('signed_url_timeout')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('isSignedTrack: bare https without slashes is signed, protocol-relative is not', () => {
+    expect(signedAudio.isSignedTrack({ audio128: 'https:x.mp3' })).toBe(true)
+    expect(signedAudio.isSignedTrack({ audio128: '//cdn.example.com/x.mp3' })).toBe(false)
+    expect(signedAudio.fileNameOf({ audio128: '///' })).toBe('')
+  })
+})

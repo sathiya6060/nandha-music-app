@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
 
 describe('weekly mutation gate', () => {
-  it('stryker config scopes the 5 critical modules with break floor 80', async () => {
+  it('stryker config scopes the 10 critical modules with break floor 85', async () => {
     const config = (await import('../../../stryker.config.mjs')).default
     expect(config.mutate).toEqual([
       'src/lib/guestGate.js',
@@ -21,8 +21,13 @@ describe('weekly mutation gate', () => {
       'src/lib/redisGuard.js',
       'src/lib/signedAudio.js',
       'src/lib/coverUrl.js',
+      'src/player/queueUtils.js',
+      'src/player/playerUtils.js',
+      'src/player/playerHelpers.js',
+      'src/lib/playlistOrder.js',
+      'src/lib/userPlaylists.js',
     ])
-    expect(config.thresholds.break).toBe(80)
+    expect(config.thresholds.break).toBe(85)
     expect(config.testRunner).toBe('vitest')
   })
 
