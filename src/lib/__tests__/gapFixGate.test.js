@@ -41,12 +41,12 @@ describe('gap-fix gate', () => {
   })
 
   it('ZAP sitemap: middleware response carries XCTO/HSTS/CSP/COEP (bypasses _headers)', () => {
-    const h = sitemapHeaders('public, max-age=3600')
+    const h = sitemapHeaders()
     expect(h['x-content-type-options']).toBe('nosniff')
     expect(h['strict-transport-security']).toContain('max-age=63072000')
     expect(h['content-security-policy']).toContain("default-src 'none'")
-    expect(h['cross-origin-embedder-policy']).toBe('credentialless')
-    expect(h['cache-control']).toBe('public, max-age=3600')
+    expect(h['cross-origin-embedder-policy']).toBe('require-corp')
+    expect(h['cache-control']).toBe('no-cache, no-store, must-revalidate')
   })
 
   it('ZAP CSP notices: no wildcard connect-src hosts', () => {
