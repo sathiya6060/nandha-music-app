@@ -361,8 +361,8 @@ jobs:
           persist-credentials: false
       - name: OSV-Scanner v2.8.1 (Apache-2.0, checksum-verified, fail on vulnerability)
         run: |
-          curl -fsSL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
-          curl -fsSL -o /tmp/osv_SHA256SUMS https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_SHA256SUMS && grep ' osv-scanner_linux_amd64$' /tmp/osv_SHA256SUMS | sed 's|osv-scanner_linux_amd64|/tmp/osv-scanner|' | sha256sum -c -
+          curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/osv_SHA256SUMS https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_SHA256SUMS && grep ' osv-scanner_linux_amd64$' /tmp/osv_SHA256SUMS | sed 's|osv-scanner_linux_amd64|/tmp/osv-scanner|' | sha256sum -c -
           chmod +x /tmp/osv-scanner
           /tmp/osv-scanner --version
           /tmp/osv-scanner scan source --recursive --lockfile=package-lock.json .
@@ -411,4 +411,4 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Knip 6.57.0 (ISC, fail on unused files/deps/exports)
-        run: PLAYWRIGHT_BASE_URL=https://gate-preview.nandhamusic.pages.dev npx --yes knip@6.57.0 --config knip.json
+        run: PLAYWRIGHT_BASE_URL=https://gate-preview.nandhamusic.pages.dev npx --yes --ignore-scripts knip@6.57.0 --config knip.json
