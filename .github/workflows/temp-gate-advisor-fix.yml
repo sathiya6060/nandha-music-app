@@ -1,7 +1,8 @@
 # One-off self-deleting fix for PR #213 gate failures. Manual only.
 name: Temp Gate Advisor Fix
 on:
-  workflow_dispatch:
+    push:
+    
 permissions:
   contents: write
 jobs:
