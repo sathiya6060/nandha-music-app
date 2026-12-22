@@ -23,6 +23,7 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
 
 ## Changelog
+- **23 Dec 2026 — redis anonymous guard:** anonymous visitors never query profiles with id=undefined (400 console error broke PageSpeed best-practices gate on deploy #82). Gate test locks the guard. No change to the other 6 documents.
 - **23 Dec 2026 ZAP 10027 bundle:** strip-bundle-comments generateBundle plugin strips preserved bundle block comments (legalComments none alone insufficient under Rolldown/Oxc) (last ZAP WARN). Gate: zapWarnZeroGate locks it. Other 6 docs checked - no PRD/flow/design/schema change. 
 - **23 Dec 2026 — synthetic redis 403 / signed-playback retry (PR #214):** only admin calls the redis-cache write proxy; non-admin listeners no longer trigger a browser-logged 403 that breaks the synthetic zero-console gate. Signed-playback retry uses audio.play() instead of the toggle play button. No change to the other 6 documents.
 - **23 Dec 2026 ZAP 10027 bundle:** esbuild legalComments none drops preserved bundle license comments (last ZAP WARN). Gate: zapWarnZeroGate locks it. Other 6 docs checked - no PRD/flow/design/schema change. 
