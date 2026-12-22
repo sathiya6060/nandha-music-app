@@ -24,7 +24,7 @@ describe('ZAP WARN zero gate', () => {
     expect(headersFile).not.toContain('Access-Control-Allow-Origin: *')
   })
   it('90004 sitemap CORP same-origin COEP require-corp', () => {
-    const h = sitemapHeaders(NO_STORE)
+    const h = sitemapHeaders()
     expect(h['cross-origin-resource-policy']).toBe('same-origin')
     expect(h['cross-origin-embedder-policy']).toBe('require-corp')
     expect(h['cache-control']).toBe(NO_STORE)
