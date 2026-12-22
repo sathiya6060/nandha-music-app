@@ -144,7 +144,7 @@ export function getTrack(id) {
 // Search — case-insensitive Tamil + English title / artist / album.
 // Listener-facing: published tracks only. 20-result cap.
 // ---------------------------------------------------------------------------
-export function searchTracks(query, { limit = 20 } = {}) {
+function searchTracks(query, { limit = 20 } = {}) {
   const q = String(query ?? '').trim().toLowerCase();
   if (!q) return [];
   const results = [];
@@ -174,7 +174,7 @@ export function getDaypart(date = new Date()) {
 
 // Song of the Day: one devotional track per calendar day, deterministic.
 // Admin override (localStorage 'nandha-song-of-day') wins when set for today.
-export function getSongOfTheDay(date = new Date()) {
+function getSongOfTheDay(date = new Date()) {
   try {
     const override = JSON.parse(localStorage.getItem('nandha-song-of-day') || 'null');
     const istKey = new Date(date.getTime() + 330*60*1000).toISOString().slice(0,10);

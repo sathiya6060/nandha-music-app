@@ -231,13 +231,13 @@ export function loadSyncedLyrics() {
 // ---------------------------------------------------------------- users
 // No seeded users: the list starts empty and fills only with real
 // accounts (26 Nov 2026 — dummy data removed per user instruction).
-export function loadUsers() {
+function loadUsers() {
   const stored = readJson(KEYS.users, null)
   if (stored) return stored
   return []
 }
 
-export function saveUsers(users) {
+function saveUsers(users) {
   writeJson(KEYS.users, users)
   return users
 }
@@ -269,7 +269,7 @@ export function logActivity(entry) {
 // is unconfigured or the read fails (the result says which: `source`
 // 'server' | 'local'). Every value is validated on read — only known
 // fields with the right types survive, whatever the row holds.
-export const SITE_SETTINGS_TABLE = 'site_settings'
+const SITE_SETTINGS_TABLE = 'site_settings'
 export const SITE_SETTINGS_QUERY_KEY = ['site-settings', 'site']
 export const SONG_OF_DAY_QUERY_KEY = ['site-settings', 'song_of_day']
 const SITE_SETTINGS_STALE_MS = 5 * 60 * 1000
@@ -461,7 +461,7 @@ export function useSiteSettings() {
 // a stale one) the automatic pick (getSongOfTheDayFrom) applies.
 
 /** The device copy of the override (localStorage cache), validated. */
-export function loadLocalSongOfDay() {
+function loadLocalSongOfDay() {
   return sanitizeSongOfDay(readJson(KEYS.songOfDay, null))
 }
 

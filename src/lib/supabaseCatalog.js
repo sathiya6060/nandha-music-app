@@ -33,8 +33,8 @@
 // src/lib/catalog/*.js holds the code; this file re-exports the
 // public API so existing imports keep working unchanged.
 export { clearCatalogRowCache, getCatalogSource, isCatalogSourceSettled, setCatalogSource, onCatalogSourceChange } from './catalog/catalogState.js'
-export { isUuid, slugify, findByIdOrSlug, resolveTrackDbIds } from './catalog/catalogIds.js'
+export {  slugify, findByIdOrSlug, resolveTrackDbIds } from './catalog/catalogIds.js'
 export { mapTrack } from './catalog/catalogMappers.js'
-export { fetchTrack, fetchSlugRedirect, shapeLyricsRows, fetchLyricsForTrack } from './catalog/catalogFetch.js'
+export { fetchTrack, fetchSlugRedirect, shapeLyricsRows,  } from './catalog/catalogFetch.js'
 export { useTracks, useTrack, useAlbums, useArtists, usePlaylists } from './catalog/catalogHooks.js'
 export { searchTracksIn, getDaypartTracksFrom, getDailyMixFrom, getSongOfTheDayFrom } from './catalog/catalogDiscovery.js'

@@ -25,15 +25,15 @@
     "gate:api-contract": "node scripts/check-api-contract.mjs",
     "gate:coverage": "node scripts/check-coverage-floor.mjs",
     "predev": "node scripts/generate-cover-variants.mjs",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "knip": "npx --yes knip@6.57.0 --config knip.json",
+    "sbom:validate": "node scripts/validate-sbom.mjs sbom.spdx.json"
   },
   "dependencies": {
     "@sentry/react": "^11.20.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.4",
-    "glob": "^14.0.9",
     "hls.js": "1.6.15",
-    "minimatch": "^11.0.13",
     "posthog-js": "1.461.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -54,5 +54,12 @@
     "typescript": "5.9.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "fast-xml-parser": "5.12.1",
+    "@smithy/config-resolver": "4.4.0",
+    "minimatch": "^11.0.13",
+    "qs": "6.16.1",
+    "uuid": "11.1.1"
   }
 }

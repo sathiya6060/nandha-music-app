@@ -19,7 +19,7 @@ const packages = Array.isArray(doc.packages) ? doc.packages : [];
 if (packages.length < 20) errors.push(`only ${packages.length} packages (expected >= 20)`);
 const named = packages.filter((p) => p.name && p.versionInfo);
 if (named.length < 20) errors.push(`only ${named.length} packages with name+versionInfo`);
-for (const required of ['react', 'vite']) {
+for (const required of ['react', '@supabase/supabase-js']) {
   if (!packages.some((p) => p.name === required)) errors.push(`missing package ${required}`);
 }
 if (errors.length > 0) {

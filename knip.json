@@ -5,7 +5,8 @@
     "functions/**/*.js",
     "scripts/**/*.{js,mjs,cjs}",
     "e2e/**/*.js",
-    "src/**/*.test.{js,jsx}"
+    "src/**/*.test.{js,jsx}",
+    "lighthouserc.pagespeed.cjs"
   ],
   "project": [
     "src/**/*.{js,jsx}",
@@ -13,5 +14,11 @@
     "scripts/**/*.{js,mjs,cjs}",
     "e2e/**/*.js",
     "*.{js,cjs,mjs}"
+  ],
+  "ignoreDependencies": [
+    "jsr"
+  ],
+  "ignoreBinaries": [
+    "ffmpeg"
   ]
 }

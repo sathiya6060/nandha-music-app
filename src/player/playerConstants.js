@@ -30,12 +30,12 @@ export const LS_VOLUME = 'nandha-player-volume'
 // harmless: nothing reads it. localData's export list no longer
 // includes it either.)
 export const LS_QUEUE = 'nandha-player-queue'
-export const LS_NOW_PLAYING = 'nandha-now-playing-id'
+const LS_NOW_PLAYING = 'nandha-now-playing-id'
 // Spotify batch (27 Nov 2026): user-added queue (PT-015), Smart
 // Shuffle (PT-017) and radio autoplay (PT-016) are per-device prefs.
 export const LS_USER_QUEUE = 'nandha-player-userqueue'
-export const LS_SMART_SHUFFLE = 'nandha-player-smart-shuffle'
-export const LS_RADIO = 'nandha-player-radio'
+const LS_SMART_SHUFFLE = 'nandha-player-smart-shuffle'
+const LS_RADIO = 'nandha-player-radio'
 
 // Guest preview limit (user rule, 26 Nov 2026): without sign-in only the
 // first 5 seconds of a song play; signed-in users get the full song.
