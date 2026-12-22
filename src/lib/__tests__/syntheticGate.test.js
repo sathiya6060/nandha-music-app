@@ -1,0 +1,30 @@
+// Permanent gate for the synthetic runs that failed 2026-12-22
+// (51115032289 / 51115562581): the delete-account + redis-cache-auth
+// specs read VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY from the step
+// env, but synthetic.yml never wired them, and signed-playback clicked
+// the track title (a link to the track page, no autoplay) instead of
+// the card play button, so audio srcKind stayed 'none'. These contract
+// checks run in CI on every PR so neither regression can return.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const read = (path) => readFileSync(resolve(process.cwd(), path), 'utf8')
+
+describe('synthetic workflow gate', () => {
+  it('wires the VITE Supabase env the synthetic specs read', () => {
+    const workflow = read('.github/workflows/synthetic.yml')
+    expect(workflow).toContain(
+      'VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}',
+    )
+    expect(workflow).toContain(
+      'VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}',
+    )
+  })
+
+  it('signed-playback starts playback via the card play button', () => {
+    const spec = read('e2e/signed-playback.spec.js')
+    expect(spec).toContain('.track-card__play-btn')
+    expect(spec).not.toContain('getByText(TRACK_TA).first().click()')
+  })
+})
