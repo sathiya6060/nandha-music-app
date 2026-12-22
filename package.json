@@ -1,7 +1,7 @@
 {
   "name": "nandha-music-app",
   "private": true,
-  "version": "1.2.68",
+  "version": "1.2.69",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -27,7 +27,9 @@
     "predev": "node scripts/generate-cover-variants.mjs",
     "test:mutation": "stryker run",
     "knip": "npx --yes knip@6.57.0 --config knip.json",
-    "sbom:validate": "node scripts/validate-sbom.mjs sbom.spdx.json"
+    "sbom:validate": "node scripts/validate-sbom.mjs sbom.spdx.json",
+    "gate:advisor:scan": "node scripts/gate-advisor.cjs --scan --out gate-advisor-report.md",
+    "gate:advisor:pr": "node scripts/gate-advisor.cjs --pr"
   },
   "dependencies": {
     "@sentry/react": "^11.20.0",
