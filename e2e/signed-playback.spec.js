@@ -78,7 +78,11 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
         duration: audio.duration,
         readyState: audio.readyState,
         errorCode: audio.error?.code || null,
-        srcKind: src.includes('nandha-music-audio.t3.tigrisfiles.io/audio/') || src.includes('/sign/')
+        // hls.js attaches signed HLS via a blob: MediaSource URL; mint +
+        // duration + past-gate assertions below prove it is the full song.
+        srcKind:
+          src.startsWith('blob:') ||
+          src.includes('nandha-music-audio.t3.tigrisfiles.io/audio/') || src.includes('/sign/')
           ? 'signed'
           : src.includes('/previews/')
             ? 'preview'
