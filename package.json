@@ -31,7 +31,7 @@
     "@sentry/react": "^11.20.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.4",
-    "glob": "^14.0.9",
+    "glob": "^15.0.9",
     "hls.js": "1.6.15",
     "minimatch": "^11.0.13",
     "posthog-js": "1.461.0",
