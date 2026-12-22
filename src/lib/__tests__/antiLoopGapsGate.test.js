@@ -41,7 +41,7 @@ describe('anti-loop 6-gate locks (22 Dec 2026)', () => {
 
   it('5. synthetic workflow fails closed on missing secrets and passes Supabase env', () => {
     const syn = readFileSync('.github/workflows/synthetic.yml', 'utf8')
-    expect(syn).toContain('Check required synthetic secrets')
+    expect(syn).toContain('Preflight required secrets')
     expect(syn).toContain('E2E_LISTENER_EMAIL')
     expect(syn).toContain('E2E_LISTENER_PASSWORD')
     expect(syn).toContain('VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}')
