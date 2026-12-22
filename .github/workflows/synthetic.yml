@@ -47,6 +47,13 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - name: Preflight required secrets
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          E2E_LISTENER_EMAIL: ${{ secrets.E2E_LISTENER_EMAIL }}
+          E2E_LISTENER_PASSWORD: ${{ secrets.E2E_LISTENER_PASSWORD }}
+        run: python3 -c "import os,sys; missing=[n for n in ['VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY','E2E_LISTENER_EMAIL','E2E_LISTENER_PASSWORD'] if not os.environ.get(n)]; print('::error::Missing required secrets: '+', '.join(missing)) if missing else print('All required secrets present'); sys.exit(1 if missing else 0)"
       - name: Install dependencies
         run: npm ci --ignore-scripts
       - name: Install Playwright browser
