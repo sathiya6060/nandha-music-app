@@ -6,7 +6,8 @@
     "scripts/**/*.{js,mjs,cjs}",
     "e2e/**/*.js",
     "src/**/*.test.{js,jsx}",
-    "lighthouserc.pagespeed.cjs"
+    "lighthouserc.pagespeed.cjs",
+    "dangerfile.cjs"
   ],
   "project": [
     "src/**/*.{js,jsx}",
@@ -16,7 +17,8 @@
     "*.{js,cjs,mjs}"
   ],
   "ignoreDependencies": [
-    "jsr"
+    "jsr",
+    "danger"
   ],
   "ignoreBinaries": [
     "ffmpeg"

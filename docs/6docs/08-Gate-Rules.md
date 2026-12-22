@@ -249,7 +249,7 @@ commit -> live verify -> close issue only after live proof. Repeat =
 
 ## Changelog
 
-- 2026-12-22 (v1.2.68, unchanged): PR #193 blocker fix — PageSpeed a11y section-row focusable region, workflow hardening (zizmor 52->0), mutation gate Node 22, devDeps updates.
+- 2026-12-22 (v1.2.69, unchanged): PR #193 blocker fix — PageSpeed a11y section-row focusable region, workflow hardening (zizmor 52->0), mutation gate Node 22, devDeps updates.
 
 - 2026-12-22 (v1.2.68, unchanged): gap-fix gate `gapFixGate.test.js` — landmark/console chunk isolation, build-scoped edge cache, source maps, sitemap middleware headers, CSP exact Sentry host, axe cache/timeout. Forced-failure: gate RED 7/7 pre-fix.
 
