@@ -70,9 +70,9 @@ jobs:
           npx vitest run scripts/gate-advisor.test.js
       - name: Commit and self-delete
         run: |
-          rm .github/workflows/temp-gate-advisor-fix.yml
+          
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add -A -- ':!.github/workflows'
           git commit -m "fix: gate-advisor CI/Sonar/knip/inventory/version-line fixes (danger pinned devDep)"
           git push origin HEAD:feat/gate-advisor-danger-reviewdog
