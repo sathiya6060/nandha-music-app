@@ -3,9 +3,6 @@
   "include": [
     "/",
     "/sitemap.xml",
-    "/robots.txt",
-    "/admin",
-    "/admin/*",
     "/discover",
     "/discover/",
     "/epk",
