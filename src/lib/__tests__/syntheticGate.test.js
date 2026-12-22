@@ -30,4 +30,8 @@ describe('synthetic workflow gate', () => {
     expect(spec).toContain('let retried = false')
     expect(spec).not.toContain('getByText(TRACK_TA).first().click()')
   })
+  it('redis guard never queries profiles for anonymous', () => {
+    const guard = read('src/lib/redisGuard.js')
+    expect(guard).toContain('if (!userId) return false')
+  })
 })
