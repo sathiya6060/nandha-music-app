@@ -142,3 +142,24 @@ describe('anti-loop live alerts (threshold logic; external firing UNVERIFIED)', 
     expect(playP95Alert([100, 100]).alert).toBe(true)
   })
 })
+
+describe('anti-loop system: 10 main loop issues mapped, none missing', () => {
+  it('gate-rules doc carries all 10 loop issues with lock + proof status', () => {
+    const doc = read('docs/6docs/08-Gate-Rules.md')
+    for (const issue of [
+      'Slow play',
+      'Redis silent / fallback masking',
+      'Stale SW / merged != live',
+      'CLS / LCP banner jump',
+      'Signed URL expiry 403',
+      'False empty state',
+      'Weak tests',
+      'Doc drift',
+      'Silent monitoring / cron',
+      'RLS policy / IDOR',
+    ]) {
+      expect(doc).toContain(issue)
+    }
+    expect(doc).toContain('UNVERIFIED')
+  })
+})

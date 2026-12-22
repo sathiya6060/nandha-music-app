@@ -26,14 +26,31 @@ targets preview only (`gate-preview.nandhamusic.pages.dev`), never production.
 
 Weekly mutation gate (22 Dec 2026): `.github/workflows/mutation.yml` runs
 Stryker (`stryker.config.mjs`, `npm run test:mutation`) every Monday 10:00 IST
-+ manual dispatch, scoped to the 5 critical pure-logic modules
-(guestGate, adminGate, redisGuard, signedAudio, coverUrl). A survived mutant
++ manual dispatch, scoped to 10 critical pure-logic modules
+(guestGate, adminGate, redisGuard, signedAudio, coverUrl, queueUtils,
+playerUtils, playerHelpers, playlistOrder, userPlaylists). A survived mutant
 means a test still passes when logic flips — the rework-loop cause. First
 scoped run scored 52.57% (redisGuard 45.41%, signedAudio 48.11%); boundary
 tests raised it to 82.80% total (redisGuard 78.57%, signedAudio 83.49%,
 coverUrl 93.24%, guest/admin 100%; 597 killed, 111 survived, 13 no-coverage)
-and `thresholds.break: 80` in stryker.config.mjs is the enforced minimum. Raise the floor as survivors are killed; never lower it
-to go green. Weekly, not per-PR (run takes ~9 minutes).
+Full-list expansion 22 Dec 2026: expanded scope first scored 76.39%
+(997 killed, 220 survived, 89 no-coverage; playerUtils 39.37%,
+playerHelpers 63.97%, playlistOrder 73.68%, queueUtils 80.56%,
+userPlaylists 86.08%); boundary tests (mutationBoundaries.test.js +
+exact-edge additions) raised it to 86.25% (1126 killed, 3 timeout,
+162 survived, 18 no-coverage; redisGuard 81.63%, signedAudio 85.85%,
+coverUrl 93.24%, queueUtils 94.44%, playerUtils 90.55%,
+playerHelpers 86.76%, playlistOrder 76.84%, userPlaylists 90.21%,
+guest/admin 100%) and `thresholds.break: 85` is the enforced minimum.
+Forced-failure proof: break=99 on coverUrl exits 1 (93.24 under 99).
+Remaining 180 survived/no-coverage classified: StringLiteral 33
+(log/error/skipped-reason text), Conditional/Logical/Equality 79
+(mostly redundant-guard equivalents), Block/Object/Array/Boolean 34
+(catch/default shapes), OptionalChaining 10, CallExpression 15
+(report/sync side effects), Regex 4, Method/Arrow/Assignment 5.
+Raise the floor as survivors are killed; never lower it to go green.
+Weekly, not per-PR (run takes ~13 minutes). First manual workflow
+run proof: UNVERIFIED until a green run URL exists.
 
 ## 2. Deploy production workflow gates, in order (all deploy-stop)
 
@@ -202,3 +219,30 @@ issue closes only after live proof.
   Sentry/Better Stack dashboard rules + forced-failure alert seen) =
   UNVERIFIED owner-side config. Returning-user pre-installed-SW
   post-deploy check = UNVERIFIED, not yet automated.
+
+### Anti-loop system: 10 main loop issues, lock per issue (22 Dec 2026)
+
+Owner order: "Anti loop system podu, dont miss any." Every main loop
+issue has a named lock (gate and/or alert) and an honest proof status.
+A row is only PASS with forced-failure or live proof; otherwise it
+stays UNVERIFIED — never claim the loop is stopped without proof.
+`antiLoopChain.test.js` fails if any row below is removed.
+
+| # | Loop issue | Lock (gate / alert) | Proof status |
+|---|---|---|---|
+| 1 | Slow play | Deploy click-to-play gate <1.5s + `playP95Alert` p95>1.5s in `alertRules.js` | Gate PASS in deploy workflow; real-user p95 alert firing UNVERIFIED |
+| 2 | Redis silent / fallback masking | Architecture gate + redisGuard boundary tests + `fallbackAlert` fallback-served = degraded | Logic PASS; live alert firing UNVERIFIED |
+| 3 | Stale SW / merged != live | Update-banner hard refresh + post-deploy `version.json` commitSha verify | BuildId verify PASS per deploy; returning-user pre-installed-SW check UNVERIFIED |
+| 4 | CLS / LCP banner jump | CLS budget 0.05 gate (`clsReserves.test.js`) + Lighthouse required check | PASS in CI |
+| 5 | Signed URL expiry 403 | signedAudio boundary tests (JWT window, reuse cutoff, TTL fallback) | Unit PASS; pause-resume after expiry live UNVERIFIED |
+| 6 | False empty state | Artist loading/error gate (PR #177) | Artist PASS; all-list forced-error audit UNVERIFIED |
+| 7 | Weak tests | Weekly Stryker mutation gate, break floor in `stryker.config.mjs` | Scoped score PASS; first manual workflow run UNVERIFIED until green run URL |
+| 8 | Doc drift | `docVsLiveContract.test.js` in CI | PASS in CI |
+| 9 | Silent monitoring / cron | 15-min heartbeat + failure webhook + `heartbeatAlert` dead-man >30min | Logic PASS; external firing UNVERIFIED |
+| 10 | RLS policy / IDOR | `040_rls_anti_loop.test.sql` in CI sql job (RLS-on, no permissive write, two-user IDOR) | CI PASS + forced-failure red proof PR #190; live two-account IDOR UNVERIFIED |
+
+Common lock for all 10: regression issue form -> failing regression
+test first -> PR with root cause + forced-failure proof -> 9 required
+checks on up-to-date branch (red = merge blocked) -> deploy exact
+commit -> live verify -> close issue only after live proof. Repeat =
+`repeat` label + gate-missing review.
