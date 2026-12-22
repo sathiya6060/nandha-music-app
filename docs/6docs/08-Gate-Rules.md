@@ -260,3 +260,13 @@ commit -> live verify -> close issue only after live proof. Repeat =
 - 2026-12-22 (HLS onFatal fallback fix): `useAudioEngine.js` now passes `skipHls: true` in `onFatal` so signed-in playback falls back to the minted signed MP3 instead of re-entering `attachHls` (synthetic run `51115562581` showed `get-audio-url` 200 with `audio.src` = `'none'`). Locked in `src/player/__tests__/hlsFatalFallback.test.js`.
 
 - 2026-12-22 (redis-cache HOME_KEY v2 drift fix): aligned `supabase/functions/redis-cache/index.ts` `HOME_KEY` (`nandha:nandha-cache-v2:home`) with `src/lib/redisGuard.js` `REDIS_PREFIX` to eliminate `403 key_not_allowed` seen in synthetic run `51123683638`. Locked in `src/lib/__tests__/redisHomeKeyContract.test.js`.
+
+## OSV-Scanner + SBOM + Knip gates (23 Dec 2026, PR #208)
+
+Free, no-card tools added to Security Scan (`.github/workflows/security-scan.yml`), each job `contents: read`, `timeout-minutes: 10`, actions pinned to full SHAs, no `continue-on-error`:
+
+- OSV-Scanner v2.8.1 (Google, Apache-2.0): checksum-verified binary (`osv-scanner_SHA256SUMS`), `scan source --recursive --lockfile=package-lock.json .` — fails on any known vulnerability. First run found 16 vulns in 5 transitive packages; fixed with `overrides` in `package.json`, not ignores.
+- SBOM (Anchore Syft via `anchore/sbom-action` v0.24.4, Apache-2.0): SPDX JSON `sbom.spdx.json`, validated by `scripts/validate-sbom.mjs` (SPDX version/license/ID/namespace/creationInfo, >=20 named+versioned packages, react + @supabase/supabase-js present), uploaded as artifact `sbom-spdx-json` (90 days, `if-no-files-found: error`).
+- Knip 6.57.0 (ISC): `knip.json` exact entry/project; fails on unused files, dependencies, and exports. Only exact ignores: `jsr` (Deno jsr: specifier in Supabase functions) and `ffmpeg` binary (system tool in scripts). First run: 1 unused file, 2 unused deps (removed), 43 unused exports (unexported/removed).
+
+Contract: `src/lib/__tests__/osvSbomKnipContract.test.js` locks all three jobs, pins, permissions, timeouts, and no broad Knip ignores. Local: `npm run knip`, `npm run sbom:validate`.
