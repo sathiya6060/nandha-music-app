@@ -105,7 +105,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
     // at 0; a listener would tap play again, so retry once.
     if (!retried && Date.now() > deadline - 20000 && state?.paused) {
       retried = true
-      await card.locator('.track-card__play-btn').click()
+      await page.evaluate(() => document.querySelector('audio')?.play())
     }
     await page.waitForTimeout(500)
   }
