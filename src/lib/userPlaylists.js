@@ -21,7 +21,7 @@ import { syncPlaylists, deleteRemotePlaylist } from './userLibrary.js'
 
 export const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
 
-export const MAX_PLAYLIST_TITLE_LENGTH = 80
+const MAX_PLAYLIST_TITLE_LENGTH = 80
 
 function readList() {
   try {

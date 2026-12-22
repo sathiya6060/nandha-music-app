@@ -646,3 +646,7 @@ version is invented for them. Newest first.
 - Fixed: signed-in playback 500 error codified in migration 021
   (service-role grants for profiles, audio mint log and security
   events) with SQL + CI regression tests.
+
+## [Unreleased] - 2026-12-23
+
+- OSV-Scanner v2.8.1, SBOM generation (Syft SPDX JSON + validator + artifact), and Knip 6.57.0 added as fail-closed Security Scan gates (PR #208). Fixed 16 OSV vulnerabilities via dependency overrides and 43 unused exports / 2 unused dependencies found by Knip. Contract test `osvSbomKnipContract.test.js`; docs in `docs/6docs/08-Gate-Rules.md`.

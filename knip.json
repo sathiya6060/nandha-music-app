@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6.57.0/schema.json",
+  "entry": [
+    "src/main.jsx",
+    "functions/**/*.js",
+    "scripts/**/*.{js,mjs,cjs}",
+    "e2e/**/*.js",
+    "src/**/*.test.{js,jsx}",
+    "lighthouserc.pagespeed.cjs"
+  ],
+  "project": [
+    "src/**/*.{js,jsx}",
+    "functions/**/*.js",
+    "scripts/**/*.{js,mjs,cjs}",
+    "e2e/**/*.js",
+    "*.{js,cjs,mjs}"
+  ],
+  "ignoreDependencies": [
+    "jsr"
+  ],
+  "ignoreBinaries": [
+    "ffmpeg"
+  ]
+}

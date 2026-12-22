@@ -47,7 +47,7 @@ let remoteOff = false // set when a table is missing; stays off for the session
 let mergeController = null
 
 /** True when the remote is usable for this user right now. */
-export function isRemoteSyncOn(user) {
+function isRemoteSyncOn(user) {
   const id = user?.id || currentUserId
   return (
     isSupabaseConfigured &&

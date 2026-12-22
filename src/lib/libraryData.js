@@ -3,7 +3,7 @@
 // component (react/only-export-components). Artist, Home, MixPage,
 // PlaylistDetail, Playlists and Library itself import from here.
 
-export const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
+const USER_PLAYLISTS_KEY = 'nandha-user-playlists'
 export const FOLLOWED_KEY = 'nandha-followed-artists'
 
 export function getUserPlaylists() {
