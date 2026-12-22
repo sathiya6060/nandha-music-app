@@ -266,8 +266,10 @@ function AppShell() {
   if (isAdminRoute) {
     return (
       <>
-        <UpdateBanner />
-        <SessionExpiredBanner />
+        <div className="banner-stack">
+          <UpdateBanner />
+          <SessionExpiredBanner />
+        </div>
         <ResettableBoundary>
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
@@ -297,8 +299,10 @@ function AppShell() {
 
   return (
     <>
-      <UpdateBanner />
-      <SessionExpiredBanner />
+      <div className="banner-stack">
+        <UpdateBanner />
+        <SessionExpiredBanner />
+      </div>
       <div className={track ? 'app-layout' : 'app-layout no-player'}>
         <a href="#main" className="skip-link">
           Skip to content

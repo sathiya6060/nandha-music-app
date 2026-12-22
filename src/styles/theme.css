@@ -1638,15 +1638,27 @@ a[href^="mailto:"] { display: inline-flex; align-items: center; min-height: 44px
 }
 
 /* ------------------------------------------------------------------ */
-/* Version-update banner (App.jsx) — slim in-flow strip at the top of   */
-/* the viewport. Banner + Refresh button only; it never auto-reloads. */
+/* Version-update banner (App.jsx) — fixed overlay strip at the top of */
+/* the viewport. In-flow it pushed the whole app down when the async   */
+/* version check resolved (CLS > 0.05 gate fail, 22 Dec 2026). Fixed   */
+/* overlay = zero layout shift; CLS budget unchanged. Never auto-reload*/
+.banner-stack {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.banner-stack .update-banner { pointer-events: auto; }
 /* ------------------------------------------------------------------ */
 .update-banner {
   position: relative; 
   top: 0;
   left: 0;
   right: 0;
-  z-index: 200;
   display: flex;
   align-items: center;
   justify-content: center;
