@@ -568,3 +568,4 @@ Total E2E test declarations: 126
 ## Live Synthetic Env Wiring (22 Dec 2026)
 - `Synthetic (signed-in playback)` run 50936041861 (and earlier scheduled runs) failed at the first assertion: `VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are required for the live synthetic`. The workflow did not pass them. Fixed in `synthetic.yml`; `syntheticWorkflowContract.test.js` fails without it.
 - Status: signed-in live playback / delete-account / Redis HIT = UNVERIFIED until the owner adds `E2E_LISTENER_EMAIL` and `E2E_LISTENER_PASSWORD` secrets and one run is green.
+- Enterprise upgrade (22 Dec 2026): post-deploy signed-in synthetic in `deploy.yml` (rollback on failure; missing secrets = UNVERIFIED warning, not a pass), synthetic schedule every 30 min, GitHub issue alert on failure. UNVERIFIED until the owner adds the listener secrets and one run is green.

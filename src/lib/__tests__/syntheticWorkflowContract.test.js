@@ -18,3 +18,21 @@ describe('synthetic workflow env', () => {
     expect(spec).toContain('VITE_SUPABASE_URL')
   })
 })
+
+describe('post-deploy + alerting (enterprise upgrade, 22 Dec 2026)', () => {
+  const deploy = readFileSync('.github/workflows/deploy.yml', 'utf8')
+  it('deploy runs the signed-in synthetic on the live site and rolls back on failure', () => {
+    expect(deploy).toContain('id: synthetic_live')
+    expect(deploy).toContain('playwright.synthetic.config.js')
+    expect(deploy).toContain("steps.synthetic_live.outcome == 'failure'")
+  })
+  it('missing listener secrets are a visible UNVERIFIED warning, never a silent pass', () => {
+    expect(deploy).toContain('::warning title=UNVERIFIED::')
+    expect(deploy).toContain('GITHUB_STEP_SUMMARY')
+  })
+  it('synthetic runs every 30 minutes and opens a GitHub issue when it fails', () => {
+    expect(wf).toContain('cron: "7,37 * * * *"')
+    expect(wf).toContain('issues: write')
+    expect(wf).toContain('gh issue create')
+  })
+})
