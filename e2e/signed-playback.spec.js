@@ -91,7 +91,15 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
               : 'none',
       }
     })
-    if (state && state.currentTime > 6.5 && !state.paused) break
+    // HLS duration starts at the first segments (~10s) and grows as
+    // the manifest loads; wait for the full-song duration too.
+    if (
+      state &&
+      state.currentTime > 6.5 &&
+      state.duration > 30 &&
+      !state.paused
+    )
+      break
     await page.waitForTimeout(500)
   }
 
