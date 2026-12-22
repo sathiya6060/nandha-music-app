@@ -26,6 +26,7 @@ describe('synthetic workflow gate', () => {
     const spec = read('e2e/signed-playback.spec.js')
     expect(spec).toContain('.track-card__play-btn')
     expect(spec).toContain("src.startsWith('blob:')")
+    expect(spec).toContain('state.duration > 30')
     expect(spec).not.toContain('getByText(TRACK_TA).first().click()')
   })
 })
