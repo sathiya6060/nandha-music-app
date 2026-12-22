@@ -256,3 +256,5 @@ commit -> live verify -> close issue only after live proof. Repeat =
 - 2026-12-22 (CSP + gitleaks triage): verified exact Sentry ingest host `o4512536796069888.ingest.us.sentry.io` is pinned in `public/_headers` (no `*.ingest.*` wildcard) and triaged all 10 historical gitleaks findings (9 test fixtures + 1 `wrangler.toml:24` false positive) by exact SHA-pinned fingerprint in `.gitleaksignore`. Locked in `src/lib/__tests__/cspAndGitleaksGate.test.js`.
 
 - 2026-12-22 (ZAP 10055 fix): removed deprecated `report-uri` directive from `public/_headers` CSP while keeping `Reporting-Endpoints: csp-endpoint` + `report-to csp-endpoint` (exact alert from ZAP `report_json.json` in run `51090923151`). Locked in `src/lib/__tests__/cspAndGitleaksGate.test.js`.
+
+- 2026-12-22 (HLS onFatal fallback fix): `useAudioEngine.js` now passes `skipHls: true` in `onFatal` so signed-in playback falls back to the minted signed MP3 instead of re-entering `attachHls` (synthetic run `51115562581` showed `get-audio-url` 200 with `audio.src` = `'none'`). Locked in `src/player/__tests__/hlsFatalFallback.test.js`.
