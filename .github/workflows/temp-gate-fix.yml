@@ -22,7 +22,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, re
-          targets={'src/lib/supabaseCatalog.js':['searchTracks','getSongOfTheDay'],'src/lib/adminStore.js':['loadUsers','saveUsers'],'src/player/playerConstants.js':['LS_NOW_PLAYING','LS_SMART_SHUFFLE','LS_RADIO']}
+          targets={'src/data/catalog.js':['searchTracks','getSongOfTheDay'],'src/lib/adminStore.js':['loadUsers','saveUsers'],'src/player/playerConstants.js':['LS_NOW_PLAYING','LS_SMART_SHUFFLE','LS_RADIO']}
           def remove_fn(text,name):
               m=re.search(r'(?m)^(?:async )?function '+name+r'\b',text)
               if not m: return text
