@@ -46,7 +46,7 @@ export default defineConfig({
       : []),
   ],
   build: {
-    sourcemap: sentryUploadEnabled,
+    sourcemap: true, // gap-fix gate: valid-source-maps (large JS must ship a map); Sentry plugin still deletes maps after upload when enabled
     // v1.2.35 Lighthouse legacy-JS (11 KiB Sentry chunk polyfills):
     // React 19 already needs a modern browser; es2022 drops legacy
     // transforms without dropping any supported user agent.
