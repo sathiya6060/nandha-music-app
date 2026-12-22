@@ -59,7 +59,10 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
 
   await page.goto('/')
   await dismissCookies(page)
-  await page.getByText(TRACK_TA).first().click()
+  // The title is a link to the track page (no autoplay, srcKind stays
+  // 'none'); the card's play button is what mints + starts playback.
+  const card = page.locator('.track-card', { hasText: TRACK_TA }).first()
+  await card.locator('.track-card__play-btn').click()
 
   // Poll only safe playback facts; src/currentSrc never leave the page.
   const deadline = Date.now() + 30000
