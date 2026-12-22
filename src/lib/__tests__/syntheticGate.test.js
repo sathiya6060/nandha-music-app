@@ -27,6 +27,7 @@ describe('synthetic workflow gate', () => {
     expect(spec).toContain('.track-card__play-btn')
     expect(spec).toContain("src.startsWith('blob:')")
     expect(spec).toContain('state.duration > 30')
+    expect(spec).toContain('let retried = false')
     expect(spec).not.toContain('getByText(TRACK_TA).first().click()')
   })
 })
