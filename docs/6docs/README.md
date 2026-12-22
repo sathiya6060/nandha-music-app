@@ -24,6 +24,7 @@ Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um a
 
 ## Changelog
 - **23 Dec 2026 — redis anonymous guard:** anonymous visitors never query profiles with id=undefined (400 console error broke PageSpeed best-practices gate on deploy #82). Gate test locks the guard. No change to the other 6 documents.
+- **23 Dec 2026 ZAP 10027 bundle:** strip-bundle-comments generateBundle plugin strips preserved bundle block comments (legalComments none alone insufficient under Rolldown/Oxc) (last ZAP WARN). Gate: zapWarnZeroGate locks it. Other 6 docs checked - no PRD/flow/design/schema change. 
 - **23 Dec 2026 — synthetic redis 403 / signed-playback retry (PR #214):** only admin calls the redis-cache write proxy; non-admin listeners no longer trigger a browser-logged 403 that breaks the synthetic zero-console gate. Signed-playback retry uses audio.play() instead of the toggle play button. No change to the other 6 documents.
 - **23 Dec 2026 ZAP 10027 bundle:** esbuild legalComments none drops preserved bundle license comments (last ZAP WARN). Gate: zapWarnZeroGate locks it. Other 6 docs checked - no PRD/flow/design/schema change. 
 - **23 Dec 2026 — ZAP WARN zero remaining:** CORP `same-origin` on all responses (90004), manifest `no-store` (10015), built shell strips JS/CSS comments (10027, boot-guard hash recomputed on stripped script), 10049 documented informational always-alert IGNORE in `.zap/rules.tsv` locked by `zapWarnZeroGate`. Other 6 documents checked — no PRD/flow/design/schema change.
