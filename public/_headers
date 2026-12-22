@@ -10,6 +10,7 @@
   Cross-Origin-Resource-Policy: same-site
   Cross-Origin-Embedder-Policy: credentialless
   X-Permitted-Cross-Domain-Policies: none
+  Access-Control-Allow-Origin: https://nandhamusic.pages.dev
 # CSP notes (security fix 10 Dec 2026): media-src/connect-src pin the
 #   exact production Supabase project host instead of *.supabase.co, so
 #   an injected script cannot exfiltrate to any other Supabase project.
@@ -50,9 +51,13 @@
 #   (external src, allowlisted by URL) and renders in an iframe, so
 #   dropping 'unsafe-inline' does not break it.
 /sw.js
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /version.json
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /assets/*.js
   Cache-Control: public, max-age=31536000, immutable
 /assets/*.css
@@ -60,17 +65,21 @@
 /fonts/*.woff2
   Cache-Control: public, max-age=31536000, immutable
 /
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /index.html
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /assets/*.png
-  Cache-Control: public, max-age=2592000
+  Cache-Control: public, max-age=2592000, immutable
 /assets/*.jpg
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, immutable
 /assets/*.webp
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, immutable
 /manifest.webmanifest
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, immutable
 
 # Tigris audio (7 Dec 2026): media/connect allow only the exact private
 # bucket host for short-lived signed GET/PUT URLs. No wildcard storage
@@ -85,85 +94,141 @@
   Content-Security-Policy: default-src 'none'; sandbox
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
   Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Resource-Policy: same-site
-  Cross-Origin-Embedder-Policy: credentialless
+  Cross-Origin-Resource-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
   X-Permitted-Cross-Domain-Policies: none
+  Access-Control-Allow-Origin: https://nandhamusic.pages.dev
+/robots.txt
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 # App (non-SEO) routes are served statically via _redirects (no Pages Function
 # invocation since v1.2.45); keep their noindex signal here instead of in the
 # middleware. The shell must revalidate so new deploys are picked up at once.
 /search
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /search/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /library
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /library/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /liked
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /liked/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /playlists
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /playlists/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /profile
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /profile/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /submit
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /submit/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /settings
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /settings/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /login
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /login/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /forgot-password
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /forgot-password/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /reset-password
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /reset-password/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /admin
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /admin/*
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /playlist/*
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /mix/*
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 /404.html
   X-Robots-Tag: noindex, nofollow
   Cache-Control: public, max-age=3600
