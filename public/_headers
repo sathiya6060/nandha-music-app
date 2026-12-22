@@ -7,7 +7,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Resource-Policy: same-site
+  Cross-Origin-Resource-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
   X-Permitted-Cross-Domain-Policies: none
   Access-Control-Allow-Origin: https://nandhamusic.pages.dev
@@ -79,7 +79,9 @@
 /assets/*.webp
   Cache-Control: public, max-age=86400, immutable
 /manifest.webmanifest
-  Cache-Control: public, max-age=86400, immutable
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 
 # Tigris audio (7 Dec 2026): media/connect allow only the exact private
 # bucket host for short-lived signed GET/PUT URLs. No wildcard storage
