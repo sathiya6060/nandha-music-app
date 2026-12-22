@@ -28,8 +28,8 @@ jobs:
           k['ignoreBinaries']=['ffmpeg']
           json.dump(k, open('knip.json','w'), indent=2); open('knip.json','a').write('\n')
           p=json.load(open('package.json'))
-          for d in ['glob','minimatch']: p.get('devDependencies',{}).pop(d,None)
-          p['overrides']={'fast-xml-parser':'5.12.1','@smithy/config-resolver':'4.4.0','minimatch':'11.0.8','qs':'6.16.1','uuid':'11.1.1'}
+          for d in ['glob','minimatch']:            p.get('devDependencies',{}).pop(d,None); p.get('dependencies',{}).pop(d,None)
+          p['overrides']={'fast-xml-parser':'5.12.1','@smithy/config-resolver':'4.4.0','minimatch':'^11.0.13','qs':'6.16.1','uuid':'11.1.1'}
           p['scripts']['knip']='npx --yes knip@6.57.0 --config knip.json'
           p['scripts']['sbom:validate']='node scripts/validate-sbom.mjs sbom.spdx.json'
           json.dump(p, open('package.json','w'), indent=2); open('package.json','a').write('\n')
