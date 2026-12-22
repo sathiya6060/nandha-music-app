@@ -34,4 +34,10 @@ describe('synthetic workflow gate', () => {
     const guard = read('src/lib/redisGuard.js')
     expect(guard).toContain('if (!userId) return false')
   })
+  it('tamil-christian-songs alias resolves', () => {
+    expect(read('functions/_middleware.js')).toContain(
+      "'/tamil-christian-songs': '/discover'",
+    )
+    expect(read('public/_routes.json')).toContain('/tamil-christian-songs')
+  })
 })
