@@ -411,4 +411,4 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Knip 6.57.0 (ISC, fail on unused files/deps/exports)
-        run: npx --yes knip@6.57.0 --config knip.json
+        run: PLAYWRIGHT_BASE_URL=https://gate-preview.nandhamusic.pages.dev npx --yes knip@6.57.0 --config knip.json
