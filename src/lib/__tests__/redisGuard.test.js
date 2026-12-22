@@ -20,7 +20,7 @@ const { mockState, invokeCalls, lsStore } = vi.hoisted(() => {
     token: 'read-only-token',
     // PR #19: the signed-in session the guard must forward as the
     // Authorization header on write-proxy calls. null = guest.
-    session: { access_token: 'session-jwt-token' },
+    session: { access_token: 'session-jwt-token', user: { id: 'admin-1' } },
     sessionError: false,
     invokeError: null,
     invokeThrow: false,
@@ -68,7 +68,14 @@ vi.mock('../supabase.js', () => ({
         return { data: { session: mockState.session } }
       },
     },
-    functions: {
+    from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: { role: 'admin' } }),
+          }),
+        }),
+      }),
+      functions: {
       invoke: async (...args) => {
         invokeCalls.push(args)
         if (mockState.invokeThrow) throw new Error('invoke network down')
