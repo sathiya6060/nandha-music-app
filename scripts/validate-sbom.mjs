@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 
-const file = process.argv[2] || 'sbom.spdx.json';
+const file = 'sbom.spdx.json';
 let doc;
 try {
   doc = JSON.parse(readFileSync(file, 'utf8'));
-} catch (error) {
-  console.error(`SBOM validation FAILED: cannot parse ${file}: ${error.message}`);
+} catch {
+  console.error('SBOM validation FAILED: cannot parse sbom.spdx.json');
   process.exit(1);
 }
 const errors = [];
