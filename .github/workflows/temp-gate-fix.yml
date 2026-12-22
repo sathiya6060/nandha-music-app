@@ -54,7 +54,7 @@ jobs:
           rm .github/workflows/temp-gate-fix.yml
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
+          git checkout -- .github/workflows/security-scan.yml; git add -A -- ':!.github/workflows'
           git diff --cached --stat
           git commit -m 'fix(gates): resolve OSV vulnerabilities and Knip findings'
           git push origin HEAD:feat/osv-sbom-knip-gates
