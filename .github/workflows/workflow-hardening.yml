@@ -31,6 +31,7 @@ jobs:
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
           ./actionlint -color
       - name: Run zizmor
+        if: ${{ !cancelled() }}
         run: pipx run zizmor --offline .github/workflows/
   scorecard:
     name: OpenSSF Scorecard (weekly)
