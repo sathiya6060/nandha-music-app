@@ -2469,6 +2469,13 @@
         "status": "unverified"
       },
       {
+        "category": "Workflows",
+        "evidence": "Added 22 Dec 2026 (owner order); weekly Stryker mutation gate, local scoped run 82.80% vs break floor 80; listing is not PASS",
+        "id": "mutation.yml",
+        "knownGap": "First green scheduled/manual GitHub run pending; not PASS",
+        "status": "unverified"
+      },
+      {
         "category": "Protection-gate inventory extension",
         "evidence": "Playwright guest/permanent-gate.spec.js in CI",
         "id": "permanent-gate.spec.js",

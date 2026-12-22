@@ -24,6 +24,17 @@ PR checks are green. Deploy only through the Deploy production workflow.
 Optional, NOT required: Security Scan (ZAP/ffuf/sqlmap). Re-enabled 21 Dec 2026,
 targets preview only (`gate-preview.nandhamusic.pages.dev`), never production.
 
+Weekly mutation gate (22 Dec 2026): `.github/workflows/mutation.yml` runs
+Stryker (`stryker.config.mjs`, `npm run test:mutation`) every Monday 10:00 IST
++ manual dispatch, scoped to the 5 critical pure-logic modules
+(guestGate, adminGate, redisGuard, signedAudio, coverUrl). A survived mutant
+means a test still passes when logic flips — the rework-loop cause. First
+scoped run scored 52.57% (redisGuard 45.41%, signedAudio 48.11%); boundary
+tests raised it to 82.80% total (redisGuard 78.57%, signedAudio 83.49%,
+coverUrl 93.24%, guest/admin 100%; 597 killed, 111 survived, 13 no-coverage)
+and `thresholds.break: 80` in stryker.config.mjs is the enforced minimum. Raise the floor as survivors are killed; never lower it
+to go green. Weekly, not per-PR (run takes ~9 minutes).
+
 ## 2. Deploy production workflow gates, in order (all deploy-stop)
 
 1. Record currently live deployment / rollback target.
