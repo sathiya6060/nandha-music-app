@@ -1,0 +1,32 @@
+name: Mutation gate (weekly Stryker)
+
+# Weekly mutation gate (22 Dec 2026): Stryker over the 5 critical pure-logic
+# modules (guestGate, adminGate, redisGuard, signedAudio, coverUrl) with
+# thresholds.break: 80 in stryker.config.mjs. Monday 10:00 IST = 04:30 UTC.
+# Weekly, not per-PR (run takes ~9 minutes); manual dispatch for on-demand runs.
+
+on:
+  schedule:
+    - cron: '30 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-gate
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    name: Stryker mutation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:mutation
