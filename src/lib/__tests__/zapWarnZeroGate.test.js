@@ -34,7 +34,7 @@ describe('ZAP WARN zero gate', () => {
   })
   it('10027 built shell strips HTML comments', () => {
     expect(vite).toContain('strip-html-comments')
-    expect(vite).toContain('transformIndexHtml')
+    expect(vite).toContain('transformIndexHtml'); expect(vite).toContain("legalComments: 'none'")
   })
   it('robots and admin static _headers, scope unchanged', () => {
     expect(headersFile).toContain('/robots.txt')
