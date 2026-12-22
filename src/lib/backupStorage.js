@@ -26,9 +26,9 @@ export const BACKUP_BUCKETS = ['audio', 'covers', 'previews']
 
 // Supabase Storage list page size. The CLI pages with offset until a
 // short page comes back.
-export const LIST_PAGE_SIZE = 1000
+const LIST_PAGE_SIZE = 1000
 
-export const REQUIRED_BACKUP_ENV = [
+const REQUIRED_BACKUP_ENV = [
   'SUPABASE_URL',
   'SUPABASE_SERVICE_ROLE_KEY',
 ]

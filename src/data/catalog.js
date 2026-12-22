@@ -144,20 +144,6 @@ export function getTrack(id) {
 // Search — case-insensitive Tamil + English title / artist / album.
 // Listener-facing: published tracks only. 20-result cap.
 // ---------------------------------------------------------------------------
-export function searchTracks(query, { limit = 20 } = {}) {
-  const q = String(query ?? '').trim().toLowerCase();
-  if (!q) return [];
-  const results = [];
-  for (const t of tracks) {
-    if (t.status !== 'published') continue;
-    const haystack = `${t.titleTa} ${t.titleEn} ${t.artist} ${t.album} ${t.genre}`.toLowerCase();
-    if (haystack.includes(q)) {
-      results.push(t);
-      if (results.length >= limit) break;
-    }
-  }
-  return results;
-}
 
 // ---------------------------------------------------------------------------
 // Time-of-day home + Daily Mix + Song of the Day (rule-based, no AI/ML).
@@ -174,17 +160,4 @@ export function getDaypart(date = new Date()) {
 
 // Song of the Day: one devotional track per calendar day, deterministic.
 // Admin override (localStorage 'nandha-song-of-day') wins when set for today.
-export function getSongOfTheDay(date = new Date()) {
-  try {
-    const override = JSON.parse(localStorage.getItem('nandha-song-of-day') || 'null');
-    const istKey = new Date(date.getTime() + 330*60*1000).toISOString().slice(0,10);
-    if (override && (override.date === istKey || override.date === date.toDateString())) {
-      const t = getTrack(override.trackId);
-      if (t) return t;
-    }
-  } catch { /* ignore */ }
-  const devotionals = tracks.filter((t) => t.status === 'published' && t.genre === 'Devotional');
-  const ist = new Date(date.getTime() + 330*60*1000); const dayOfYear = Math.floor((Date.UTC(ist.getUTCFullYear(),ist.getUTCMonth(),ist.getUTCDate()) - Date.UTC(ist.getUTCFullYear(),0,0)) / 86400000);
-  return devotionals[dayOfYear % devotionals.length] || realTrack;
-}
 
