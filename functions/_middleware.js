@@ -400,6 +400,18 @@ async function shellResponse(context, url, transform, cacheControl) {
 // response. Cache API store, 300s (same freshness the header already
 // promised), GET only, public prerender routes only — never /api,
 // /admin or noindex/app routes. Catalog edits show within 5 min.
+const SITEMAP_SECURITY_HEADERS = {
+  'content-type': 'application/xml; charset=utf-8',
+  'x-content-type-options': 'nosniff',
+  'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
+  'content-security-policy': "default-src 'none'; sandbox",
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-site',
+  'cross-origin-embedder-policy': 'credentialless',
+  'x-permitted-cross-domain-policies': 'none',
+}
 export function isEdgeCacheable(pathname) {
   return pathname === '/' || pathname === '/sitemap.xml'
     || Boolean(STATIC_PAGES[pathname.replace(/\/$/, '')])
@@ -431,8 +443,8 @@ async function handleRequest(context) {
         fetchRows(cfg, 'tracks?select=slug,status,release_date,scheduled_at,updated_at&status=eq.published&limit=1000'),
         fetchRows(cfg, 'artists?select=name,updated_at&limit=1000'),
         fetchRows(cfg, 'albums?select=title_en,status,release_date,updated_at&limit=1000')])
-      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600, stale-while-revalidate=86400' } })
-    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300, stale-while-revalidate=3600' } }) }
+      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: { ...SITEMAP_SECURITY_HEADERS, 'cache-control': 'public, max-age=3600, stale-while-revalidate=86400' } })
+    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: { ...SITEMAP_SECURITY_HEADERS, 'cache-control': 'public, max-age=300, stale-while-revalidate=3600' } }) }
   }
   if (pathname === '/' && cfg) {
     try {
