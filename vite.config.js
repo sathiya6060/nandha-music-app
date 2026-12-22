@@ -32,7 +32,7 @@ try {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
-    react(),
+    react(), { name: 'strip-html-comments', transformIndexHtml: (html) => html.replace(/<!--[\s\S]*?-->/g, '') },
     ...(sentryUploadEnabled
       ? [
           sentryVitePlugin({
