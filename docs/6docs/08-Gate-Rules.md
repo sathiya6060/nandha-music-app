@@ -251,3 +251,5 @@ commit -> live verify -> close issue only after live proof. Repeat =
 
 - 2026-12-22 (v1.2.68, unchanged): PR #193 blocker fix — PageSpeed a11y section-row focusable region, workflow hardening (zizmor 52->0), mutation gate Node 22, devDeps updates.
 
+
+- 2026-12-22 (anti-loop 6-gate lock): added explicit PageSpeed `landmark-one-main` + `errors-in-console` assertions, `/sitemap.xml` security headers (XCTO/HSTS/COEP/CSP) directly in `functions/_middleware.js`, Playwright cache + `timeout-minutes: 25` on `security-scan.yml` `axe` job, fail-closed `Check required synthetic secrets` pre-flight + Supabase env in `synthetic.yml`, and locked `mutation.yml` Node 22 / Stryker `break: 85` + `deploy.yml` live SHA smoke check in `src/lib/__tests__/antiLoopGapsGate.test.js`.
