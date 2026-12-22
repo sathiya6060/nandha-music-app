@@ -7,6 +7,8 @@ describe('CSP exact Sentry host & gitleaks triage gate (22 Dec 2026)', () => {
     expect(h).not.toContain('https://*.ingest.sentry.io')
     expect(h).not.toContain('https://*.ingest.us.sentry.io')
     expect(h).toContain('https://o4512536796069888.ingest.us.sentry.io')
+    expect(h).toContain('report-to csp-endpoint')
+    expect(h).not.toContain('report-uri ')
   })
 
   it('.gitleaksignore lists only exact SHA-pinned fingerprints (no glob bypass)', () => {

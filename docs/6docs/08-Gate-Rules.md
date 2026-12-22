@@ -254,3 +254,5 @@ commit -> live verify -> close issue only after live proof. Repeat =
 - 2026-12-22 (v1.2.68, unchanged): gap-fix gate `gapFixGate.test.js` — landmark/console chunk isolation, build-scoped edge cache, source maps, sitemap middleware headers, CSP exact Sentry host, axe cache/timeout. Forced-failure: gate RED 7/7 pre-fix.
 
 - 2026-12-22 (CSP + gitleaks triage): verified exact Sentry ingest host `o4512536796069888.ingest.us.sentry.io` is pinned in `public/_headers` (no `*.ingest.*` wildcard) and triaged all 10 historical gitleaks findings (9 test fixtures + 1 `wrangler.toml:24` false positive) by exact SHA-pinned fingerprint in `.gitleaksignore`. Locked in `src/lib/__tests__/cspAndGitleaksGate.test.js`.
+
+- 2026-12-22 (ZAP 10055 fix): removed deprecated `report-uri` directive from `public/_headers` CSP while keeping `Reporting-Endpoints: csp-endpoint` + `report-to csp-endpoint` (exact alert from ZAP `report_json.json` in run `51090923151`). Locked in `src/lib/__tests__/cspAndGitleaksGate.test.js`.
