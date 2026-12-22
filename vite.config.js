@@ -32,7 +32,7 @@ try {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
-    react(), { name: 'strip-html-comments', transformIndexHtml: (html) => { let out = html; for (;;) { const a = out.indexOf('<!--'); if (a < 0) break; const b = out.indexOf('-->', a + 4); if (b < 0) break; out = out.slice(0, a) + out.slice(b + 3) } return out } },
+    react(), { name: 'strip-html-comments', transformIndexHtml: (html) => { let out = html; for (;;) { const a = out.indexOf('<!--'); if (a < 0) break; const b = out.indexOf('-->', a + 4); if (b < 0) break; out = out.slice(0, a) + out.slice(b + 3) } for (;;) { const a = out.indexOf('/*'); if (a < 0) break; const b = out.indexOf('*/', a + 2); if (b < 0) break; out = out.slice(0, a) + out.slice(b + 2) } return out.split(String.fromCharCode(10)).filter((l) => !l.trim().startsWith('//')).join(String.fromCharCode(10)) } },
     ...(sentryUploadEnabled
       ? [
           sentryVitePlugin({

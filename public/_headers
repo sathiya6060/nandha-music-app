@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-qjHIHyajgEJSo4FxvynPfU/sEusOW3qwaN0m3H+uGGc=' https://challenges.cloudflare.com https://eu-assets.i.posthog.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://qldhyzgpxuzpsymongvf.supabase.co; media-src 'self' https://qldhyzgpxuzpsymongvf.supabase.co https://nandha-music-audio.t3.tigrisfiles.io blob:; connect-src 'self' blob: https://qldhyzgpxuzpsymongvf.supabase.co https://nandha-music-audio.t3.tigrisfiles.io https://easy-mallard-223080.upstash.io https://o4512536796069888.ingest.us.sentry.io https://challenges.cloudflare.com https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to csp-endpoint
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-XYsVepuj3mByq8XaTHHEEVwWrF/TCPcFiWziBCE0hMk=' https://challenges.cloudflare.com https://eu-assets.i.posthog.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://qldhyzgpxuzpsymongvf.supabase.co; media-src 'self' https://qldhyzgpxuzpsymongvf.supabase.co https://nandha-music-audio.t3.tigrisfiles.io blob:; connect-src 'self' blob: https://qldhyzgpxuzpsymongvf.supabase.co https://nandha-music-audio.t3.tigrisfiles.io https://easy-mallard-223080.upstash.io https://o4512536796069888.ingest.us.sentry.io https://challenges.cloudflare.com https://eu.i.posthog.com https://eu-assets.i.posthog.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to csp-endpoint
   Reporting-Endpoints: csp-endpoint="https://nandhamusic.pages.dev/api/csp-report"
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   X-Frame-Options: DENY
@@ -7,7 +7,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Resource-Policy: same-site
+  Cross-Origin-Resource-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
   X-Permitted-Cross-Domain-Policies: none
   Access-Control-Allow-Origin: https://nandhamusic.pages.dev
@@ -19,7 +19,7 @@
 # CSP notes (item #13, 29 Nov 2026):
 # - script-src has NO 'unsafe-inline'. The only inline script is the
 #   boot-guard in index.html, allowlisted by sha256 hash
-#   (sha256-qjHIHyajgEJSo4FxvynPfU/sEusOW3qwaN0m3H+uGGc=). It builds its
+#   (sha256-XYsVepuj3mByq8XaTHHEEVwWrF/TCPcFiWziBCE0hMk=). It builds its
 #   markup with the DOM API — no innerHTML, no inline style attributes,
 #   no onclick — so nothing else needs an inline allowance. React's
 #   style={} props set styles through the CSSOM, which CSP does not
@@ -79,7 +79,9 @@
 /assets/*.webp
   Cache-Control: public, max-age=86400, immutable
 /manifest.webmanifest
-  Cache-Control: public, max-age=86400, immutable
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
 
 # Tigris audio (7 Dec 2026): media/connect allow only the exact private
 # bucket host for short-lived signed GET/PUT URLs. No wildcard storage
