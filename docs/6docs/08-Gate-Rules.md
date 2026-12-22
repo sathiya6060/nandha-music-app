@@ -6,7 +6,7 @@ contract tests beside the code, PRD matrix in `07-PRD-Gates.md`. No gate may be
 skipped, bypassed, weakened or removed to get green. Merge only when required
 PR checks are green. Deploy only through the Deploy production workflow.
 
-## 1. PR required checks (10/10 must pass)
+## 1. PR required checks (all must pass; count from GitHub, never hardcode stale n/n)
 
 1. CI `lint + tests + build + e2e` - lint 0 errors, unit/contract tests, build,
    bundle budgets, Playwright E2E (guest + listener + admin + full-cover projects).
@@ -21,9 +21,8 @@ PR checks are green. Deploy only through the Deploy production workflow.
 10. PR rules - 6-docs checklist, version/changelog/manifest consistency,
     feature-inventory mapping, permanent-gate contract.
 
-Optional, NOT required: Security Scan (ZAP/ffuf/sqlmap). It targets preview only
-(`gate-preview.nandhamusic.pages.dev`), never production. Owner disabled it
-manually on 19 Dec 2026 - do not re-enable without owner order.
+Optional, NOT required: Security Scan (ZAP/ffuf/sqlmap). Re-enabled 21 Dec 2026,
+targets preview only (`gate-preview.nandhamusic.pages.dev`), never production.
 
 ## 2. Deploy production workflow gates, in order (all deploy-stop)
 
@@ -47,7 +46,7 @@ manually on 19 Dec 2026 - do not re-enable without owner order.
    = 1 strict; SEO = 1 strict on production host, on preview every SEO audit
    except platform `is-crawlable` asserted = 1.
 10. E2E cover gate on preview (`playwright.cover.config.js`,
-    `e2e/live-cover.spec.js`, 48 tests desktop+mobile): every route renders,
+    `e2e/live-cover.spec.js`, 50 tests desktop+mobile): every route renders,
     console error/warning = 0 (only known third-party noise exempt: Turnstile
     console lines + PAT 401 on auth routes), CLS <= 0.05 per route, no
     horizontal overflow, images load, exactly one h1, CSP violations = 0,
@@ -56,7 +55,7 @@ manually on 19 Dec 2026 - do not re-enable without owner order.
 12. Deploy to Cloudflare Pages (production).
 13. Smoke test live site.
 14. Live playback check.
-15. E2E cover gate on live site (same 48 tests).
+15. E2E cover gate on live site (same 50 tests).
 16. Roll back if live smoke failed.
 
 ## 3. CI E2E specs (registered in Playwright configs, import `./gate.js`)
@@ -98,6 +97,10 @@ manually on 19 Dec 2026 - do not re-enable without owner order.
   Redis failures to Sentry; real users still report (throttled, no token in event).
 - `src/lib/__tests__/prdGatesContract.test.js`, `freeTierContract.test.js` -
   PRD gate matrix + free-tier contracts (see `07-PRD-Gates.md`).
+- `architectureComponents`, `artistPage`, `coverGateContract`, `prRulesGate`,
+  `adminHealth`, `clsReserves`, `middlewareScope`, `docVsLiveContract` -
+  architecture wiring, artist loading, covers, gate-impact alert, admin health,
+  CLS reserves, direct routes, doc-vs-live truth (21-22 Dec 2026).
 - Version consistency: `package.json` = `package-lock.json` =
   `docs/deployment-cross-check.json` `updatedForVersion`, CHANGELOG entry exists.
 - Feature inventory: every new spec/script mapped in

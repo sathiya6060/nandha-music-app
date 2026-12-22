@@ -1,6 +1,6 @@
 # Nandha Music — 6-Document Pack
 
-Broken-cover fix 21 Dec 2026: dead-host URLs heal to live host + service worker no longer intercepts cross-origin covers (API-branch misroute), caches v7, broken=0 gate. Current state: **v1.2.68** live 20 Dec 2026 (`b1cd89f`, Deploy `50645875250`, 50/50 E2E cover gate on preview & live). Pack stored in GitHub under `docs/6docs/`.
+Current state: **v1.2.68**. Live commit/build truth is `https://nandhamusic.pages.dev/version.json` — never copy a live SHA into this doc (it goes stale). SW caches v7. Pack stored in GitHub under `docs/6docs/`.
 
 | # | Document | File |
 |---|---|---|
@@ -13,7 +13,7 @@ Broken-cover fix 21 Dec 2026: dead-host URLs heal to live host + service worker 
 | 6 | Implementation Plan | [06-Implementation-Plan.md](06-Implementation-Plan.md) |
 | 7 | PRD Gate Matrix (every PRD line → its gate) | [07-PRD-Gates.md](07-PRD-Gates.md) |
 
-Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction.md`, Supabase migrations 001–011 (local copy `workspace/nandha-music-app/` — stale-copy risk noted; cross-checked against frozen architecture + v1.2.28 state in AGENTS/MEMORY). Pending/unverified items are marked honestly in each doc. No invented features.
+Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction.md`, Supabase migrations through 039 in this repo. Pending/unverified items are marked honestly in each doc. No invented features.
 
 ## PERMANENT RULE — 6 documents update with every change (Sathiya, 16 Dec 2026)
 
@@ -23,6 +23,8 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
 
 ## Changelog
+- **22 Dec 2026 — doc-vs-live gate:** `docVsLiveContract` test added; stale version lines, logo tile wording, Edge Function list, security-scan target, ERD migration range, screen map, gate list and SW cache version corrected to match code/live. CAPTCHA untouched (owner hold).
+- **21 Dec 2026 — PR #174/#175/#178:** gate-impact R3 alert, admin health/mini-player/track-form/update-banner fixes, full architecture component gate.
 
 - **17 Dec 2026 — PR #133 (SEO indexing fix, Search Console audit):** `functions/_middleware.js` now always serves valid XML at `/sitemap.xml` (static-pages fallback when Supabase env/fetch fails, instead of falling through to `context.next()`); unknown/unreleased track/album/artist slugs return 404 instead of a 200 SPA shell; prerendered home and static pages link all public pages (`/discover`, `/epk`, `/privacy`, `/terms`, `/cookies`, `/refund`) via `publicNavLinks()` for Google discovery. Noindex unchanged — private app/admin routes only (`/search`, `/library`, `/profile`, `/login`, `/admin/*`, playlist/mix); no public page carries noindex. Regression test added in `src/lib/__tests__/seoSmallGaps.test.js`. Other 6 documents checked — no change (no PRD, flow, design, schema, or rules impact). Version: next release after merge (live version line above unchanged until deploy).
 - **21 Dec 2026 — PR #176 (live CLS + direct routes):** `_redirects` app-route rewrites destination `/index.html` → `/` (Cloudflare 308-redirected /index.html to Home, so /signup, /login, /search, /library, /settings, /admin direct loads landed Home; signup inherited Home CLS 0.052 and deploy 50823286709 rolled back). Artist-loading + EPK async section reserves. CSS raw budget 108,000 → 108,600 B. Regression tests middlewareScope + clsReserves. Other 6 documents checked — App Flow direct-route behaviour now matches doc; no PRD/schema/design change.

@@ -1,6 +1,6 @@
 # 3. App Flow — Nandha Music App
 
-Version: v1.2.64 state · 20 Dec 2026
+Version: v1.2.68 state · 22 Dec 2026
 
 ## Guest journey
 Home → song tap → 5-sec preview plays → gate sheet → sign-in → full song unlocks. Guest click-to-play measured 538–945ms (v1.2.28).
@@ -9,7 +9,7 @@ Home → song tap → 5-sec preview plays → gate sheet → sign-in → full so
 Home → Search / Library / Playlists → song tap → full play → Now Playing → queue, next/prev, repeat/shuffle, like, add to playlist. Persistent player across pages. Daily Mix available.
 
 ## Screen map
-Home · Search · Library · Playlists · Album · Artist · Now Playing · Liked · Admin (allowlist only). Mobile-first 390px; responsive 320/390/1280. If Tamil lettering harms alignment, UI text English-only with clean alignment.
+Home · Discover · Search · Library · Playlists · Album · Artist · Now Playing · Liked · EPK · Profile · Settings · Admin (allowlist only). Aarti alarm is in-shell only — no /aarti route (404 by design). Mobile-first 390px; responsive 320/390/1280. If Tamil lettering harms alignment, UI text English-only with clean alignment.
 
 ## Player flow
 Tap card → signed URL minted via `get-audio-url` Edge Function → audio streams direct (Tigris/Supabase Storage) → pause/next/prev/card-toggle. Signed-URL 403 → auto-refresh once per track load, resume from stop point. HLS path encoded; enforce OFF (see TRD).

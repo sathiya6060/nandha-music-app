@@ -1,9 +1,9 @@
 # 4. Design Brief — Nandha Music
 
-Version: v1.2.64 state · 20 Dec 2026
+Version: v1.2.68 state · 22 Dec 2026
 
 ## Brand (locked — do not change)
-- Logo: orange stylised N, single cream tile, orange N perusa clear; outside/second box vadam. Never redesign/replace; rejected black-background gold NM logo never re-pushed. Fake plain-N tile not acceptable — actual logo only.
+- Logo: bare orange N + two dots, exact normal logo, no tile, no box, no outline, no badge, no glow (18 Dec permanent rule). Never redesign/replace/recolour; rejected black-background gold NM logo never re-pushed. Actual logo only.
 - Colours (exact): Amber Gold #F59E0B · Charcoal Slate #1E293B · Warm Sand #FEF3C7 · Steel Grey #64748B · Pure White #FFFFFF.
 - Tamil: Noto Sans Tamil Bold, check every word letter-by-letter. English: clean bold sans.
 - No AI slop in any poster/image/thumbnail; no Canva AI (manual only). Logo only at song end in songs/videos (thumbnails/covers approved exception).

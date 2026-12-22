@@ -1,6 +1,6 @@
 # 1. PRD — Nandha Music App
 
-Version: v1.2.64 state · 20 Dec 2026
+Version: v1.2.68 state · 22 Dec 2026
 
 ## Objective
 Spotify-style streaming web app/PWA for Nandha Music — Tamil devotional, love and melody songs. Free to listen, fast on mobile, manageable by the label without a developer. Site: https://nandhamusic.pages.dev
@@ -17,7 +17,7 @@ Spotify-style streaming web app/PWA for Nandha Music — Tamil devotional, love 
 - Home feed, search (Tamil + English), albums/artists/playlists, full player (play/pause/next/prev/card toggle verified guest), queue, liked songs, Daily Mix.
 - Guest 5-sec gate + signed audio; signed-in full playback.
 - Tamil-only lyrics (one `ta` row, 40 lines — English lyrics removed by rule).
-- Aarti alarm (time validation live; song selection optional by design — required-or-not decision PENDING).
+- Aarti alarm in-shell, no /aarti route (time validation live; song selection optional by design — required-or-not decision PENDING).
 - Admin panel: tracks/albums/artists/playlists/lyrics, release scheduling.
 - Catalog: real songs only, no demo/sample data (199 placeholders deleted 26 Nov 2026). 60-song catalog plan blocked on Sathiya's song files.
 

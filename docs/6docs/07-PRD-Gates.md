@@ -38,7 +38,7 @@ SCHED = scheduled workflow. Evidence paths are checked to exist by
 | B7 | Daily Mix | `e2e/visual.spec.js` (screenshot), `e2e/live-cover.spec.js` (card play) | PR | PARTIAL: no test asserts the mix content rule |
 | B8 | Guest 5-sec gate + signed audio | see A2; `supabase/functions/get-audio-url/index.test.ts` | PR, LIVE | GATE |
 | B9 | Signed-in full playback | `e2e/signed-playback.spec.js` | SCHED | UNVERIFIED (workflow never green; owner secrets) |
-| B10 | Tamil-only lyrics: one `ta` row, 40 lines, no English | no test found asserting this | none | NONE: add an SQL test (language = 'ta' only, <= 40 lines) |
+| B10 | Tamil-only lyrics: one `ta` row, 40 lines, no English | no test found asserting this | none | UNVERIFIED: add an SQL test (language = 'ta' only, <= 40 lines) |
 | B11 | Aarti alarm: time validation | `e2e/a11y.spec.js`, `e2e/permanent-gate.spec.js`, unit tests | PR | PARTIAL; required-or-not decision PENDING (owner) |
 | B12 | Admin panel: tracks/albums/artists/playlists/lyrics, release scheduling | `e2e/admin.spec.js`, `e2e/release-scheduling.spec.js`, `supabase/tests/023_p0_catalog_hygiene_and_server_plays.test.sql` | PR | GATE (mock). Scheduled-publish live: UNVERIFIED |
 | B13 | Catalog: real songs only, no demo data | `e2e/no-demo-data.spec.js`, `supabase/tests/023_p0_catalog_hygiene_and_server_plays.test.sql` | PR | GATE |
@@ -79,7 +79,7 @@ SCHED = scheduled workflow. Evidence paths are checked to exist by
 | F2 | This matrix stays true | `src/lib/__tests__/prdGatesContract.test.js` (every evidence path exists) | GATE |
 
 ## Open actions from this matrix
-1. B10: SQL test for Tamil-only / 40-line lyrics (NONE today).
+1. B10: SQL test for Tamil-only / 40-line lyrics (UNVERIFIED today).
 2. B7: assert the Daily Mix content rule.
 3. B11 + owner: decide if Aarti song selection is required.
 4. C2/E1/B9/A3: owner adds `E2E_LISTENER_EMAIL` / `E2E_LISTENER_PASSWORD`, one green `synthetic.yml` run.
