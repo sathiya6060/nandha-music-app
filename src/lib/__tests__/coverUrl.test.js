@@ -93,3 +93,58 @@ describe('pre-v2 live cover 400px variants (PageSpeed image delivery)', () => {
     expect(bar).not.toContain('loading="lazy" width={800}')
   })
 })
+
+describe('coverUrl boundaries (Stryker weak-gate fix, 22 Dec 2026)', () => {
+  it('non-string and falsy covers pass through exactly (null only for falsy)', () => {
+    for (const fn of [normalizeCoverUrl, cardCoverUrl, smallCoverUrl, ogCoverUrl]) {
+      expect(fn(null)).toBeNull()
+      expect(fn(undefined)).toBeNull()
+      expect(fn('')).toBeNull()
+      expect(fn(0)).toBeNull()
+      expect(fn(false)).toBeNull()
+      expect(fn(123)).toBe(123)
+      expect(fn(true)).toBe(true)
+    }
+    const obj = { url: 'x' }
+    expect(normalizeCoverUrl(obj)).toBe(obj)
+    expect(cardCoverUrl(obj)).toBe(obj)
+    expect(smallCoverUrl(obj)).toBe(obj)
+  })
+
+  it('heals every dead-host filename mapping, and host-only for unknown files', () => {
+    const dead = 'https://jswxpxowdylsdxhixnfp.supabase.co/storage/v1/object/public/covers'
+    const live = 'https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers'
+    expect(normalizeCoverUrl(`${dead}/malaiyoram-veesiya-kaatre-800.jpg`))
+      .toBe(`${live}/malaiyoram-veesiya-kaatre-cover-800.jpg`)
+    expect(normalizeCoverUrl(`${dead}/vaazhvinil-800.jpg`))
+      .toBe(`${live}/covers/vaazhvinil-orumurayenum-1795860725160.webp`)
+    expect(normalizeCoverUrl(`${dead}/unknown-800.jpg`)).toBe(`${live}/unknown-800.jpg`)
+    // Dead host healed even through smallCoverUrl variant mapping.
+    expect(smallCoverUrl(`${dead}/marakka-mudiyuma-800.jpg`))
+      .toBe('/assets/covers/marakka-mudiyuma-cover-400.webp')
+  })
+
+  it('cardCoverUrl extension and prefix boundaries are exact', () => {
+    expect(cardCoverUrl('/assets/x.JPG')).toBe('/assets/x-800.webp')
+    expect(cardCoverUrl('/assets/x.jpeg')).toBe('/assets/x-800.webp')
+    expect(cardCoverUrl('/assets/x.JPEG')).toBe('/assets/x-800.webp')
+    expect(cardCoverUrl('/assets/x.png')).toBe('/assets/x-800.webp')
+    expect(cardCoverUrl('/assets/x.PNG')).toBe('/assets/x-800.webp')
+    expect(cardCoverUrl('/assets/x.webp.jpg')).toBe('/assets/x.webp-800.webp')
+    expect(cardCoverUrl('/assets/x.WEBP')).toBe('/assets/x.WEBP')
+    expect(cardCoverUrl('/assets/x.gif')).toBe('/assets/x.gif')
+    expect(cardCoverUrl('/assets/x.jpg?v=2')).toBe('/assets/x.jpg?v=2')
+    expect(cardCoverUrl('/assets2/x.jpg')).toBe('/assets2/x.jpg')
+    expect(cardCoverUrl('assets/x.jpg')).toBe('assets/x.jpg')
+    expect(cardCoverUrl('/assets/noext')).toBe('/assets/noext')
+  })
+
+  it('smallCoverUrl -v2 suffix boundaries are exact', () => {
+    expect(smallCoverUrl('https://x.co/c/song-V2.WEBP')).toBe('https://x.co/c/song-v2-400.webp')
+    expect(smallCoverUrl('https://x.co/c/song-v2.webp?v=2')).toBe('https://x.co/c/song-v2.webp?v=2')
+    expect(smallCoverUrl('https://x.co/c/songv2.webp')).toBe('https://x.co/c/songv2.webp')
+    expect(smallCoverUrl('https://x.co/c/song-v2.jpg')).toBe('https://x.co/c/song-v2.jpg')
+    expect(smallCoverUrl('https://x.co/c/song-v2-400.webp')).toBe('https://x.co/c/song-v2-400.webp')
+    expect(smallCoverUrl('')).toBeNull()
+  })
+})
