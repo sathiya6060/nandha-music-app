@@ -246,3 +246,8 @@ test first -> PR with root cause + forced-failure proof -> 9 required
 checks on up-to-date branch (red = merge blocked) -> deploy exact
 commit -> live verify -> close issue only after live proof. Repeat =
 `repeat` label + gate-missing review.
+
+## Changelog
+
+- 2026-12-22 (v1.2.68, unchanged): PR #193 blocker fix — PageSpeed a11y section-row focusable region, workflow hardening (zizmor 52->0), mutation gate Node 22, devDeps updates.
+
