@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live site version check
+    url: https://nandhamusic.pages.dev/version.json
+    about: Get the exact version/buildId/commit for the bug form.

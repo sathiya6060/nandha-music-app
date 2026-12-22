@@ -2523,6 +2523,13 @@
         "id": "coverVariantsData.mjs",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
         "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "antiLoopChain.test.js threshold tests 22 Dec 2026; external alert firing UNVERIFIED",
+        "id": "alertRules.js",
+        "knownGap": "PostHog/Sentry/Better Stack dashboard firing not yet forced-failure proven",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
@@ -3123,14 +3130,14 @@
       "Admin screens": 15,
       "Edge Functions": 4,
       "Gate files": 9,
-      "Lib services": 55,
+      "Lib services": 56,
       "Migrations": 22,
       "Pages": 24,
       "Player modules": 19,
       "Routes": 37,
       "Workflows": 2
     },
-    "total": 187
+    "total": 188
   },
   "rows": [
     {
