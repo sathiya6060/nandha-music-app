@@ -348,3 +348,67 @@ jobs:
             echo "Dalfox found XSS PoC"; exit 1
           fi
           echo "Dalfox: no XSS PoC found"
+
+  osv-scanner:
+    name: OSV-Scanner (vulnerable dependencies)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: OSV-Scanner v2.8.1 (Apache-2.0, checksum-verified, fail on vulnerability)
+        run: |
+          curl -fsSL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          curl -fsSL -o /tmp/osv_SHA256SUMS https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_SHA256SUMS && grep ' osv-scanner_linux_amd64$' /tmp/osv_SHA256SUMS | sed 's|osv-scanner_linux_amd64|/tmp/osv-scanner|' | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+          /tmp/osv-scanner --version
+          /tmp/osv-scanner scan source --recursive --lockfile=package-lock.json .
+  sbom:
+    name: SBOM generation (Syft SPDX JSON)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288ca6ca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - name: Generate SBOM with Syft via anchore/sbom-action v0.24.4 (Apache-2.0)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+      - name: Validate SBOM (fail on invalid or empty SBOM)
+        run: node scripts/validate-sbom.mjs sbom.spdx.json
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-spdx-json
+          path: sbom.spdx.json
+          if-no-files-found: error
+          retention-days: 90
+  knip:
+    name: Knip (unused files, dependencies, exports)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288ca6ca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Knip 6.57.0 (ISC, fail on unused files/deps/exports)
+        run: npx --yes knip@6.57.0 --config knip.json
