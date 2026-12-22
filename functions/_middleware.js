@@ -431,7 +431,7 @@ export function isEdgeCacheable(pathname) {
 }
 // Gap-fix gate: middleware sitemap Response bypasses public/_headers,
 // so security headers must be set here (ZAP 10021/10035/10055/90004).
-export function sitemapHeaders(cacheControl) {
+export function sitemapHeaders() {
   return {
     'content-type': 'application/xml; charset=utf-8',
     'cache-control': NO_STORE, 'pragma': 'no-cache', 'expires': '0',
@@ -460,8 +460,8 @@ async function handleRequest(context) {
         fetchRows(cfg, 'tracks?select=slug,status,release_date,scheduled_at,updated_at&status=eq.published&limit=1000'),
         fetchRows(cfg, 'artists?select=name,updated_at&limit=1000'),
         fetchRows(cfg, 'albums?select=title_en,status,release_date,updated_at&limit=1000')])
-      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: sitemapHeaders(NO_STORE) })
-    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: sitemapHeaders(NO_STORE) }) }
+      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: sitemapHeaders() })
+    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: sitemapHeaders() }) }
   }
   if (pathname === '/' && cfg) {
     try {
