@@ -12,7 +12,7 @@ const path = require('node:path');
 const CATEGORIES = ['dead-code','security','tests','docs','workflow','performance','accessibility'];
 const TEST_RE = /(^|\/)(__tests__|tests|e2e)\/|\.test\.[cm]?[jt]sx?$/;
 const DOC_RE = /^docs\/6docs\//;
-const GATE_RE = /^(?:\.github\/workflows\/|scripts\/(?:check-|gate-|.*-gate\.)|(?:.*\/)?(?:dangerfile|reviewdog)[^/]*)$/;
+function isGateFile(f) { return f.startsWith('.github/workflows/') || /^scripts\/(check-|gate-)/.test(f) || f.endsWith('-gate.cjs') || f.endsWith('-gate.js') || f.endsWith('-gate.mjs') || /(^|\/)(dangerfile|reviewdog)/.test(f); }
 const DANGEROUS_RE = /^supabase\/(migrations|functions)\/|^functions\/|auth|payment|razorpay|upload|admin|security|rls/i;
 const RUNTIME_RE = /^(src|supabase\/functions|functions)\/.*\.[cm]?[jt]sx?$/;
 
@@ -41,7 +41,7 @@ function evaluatePr(changedFiles, contents = {}) {
   const findings = [];
   const hasTest = changed.some((f) => TEST_RE.test(f));
   const hasDocs = changed.some((f) => DOC_RE.test(f));
-  const hasGate = changed.some((f) => GATE_RE.test(f));
+  const hasGate = changed.some((f) => isGateFile(f));
   for (const file of changed) {
     const body = contents[file] || '';
     if (/^supabase\/migrations\//.test(file) && !hasTest && !hasGate) {
