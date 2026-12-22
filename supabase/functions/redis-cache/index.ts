@@ -87,7 +87,7 @@ const ALLOWED_ORIGINS = new Set(
 // The single writable key: REDIS_PREFIX ('nandha:nandha-cache-v1:')
 // + guardKey 'home' — the only cachedFetch key the app ever SETs
 // (src/pages/Home.jsx:283 via useTracks({ guardKey: 'home' })).
-const HOME_KEY = "nandha:nandha-cache-v1:home";
+const HOME_KEY = "nandha:nandha-cache-v2:home";
 const MAX_VALUE_CHARS = 1_000_000; // 1 MB
 const MAX_TTL_SECONDS = 86_400; // 1 day
 const DEFAULT_TTL_SECONDS = 600; // 10 min
