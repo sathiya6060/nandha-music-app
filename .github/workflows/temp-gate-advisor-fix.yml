@@ -1,8 +1,7 @@
-# One-off self-deleting fix for PR #213 gate failures. Manual only.
+# One-off self-deleting fix for PR #213 gate failures.
 name: Temp Gate Advisor Fix
 on:
-    push:
-    
+  push:
 permissions:
   contents: write
 jobs:
@@ -19,14 +18,14 @@ jobs:
       - name: Apply fixes
         run: |
           python3 - <<'PY'
-          import pathlib, re
+          import pathlib
           def sub(p, pairs):
               t = pathlib.Path(p).read_text()
               for a,b in pairs:
                   assert a in t, (p,a)
                   t = t.replace(a,b,1)
               pathlib.Path(p).write_text(t)
-          for p in ['docs/6docs/01-PRD.md','docs/6docs/00-README.md','docs/6docs/05-Matrix.md','docs/6docs/08-Gate-Rules.md','docs/6docs/06-Tasks.md','docs/6docs/07-Tests.md']:
+          for p in ['docs/6docs/01-PRD.md','docs/6docs/02-TRD.md','docs/6docs/03-App-Flow.md','docs/6docs/04-Design-Brief.md','docs/6docs/05-Backend-Schema-ERD.md','docs/6docs/06-Implementation-Plan.md']:
               sub(p, [('v1.2.68 state','v1.2.69 state'),('22 Dec 2026','23 Dec 2026')])
           inv = pathlib.Path('docs/feature-inventory-checklist.md')
           t = inv.read_text()
