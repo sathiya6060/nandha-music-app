@@ -116,7 +116,7 @@ async function loadGuard() {
 beforeEach(() => {
   mockState.configured = true
   mockState.budget = 100
-  mockState.session = { access_token: 'session-jwt-token' }
+  mockState.session = { access_token: 'session-jwt-token', user: { id: 'admin-1' } }
   mockState.sessionError = false
   mockState.invokeError = null
   mockState.invokeThrow = false
