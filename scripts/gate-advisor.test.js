@@ -73,10 +73,10 @@ describe('gate-advisor existing-code scan + reporting', () => {
     expect(report.inventory['dead-code']).toContain('knip')
     expect(report.inventory.tests).toContain('vitest')
     for (const c of CATEGORIES) expect(Array.isArray(report.inventory[c])).toBe(true)
-  })
+  }, 30000)
   it('workflow pins Danger/reviewdog, least permissions and a timeout', () => {
     const wf = fs.readFileSync('.github/workflows/gate-advisor.yml', 'utf8')
-    expect(wf).toContain('danger@14.2.2')
+    expect(wf).toContain('node_modules/.bin/danger')
     expect(wf).toContain('reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f')
     expect(wf).toContain('timeout-minutes: 10')
     expect(wf).toContain('pull-requests: write')

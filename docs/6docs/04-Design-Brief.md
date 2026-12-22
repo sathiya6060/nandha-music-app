@@ -1,6 +1,6 @@
 # 4. Design Brief — Nandha Music
 
-Version: v1.2.68 state · 22 Dec 2026
+Version: v1.2.69 state · 23 Dec 2026
 
 ## Brand (locked — do not change)
 - Logo: bare orange N + two dots, exact normal logo, no tile, no box, no outline, no badge, no glow (18 Dec permanent rule). Never redesign/replace/recolour; rejected black-background gold NM logo never re-pushed. Actual logo only.

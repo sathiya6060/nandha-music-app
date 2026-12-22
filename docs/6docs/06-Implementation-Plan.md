@@ -1,6 +1,6 @@
 # 6. Implementation Plan — Nandha Music
 
-Version: v1.2.68 state · 22 Dec 2026
+Version: v1.2.69 state · 23 Dec 2026
 
 ## Standing flow (every change, no exceptions)
 1. Skill-first: find+read relevant skill, check fastest/best route, start only that route.

@@ -12,7 +12,7 @@ const path = require('node:path');
 const CATEGORIES = ['dead-code','security','tests','docs','workflow','performance','accessibility'];
 const TEST_RE = /(^|\/)(__tests__|tests|e2e)\/|\.test\.[cm]?[jt]sx?$/;
 const DOC_RE = /^docs\/6docs\//;
-const GATE_RE = /^\.github\/workflows\/|(^|\/)(dangerfile|reviewdog)[^/]*$|^scripts\/(check-|gate-|.*-gate\.)/;
+const GATE_RE = /^(\.github\/workflows\/|scripts\/(check-|gate-|.*-gate\.))|(^|\/)(dangerfile|reviewdog)[^/]*$/;
 const DANGEROUS_RE = /^supabase\/(migrations|functions)\/|^functions\/|auth|payment|razorpay|upload|admin|security|rls/i;
 const RUNTIME_RE = /^(src|supabase\/functions|functions)\/.*\.[cm]?[jt]sx?$/;
 
@@ -112,11 +112,12 @@ function scanRepo(root) {
   const findings = [];
   const srcFiles = code.filter((f) => /^src\//.test(f) && !TEST_RE.test(f) && !/\.d\.ts$/.test(f));
   const allText = new Map(code.map((f) => [f, read(root, f)]));
+  const corpus = [...allText.values()].join('\n');
   for (const f of srcFiles) {
     const b = baseName(f);
     if (!testText.includes(b)) findings.push(finding('tests','warn',f,
       'No test file references ' + b + '; consider a unit/e2e test gate for it.','unit or e2e test'));
-    const referenced = code.some((o) => o !== f && (allText.get(o) || '').includes(b));
+    const referenced = corpus.split(b).length > 2;
     if (!referenced && !/main|index|App|vite-env/.test(b)) findings.push(finding('dead-code','warn',f,
       'Module name is not referenced by any other code file; knip should confirm whether it is dead code.','knip dead-code gate'));
     const body = allText.get(f) || '';
