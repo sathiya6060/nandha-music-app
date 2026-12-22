@@ -36,6 +36,8 @@ module.exports = {
         'categories:performance': ['error', { minScore: 0.8 }],
         'categories:accessibility': ['error', { minScore: 1 }],
         'categories:best-practices': ['error', { minScore: 1 }],
+        'landmark-one-main': ['error', { minScore: 1 }],
+        'errors-in-console': ['error', { maxLength: 0 }],
         ...seoAssertions,
         'cumulative-layout-shift': ['error', { maxNumericValue: 0.05 }],
         'largest-contentful-paint': ['error', { maxNumericValue: 5500 }],
