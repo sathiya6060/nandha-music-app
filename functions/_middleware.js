@@ -9,7 +9,7 @@
 // hidden text, guest gate/player untouched). v1.2.45: _routes.json scopes invocation to SEO routes; see docs/architecture.md.
 import { SITE, slugify, istToday, released, buildSitemapXml } from './_sitemap.js'
 export { slugify, istToday, buildSitemapXml }
-const BRAND = 'Nandha Music'
+const BRAND = 'Nandha Music'; export const NO_STORE = 'no-cache, no-store, must-revalidate'; export function applyZapHeaders(h, sitemap = false) { h.set('cache-control', NO_STORE); h.set('pragma', 'no-cache'); h.set('expires', '0'); h.delete('access-control-allow-origin'); h.delete('access-control-allow-credentials'); h.set('x-permitted-cross-domain-policies', 'none'); h.set('cross-origin-opener-policy', 'same-origin'); h.set('cross-origin-resource-policy', sitemap ? 'same-origin' : 'same-site'); h.set('cross-origin-embedder-policy', sitemap ? 'require-corp' : 'credentialless'); h.delete('age'); h.delete('cf-cache-status'); h.delete('x-cache'); return h } export function withZapHeaders(res, sitemap = false) { return new Response(res.body, { status: res.status, statusText: res.statusText, headers: applyZapHeaders(new Headers(res.headers), sitemap) }) }
 const KNOWN = [
   /^\/$/, /^\/(discover|search|library|liked|playlists|epk|profile|submit|settings|login|signup|press|artist|about|forgot-password|reset-password|privacy|terms|cookies|refund)\/?$/,
   /^\/(playlist|artist|album|track|mix)\/[^/]+\/?$/,
@@ -420,11 +420,11 @@ export function isEdgeCacheable(pathname) {
   }
   if (edgeCache) {
     const hit = await edgeCache.match(edgeCacheKey(context.request, buildId)).catch(() => null)
-    if (hit) return hit
+    if (hit) return withZapHeaders(hit, reqUrl.pathname === '/sitemap.xml')
   }
-  const res = await handleRequest(context)
+  const res = withZapHeaders(await handleRequest(context), reqUrl.pathname === '/sitemap.xml')
   if (edgeCache && (res.status === 200 || res.status === 404)) {
-    const put = edgeCache.put(edgeCacheKey(context.request, buildId), res.clone()).catch(() => {})
+    const sh = new Headers(res.headers); sh.set('cache-control', 'public, max-age=300'); sh.delete('pragma'); sh.delete('expires'); const put = edgeCache.put(edgeCacheKey(context.request, buildId), new Response(res.clone().body, { status: res.status, headers: sh })).catch(() => {})
     if (typeof context.waitUntil === 'function') context.waitUntil(put)
   }
   return res
@@ -434,18 +434,18 @@ export function isEdgeCacheable(pathname) {
 export function sitemapHeaders(cacheControl) {
   return {
     'content-type': 'application/xml; charset=utf-8',
-    'cache-control': cacheControl,
+    'cache-control': NO_STORE, 'pragma': 'no-cache', 'expires': '0',
     'x-content-type-options': 'nosniff',
     'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
     'content-security-policy': "default-src 'none'; sandbox",
     'referrer-policy': 'strict-origin-when-cross-origin',
     'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
     'cross-origin-opener-policy': 'same-origin',
-    'cross-origin-resource-policy': 'same-site',
-    // credentialless (not require-corp): Supabase covers send no CORP
+    'cross-origin-resource-policy': 'same-origin',
+    // Sitemap XML loads no subresources, so require-corp is safe here
     // header, require-corp would block cover images. ZAP 90004 warn
     // stays visible; playback/covers verified with credentialless.
-    'cross-origin-embedder-policy': 'credentialless',
+    'cross-origin-embedder-policy': 'require-corp',
     'x-permitted-cross-domain-policies': 'none',
   }
 }
@@ -454,19 +454,19 @@ async function handleRequest(context) {
   const cfg = supabaseEnv(context.env || {})
   const alias = aliasTarget(pathname)
   if (alias) return Response.redirect(`${url.origin}${alias}`, 301)
-  if (pathname === '/sitemap.xml') {
+  if (pathname === '/robots.txt') return context.env.ASSETS.fetch(new URL('/robots.txt', url)); if (pathname === '/sitemap.xml') {
     try {
       const [tracks, artists, albums] = await Promise.all([
         fetchRows(cfg, 'tracks?select=slug,status,release_date,scheduled_at,updated_at&status=eq.published&limit=1000'),
         fetchRows(cfg, 'artists?select=name,updated_at&limit=1000'),
         fetchRows(cfg, 'albums?select=title_en,status,release_date,updated_at&limit=1000')])
-      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: sitemapHeaders('public, max-age=3600, stale-while-revalidate=86400') })
-    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: sitemapHeaders('public, max-age=300, stale-while-revalidate=3600') }) }
+      return new Response(buildSitemapXml({ tracks, artists, albums }), { headers: sitemapHeaders(NO_STORE) })
+    } catch { return new Response(buildSitemapXml({ tracks: [], artists: [], albums: [] }), { headers: sitemapHeaders(NO_STORE) }) }
   }
   if (pathname === '/' && cfg) {
     try {
       const home = await homePage(cfg)
-      return await shellResponse(context, url, (html) => injectPrerender(html, home), 'public, max-age=300, stale-while-revalidate=3600')
+      return await shellResponse(context, url, (html) => injectPrerender(html, home), NO_STORE)
     } catch { /* fall through to the plain shell */ }
   }
   const staticPage = STATIC_PAGES[pathname.replace(/\/$/, '')]
@@ -480,7 +480,7 @@ async function handleRequest(context) {
         bodyHtml: prerenderStaticPage(pathname, staticPage, catalog),
       }
       return await shellResponse(context, url,
-        (html) => injectPrerender(injectMeta(html, page), page), 'public, max-age=300, stale-while-revalidate=3600')
+        (html) => injectPrerender(injectMeta(html, page), page), NO_STORE)
     } catch { /* fall through to the plain shell */ }
   }
   const detail = pathname.match(/^\/(track|album|artist)\/([^/]+)\/?$/)
@@ -489,7 +489,7 @@ async function handleRequest(context) {
       const page = await catalogPage(cfg, detail[1], decodeURIComponent(detail[2]))
       if (!page) { try { const shell = await context.env.ASSETS.fetch(new URL('/index.html', url)); const headers = new Headers(shell.headers); headers.set('content-type', 'text/html; charset=utf-8'); headers.set('cache-control', 'public, max-age=60'); return new Response(shell.body, { status: 404, headers }) } catch { return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } }) } } if (page) {
         return await shellResponse(context, url,
-          (html) => injectPrerender(injectMeta(html, page), page), 'public, max-age=300, stale-while-revalidate=3600')
+          (html) => injectPrerender(injectMeta(html, page), page), NO_STORE)
       }
     } catch { /* fall through */ }
   }
