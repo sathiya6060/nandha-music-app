@@ -89,7 +89,7 @@ describe('gate-advisor existing-code scan + reporting', () => {
 describe('gate-advisor 64 exact-gate recognition (forced failure)', () => {
   const big = 'x\n'.repeat(700)
   it('performance: exact budget passes, growth or no budget fails', () => {
-    const budgetTest = '{ "category": "performance", "file": "src/big.jsx", "budget": 700 } big'
+    const budgetTest = '["performance", "src/big.jsx", 700] big'
     const ok = evaluatePr(['src/big.jsx', 'scripts/gate-advisor-64.contract.test.js'], { 'src/big.jsx': big, 'scripts/gate-advisor-64.contract.test.js': budgetTest })
     expect(ok.some((x) => x.category === 'performance')).toBe(false)
     const grown = evaluatePr(['src/big.jsx', 'scripts/gate-advisor-64.contract.test.js'], { 'src/big.jsx': big + 'y\n', 'scripts/gate-advisor-64.contract.test.js': budgetTest })

@@ -5,470 +5,73 @@ import fs from 'node:fs';
 import path from 'node:path';
 const root = process.cwd();
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const GATES = { 'dead-code': 'knip + exact re-export/reference contract', security: 'security contract test per exact file', tests: 'unit/contract test per exact module', docs: '6docs entry naming the exact feature area', workflow: 'job-level permissions + timeout + SHA pins (S8264)', performance: 'exact line-budget ratchet + bundle budget' };
 const FINDINGS = [
- {
-  "id": "GA64-01",
-  "category": "dead-code",
-  "file": "src/lib/admin/adminAlbums.js",
-  "gate": "knip dead-code gate + exact re-export/reference contract (no deletion of retained code)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-01",
-  "referencedBy": "src/lib/supabaseAdmin.js"
- },
- {
-  "id": "GA64-02",
-  "category": "dead-code",
-  "file": "src/lib/admin/adminArtists.js",
-  "gate": "knip dead-code gate + exact re-export/reference contract (no deletion of retained code)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-02",
-  "referencedBy": "src/lib/supabaseAdmin.js"
- },
- {
-  "id": "GA64-03",
-  "category": "dead-code",
-  "file": "src/lib/admin/adminPlaylists.js",
-  "gate": "knip dead-code gate + exact re-export/reference contract (no deletion of retained code)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-03",
-  "referencedBy": "src/lib/supabaseAdmin.js"
- },
- {
-  "id": "GA64-04",
-  "category": "dead-code",
-  "file": "src/lib/alertRules.js",
-  "gate": "knip dead-code gate + exact re-export/reference contract (no deletion of retained code)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-04",
-  "referencedBy": "scripts/gate-advisor-64.contract.test.js"
- },
- {
-  "id": "GA64-05",
-  "category": "security",
-  "file": "src/admin/FallbackBanner.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-05"
- },
- {
-  "id": "GA64-06",
-  "category": "security",
-  "file": "src/admin/LyricsAdmin.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-06"
- },
- {
-  "id": "GA64-07",
-  "category": "security",
-  "file": "src/admin/UsersAdmin.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-07"
- },
- {
-  "id": "GA64-08",
-  "category": "security",
-  "file": "src/admin/editor-sections/EditorBasicsStep.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-08"
- },
- {
-  "id": "GA64-09",
-  "category": "security",
-  "file": "src/admin/editor-sections/EditorHookStep.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-09"
- },
- {
-  "id": "GA64-10",
-  "category": "security",
-  "file": "src/admin/editor-sections/EditorLyricsStep.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-10"
- },
- {
-  "id": "GA64-11",
-  "category": "security",
-  "file": "src/admin/editor-sections/EditorMediaStep.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-11"
- },
- {
-  "id": "GA64-12",
-  "category": "security",
-  "file": "src/admin/editor-sections/EditorPublishStep.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-12"
- },
- {
-  "id": "GA64-13",
-  "category": "security",
-  "file": "src/admin/editor-sections/EditorStoryStep.jsx",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-13"
- },
- {
-  "id": "GA64-14",
-  "category": "security",
-  "file": "src/admin/lib/useToday.js",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-14"
- },
- {
-  "id": "GA64-15",
-  "category": "security",
-  "file": "src/lib/admin/adminDb.js",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-15"
- },
- {
-  "id": "GA64-16",
-  "category": "security",
-  "file": "src/lib/admin/adminResolve.js",
-  "gate": "security contract test (no eval/Function/document.write/service-role/innerHTML assignment)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-16"
- },
- {
-  "id": "GA64-17",
-  "category": "tests",
-  "file": "src/admin/FallbackBanner.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-17"
- },
- {
-  "id": "GA64-18",
-  "category": "tests",
-  "file": "src/admin/LyricsAdmin.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-18"
- },
- {
-  "id": "GA64-19",
-  "category": "tests",
-  "file": "src/admin/ReviewQueue.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-19"
- },
- {
-  "id": "GA64-20",
-  "category": "tests",
-  "file": "src/admin/UsersAdmin.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-20"
- },
- {
-  "id": "GA64-21",
-  "category": "tests",
-  "file": "src/admin/editor-sections/EditorBasicsStep.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-21"
- },
- {
-  "id": "GA64-22",
-  "category": "tests",
-  "file": "src/admin/editor-sections/EditorHookStep.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-22"
- },
- {
-  "id": "GA64-23",
-  "category": "tests",
-  "file": "src/admin/editor-sections/EditorLyricsStep.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-23"
- },
- {
-  "id": "GA64-24",
-  "category": "tests",
-  "file": "src/admin/editor-sections/EditorMediaStep.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-24"
- },
- {
-  "id": "GA64-25",
-  "category": "tests",
-  "file": "src/admin/editor-sections/EditorPublishStep.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-25"
- },
- {
-  "id": "GA64-26",
-  "category": "tests",
-  "file": "src/admin/editor-sections/EditorStoryStep.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-26"
- },
- {
-  "id": "GA64-27",
-  "category": "tests",
-  "file": "src/admin/lib/useToday.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-27"
- },
- {
-  "id": "GA64-28",
-  "category": "tests",
-  "file": "src/components/LanguageSwitcher.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-28"
- },
- {
-  "id": "GA64-29",
-  "category": "tests",
-  "file": "src/components/PageEmptyState.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-29"
- },
- {
-  "id": "GA64-30",
-  "category": "tests",
-  "file": "src/components/Sidebar.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-30"
- },
- {
-  "id": "GA64-31",
-  "category": "tests",
-  "file": "src/lib/ToastProvider.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-31"
- },
- {
-  "id": "GA64-32",
-  "category": "tests",
-  "file": "src/lib/admin/adminAlbums.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-32"
- },
- {
-  "id": "GA64-33",
-  "category": "tests",
-  "file": "src/lib/admin/adminArtists.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-33"
- },
- {
-  "id": "GA64-34",
-  "category": "tests",
-  "file": "src/lib/admin/adminDb.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-34"
- },
- {
-  "id": "GA64-35",
-  "category": "tests",
-  "file": "src/lib/admin/adminPlaylists.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-35"
- },
- {
-  "id": "GA64-36",
-  "category": "tests",
-  "file": "src/lib/admin/adminResolve.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-36"
- },
- {
-  "id": "GA64-37",
-  "category": "tests",
-  "file": "src/lib/catalog/catalogIds.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-37"
- },
- {
-  "id": "GA64-38",
-  "category": "tests",
-  "file": "src/lib/libraryData.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-38"
- },
- {
-  "id": "GA64-39",
-  "category": "tests",
-  "file": "src/pages/NotFound.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-39"
- },
- {
-  "id": "GA64-40",
-  "category": "tests",
-  "file": "src/pages/SubmitTrack.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-40"
- },
- {
-  "id": "GA64-41",
-  "category": "tests",
-  "file": "src/pages/legal/LegalPage.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-41"
- },
- {
-  "id": "GA64-42",
-  "category": "tests",
-  "file": "src/pages/legal/Refund.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-42"
- },
- {
-  "id": "GA64-43",
-  "category": "tests",
-  "file": "src/pages/legal/Terms.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-43"
- },
- {
-  "id": "GA64-44",
-  "category": "tests",
-  "file": "src/player/PreviewBanner.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-44"
- },
- {
-  "id": "GA64-45",
-  "category": "tests",
-  "file": "src/player/QueuePanel.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-45"
- },
- {
-  "id": "GA64-46",
-  "category": "tests",
-  "file": "src/player/SleepTimerSheet.jsx",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-46"
- },
- {
-  "id": "GA64-47",
-  "category": "tests",
-  "file": "src/player/playerConstants.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-47"
- },
- {
-  "id": "GA64-48",
-  "category": "tests",
-  "file": "src/player/playerContext.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-48"
- },
- {
-  "id": "GA64-49",
-  "category": "tests",
-  "file": "src/player/useGuestPreview.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-49"
- },
- {
-  "id": "GA64-50",
-  "category": "tests",
-  "file": "src/player/useMediaSession.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-50"
- },
- {
-  "id": "GA64-51",
-  "category": "tests",
-  "file": "src/player/usePlayerQueue.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-51"
- },
- {
-  "id": "GA64-52",
-  "category": "tests",
-  "file": "src/player/useSleepTimer.js",
-  "gate": "unit/contract test referencing the exact module basename",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-52"
- },
- {
-  "id": "GA64-53",
-  "category": "docs",
-  "file": "src/admin/editor-sections",
-  "gate": "docs/6docs entry naming the exact feature area",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-53"
- },
- {
-  "id": "GA64-54",
-  "category": "workflow",
-  "file": ".github/workflows/security-scan.yml",
-  "gate": "workflow permissions gate: every job has job-level permissions + timeout + SHA-pinned actions (no workflow-level read, Sonar S8264)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-54"
- },
- {
-  "id": "GA64-55",
-  "category": "performance",
-  "file": "src/admin/TrackEditor.jsx",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-55",
-  "budget": 948
- },
- {
-  "id": "GA64-56",
-  "category": "performance",
-  "file": "src/lib/admin/adminTracks.js",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-56",
-  "budget": 655
- },
- {
-  "id": "GA64-57",
-  "category": "performance",
-  "file": "src/lib/pwa.js",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-57",
-  "budget": 629
- },
- {
-  "id": "GA64-58",
-  "category": "performance",
-  "file": "src/lib/userLibrary.js",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-58",
-  "budget": 810
- },
- {
-  "id": "GA64-59",
-  "category": "performance",
-  "file": "src/locales/en.js",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-59",
-  "budget": 786
- },
- {
-  "id": "GA64-60",
-  "category": "performance",
-  "file": "src/locales/hi.js",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-60",
-  "budget": 779
- },
- {
-  "id": "GA64-61",
-  "category": "performance",
-  "file": "src/locales/ta.js",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-61",
-  "budget": 779
- },
- {
-  "id": "GA64-62",
-  "category": "performance",
-  "file": "src/pages/Home.jsx",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-62",
-  "budget": 617
- },
- {
-  "id": "GA64-63",
-  "category": "performance",
-  "file": "src/player/MobilePlayer.jsx",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-63",
-  "budget": 785
- },
- {
-  "id": "GA64-64",
-  "category": "performance",
-  "file": "src/player/PlayerContext.jsx",
-  "gate": "exact per-file line-budget ratchet + existing bundle budget gate (fails on any growth)",
-  "proof": "scripts/gate-advisor-64.contract.test.js GA64-64",
-  "budget": 1321
- }
-];
+  ["dead-code", "src/lib/admin/adminAlbums.js", "src/lib/supabaseAdmin.js"],
+  ["dead-code", "src/lib/admin/adminArtists.js", "src/lib/supabaseAdmin.js"],
+  ["dead-code", "src/lib/admin/adminPlaylists.js", "src/lib/supabaseAdmin.js"],
+  ["dead-code", "src/lib/alertRules.js", "scripts/gate-advisor-64.contract.test.js"],
+  ["security", "src/admin/FallbackBanner.jsx", ""],
+  ["security", "src/admin/LyricsAdmin.jsx", ""],
+  ["security", "src/admin/UsersAdmin.jsx", ""],
+  ["security", "src/admin/editor-sections/EditorBasicsStep.jsx", ""],
+  ["security", "src/admin/editor-sections/EditorHookStep.jsx", ""],
+  ["security", "src/admin/editor-sections/EditorLyricsStep.jsx", ""],
+  ["security", "src/admin/editor-sections/EditorMediaStep.jsx", ""],
+  ["security", "src/admin/editor-sections/EditorPublishStep.jsx", ""],
+  ["security", "src/admin/editor-sections/EditorStoryStep.jsx", ""],
+  ["security", "src/admin/lib/useToday.js", ""],
+  ["security", "src/lib/admin/adminDb.js", ""],
+  ["security", "src/lib/admin/adminResolve.js", ""],
+  ["tests", "src/admin/FallbackBanner.jsx", ""],
+  ["tests", "src/admin/LyricsAdmin.jsx", ""],
+  ["tests", "src/admin/ReviewQueue.jsx", ""],
+  ["tests", "src/admin/UsersAdmin.jsx", ""],
+  ["tests", "src/admin/editor-sections/EditorBasicsStep.jsx", ""],
+  ["tests", "src/admin/editor-sections/EditorHookStep.jsx", ""],
+  ["tests", "src/admin/editor-sections/EditorLyricsStep.jsx", ""],
+  ["tests", "src/admin/editor-sections/EditorMediaStep.jsx", ""],
+  ["tests", "src/admin/editor-sections/EditorPublishStep.jsx", ""],
+  ["tests", "src/admin/editor-sections/EditorStoryStep.jsx", ""],
+  ["tests", "src/admin/lib/useToday.js", ""],
+  ["tests", "src/components/LanguageSwitcher.jsx", ""],
+  ["tests", "src/components/PageEmptyState.jsx", ""],
+  ["tests", "src/components/Sidebar.jsx", ""],
+  ["tests", "src/lib/ToastProvider.jsx", ""],
+  ["tests", "src/lib/admin/adminAlbums.js", ""],
+  ["tests", "src/lib/admin/adminArtists.js", ""],
+  ["tests", "src/lib/admin/adminDb.js", ""],
+  ["tests", "src/lib/admin/adminPlaylists.js", ""],
+  ["tests", "src/lib/admin/adminResolve.js", ""],
+  ["tests", "src/lib/catalog/catalogIds.js", ""],
+  ["tests", "src/lib/libraryData.js", ""],
+  ["tests", "src/pages/NotFound.jsx", ""],
+  ["tests", "src/pages/SubmitTrack.jsx", ""],
+  ["tests", "src/pages/legal/LegalPage.jsx", ""],
+  ["tests", "src/pages/legal/Refund.jsx", ""],
+  ["tests", "src/pages/legal/Terms.jsx", ""],
+  ["tests", "src/player/PreviewBanner.jsx", ""],
+  ["tests", "src/player/QueuePanel.jsx", ""],
+  ["tests", "src/player/SleepTimerSheet.jsx", ""],
+  ["tests", "src/player/playerConstants.js", ""],
+  ["tests", "src/player/playerContext.js", ""],
+  ["tests", "src/player/useGuestPreview.js", ""],
+  ["tests", "src/player/useMediaSession.js", ""],
+  ["tests", "src/player/usePlayerQueue.js", ""],
+  ["tests", "src/player/useSleepTimer.js", ""],
+  ["docs", "src/admin/editor-sections", ""],
+  ["workflow", ".github/workflows/security-scan.yml", ""],
+  ["performance", "src/admin/TrackEditor.jsx", 948],
+  ["performance", "src/lib/admin/adminTracks.js", 655],
+  ["performance", "src/lib/pwa.js", 629],
+  ["performance", "src/lib/userLibrary.js", 810],
+  ["performance", "src/locales/en.js", 786],
+  ["performance", "src/locales/hi.js", 779],
+  ["performance", "src/locales/ta.js", 779],
+  ["performance", "src/pages/Home.jsx", 617],
+  ["performance", "src/player/MobilePlayer.jsx", 785],
+  ["performance", "src/player/PlayerContext.jsx", 1321],
+].map(([category, file, extra], i) => ({ id: 'GA64-' + String(i + 1).padStart(2, '0'), category, file, gate: GATES[category], proof: 'scripts/gate-advisor-64.contract.test.js GA64-' + String(i + 1).padStart(2, '0'), ...(category === 'performance' ? { budget: extra } : {}), ...(category === 'dead-code' ? { referencedBy: extra } : {}) }));
 const DANGEROUS = [/\beval\s*\(/, /new Function\s*\(/, /document\.write\s*\(/, /service_role/i, /SUPABASE_SERVICE_ROLE/, /\.innerHTML\s*=/];
 export function validateFinding(f, body, extra = {}) {
   const errors = [];

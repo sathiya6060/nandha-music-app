@@ -86,10 +86,10 @@ function evaluatePr(changedFiles, contents = {}) {
         let contract = contents['scripts/gate-advisor-64.contract.test.js'] || '';
         if (!contract) { try { contract = fs.readFileSync(path.join(process.cwd(), 'scripts/gate-advisor-64.contract.test.js'), 'utf8'); } catch {} }
         let budget = 0;
-        for (const m of contract.matchAll(/\{[^{}]*"category":\s*"performance"[^{}]*\}/g)) {
-          const bf = /"file":\s*"([^"]+)"/.exec(m[0]);
-          const bb = /"budget":\s*(\d+)/.exec(m[0]);
-          if (bf && bb && bf[1] === file) budget = Number(bb[1]);
+        for (const m of contract.matchAll(/\["performance",\s*"([^"]+)",\s*(\d+)\]/g)) {
+          const bf = m[1];
+          const bb = m[2];
+          if (bf && bb && bf === file) budget = Number(bb);
         }
         if (!(budget && lines <= budget)) findings.push(finding('performance','warn',file,
           'File over 600 lines without an exact line-budget ratchet (or over its budget).','bundle budget gate'));
@@ -132,10 +132,10 @@ function scanRepo(root) {
   const allText = new Map(code.map((f) => [f, read(root, f)]));
   const corpus = [...allText.values()].join('\n');
   const perfBudgets = {};
-  for (const m of testText.matchAll(/\{[^{}]*"category":\s*"performance"[^{}]*\}/g)) {
-    const file = /"file":\s*"([^"]+)"/.exec(m[0]);
-    const budget = /"budget":\s*(\d+)/.exec(m[0]);
-    if (file && budget) perfBudgets[file[1]] = Number(budget[1]);
+  for (const m of testText.matchAll(/\["performance",\s*"([^"]+)",\s*(\d+)\]/g)) {
+    const file = m[1];
+    const budget = m[2];
+    if (file && budget) perfBudgets[file] = Number(budget);
   }
   for (const f of srcFiles) {
     const b = baseName(f);
