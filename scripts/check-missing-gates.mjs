@@ -9,7 +9,7 @@ export const GATE_INVENTORY = [
   ['console visual accessibility e2e', '.github/workflows/ci.yml', 'playwright'],
   ['API contract', 'scripts/check-api-contract.mjs', ''],
   ['performance lighthouse', '.github/workflows/ci.yml', 'lighthouse'],
-  ['mutation on PR', '.github/workflows/mutation.yml', 'pull_request'],
+  ['mutation weekly', '.github/workflows/mutation.yml', 'schedule'],
   ['docs links', '.github/workflows/missing-gates.yml', 'check-missing-gates'],
   ['architecture', 'scripts/check-architecture.mjs', ''],
 ];
