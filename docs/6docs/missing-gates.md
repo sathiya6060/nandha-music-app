@@ -17,3 +17,6 @@ E2E check of required checks vs current gates. Required on `main` before this ch
 | Architecture | `check-architecture.mjs` in CI | Could be silently unwired | Gate-inventory check fails if any category is removed/unwired |
 
 New gate: `docs links + gate inventory` (`scripts/check-missing-gates.mjs`, unit-tested). No seed, CAPTCHA, or secrets involved.
+
+Correction: mutation stays weekly-only by contract test (`mutationGate.test.js` forbids PR trigger); gate inventory guards its schedule instead.
+
