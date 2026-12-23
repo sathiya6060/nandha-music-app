@@ -24,12 +24,14 @@ describe('synthetic workflow gate', () => {
 
   it('signed-playback starts playback via the card play button', () => {
     const spec = read('e2e/signed-playback.spec.js')
+    const config = read('playwright.synthetic.config.js')
     expect(spec).toContain('.track-card__play-btn')
     expect(spec).toContain("src.startsWith('blob:')")
     expect(spec).toContain('state.duration > 30')
     expect(spec).toContain('let retried = false')
     expect(spec).toContain('resumeBtn')
-    expect(read('playwright.synthetic.config.js')).toContain("channel: 'chrome'")
+    expect(config).toContain("channel: 'chrome'")
+    expect(config).toContain('--autoplay-policy=no-user-gesture-required')
     expect(read('src/player/useAudioEngine.js')).toContain('canplay')
     expect(spec).toContain('!Number.isFinite(state.duration)')
     expect(spec).not.toContain('getByText(TRACK_TA).first().click()')
@@ -47,4 +49,3 @@ describe('synthetic workflow gate', () => {
     expect(read('public/_routes.json')).toContain('/tamil-christian-songs')
   })
 })
-// PR #228: channel chrome locks AAC decode in synthetic.

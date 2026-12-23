@@ -26,15 +26,18 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://nandhamusic.pages.dev',
     browserName: 'chromium',
-    // System Chrome, not Playwright's headless-shell Chromium: the
-    // shell build ships without proprietary AAC decoding, so signed
-    // HLS segments never decode and currentTime stays 0 even though
-    // mint/duration/src pass. Chrome (preinstalled on GitHub runners)
-    // decodes AAC like a real listener browser.
+    // System Chrome (AAC decode) + no-user-gesture autoplay policy:
+    // signed mint is async, so by the time HLS canplay fires the
+    // original click's transient activation has expired and headless
+    // Chrome leaves audio paused at currentTime 0 (synthetic #38).
+    // A real listener tap is still exercised by the spec clicks;
+    // this only stops the headless autoplay gate masking playback.
     channel: 'chrome',
+    launchOptions: {
+      args: ['--autoplay-policy=no-user-gesture-required'],
+    },
     trace: 'off',
     video: 'off',
     screenshot: 'off',
   },
 })
-// PR #228: channel chrome is the AAC fix; do not revert to headless shell.
