@@ -434,6 +434,7 @@ Version: v1.2.47 state · 18 Dec 2026
 
 
 - [x] `scripts/gate-advisor.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+- [x] `scripts/danger-osv.test.js` - danger OSV regression: danger >=14 pinned, no parse-git-config in lockfile (v1.2.71)
 
 - [x] `dangerfile.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
 
