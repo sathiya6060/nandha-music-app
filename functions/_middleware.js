@@ -21,7 +21,7 @@ export function isKnownRoute(pathname) { return KNOWN.some((re) => re.test(Strin
 
 // Alias routes (App.jsx Navigate targets) served as real 301s so
 // crawlers and shares land on the canonical page, not a JS redirect.
-export const ALIASES = { '/signup': '/login?mode=signup', '/press': '/epk', '/artist': '/discover', '/about': '/epk' }
+export const ALIASES = { '/signup': '/login?mode=signup', '/press': '/epk', '/artist': '/discover', '/about': '/epk', '/tamil-christian-songs': '/discover' }
 export function aliasTarget(pathname) { return ALIASES[pathname.replace(/\/$/, '') || '/'] || null }
 
 // App/private routes: thin shells or personal pages. noindex via meta
