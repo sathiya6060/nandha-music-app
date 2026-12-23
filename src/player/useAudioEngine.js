@@ -173,7 +173,10 @@ export function useAudioEngine({
       const startPlayback = async (attempt = 0) => {
       started = true
         try {
+          const onCanPlay = () => { if (audio.paused) void audio.play().catch(() => {}) }
+          audio.addEventListener('canplay', onCanPlay, { once: true })
           await audio.play()
+          if (audio.paused && audio.readyState >= 3) void audio.play().catch(() => {})
           if (seq !== loadSeqRef.current) return
           setIsPlaying(true)
           setIsLoading(false)
