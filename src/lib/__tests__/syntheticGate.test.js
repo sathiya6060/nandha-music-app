@@ -29,6 +29,7 @@ describe('synthetic workflow gate', () => {
     expect(spec).toContain('state.duration > 30')
     expect(spec).toContain('let retried = false')
     expect(spec).toContain('play()?.catch')
+    expect(spec).toContain('!Number.isFinite(state.duration)')
     expect(spec).not.toContain('getByText(TRACK_TA).first().click()')
   })
   it('redis guard never queries profiles for anonymous', () => {
