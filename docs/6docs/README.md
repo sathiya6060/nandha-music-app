@@ -23,6 +23,7 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
 
 ## Changelog
+- **23 Dec 2026 — canplay resume:** player retries play on canplay; synthetic resume gesture clicks Play/Pause. Gate test locks both. No change to the other 6 documents.
 - **23 Dec 2026 — synthetic duration NaN:** HLS duration can be NaN/Infinity in headless; signed-playback accepts non-finite duration with mint+past-gate proof. Gate test locks it. No change to the other 6 documents.
 - **23 Dec 2026 — synthetic retry catch:** signed-playback retry catches play() AbortError and polls 45s so HLS can start. Gate test locks catch. No change to the other 6 documents.
 - **23 Dec 2026 — SEO alias:** /tamil-christian-songs aliases to /discover (middleware + _routes) so the internal SEO link resolves instead of 404 blocking deploy. Gate test locks it. No change to the other 6 documents.
