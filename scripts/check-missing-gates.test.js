@@ -8,7 +8,7 @@ describe('check-missing-gates', () => {
   });
   it('inventory covers every audited category', () => {
     expect(GATE_INVENTORY.map(([label]) => label)).toEqual(expect.arrayContaining([
-      'security scan', 'synthetic', 'mutation on PR', 'docs links', 'architecture',
+      'security scan', 'synthetic', 'mutation weekly', 'docs links', 'architecture',
     ]));
   });
   it('reports missing gates for an empty root', () => {
