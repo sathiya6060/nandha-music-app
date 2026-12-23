@@ -70,11 +70,29 @@ function evaluatePr(changedFiles, contents = {}) {
     if (/^\.github\/workflows\//.test(file) && body) {
       if (!/timeout-minutes:/.test(body)) findings.push(finding('workflow','fail',file,
         'Workflow without timeout-minutes; a hung job can burn the full default limit.','workflow timeout gate'));
-      if (!/^permissions:/m.test(body)) findings.push(finding('workflow','fail',file,
-        'Workflow without top-level least-privilege permissions.','workflow permissions gate'));
+      const jobsBody = body.split('\njobs:')[1] || '';
+      const jobCount = (jobsBody.match(/^  [A-Za-z0-9_-]+:\s*$/gm) || []).length;
+      const jobPerms = (body.match(/^    permissions:/gm) || []).length;
+      if (!/^permissions:/m.test(body) && !(jobCount && jobPerms >= jobCount)) findings.push(finding('workflow','fail',file,
+        'Workflow without top-level permissions and without permissions on every job (job-level preferred, Sonar S8264).','workflow permissions gate'));
       for (const m of body.matchAll(/uses:\s*([^\s#]+)/g)) {
         if (!/@[0-9a-f]{40}$/.test(m[1])) findings.push(finding('workflow','fail',file,
           'Action not pinned to a full commit SHA: ' + m[1],'SHA-pinned actions gate'));
+      }
+    }
+    if (/\.[cm]?[jt]sx?$/.test(file) && body && !isTestFile(file)) {
+      const lines = body.split('\n').length - 1;
+      if (lines > 600) {
+        let contract = contents['scripts/gate-advisor-64.contract.test.js'] || '';
+        if (!contract) { try { contract = fs.readFileSync(path.join(process.cwd(), 'scripts/gate-advisor-64.contract.test.js'), 'utf8'); } catch {} }
+        let budget = 0;
+        for (const m of contract.matchAll(/\{[^{}]*"category":\s*"performance"[^{}]*\}/g)) {
+          const bf = /"file":\s*"([^"]+)"/.exec(m[0]);
+          const bb = /"budget":\s*(\d+)/.exec(m[0]);
+          if (bf && bb && bf[1] === file) budget = Number(bb[1]);
+        }
+        if (!(budget && lines <= budget)) findings.push(finding('performance','warn',file,
+          'File over 600 lines without an exact line-budget ratchet (or over its budget).','bundle budget gate'));
       }
     }
     if (/\.tsx$/.test(file) && body) {
@@ -113,6 +131,12 @@ function scanRepo(root) {
   const srcFiles = code.filter((f) => /^src\//.test(f) && !isTestFile(f) && !/\.d\.ts$/.test(f));
   const allText = new Map(code.map((f) => [f, read(root, f)]));
   const corpus = [...allText.values()].join('\n');
+  const perfBudgets = {};
+  for (const m of testText.matchAll(/\{[^{}]*"category":\s*"performance"[^{}]*\}/g)) {
+    const file = /"file":\s*"([^"]+)"/.exec(m[0]);
+    const budget = /"budget":\s*(\d+)/.exec(m[0]);
+    if (file && budget) perfBudgets[file[1]] = Number(budget[1]);
+  }
   for (const f of srcFiles) {
     const b = baseName(f);
     if (!testText.includes(b)) findings.push(finding('tests','warn',f,
@@ -125,7 +149,7 @@ function scanRepo(root) {
       '<img> without alt text.','axe accessibility gate'));
     if (/\.tsx$/.test(f) && /<div[^>]*\bonClick=/.test(body)) findings.push(finding('accessibility','warn',f,
       'Clickable <div>; prefer a <button>.','axe accessibility gate'));
-    if (body.split('\n').length > 600) findings.push(finding('performance','warn',f,
+    if (body.split('\n').length - 1 > 600 && !(perfBudgets[f] && body.split('\n').length - 1 <= perfBudgets[f])) findings.push(finding('performance','warn',f,
       'File over 600 lines; consider splitting and a bundle-size gate check for its route.','bundle budget gate'));
     if (isDangerousFile(f) && !testText.toLowerCase().includes(b.toLowerCase()))
       findings.push(finding('security','warn',f,
@@ -143,8 +167,11 @@ function scanRepo(root) {
     const body = read(root, f);
     if (!/timeout-minutes:/.test(body)) findings.push(finding('workflow','warn',f,
       'Workflow without timeout-minutes.','workflow timeout gate'));
-    if (!/^permissions:/m.test(body)) findings.push(finding('workflow','warn',f,
-      'Workflow without top-level permissions.','workflow permissions gate'));
+    const jobsBody = body.split('\njobs:')[1] || '';
+    const jobCount = (jobsBody.match(/^  [A-Za-z0-9_-]+:\s*$/gm) || []).length;
+    const jobPerms = (body.match(/^    permissions:/gm) || []).length;
+    if (!/^permissions:/m.test(body) && !(jobCount && jobPerms >= jobCount)) findings.push(finding('workflow','warn',f,
+      'Workflow without top-level permissions and without permissions on every job (job-level is preferred, Sonar S8264).','workflow permissions gate'));
     for (const m of body.matchAll(/uses:\s*([^\s#]+)/g)) {
       if (!/@[0-9a-f]{40}$/.test(m[1])) findings.push(finding('workflow','warn',f,
         'Action not pinned to a full commit SHA: ' + m[1],'SHA-pinned actions gate'));

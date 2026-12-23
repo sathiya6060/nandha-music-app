@@ -85,3 +85,24 @@ describe('gate-advisor existing-code scan + reporting', () => {
       expect(m[1]).toMatch(/@[0-9a-f]{40}$/)
   })
 })
+
+describe('gate-advisor 64 exact-gate recognition (forced failure)', () => {
+  const big = 'x\n'.repeat(700)
+  it('performance: exact budget passes, growth or no budget fails', () => {
+    const budgetTest = '{ "category": "performance", "file": "src/big.jsx", "budget": 700 } big'
+    const ok = evaluatePr(['src/big.jsx', 'scripts/gate-advisor-64.contract.test.js'], { 'src/big.jsx': big, 'scripts/gate-advisor-64.contract.test.js': budgetTest })
+    expect(ok.some((x) => x.category === 'performance')).toBe(false)
+    const grown = evaluatePr(['src/big.jsx', 'scripts/gate-advisor-64.contract.test.js'], { 'src/big.jsx': big + 'y\n', 'scripts/gate-advisor-64.contract.test.js': budgetTest })
+    expect(grown.some((x) => x.category === 'performance')).toBe(true)
+    const none = evaluatePr(['src/big.jsx'], { 'src/big.jsx': big })
+    expect(none.some((x) => x.category === 'performance')).toBe(true)
+  })
+  it('workflow: job-level permissions pass, missing job permissions fail', () => {
+    const jobLevel = 'name: X\non: push\njobs:\n  a:\n    permissions:\n      contents: read\n    timeout-minutes: 5\n    runs-on: ubuntu-latest\n'
+    const ok = evaluatePr(['.github/workflows/x.yml'], { '.github/workflows/x.yml': jobLevel })
+    expect(ok.some((x) => x.category === 'workflow' && /permissions/.test(x.message))).toBe(false)
+    const missing = 'name: X\non: push\njobs:\n  a:\n    timeout-minutes: 5\n    runs-on: ubuntu-latest\n  b:\n    permissions:\n      contents: read\n    timeout-minutes: 5\n    runs-on: ubuntu-latest\n'
+    const bad = evaluatePr(['.github/workflows/x.yml'], { '.github/workflows/x.yml': missing })
+    expect(bad.some((x) => x.category === 'workflow' && /permissions/.test(x.message))).toBe(true)
+  })
+})

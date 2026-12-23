@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.70] - 2026-12-23
+- Gate Advisor 64/64 gates (run 51177171693): all 64 findings (dead-code 4, security 12, tests 36, docs 1, workflow 1, performance 10) locked as exact gates in `scripts/gate-advisor-64.contract.test.js` with finding -> gate -> proof mapping in `docs/6docs/gate-advisor.md`, forced-failure proof per category, exact performance line-budget ratchets, job-level workflow permissions lock (S8264), and `editor-sections` docs. Re-scan: 64 -> 0 findings. No seed, no CAPTCHA change.
+
 ## [1.2.69] - 23 Dec 2026
 - Gate Advisor (Danger JS + reviewdog) added; see docs/6docs/gate-advisor.md.
 - Gap fix (PageSpeed/ZAP/axe, gate-first): lazy shell chunks (MobilePlayer/Aarti) inside ErrorBoundary so a stale-shell chunk 404 cannot crash the app/remove <main> (landmark-one-main + errors-in-console root cause), vite:preloadError one-reload recovery, build-scoped edge cache key, source maps emitted (valid-source-maps), middleware sitemap security headers (ZAP 10021/10035, bypassed _headers), CSP Sentry ingest host pinned exact (ZAP 10055 wildcard notice; COEP credentialless kept — require-corp would block Supabase covers with no CORP header), axe chromium cache + 25m timeout. Gate: gapFixGate.test.js 7 assertions, RED 7/7 before fix. Synthetic secrets missing (names only): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, E2E_LISTENER_EMAIL, E2E_LISTENER_PASSWORD. Deploy PageSpeed 1.0 + ZAP green = UNVERIFIED until deploy/scan proof.

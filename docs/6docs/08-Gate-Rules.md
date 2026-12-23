@@ -270,3 +270,4 @@ Free, no-card tools added to Security Scan (`.github/workflows/security-scan.yml
 - Knip 6.57.0 (ISC): `knip.json` exact entry/project; fails on unused files, dependencies, and exports. Only exact ignores: `jsr` (Deno jsr: specifier in Supabase functions) and `ffmpeg` binary (system tool in scripts). First run: 1 unused file, 2 unused deps (removed), 43 unused exports (unexported/removed).
 
 Contract: `src/lib/__tests__/osvSbomKnipContract.test.js` locks all three jobs, pins, permissions, timeouts, and no broad Knip ignores. Local: `npm run knip`, `npm run sbom:validate`.
+- Gate Advisor 64/64 (run 51177171693): every finding in docs/6docs/gate-advisor.md GA64-01..GA64-64 has an exact gate + proof in scripts/gate-advisor-64.contract.test.js; performance budgets are exact ratchets, workflow permissions stay job-level (S8264), editor-sections is documented, dead-code references must not be removed without updating the mapping.
