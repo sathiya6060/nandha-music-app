@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.69 state · 23 Dec 2026
+Version: v1.2.70 state · 23 Dec 2026
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.
@@ -99,4 +99,4 @@ Free/open-source only, owner order: `.github/workflows/security-scan.yml` runs o
 
 - v1.2.67 (20 Dec 2026): deploy #43 CLS source fix (topbar selector, captcha slot, detail/discover reserves).
 
-- v1.2.69 (20 Dec 2026): inline CLS reserves topbar/auth/captcha.
+- v1.2.70 (20 Dec 2026): inline CLS reserves topbar/auth/captcha.

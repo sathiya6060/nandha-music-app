@@ -249,7 +249,7 @@ commit -> live verify -> close issue only after live proof. Repeat =
 
 ## Changelog
 
-- 2026-12-22 (v1.2.69, unchanged): PR #193 blocker fix — PageSpeed a11y section-row focusable region, workflow hardening (zizmor 52->0), mutation gate Node 22, devDeps updates.
+- 2026-12-22 (v1.2.70, unchanged): PR #193 blocker fix — PageSpeed a11y section-row focusable region, workflow hardening (zizmor 52->0), mutation gate Node 22, devDeps updates.
 
 - 2026-12-22 (v1.2.68, unchanged): gap-fix gate `gapFixGate.test.js` — landmark/console chunk isolation, build-scoped edge cache, source maps, sitemap middleware headers, CSP exact Sentry host, axe cache/timeout. Forced-failure: gate RED 7/7 pre-fix.
 
@@ -270,3 +270,4 @@ Free, no-card tools added to Security Scan (`.github/workflows/security-scan.yml
 - Knip 6.57.0 (ISC): `knip.json` exact entry/project; fails on unused files, dependencies, and exports. Only exact ignores: `jsr` (Deno jsr: specifier in Supabase functions) and `ffmpeg` binary (system tool in scripts). First run: 1 unused file, 2 unused deps (removed), 43 unused exports (unexported/removed).
 
 Contract: `src/lib/__tests__/osvSbomKnipContract.test.js` locks all three jobs, pins, permissions, timeouts, and no broad Knip ignores. Local: `npm run knip`, `npm run sbom:validate`.
+- Gate Advisor 64/64 (run 51177171693): every finding in docs/6docs/gate-advisor.md GA64-01..GA64-64 has an exact gate + proof in scripts/gate-advisor-64.contract.test.js; performance budgets are exact ratchets, workflow permissions stay job-level (S8264), editor-sections is documented, dead-code references must not be removed without updating the mapping.

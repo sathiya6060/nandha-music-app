@@ -1,6 +1,6 @@
 # 1. PRD — Nandha Music App
 
-Version: v1.2.69 state · 23 Dec 2026
+Version: v1.2.70 state · 23 Dec 2026
 
 ## Objective
 Spotify-style streaming web app/PWA for Nandha Music — Tamil devotional, love and melody songs. Free to listen, fast on mobile, manageable by the label without a developer. Site: https://nandhamusic.pages.dev
