@@ -1,4 +1,4 @@
-# Gate Advisor (Danger JS + reviewdog) — v1.2.69, 23 Dec 2026
+# Gate Advisor (Danger JS + reviewdog) — v1.2.70, 23 Dec 2026
 
 A tool that reviews existing code and suggests what gate to add, plus
 new-code PR gate suggestions. It does not replace any existing gate; it

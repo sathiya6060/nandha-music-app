@@ -1,6 +1,6 @@
 # Nandha Music — 6-Document Pack
 
-Current state: **v1.2.69**. Live commit/build truth is `https://nandhamusic.pages.dev/version.json` — never copy a live SHA into this doc (it goes stale). SW caches v7. Pack stored in GitHub under `docs/6docs/`.
+Current state: **v1.2.70**. Live commit/build truth is `https://nandhamusic.pages.dev/version.json` — never copy a live SHA into this doc (it goes stale). SW caches v7. Pack stored in GitHub under `docs/6docs/`.
 
 | # | Document | File |
 |---|---|---|
