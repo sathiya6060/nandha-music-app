@@ -47,3 +47,4 @@ describe('synthetic workflow gate', () => {
     expect(read('public/_routes.json')).toContain('/tamil-christian-songs')
   })
 })
+// PR #228: channel chrome locks AAC decode in synthetic.
