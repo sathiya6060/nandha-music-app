@@ -37,3 +37,4 @@ export default defineConfig({
     screenshot: 'off',
   },
 })
+// PR #228: channel chrome is the AAC fix; do not revert to headless shell.
