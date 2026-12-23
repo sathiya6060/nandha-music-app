@@ -446,3 +446,10 @@ Version: v1.2.47 state · 18 Dec 2026
 - [x] `gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
 
 - [x] `gate-advisor.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+
+## Missing-gates gate (added 23 Dec 2026)
+- Workflow: `missing-gates.yml` — docs links + gate inventory on PR/push.
+- Scripts: `check-missing-gates.mjs`, `check-missing-gates.test.js`.
+
+
+
