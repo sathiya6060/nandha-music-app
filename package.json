@@ -1,7 +1,7 @@
 {
   "name": "nandha-music-app",
   "private": true,
-  "version": "1.2.70",
+  "version": "1.2.71",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -51,7 +51,7 @@
     "@stryker-mutator/vitest-runner": "^10.2.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "danger": "12.3.3",
+    "danger": "14.2.0",
     "jsdom": "^31.0.1",
     "oxlint": "^1.95.0",
     "typescript": "5.9.3",

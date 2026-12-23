@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.71] - 2026-12-23
+
+### Fixed
+- OSV: updated pinned devDependency  12.3.3 -> 14.2.0 (latest passing the 24h Deno dependency-age gate; 14.2.1/14.2.2 are under 24h old), removing vulnerable parse-git-config and old @octokit packages; Gate Advisor dangerfile unchanged and still runs (Node >=20.18.1 required by danger 14, repo engines already satisfy it).
+
 ## [1.2.70] - 2026-12-23
 - Gate Advisor 64/64 gates (run 51177171693): all 64 findings (dead-code 4, security 12, tests 36, docs 1, workflow 1, performance 10) locked as exact gates in `scripts/gate-advisor-64.contract.test.js` with finding -> gate -> proof mapping in `docs/6docs/gate-advisor.md`, forced-failure proof per category, exact performance line-budget ratchets, job-level workflow permissions lock (S8264), and `editor-sections` docs. Re-scan: 64 -> 0 findings. No seed, no CAPTCHA change.
 
