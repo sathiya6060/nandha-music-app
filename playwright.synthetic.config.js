@@ -26,8 +26,15 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://nandhamusic.pages.dev',
     browserName: 'chromium',
+    // System Chrome, not Playwright's headless-shell Chromium: the
+    // shell build ships without proprietary AAC decoding, so signed
+    // HLS segments never decode and currentTime stays 0 even though
+    // mint/duration/src pass. Chrome (preinstalled on GitHub runners)
+    // decodes AAC like a real listener browser.
+    channel: 'chrome',
     trace: 'off',
     video: 'off',
     screenshot: 'off',
   },
 })
+// PR #228: channel chrome is the AAC fix; do not revert to headless shell.
