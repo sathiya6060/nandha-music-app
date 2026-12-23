@@ -1,6 +1,6 @@
 # 5. Backend Schema (ERD) — Nandha Music
 
-Version: v1.2.70 state · 23 Dec 2026 · Source: Supabase migrations through 039 (verify against live DB before schema work)
+Version: v1.2.71 state · 23 Dec 2026 · Source: Supabase migrations through 039 (verify against live DB before schema work)
 
 ## Entities (public schema, migrations through 039)
 profiles · user_roles · artists · albums · tracks · lyrics · playlists · playlist_tracks · liked_tracks · followed_artists · play_events · admin_audit_log · slug_redirects · track_preview_tokens · recent_searches · audio_mints · audio_mint_flags · audio_mint_log · security_events · search_misses · site_settings · audio_keys

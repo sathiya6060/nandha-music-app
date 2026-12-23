@@ -1,4 +1,4 @@
-# Gate Advisor - existing-code scan (saved snapshot, v1.2.70)
+# Gate Advisor - existing-code scan (saved snapshot, v1.2.71)
 
 Before: 64 findings on `main` (f117528, PR #213 merge), run https://github.com/sathiya6060/nandha-music-app/actions/runs/51177171693
 After: 0 findings with the 64/64 exact gates in `scripts/gate-advisor-64.contract.test.js` (mapping GA64-01..GA64-64 in `docs/6docs/gate-advisor.md`).
