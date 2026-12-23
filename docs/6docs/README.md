@@ -45,3 +45,6 @@ Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um a
 
 - **23 Dec 2026 — synthetic Chrome AAC:** synthetic uses system Chrome channel (headless-shell Chromium lacks AAC decode, currentTime stayed 0); gate test locks channel. No change to the other 6 documents.
 
+
+- **23 Dec 2026 — synthetic Chrome AAC (PR #228):** synthetic uses system Chrome channel; headless-shell Chromium lacks AAC decode so HLS currentTime stayed 0. Gate test locks channel. No change to the other 6 documents.
+
