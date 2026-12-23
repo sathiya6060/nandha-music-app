@@ -29,14 +29,17 @@ describe('synthetic workflow gate', () => {
     expect(spec).toContain('state.duration > 30')
     expect(spec).toContain('let retried = false')
     expect(spec).toContain('resumeBtn')
+    expect(read('playwright.synthetic.config.js')).toContain("channel: 'chrome'")
     expect(read('src/player/useAudioEngine.js')).toContain('canplay')
     expect(spec).toContain('!Number.isFinite(state.duration)')
     expect(spec).not.toContain('getByText(TRACK_TA).first().click()')
   })
+
   it('redis guard never queries profiles for anonymous', () => {
     const guard = read('src/lib/redisGuard.js')
     expect(guard).toContain('if (!userId) return false')
   })
+
   it('tamil-christian-songs alias resolves', () => {
     expect(read('functions/_middleware.js')).toContain(
       "'/tamil-christian-songs': '/discover'",
