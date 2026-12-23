@@ -440,7 +440,7 @@ Version: v1.2.47 state · 18 Dec 2026
 - [x] `.github/workflows/gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
 
 - [x] `gate-advisor.test.js` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
-- [x] `gate-advisor-64.contract.test.js` - Gate Advisor 64/64 exact gates, PR #225, v1.2.70; regression: scripts/gate-advisor-64.contract.test.js
+- [x] `gate-advisor-64.contract.test.js` - Gate Advisor 64/64 exact gates, PR #225, v1.2.71; regression: scripts/gate-advisor-64.contract.test.js
 
 - [x] `gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
 
