@@ -23,6 +23,7 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
 
 ## Changelog
+- **23 Dec 2026 — synthetic retry catch:** signed-playback retry catches play() AbortError and polls 45s so HLS can start. Gate test locks catch. No change to the other 6 documents.
 - **23 Dec 2026 — SEO alias:** /tamil-christian-songs aliases to /discover (middleware + _routes) so the internal SEO link resolves instead of 404 blocking deploy. Gate test locks it. No change to the other 6 documents.
 - **23 Dec 2026 — redis anonymous guard:** anonymous visitors never query profiles with id=undefined (400 console error broke PageSpeed best-practices gate on deploy #82). Gate test locks the guard. No change to the other 6 documents.
 - **23 Dec 2026 ZAP 10027 bundle:** strip-bundle-comments generateBundle plugin strips preserved legal block comments and rewrites router regex; remaining 10027 is documented IGNORE in .zap/rules.tsv (false positive: regex slash sequences look like // comment, later query:this matches QUERY, no real comment) (legalComments none alone insufficient under Rolldown/Oxc) (last ZAP WARN). Gate: zapWarnZeroGate locks it. Other 6 docs checked - no PRD/flow/design/schema change. 
