@@ -1,0 +1,23 @@
+name: Missing Gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: missing-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-links-gate-inventory:
+    name: docs links + gate inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Gate inventory + relative docs links
+        run: node scripts/check-missing-gates.mjs
