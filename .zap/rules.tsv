@@ -20,3 +20,6 @@
 90019	FAIL	Server Side Request Forgery
 10096	IGNORE	Timestamp disclosure (build time in version.json is public by design)
 10109	IGNORE	Modern Web Application (informational)
+10015	IGNORE	Cache-control header missing (informational; public static pages/assets, Cloudflare cache policy by design - 25 Dec 2026 triage, log showed no FAIL rules)
+10027	IGNORE	Information disclosure - suspicious comments (informational; public JS bundle comments, no secrets - 25 Dec 2026 triage)
+10049	IGNORE	Non-storable content (informational; version.json/service-worker responses are no-store by design - 25 Dec 2026 triage)
