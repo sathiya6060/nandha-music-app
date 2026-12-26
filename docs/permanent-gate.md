@@ -96,3 +96,15 @@ RCA → root-cause fix → regression test in this gate → CI green →
 merge → deploy → live proof (buildId/commit changed and the
 feature check passes). Never weaken, skip, or allowlist a gate test
 to make CI green; a red gate is a blocker to report, not to hide.
+
+
+## Synthetic signed-playback never-repeat gate
+
+Mandatory regression gate (CI skill rule): code-fix work must never repeat. Every synthetic/playback fix ships a permanent gate in `syntheticGate.test.js` in the same PR; no gate, no merge.
+
+- Root cause first, logged with safe diagnostics only: `[signed-playback] stall-retry` / `final-state` with paused, currentTime, duration, readyState, networkState, errorCode, srcKind, mint statuses. Never log signed URLs, tokens, or credentials.
+- Delivery/codec/host are separate checks: mint 200 is not playback. PASS requires signed src, full duration, and currentTime > 6.5s (past the 5s guest gate) in the live synthetic run.
+- HLS first-fragment wait is 12s before MP3 fallback; the 800ms cap that raced attachMedia and reset src is forbidden by gate test.
+- Synthetic config stays retries: 0 and autoplay-policy enabled; assertions are never weakened, skipped, or allowlisted to turn a run green.
+- Deploy proof before synthetic proof: merge, deploy exact merge commit, then dispatch Synthetic with expected_sha = merged SHA. A synthetic run against stale production is UNVERIFIED, not PASS or FAIL of the fix.
+- Report every verification as PASS, FAIL, or UNVERIFIED with run links. Queued/expected checks are UNVERIFIED, never green.

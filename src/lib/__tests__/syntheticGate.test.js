@@ -49,3 +49,45 @@ describe('synthetic workflow gate', () => {
     expect(read('public/_routes.json')).toContain('/tamil-christian-songs')
   })
 })
+
+describe('synthetic never-repeat permanent regression gate', () => {
+  it('locks delivery, codec/host, deploy proof and diagnostics', () => {
+    const workflow = read('.github/workflows/synthetic.yml')
+    const config = read('playwright.synthetic.config.js')
+    const spec = read('e2e/signed-playback.spec.js')
+    const engine = read('src/player/useAudioEngine.js')
+    const gateDoc = read('docs/permanent-gate.md')
+    expect(workflow).toContain('expected_sha:')
+    expect(workflow).toContain('EXPECTED_COMMIT_SHA: ${{ inputs.expected_sha }}')
+    expect(workflow).toContain('cron: "17 */6 * * *"')
+    expect(config).toContain('retries: 0')
+    expect(spec).toContain('[signed-playback] stall-retry')
+    expect(spec).toContain('[signed-playback] final-state')
+    expect(spec).toContain('readyState')
+    expect(spec).toContain('networkState')
+    expect(engine).toContain('setTimeout(() => resolve(null), 12000)')
+    expect(engine).not.toContain('setTimeout(() => resolve(null), 800)')
+    expect(gateDoc).toContain('Synthetic signed-playback never-repeat gate')
+  })
+})
+
+describe('synthetic run 54 HLS duration gate', () => {
+  it('polls 75s for stepwise HLS duration growth, assertions unchanged', () => {
+    const spec = read('e2e/signed-playback.spec.js')
+    const config = read('playwright.synthetic.config.js')
+    expect(spec).toContain('Date.now() + 75000')
+    expect(spec).toContain('state.duration > 30')
+    expect(config).toContain('timeout: 150 * 1000')
+    expect(config).toContain('retries: 0')
+  })
+})
+
+
+
+
+
+
+
+
+
+
