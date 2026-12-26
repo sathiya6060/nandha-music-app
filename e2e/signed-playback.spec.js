@@ -67,7 +67,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
   // Poll only safe playback facts; src/currentSrc never leave the page.
   const deadline = Date.now() + 45000
   let state = null
-  let retried = false
+  let retried = false; let retryCount = 0; let lastRetryAt = 0; const pollStartedAt = Date.now()
   while (Date.now() < deadline) {
     state = await page.evaluate(() => {
       const audio = document.querySelector('audio')
@@ -78,7 +78,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
         currentTime: audio.currentTime,
         duration: audio.duration,
         readyState: audio.readyState,
-        errorCode: audio.error?.code || null,
+        errorCode: audio.error?.code || null, networkState: audio.networkState,
         // hls.js attaches signed HLS via a blob: MediaSource URL; mint +
         // duration + past-gate assertions below prove it is the full song.
         srcKind:
@@ -102,18 +102,18 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
     )
       break
     // Async mint can expire the click gesture and leave audio paused
-    // at 0; a listener would tap play again, so retry once.
-    if (!retried && Date.now() > deadline - 20000 && state?.paused) {
-      retried = true
+    // at 0, or unpaused but stalled buffering at 0 (paused=false, so the old paused-only retry never fired in run #50); a listener would tap play again, so retry up to twice and log safe state.
+    if (retryCount < 2 && Date.now() - pollStartedAt > 12000 && Date.now() - lastRetryAt > 14000 && Date.now() < deadline - 12000 && state?.srcKind === 'signed' && state.currentTime < 6.5) {
+      retried = true; retryCount += 1; lastRetryAt = Date.now(); console.log('[signed-playback] stall-retry', JSON.stringify({ retryCount, ...state }))
       const resumeBtn = page.getByRole('button', { name: /^(Play|Pause)$/ }).last()
         const resumeLabel = await resumeBtn.getAttribute('aria-label').catch(() => null)
-        await resumeBtn.click().catch(() => {})
-        if (resumeLabel === 'Pause') { await page.waitForTimeout(500); await resumeBtn.click().catch(() => {}) }
+        await resumeBtn.click({ timeout: 3000 }).catch(() => {})
+        if (resumeLabel === 'Pause') { await page.waitForTimeout(500); await resumeBtn.click({ timeout: 3000 }).catch(() => {}) }
     }
     await page.waitForTimeout(500)
   }
 
-  expect(mintStatuses.length, 'signed-in play must call get-audio-url').toBeGreaterThan(0)
+  console.log('[signed-playback] final-state', JSON.stringify({ ...state, mintStatuses, previewCount, consoleErrorCount, pageErrorCount, retryCount, retried })); expect(mintStatuses.length, 'signed-in play must call get-audio-url').toBeGreaterThan(0)
   expect(mintStatuses, 'every mint must succeed').toEqual(
     mintStatuses.map(() => 200),
   )
