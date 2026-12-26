@@ -466,3 +466,8 @@ Version: v1.2.47 state · 18 Dec 2026
 - [x] `03-test.md` — ADLC Test stage
 - [x] `04-gate.md` — ADLC Gate stage
 - [x] `05-monitor.md` — ADLC Monitor stage
+
+- [x] `e2eInventoryGate.test.js` — E2E inventory never-miss gate (all 23 specs mapped, no skip/fixme)
+- [x] `admin.spec.js` — admin E2E spec mapped in inventory
+
+
