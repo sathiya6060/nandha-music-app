@@ -1,0 +1,57 @@
+# Visual baseline generation: CI Linux ONLY (visual-testing rule).
+# Playwright official docs: rendering varies by host OS, so baselines must
+# be generated in the same environment that compares them (ubuntu-latest
+# CI). Never generate baselines on a local Windows/macOS machine.
+# Manual dispatch only; uploads PNG + .png.b64 twins as an artifact for
+# review, never auto-commits. Dynamic content is masked in
+# e2e/visual.spec.js (song-of-the-day, daily-mix, daypart-section) with a
+# frozen clock and animations disabled.
+# Free limits verified official 26 Dec 2026: GitHub Docs billing -
+# standard GitHub-hosted runners are free for public repositories;
+# Playwright visual comparisons are built-in, no third-party signup.
+name: Update visual baselines (CI Linux)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-visual-baselines
+  cancel-in-progress: false
+
+jobs:
+  baselines:
+    name: generate baselines (ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # actions/checkout v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      # actions/setup-node v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Install Playwright browser
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Generate visual baselines on CI Linux
+        run: ./node_modules/.bin/playwright test e2e/visual.spec.js --update-snapshots
+      - name: Encode base64 twins
+        run: |
+          for png in e2e/visual-baselines/*.png; do
+            base64 -w 0 "$png" > "$png.b64"
+          done
+          ls -la e2e/visual-baselines/
+      - name: Upload baselines artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-baselines-linux
+          path: e2e/visual-baselines/
+          if-no-files-found: error
+          retention-days: 7
