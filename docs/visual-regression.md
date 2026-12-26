@@ -119,3 +119,42 @@ it explicitly in the PR body and keep the assertion red until it is
 fixed; do not weaken the assertion. Moderate/minor findings are
 printed to the test output (`[axe:<route>] non-blocking …`) so the
 next item can pick them up.
+
+## CI Linux baseline rule (26 Dec 2026, visual-testing gate)
+
+- Screenshot baselines are generated ONLY on CI Linux: dispatch
+  `.github/workflows/update-visual-baselines.yml` (ubuntu-latest,
+  manual only). It runs `playwright test e2e/visual.spec.js
+  --update-snapshots`, encodes `.png.b64` twins and uploads an
+  artifact for review; it never auto-commits. Playwright official
+  docs (playwright.dev/docs/test-snapshots): rendering varies by
+  host OS, baselines must be generated in the same environment that
+  compares them. Never generate baselines on local Windows/macOS.
+- Mask dynamic content mandatory: `song-of-the-day`, `daily-mix`,
+  `daypart-section` masked, frozen clock `FROZEN_TIME`, animations
+  disabled, `maxDiffPixelRatio: 0.05`. Locked by
+  `src/lib/__tests__/visualGate.test.js` (at least 19 baselines).
+- Free limits verified official 26 Dec 2026 before any signup:
+  GitHub Docs billing says standard GitHub-hosted runners are
+  free for public repositories (docs.github.com billing,
+  GitHub Actions); Playwright visual comparisons are built-in.
+  No third-party visual service signup (Percy/Chromatic) needed;
+  their free limits remain UNVERIFIED and unused.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
