@@ -65,7 +65,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
   await card.locator('.track-card__play-btn').click()
 
   // Poll only safe playback facts; src/currentSrc never leave the page.
-  const deadline = Date.now() + 45000
+  const deadline = Date.now() + 75000 // run 54: HLS duration grows stepwise (10s window), playback started late after retries; assertions unchanged
   let state = null
   let retried = false; let retryCount = 0; let lastRetryAt = 0; const pollStartedAt = Date.now()
   while (Date.now() < deadline) {
