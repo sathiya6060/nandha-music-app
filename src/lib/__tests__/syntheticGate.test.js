@@ -70,3 +70,24 @@ describe('synthetic never-repeat permanent regression gate', () => {
     expect(gateDoc).toContain('Synthetic signed-playback never-repeat gate')
   })
 })
+
+describe('synthetic run 54 HLS duration gate', () => {
+  it('polls 75s for stepwise HLS duration growth, assertions unchanged', () => {
+    const spec = read('e2e/signed-playback.spec.js')
+    const config = read('playwright.synthetic.config.js')
+    expect(spec).toContain('Date.now() + 75000')
+    expect(spec).toContain('state.duration > 30')
+    expect(config).toContain('timeout: 150 * 1000')
+    expect(config).toContain('retries: 0')
+  })
+})
+
+
+
+
+
+
+
+
+
+
