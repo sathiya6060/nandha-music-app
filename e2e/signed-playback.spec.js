@@ -113,7 +113,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
     await page.waitForTimeout(500)
   }
 
-  console.log('[signed-playback] final-state', JSON.stringify({ ...state, mintStatuses, previewCount, consoleErrorCount, pageErrorCount, retryCount })); expect(mintStatuses.length, 'signed-in play must call get-audio-url').toBeGreaterThan(0)
+  console.log('[signed-playback] final-state', JSON.stringify({ ...state, mintStatuses, previewCount, consoleErrorCount, pageErrorCount, retryCount, retried })); expect(mintStatuses.length, 'signed-in play must call get-audio-url').toBeGreaterThan(0)
   expect(mintStatuses, 'every mint must succeed').toEqual(
     mintStatuses.map(() => 200),
   )
