@@ -23,6 +23,7 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
 
 ## Changelog
+- **26 Dec 2026 — synthetic signed-playback stall (run #50 / 51951081191):** root cause: signed src + full duration but currentTime stayed 0 for 45s; the only resume gesture required paused=true, so an unpaused buffering stall (paused=false, play() pending) never retried and no safe state was logged, and HLS fatal fallback dropped autoplay intent when paused at 0. Fix: retry up to twice below the gate regardless of paused, bound resume clicks, log safe state only (paused/currentTime/duration/readyState/networkState/errorCode/srcKind), keep autoplay intent on HLS fatal at 0. Gate test locks it. Other 6 documents checked — no PRD/flow/design/schema change.
 - **23 Dec 2026 — canplay resume:** player retries play on canplay; synthetic resume gesture clicks Play/Pause. Gate test locks both. No change to the other 6 documents.
 - **23 Dec 2026 — synthetic duration NaN:** HLS duration can be NaN/Infinity in headless; signed-playback accepts non-finite duration with mint+past-gate proof. Gate test locks it. No change to the other 6 documents.
 - **23 Dec 2026 — synthetic retry catch:** signed-playback retry catches play() AbortError and polls 45s so HLS can start. Gate test locks catch. No change to the other 6 documents.

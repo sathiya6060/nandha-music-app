@@ -114,7 +114,7 @@ export function useAudioEngine({
           onFatal: () => {
             if (seq !== loadSeqRef.current) return
             if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
-            void attachSrcImpl(audio, trackToLoad, { autoplay: started ? !audio.paused : autoplay, startAt: audio.currentTime || 0, silent: true, skipHls: true })
+            void attachSrcImpl(audio, trackToLoad, { autoplay: started ? !audio.paused || audio.currentTime === 0 : autoplay, startAt: audio.currentTime || 0, silent: true, skipHls: true })
           },
         })
         const handle = await Promise.race([
