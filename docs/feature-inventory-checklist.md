@@ -471,3 +471,10 @@ Version: v1.2.47 state · 18 Dec 2026
 - [x] `admin.spec.js` — admin E2E spec mapped in inventory
 
 
+
+- [x] `visualGate.test.js` — visual regression CI-Linux baseline + mask dynamic gate
+- [x] `update-visual-baselines.yml` — manual CI Linux visual baseline generation workflow
+- [x] `visual-regression.md` — visual regression docs, CI Linux rule, official free limits
+
+
+
