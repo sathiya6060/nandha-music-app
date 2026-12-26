@@ -241,6 +241,17 @@ async function invokeWriteProxy(body) {
     try {
       const { data } = await supabase.auth.getSession();
       token = data?.session?.access_token;
+      const userId = data?.session?.user?.id;
+    if (!userId) return false; // anonymous: never query profiles with id=undefined (400 console error breaks PageSpeed/synthetic gates)
+      // Non-admin listeners must not call the write proxy: the Edge
+      // function rejects them 403 and the browser logs it as a console
+      // error (synthetic zero-console gate). Admin-only cache fill.
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', userId)
+        .maybeSingle();
+      if (profile?.role !== 'admin') return false;
     } catch {
       return false;
     }

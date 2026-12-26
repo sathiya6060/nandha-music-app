@@ -2476,6 +2476,13 @@
         "status": "unverified"
       },
       {
+        "category": "Workflows",
+        "evidence": "Added 22 Dec 2026 (owner order); weekly Stryker mutation gate, local scoped run 82.80% vs break floor 80; listing is not PASS",
+        "id": "mutation.yml",
+        "knownGap": "First green scheduled/manual GitHub run pending; not PASS",
+        "status": "unverified"
+      },
+      {
         "category": "Protection-gate inventory extension",
         "evidence": "Playwright guest/permanent-gate.spec.js in CI",
         "id": "permanent-gate.spec.js",
@@ -2522,6 +2529,13 @@
         "evidence": "21 Dec 2026 PageSpeed image-delivery fix; CI contract test enforces listing",
         "id": "coverVariantsData.mjs",
         "knownGap": "Individual evidence/status proof pending; listing is not PASS",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "antiLoopChain.test.js threshold tests 22 Dec 2026; external alert firing UNVERIFIED",
+        "id": "alertRules.js",
+        "knownGap": "PostHog/Sentry/Better Stack dashboard firing not yet forced-failure proven",
         "status": "unverified"
       }
     ],
@@ -3123,14 +3137,14 @@
       "Admin screens": 15,
       "Edge Functions": 4,
       "Gate files": 9,
-      "Lib services": 55,
+      "Lib services": 56,
       "Migrations": 22,
       "Pages": 24,
       "Player modules": 19,
       "Routes": 37,
       "Workflows": 2
     },
-    "total": 187
+    "total": 188
   },
   "rows": [
     {
@@ -3265,5 +3279,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.68"
+  "updatedForVersion": "1.2.71"
 }

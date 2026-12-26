@@ -1,7 +1,7 @@
 {
   "name": "nandha-music-app",
   "private": true,
-  "version": "1.2.68",
+  "version": "1.2.71",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -24,30 +24,45 @@
     "gate:arch": "node scripts/check-architecture.mjs",
     "gate:api-contract": "node scripts/check-api-contract.mjs",
     "gate:coverage": "node scripts/check-coverage-floor.mjs",
-    "predev": "node scripts/generate-cover-variants.mjs"
+    "predev": "node scripts/generate-cover-variants.mjs",
+    "test:mutation": "stryker run",
+    "knip": "npx --yes knip@6.57.0 --config knip.json",
+    "sbom:validate": "node scripts/validate-sbom.mjs sbom.spdx.json",
+    "gate:advisor:scan": "node scripts/gate-advisor.cjs --scan --out gate-advisor-report.md",
+    "gate:advisor:pr": "node scripts/gate-advisor.cjs --pr"
   },
   "dependencies": {
     "@sentry/react": "^11.20.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.4",
-    "glob": "^14.0.9",
     "hls.js": "1.6.15",
-    "minimatch": "^11.0.13",
     "posthog-js": "1.461.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "^3.700.0",
     "@axe-core/playwright": "^4.14.1",
     "@lhci/cli": "^0.17.0",
     "@playwright/test": "^1.65.1",
     "@sentry/vite-plugin": "^11.20.0",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "danger": "14.2.0",
     "jsdom": "^31.0.1",
     "oxlint": "^1.95.0",
     "typescript": "5.9.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "fast-xml-parser": "5.12.1",
+    "@smithy/config-resolver": "4.4.0",
+    "minimatch": "^11.0.13",
+    "qs": "6.16.1",
+    "uuid": "11.1.1"
   }
 }

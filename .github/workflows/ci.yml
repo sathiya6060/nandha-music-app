@@ -47,6 +47,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Rules gate (R1 fix needs a test, R2 runtime change needs 6docs update)
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -60,6 +61,8 @@ jobs:
     steps:
       # actions/checkout v4
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       # actions/setup-node v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -72,7 +75,7 @@ jobs:
           # PR head SHA (github.sha is the synthetic merge commit on
           # PRs) so version.json provenance names the real commit.
           NANDHA_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: npm install --no-save --ignore-scripts @vitest/coverage-v8@5.1.2 && bash scripts/pre-deploy-check.sh
+        run: bash scripts/pre-deploy-check.sh
       - name: Install Playwright browser
         run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: E2E tests
@@ -102,6 +105,8 @@ jobs:
       PGPASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Apply every migration and run every supabase/tests/*.test.sql
         run: bash scripts/run-sql-tests.sh
   deno:
@@ -110,6 +115,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       # denoland/setup-deno v2.0.2
       - uses: denoland/setup-deno@909cc5acb0fdd60627fb858598759246509fa755
         with:
@@ -125,6 +132,8 @@ jobs:
     needs: check
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "24"
@@ -138,6 +147,6 @@ jobs:
       - name: Serve production build
         run: ./node_modules/.bin/vite preview --port 4173 --strictPort --host 127.0.0.1 > /tmp/vite-preview.log 2>&1 &
       - name: Wait for preview server
-        run: for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done; curl -sf http://127.0.0.1:4173/ >/dev/null
+        run: for _ in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done; curl -sf http://127.0.0.1:4173/ >/dev/null
       - name: Lighthouse CI (mobile, Slow 4G)
         run: LHCI_URL=http://127.0.0.1:4173/ ./node_modules/.bin/lhci autorun --config=lighthouserc.cjs

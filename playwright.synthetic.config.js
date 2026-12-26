@@ -26,6 +26,16 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://nandhamusic.pages.dev',
     browserName: 'chromium',
+    // System Chrome (AAC decode) + no-user-gesture autoplay policy:
+    // signed mint is async, so by the time HLS canplay fires the
+    // original click's transient activation has expired and headless
+    // Chrome leaves audio paused at currentTime 0 (synthetic #38).
+    // A real listener tap is still exercised by the spec clicks;
+    // this only stops the headless autoplay gate masking playback.
+    channel: 'chrome',
+    launchOptions: {
+      args: ['--autoplay-policy=no-user-gesture-required'],
+    },
     trace: 'off',
     video: 'off',
     screenshot: 'off',

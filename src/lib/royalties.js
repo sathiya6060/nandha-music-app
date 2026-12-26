@@ -106,8 +106,8 @@ export function royaltyQueryBounds({ from, to } = {}) {
   }
 }
 
-export const PLAY_EVENTS_PAGE_SIZE = 1000
-export const PLAY_EVENTS_MAX_ROWS = 100000 // PR #79 guard: 100k cap, never silent partial total
+const PLAY_EVENTS_PAGE_SIZE = 1000
+const PLAY_EVENTS_MAX_ROWS = 100000 // PR #79 guard: 100k cap, never silent partial total
 
 /**
  * Review fix (10 Dec 2026, M6): read every page of a PostgREST query.

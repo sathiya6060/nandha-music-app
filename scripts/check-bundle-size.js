@@ -51,7 +51,10 @@ function dirSizeBytes(dir) {
   let total = 0;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, entry.name);
-    total += entry.isDirectory() ? dirSizeBytes(p) : statSync(p).size;
+    // Gap-fix gate: .map source maps are DevTools-only debug artifacts
+    // (valid-source-maps), never downloaded by users — excluded from
+    // the shipped-size budget; JS/CSS budgets above still gate runtime.
+    total += entry.isDirectory() ? dirSizeBytes(p) : (entry.name.endsWith('.map') ? 0 : statSync(p).size);
   }
   return total;
 }

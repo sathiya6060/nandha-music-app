@@ -20,9 +20,11 @@ const { mockState, invokeCalls, lsStore } = vi.hoisted(() => {
     token: 'read-only-token',
     // PR #19: the signed-in session the guard must forward as the
     // Authorization header on write-proxy calls. null = guest.
-    session: { access_token: 'session-jwt-token' },
+    session: { access_token: 'session-jwt-token', user: { id: 'admin-1' } },
     sessionError: false,
     invokeError: null,
+    invokeThrow: false,
+    invokeData: { ok: true },
   }
   const invokeCalls = []
   const lsStore = new Map()
@@ -66,11 +68,19 @@ vi.mock('../supabase.js', () => ({
         return { data: { session: mockState.session } }
       },
     },
-    functions: {
+    from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: { role: 'admin' } }),
+          }),
+        }),
+      }),
+      functions: {
       invoke: async (...args) => {
         invokeCalls.push(args)
+        if (mockState.invokeThrow) throw new Error('invoke network down')
         if (mockState.invokeError) return { data: null, error: mockState.invokeError }
-        return { data: { ok: true }, error: null }
+        return { data: mockState.invokeData, error: null }
       },
     },
   },
@@ -106,9 +116,13 @@ async function loadGuard() {
 beforeEach(() => {
   mockState.configured = true
   mockState.budget = 100
-  mockState.session = { access_token: 'session-jwt-token' }
+  mockState.session = { access_token: 'session-jwt-token', user: { id: 'admin-1' } }
   mockState.sessionError = false
   mockState.invokeError = null
+  mockState.invokeThrow = false
+  mockState.invokeData = { ok: true }
+  reportCalls.length = 0
+  apiErrorCalls.length = 0
   invokeCalls.length = 0
   lsStore.clear()
   fetchMock = vi.fn(async () => missResponse())
@@ -391,3 +405,439 @@ describe('redis-cache write 400 is never silent (16 Dec 2026 20:16 IST)', () => 
 
 import { readFileSync } from 'node:fs'
 describe('redis webdriver guard (Sentry redis_network)', () => { it('does not report redis failures from automated browsers', () => { expect(readFileSync('src/lib/redisGuard.js','utf8')).toContain('navigator.webdriver') }) })
+
+describe('redisGuard boundaries (Stryker weak-gate fix, 22 Dec 2026)', () => {
+  it('status enabled/pct exact at budget boundaries', async () => {
+    await loadGuard()
+    setUsed(99)
+    expect(guard.getRedisGuardStatus()).toMatchObject({ enabled: true, used: 99, budget: 100, pctUsed: 99, circuit: 'closed', redisConfigured: true })
+    setUsed(100)
+    expect(guard.getRedisGuardStatus()).toMatchObject({ enabled: false, used: 100, pctUsed: 100 })
+    setUsed(101)
+    expect(guard.getRedisGuardStatus().enabled).toBe(false)
+    mockState.budget = 3
+    setUsed(1)
+    expect(guard.getRedisGuardStatus().pctUsed).toBe(33.3)
+    setUsed(2)
+    expect(guard.getRedisGuardStatus().pctUsed).toBe(66.7)
+    mockState.budget = 0
+    setUsed(0)
+    expect(guard.getRedisGuardStatus()).toMatchObject({ enabled: false, pctUsed: 0 })
+    mockState.budget = 100
+    mockState.configured = false
+    setUsed(0)
+    expect(guard.getRedisGuardStatus()).toMatchObject({ enabled: false, redisConfigured: false })
+  })
+
+  it('corrupt / negative / zero budget counter reads as 0, fractional truncates', async () => {
+    await loadGuard()
+    for (const [raw, used] of [['abc', 0], ['-5', 0], ['0', 0], ['', 0], ['12.9', 12], [' 7', 7]]) {
+      lsStore.set(budgetKey(), raw)
+      expect(guard.getRedisGuardStatus().used).toBe(used)
+    }
+    lsStore.delete(budgetKey())
+    expect(guard.getRedisGuardStatus().used).toBe(0)
+  })
+
+  it('budget key is YYYY-MM with zero-padded month', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(2026, 0, 5, 12, 0, 0))
+      lsStore.set('nandha-redis-budget:2026-01', '42')
+      await loadGuard()
+      expect(guard.getRedisGuardStatus().used).toBe(42)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Redis hit serves value, loader never runs; memory then localStorage tiers serve repeats', async () => {
+    fetchMock = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({ result: JSON.stringify({ tracks: [1] }) }) }))
+    vi.stubGlobal('fetch', fetchMock)
+    await loadGuard()
+    const loader = vi.fn(async () => ({ tracks: [2] }))
+    await expect(guard.cachedFetch('home', loader, { priority: 'high' })).resolves.toEqual({ tracks: [1] })
+    expect(loader).not.toHaveBeenCalled()
+    // Memory tier: no second Redis call.
+    await expect(guard.cachedFetch('home', loader, { priority: 'high' })).resolves.toEqual({ tracks: [1] })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    // Invalidate memory only: localStorage tier serves, still no fetch/loader.
+    guard.invalidateCachedFetch('home')
+    await expect(guard.cachedFetch('home', loader, { priority: 'high' })).resolves.toEqual({ tracks: [1] })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(loader).not.toHaveBeenCalled()
+    // Exact Redis read URL + read-only auth + abort signal.
+    const [url, opts] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://example.upstash.io/get/nandha%3Anandha-cache-v2%3Ahome')
+    expect(opts.headers).toEqual({ Authorization: 'Bearer read-only-token' })
+    expect(opts.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('bad-json / non-string result / unparseable body all fall back to loader', async () => {
+    const bodies = [
+      { result: '{not json' }, { result: 42 }, { result: { a: 1 } }, { result: null }, {}, null,
+    ]
+    let n = 0
+    for (const body of bodies) {
+      n += 1
+      fetchMock = vi.fn(async () => ({ status: 200, ok: true, json: async () => body }))
+      vi.stubGlobal('fetch', fetchMock)
+      await loadGuard()
+      await expect(guard.cachedFetch(`k${n}`, async () => `loaded-${n}`, { priority: 'high' })).resolves.toBe(`loaded-${n}`)
+    }
+    fetchMock = vi.fn(async () => ({ status: 200, ok: true, json: async () => { throw new Error('bad body') } }))
+    vi.stubGlobal('fetch', fetchMock)
+    await loadGuard()
+    await expect(guard.cachedFetch('kbody', async () => 'loaded-body', { priority: 'high' })).resolves.toBe('loaded-body')
+  })
+
+  it('http failure: exact report + api_error, circuit opens only on 3rd consecutive', async () => {
+    fetchMock = vi.fn(async () => ({ status: 500, ok: false, json: async () => ({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    await loadGuard()
+    await guard.cachedFetch('h1', async () => 'v1', { priority: 'high' })
+    expect(apiErrorCalls).toEqual([['upstash-redis', 500, 'http-500']])
+    expect(reportCalls).toHaveLength(1)
+    expect(reportCalls[0][0].message).toBe('redis_http-500')
+    expect(reportCalls[0][1]).toEqual({ source: 'redis', op: 'get', kind: 'http-500', extra: { redisStatus: 500 } })
+    expect(guard.getRedisGuardStatus().circuit).toBe('closed')
+    expect(guard.getRedisGuardStatus().enabled).toBe(true)
+    await guard.cachedFetch('h2', async () => 'v2', { priority: 'high' })
+    expect(guard.getRedisGuardStatus().circuit).toBe('closed')
+    await guard.cachedFetch('h3', async () => 'v3', { priority: 'high' })
+    expect(guard.getRedisGuardStatus().circuit).toBe('open')
+    expect(guard.getRedisGuardStatus().enabled).toBe(false)
+    // Same-reason reports deduped inside 5 min.
+    expect(reportCalls).toHaveLength(1)
+  })
+
+  it('quota failure: exact report + api_error and immediate open', async () => {
+    fetchMock = vi.fn(async () => ({ status: 429, ok: false, json: async () => ({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    await loadGuard()
+    await guard.cachedFetch('q1', async () => 'v', { priority: 'high' })
+    expect(apiErrorCalls).toEqual([['upstash-redis', 429, 'quota']])
+    expect(reportCalls[0][0].message).toBe('redis_quota')
+    expect(reportCalls[0][1].kind).toBe('quota')
+    expect(guard.getRedisGuardStatus().circuit).toBe('open')
+  })
+
+  it('network failure reports redis_network with null status', async () => {
+    fetchMock = vi.fn(async () => { throw new Error('down') })
+    vi.stubGlobal('fetch', fetchMock)
+    await loadGuard()
+    await guard.cachedFetch('n1', async () => 'v', { priority: 'high' })
+    expect(apiErrorCalls).toEqual([['upstash-redis', null, 'network']])
+    expect(reportCalls[0][0].message).toBe('redis_network')
+    expect(reportCalls[0][1].extra).toEqual({ redisStatus: null })
+  })
+
+  it('report dedupe: same reason suppressed <5min, re-reported at exactly 5min, new reason immediate', async () => {
+    await loadGuard()
+    mockState.invokeError = { context: { status: 400 } }
+    await guard.redisDelViaProxy('home')
+    expect(reportCalls).toHaveLength(1)
+    expect(reportCalls[0][0].message).toBe('redis_write-400')
+    now += 5 * 60 * 1000 - 1
+    await guard.redisDelViaProxy('home')
+    expect(reportCalls).toHaveLength(1)
+    now += 1
+    await guard.redisDelViaProxy('home')
+    expect(reportCalls).toHaveLength(2)
+    // Different reason inside the window reports immediately.
+    mockState.invokeError = { context: { status: 401 } }
+    await guard.redisDelViaProxy('home')
+    expect(reportCalls).toHaveLength(3)
+    expect(reportCalls[2][0].message).toBe('redis_write-401')
+  })
+
+  it('automated browser (webdriver) never reports, real browser does', async () => {
+    fetchMock = vi.fn(async () => ({ status: 500, ok: false, json: async () => ({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true })
+    try {
+      await loadGuard()
+      await guard.cachedFetch('w1', async () => 'v', { priority: 'high' })
+      expect(reportCalls).toHaveLength(0)
+      expect(apiErrorCalls).toHaveLength(0)
+    } finally {
+      Object.defineProperty(navigator, 'webdriver', { value: false, configurable: true })
+    }
+  })
+})
+
+describe('redisGuard cache tiers + write proxy boundaries', () => {
+  it('memory/localStorage expiry exact: hit at expiresAt, miss 1ms after, ls entry removed', async () => {
+    mockState.configured = false
+    await loadGuard()
+    let calls = 0
+    const loader = async () => `v${++calls}`
+    await expect(guard.cachedFetch('exp', loader, { ttlSeconds: 10 })).resolves.toBe('v1')
+    now += 10_000
+    await expect(guard.cachedFetch('exp', loader, { ttlSeconds: 10 })).resolves.toBe('v1')
+    expect(calls).toBe(1)
+    now += 1
+    await expect(guard.cachedFetch('exp', loader, { ttlSeconds: 10 })).resolves.toBe('v2')
+    expect(calls).toBe(2)
+  })
+
+  it('pre-seeded localStorage: fresh hit, expired/corrupt/null removed and loader serves', async () => {
+    mockState.configured = false
+    await loadGuard()
+    const key = 'nandha-cache-v2:seeded'
+    lsStore.set(key, JSON.stringify({ value: 'from-ls', expiresAt: now }))
+    const loader = vi.fn(async () => 'from-loader')
+    await expect(guard.cachedFetch('seeded', loader)).resolves.toBe('from-ls')
+    expect(loader).not.toHaveBeenCalled()
+
+    guard.invalidateCachedFetch('seeded')
+    lsStore.set(key, JSON.stringify({ value: 'stale', expiresAt: now - 1 }))
+    await expect(guard.cachedFetch('seeded', loader)).resolves.toBe('from-loader')
+    expect(lsStore.get(key)).toContain('from-loader')
+
+    guard.invalidateCachedFetch('seeded')
+    lsStore.set(key, '{corrupt')
+    await expect(guard.cachedFetch('seeded', loader)).resolves.toBe('from-loader')
+
+    guard.invalidateCachedFetch('seeded')
+    lsStore.set(key, 'null')
+    await expect(guard.cachedFetch('seeded', loader)).resolves.toBe('from-loader')
+    expect(loader).toHaveBeenCalledTimes(3)
+  })
+
+  it('falsy-but-real loader values (0/false/empty string) are cached; null/undefined are not', async () => {
+    mockState.configured = false
+    await loadGuard()
+    for (const [key, value] of [['zero', 0], ['no', false], ['empty', '']]) {
+      const loader = vi.fn(async () => value)
+      await expect(guard.cachedFetch(key, loader)).resolves.toBe(value)
+      await expect(guard.cachedFetch(key, loader)).resolves.toBe(value)
+      expect(loader).toHaveBeenCalledTimes(1)
+    }
+    for (const [key, value] of [['nil', null], ['undef', undefined]]) {
+      const loader = vi.fn(async () => value)
+      await expect(guard.cachedFetch(key, loader)).resolves.toBe(value)
+      await expect(guard.cachedFetch(key, loader)).resolves.toBe(value)
+      expect(loader).toHaveBeenCalledTimes(2)
+    }
+    // No SET for null/undefined, SET for real values.
+    await new Promise((r) => setTimeout(r, 0))
+    expect(invokeCalls).toHaveLength(0)
+  })
+
+  it('concurrent same-key calls coalesce to one loader; different keys do not', async () => {
+    mockState.configured = false
+    await loadGuard()
+    let release
+    const loader = vi.fn(() => new Promise((r) => { release = () => r('shared') }))
+    const a = guard.cachedFetch('same', loader)
+    const b = guard.cachedFetch('same', loader)
+    expect(loader).toHaveBeenCalledTimes(1)
+    release()
+    await expect(Promise.all([a, b])).resolves.toEqual(['shared', 'shared'])
+
+    const loader2 = vi.fn(async () => 'x')
+    await Promise.all([guard.cachedFetch('d1', loader2), guard.cachedFetch('d2', loader2)])
+    expect(loader2).toHaveBeenCalledTimes(2)
+  })
+
+  it('invalidate during in-flight does not delete the replacement request', async () => {
+    mockState.configured = false
+    await loadGuard()
+    let release1; let release2
+    const first = guard.cachedFetch('race', () => new Promise((r) => { release1 = () => r('first') }))
+    guard.invalidateCachedFetch('race')
+    const loader2 = vi.fn(() => new Promise((r) => { release2 = () => r('second') }))
+    const second = guard.cachedFetch('race', loader2)
+    release1()
+    await expect(first).resolves.toBe('first')
+    // Third call must join the still-in-flight second request.
+    const third = guard.cachedFetch('race', loader2)
+    expect(loader2).toHaveBeenCalledTimes(1)
+    release2()
+    await expect(Promise.all([second, third])).resolves.toEqual(['second', 'second'])
+  })
+
+  it('invalidate one key and invalidate-all clear memory tier', async () => {
+    mockState.configured = false
+    await loadGuard()
+    const loader = vi.fn(async () => 'v')
+    await guard.cachedFetch('a', loader)
+    await guard.cachedFetch('b', loader)
+    expect(loader).toHaveBeenCalledTimes(2)
+    guard.invalidateCachedFetch('a')
+    lsStore.delete('nandha-cache-v2:a')
+    await guard.cachedFetch('a', loader)
+    expect(loader).toHaveBeenCalledTimes(3)
+    await guard.cachedFetch('b', loader)
+    expect(loader).toHaveBeenCalledTimes(3)
+    guard.invalidateCachedFetch()
+    lsStore.delete('nandha-cache-v2:a')
+    lsStore.delete('nandha-cache-v2:b')
+    await guard.cachedFetch('a', loader)
+    await guard.cachedFetch('b', loader)
+    expect(loader).toHaveBeenCalledTimes(5)
+  })
+
+  it('half-open exact boundary + single probe: concurrent key falls back, probe success closes', async () => {
+    fetchMock = vi.fn(async () => ({ status: 429, ok: false, json: async () => ({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    await loadGuard()
+    await guard.cachedFetch('open1', async () => 'v', { priority: 'high' })
+    expect(guard.getRedisGuardStatus().circuit).toBe('open')
+    now += 5 * 60 * 1000 - 1
+    expect(guard.getRedisGuardStatus().circuit).toBe('open')
+    now += 1
+    expect(guard.getRedisGuardStatus().circuit).toBe('half-open')
+
+    let releaseProbe
+    fetchMock = vi.fn(() => new Promise((r) => { releaseProbe = () => r(missResponse()) }))
+    vi.stubGlobal('fetch', fetchMock)
+    const probe = guard.cachedFetch('probe', async () => 'probe-loaded', { priority: 'high' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    // Concurrent key: no second probe, loader serves.
+    await expect(guard.cachedFetch('other', async () => 'other-loaded', { priority: 'high' })).resolves.toBe('other-loaded')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    releaseProbe()
+    await expect(probe).resolves.toBe('probe-loaded')
+    expect(guard.getRedisGuardStatus().circuit).toBe('closed')
+  })
+
+  it('budget exact: used=99 still calls Redis, used=100 never does', async () => {
+    await loadGuard()
+    setUsed(99)
+    await guard.cachedFetch('b99', async () => 'v', { priority: 'high' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    guard.invalidateCachedFetch('b99')
+    lsStore.delete('nandha-cache-v2:b99')
+    setUsed(100)
+    await guard.cachedFetch('b100', async () => 'v', { priority: 'high' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('write proxy exact bodies: SET ttl/value/key and multi-key DEL, empty DEL is no-op', async () => {
+    await loadGuard()
+    await guard.cachedFetch('home', async () => ({ tracks: [] }), { priority: 'high', ttlSeconds: 123 })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(invokeCalls).toHaveLength(1)
+    expect(invokeCalls[0][1].body).toEqual({
+      op: 'set', key: 'nandha:nandha-cache-v2:home', value: '{"tracks":[]}', ttlSeconds: 123,
+    })
+    await expect(guard.redisDelViaProxy('home', 'track:1')).resolves.toBe(true)
+    expect(invokeCalls[1][1].body).toEqual({
+      op: 'del', keys: ['nandha:nandha-cache-v2:home', 'nandha:nandha-cache-v2:track:1'],
+    })
+    const before = readUsed()
+    await expect(guard.redisDelViaProxy()).resolves.toBe(false)
+    expect(invokeCalls).toHaveLength(2)
+    expect(readUsed()).toBe(before)
+  })
+
+  it('write proxy failure shapes: ok:false, null data, invoke throw — exact capture, never throws', async () => {
+    await loadGuard()
+    mockState.invokeData = { ok: false }
+    await expect(guard.redisDelViaProxy('home')).resolves.toBe(false)
+    expect(apiErrorCalls).toEqual([['redis-cache', null, 'del']])
+    expect(reportCalls[0][0].message).toBe('redis_write-error')
+
+    apiErrorCalls.length = 0
+    mockState.invokeData = null
+    await expect(guard.redisDelViaProxy('home')).resolves.toBe(false)
+    expect(apiErrorCalls).toEqual([['redis-cache', null, 'del']])
+
+    apiErrorCalls.length = 0
+    reportCalls.length = 0
+    mockState.invokeThrow = true
+    await expect(guard.redisDelViaProxy('home')).resolves.toBe(false)
+    expect(apiErrorCalls).toEqual([['redis-cache', null, 'del']])
+    expect(reportCalls[0][0].message).toBe('redis_write-network')
+  })
+
+  it('session without access_token never calls write proxy', async () => {
+    await loadGuard()
+    for (const session of [null, {}, { access_token: '' }, { access_token: null }]) {
+      mockState.session = session
+      await expect(guard.redisDelViaProxy('home')).resolves.toBe(false)
+    }
+    expect(invokeCalls).toHaveLength(0)
+    expect(readUsed()).toBe(0)
+  })
+
+  it('localStorage unavailable or throwing: loader still serves, status used=0', async () => {
+    vi.stubGlobal('localStorage', undefined)
+    await loadGuard()
+    await expect(guard.cachedFetch('nostore', async () => 'v', { priority: 'high' })).resolves.toBe('v')
+    expect(guard.getRedisGuardStatus().used).toBe(0)
+
+    vi.stubGlobal('localStorage', {
+      getItem: () => { throw new Error('denied') },
+      setItem: () => { throw new Error('denied') },
+      removeItem: () => { throw new Error('denied') },
+    })
+    await loadGuard()
+    await expect(guard.cachedFetch('throwstore', async () => 'v2', { priority: 'high' })).resolves.toBe('v2')
+    expect(guard.getRedisGuardStatus().used).toBe(0)
+  })
+})
+
+describe('redisGuard exact skipped reasons + ttl arithmetic (Stryker full-list)', () => {
+  it('unconfigured / budget-exhausted serve loader, fetch never called, status exact', async () => {
+    mockState.configured = false
+    await loadGuard()
+    await expect(guard.cachedFetch('uncfg', async () => 'v', { priority: 'high' })).resolves.toBe('v')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(guard.getRedisGuardStatus()).toMatchObject({ enabled: false, redisConfigured: false, circuit: 'closed' })
+
+    mockState.configured = true
+    setUsed(100)
+    await loadGuard()
+    await expect(guard.cachedFetch('budget', async () => 'v2', { priority: 'high' })).resolves.toBe('v2')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(guard.getRedisGuardStatus()).toMatchObject({ enabled: false, used: 101, pctUsed: 101 }) // +1: fire-and-forget SET counted
+  })
+
+  it('localStorage tier stores exact expiresAt = now + ttlSeconds*1000', async () => {
+    await loadGuard()
+    await guard.cachedFetch('ttlkey', async () => ({ a: 1 }), { ttlSeconds: 123, priority: 'high' })
+    const raw = lsStore.get('nandha-cache-v2:ttlkey')
+    expect(JSON.parse(raw)).toEqual({ value: { a: 1 }, expiresAt: now + 123_000 })
+  })
+
+  it('memory tier: value served at expiresAt exactly, expired 1ms after', async () => {
+    await loadGuard()
+    let calls = 0
+    const loader = async () => { calls += 1; return `v${calls}` }
+    await expect(guard.cachedFetch('memkey', loader, { ttlSeconds: 10, priority: 'high' })).resolves.toBe('v1')
+    lsStore.delete('nandha-cache-v2:memkey')
+    now += 10_000
+    await expect(guard.cachedFetch('memkey', loader, { ttlSeconds: 10, priority: 'high' })).resolves.toBe('v1')
+    now += 1
+    await expect(guard.cachedFetch('memkey', loader, { ttlSeconds: 10, priority: 'high' })).resolves.toBe('v2')
+    expect(calls).toBe(2)
+  })
+
+  it('invalidateCachedFetch(key) drops only that key; no-arg drops all', async () => {
+    await loadGuard()
+    let calls = 0
+    const loader = async () => { calls += 1; return calls }
+    await guard.cachedFetch('k1', loader, { priority: 'high' })
+    await guard.cachedFetch('k2', loader, { priority: 'high' })
+    guard.invalidateCachedFetch('k1')
+    lsStore.clear()
+    await expect(guard.cachedFetch('k1', loader, { priority: 'high' })).resolves.toBe(3)
+    await expect(guard.cachedFetch('k2', loader, { priority: 'high' })).resolves.toBe(2)
+    guard.invalidateCachedFetch()
+    await expect(guard.cachedFetch('k2', loader, { priority: 'high' })).resolves.toBe(4)
+  })
+
+  it('redis GET sends exact URL, auth header and abort signal', async () => {
+    fetchMock.mockImplementation(async () => ({ status: 200, ok: true, json: async () => ({ result: JSON.stringify({ t: 1 }) }) }))
+    await loadGuard()
+    await expect(guard.cachedFetch('home', async () => 'loader', { priority: 'high' })).resolves.toEqual({ t: 1 })
+    const [url, opts] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://example.upstash.io/get/nandha%3Anandha-cache-v2%3Ahome')
+    expect(opts.headers.Authorization).toMatch(/^Bearer .+/)
+    expect(opts.signal).toBeInstanceOf(AbortSignal)
+  })
+})

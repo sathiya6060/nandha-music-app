@@ -25,7 +25,7 @@ export const TEXT_MAX_LENGTH = 2000
 // Error codes returned by validateStep. The component maps each code
 // to a locale string via t(); keeping codes here keeps this module
 // free of i18n.
-export const STEP_ERRORS = {
+const STEP_ERRORS = {
   TITLE_REQUIRED: 'titleRequired',
   ARTIST_REQUIRED: 'artistRequired',
   TITLE_TOO_LONG: 'titleTooLong',

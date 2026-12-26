@@ -1,0 +1,88 @@
+# Gate Advisor (v1.2.69): reviews existing code and suggests which gate
+# to add; on PRs, Danger JS posts one updating suggestion comment and
+# reviewdog posts inline check annotations. Free/MIT, no card, only the
+# built-in GITHUB_TOKEN. Rules: docs/6docs/gate-advisor.md
+name: Gate Advisor
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+concurrency:
+  group: gate-advisor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate-advisor:
+    name: Gate Advisor (Danger + reviewdog)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+      - name: Forced-failure proof + existing-code scan report
+        run: |
+          node scripts/gate-advisor.cjs --scan --out gate-advisor-report.md --json-out gate-advisor-report.json > gate-advisor-scan.log 2>&1
+          head -n 5 gate-advisor-scan.log
+          cat gate-advisor-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: PR gate suggestions (dangerous missing mapping fails)
+        id: pr
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          git diff --name-only "origin/$BASE_REF...HEAD" > changed-files.txt
+          cat changed-files.txt
+          set +e
+          node scripts/gate-advisor.cjs --pr --changed-file changed-files.txt --rdjsonl-out gate-advisor.rdjsonl --out gate-advisor-pr.json
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+      - name: Set up reviewdog (pinned)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+        with:
+          reviewdog_version: v0.21.3
+      - name: reviewdog inline check annotations
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -s gate-advisor.rdjsonl ]; then
+            reviewdog -f=rdjsonl -name="Gate Advisor" -reporter=github-check -filter-mode=nofilter -fail-level=none < gate-advisor.rdjsonl
+          else
+            echo "No gate-advisor findings for reviewdog."
+          fi
+      - name: Danger JS single updating PR comment (pinned devDependency 14.2.0)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          DANGER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GATE_EXIT: ${{ steps.pr.outputs.exit_code }}
+        run: |
+          set +e
+          npm ci --ignore-scripts --no-audit --no-fund && ./node_modules/.bin/danger ci --dangerfile dangerfile.cjs
+          danger_exit=$?
+          echo "danger exit=$danger_exit gate-advisor exit=$GATE_EXIT"
+          if [ "$danger_exit" -ne 0 ] && [ "$GATE_EXIT" = "0" ]; then exit "$danger_exit"; fi
+      - name: Fail on dangerous missing gate mapping
+        if: github.event_name == 'pull_request'
+        env:
+          GATE_EXIT: ${{ steps.pr.outputs.exit_code }}
+        run: |
+          if [ "$GATE_EXIT" != "0" ]; then
+            echo "::error::Gate Advisor: dangerous missing test/gate mapping. See the Danger comment / reviewdog check."
+            exit 1
+          fi
+          echo "Gate Advisor: no dangerous missing mapping (suggestions, if any, are warnings)."

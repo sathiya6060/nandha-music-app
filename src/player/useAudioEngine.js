@@ -78,7 +78,7 @@ export function useAudioEngine({
     async function attachSrcImpl(
       audio,
       trackToLoad,
-      { autoplay = true, startAt = 0, silent = false } = {},
+      { autoplay = true, startAt = 0, silent = false, skipHls = false } = {},
     ) {
       const seq = loadSeqRef.current
       // Offline + pinned (PT-019): play the cached copy instead of
@@ -107,14 +107,14 @@ export function useAudioEngine({
     const mp3UrlPromise = !url && isSignedTrack(trackToLoad)
       ? resolvePlayableUrl(trackToLoad).catch(() => null)
       : null
-    if (!url && isSignedTrack(trackToLoad) && !guestRef.current) {
+    if (!url && !skipHls && isSignedTrack(trackToLoad) && !guestRef.current) {
         // HLS must never delay play: cap the try at 800 ms, then fall
         // back to MP3 (a late HLS handle is destroyed, never attached).
         const hlsTry = attachHls(audio, fileNameOf(trackToLoad), {
           onFatal: () => {
             if (seq !== loadSeqRef.current) return
             if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
-            void attachSrcImpl(audio, trackToLoad, { autoplay: started ? !audio.paused : autoplay, startAt: audio.currentTime || 0, silent: true })
+            void attachSrcImpl(audio, trackToLoad, { autoplay: started ? !audio.paused : autoplay, startAt: audio.currentTime || 0, silent: true, skipHls: true })
           },
         })
         const handle = await Promise.race([
@@ -173,7 +173,10 @@ export function useAudioEngine({
       const startPlayback = async (attempt = 0) => {
       started = true
         try {
+          const onCanPlay = () => { if (audio.paused) void audio.play().catch(() => {}) }
+          audio.addEventListener('canplay', onCanPlay, { once: true })
           await audio.play()
+          if (audio.paused && audio.readyState >= 3) void audio.play().catch(() => {})
           if (seq !== loadSeqRef.current) return
           setIsPlaying(true)
           setIsLoading(false)

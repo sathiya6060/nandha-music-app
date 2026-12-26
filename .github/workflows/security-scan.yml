@@ -40,6 +40,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Trivy filesystem scan (HIGH/CRITICAL, fixable only)
         uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
@@ -58,6 +60,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Semgrep scan (ERROR severity fails)
         run: >-
           docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src
@@ -77,6 +81,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Gitleaks secret scan (full history)
         uses: gitleaks/gitleaks-action@bcfb9cce635345aac9996cedc19b2de8e01b894f
         env:
@@ -89,6 +94,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: ZAP baseline scan (FAIL rules gate, warnings reported)
         uses: zaproxy/action-baseline@1355148dda559b29fb67296652cf58de654715c6
         with:
@@ -165,15 +172,23 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Gap-fix gate: chromium install timed out at 15m; cache browsers
+    # + 25m headroom so the spec itself always runs.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "24"
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Axe accessibility spec
         run: ./node_modules/.bin/playwright test e2e/a11y.spec.js
@@ -185,6 +200,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "24"
@@ -201,6 +218,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Lychee broken-link check (own site sitemap only)
         uses: lycheeverse/lychee-action@649b0e4890508ea3e11ea6b3ee35ce899a25afd5
         with:
@@ -329,3 +348,67 @@ jobs:
             echo "Dalfox found XSS PoC"; exit 1
           fi
           echo "Dalfox: no XSS PoC found"
+
+  osv-scanner:
+    name: OSV-Scanner (vulnerable dependencies)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: OSV-Scanner v2.8.1 (Apache-2.0, checksum-verified, fail on vulnerability)
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/osv_SHA256SUMS https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_SHA256SUMS && grep ' osv-scanner_linux_amd64$' /tmp/osv_SHA256SUMS | sed 's|osv-scanner_linux_amd64|/tmp/osv-scanner|' | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+          /tmp/osv-scanner --version
+          /tmp/osv-scanner scan source --recursive --lockfile=package-lock.json .
+  sbom:
+    name: SBOM generation (Syft SPDX JSON)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - name: Generate SBOM with Syft via anchore/sbom-action v0.24.4 (Apache-2.0)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+      - name: Validate SBOM (fail on invalid or empty SBOM)
+        run: node scripts/validate-sbom.mjs sbom.spdx.json
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-spdx-json
+          path: sbom.spdx.json
+          if-no-files-found: error
+          retention-days: 90
+  knip:
+    name: Knip (unused files, dependencies, exports)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Knip 6.57.0 (ISC, fail on unused files/deps/exports)
+        run: PLAYWRIGHT_BASE_URL=https://gate-preview.nandhamusic.pages.dev npx --yes --ignore-scripts knip@6.57.0 --config knip.json

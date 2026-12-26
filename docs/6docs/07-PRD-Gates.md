@@ -123,4 +123,4 @@ SCHED = scheduled workflow. Evidence paths are checked to exist by
 
 - v1.2.67 (20 Dec 2026): deploy #43 CLS source fix (topbar selector, captcha slot, detail/discover reserves).
 
-- v1.2.68 (20 Dec 2026): inline CLS reserves topbar/auth/captcha.
+- v1.2.70 (20 Dec 2026): inline CLS reserves topbar/auth/captcha.

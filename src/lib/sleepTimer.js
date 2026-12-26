@@ -9,7 +9,7 @@ export const SLEEP_OPTIONS_MINUTES = [5, 10, 15, 30, 60]
 // highlights that option in the sleep sheet when no timer is running
 // — it never starts a timer on its own, and the timer itself stays
 // per-session.
-export const SLEEP_DEFAULT_KEY = 'nandha-sleep-default'
+const SLEEP_DEFAULT_KEY = 'nandha-sleep-default'
 
 /** @returns {string | number} */
 export function loadSleepDefault() {

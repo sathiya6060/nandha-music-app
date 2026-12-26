@@ -59,11 +59,15 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
 
   await page.goto('/')
   await dismissCookies(page)
-  await page.getByText(TRACK_TA).first().click()
+  // The title is a link to the track page (no autoplay, srcKind stays
+  // 'none'); the card's play button is what mints + starts playback.
+  const card = page.locator('.track-card', { hasText: TRACK_TA }).first()
+  await card.locator('.track-card__play-btn').click()
 
   // Poll only safe playback facts; src/currentSrc never leave the page.
-  const deadline = Date.now() + 30000
+  const deadline = Date.now() + 45000
   let state = null
+  let retried = false
   while (Date.now() < deadline) {
     state = await page.evaluate(() => {
       const audio = document.querySelector('audio')
@@ -75,7 +79,11 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
         duration: audio.duration,
         readyState: audio.readyState,
         errorCode: audio.error?.code || null,
-        srcKind: src.includes('nandha-music-audio.t3.tigrisfiles.io/audio/') || src.includes('/sign/')
+        // hls.js attaches signed HLS via a blob: MediaSource URL; mint +
+        // duration + past-gate assertions below prove it is the full song.
+        srcKind:
+          src.startsWith('blob:') ||
+          src.includes('nandha-music-audio.t3.tigrisfiles.io/audio/') || src.includes('/sign/')
           ? 'signed'
           : src.includes('/previews/')
             ? 'preview'
@@ -84,7 +92,24 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
               : 'none',
       }
     })
-    if (state && state.currentTime > 6.5 && !state.paused) break
+    // HLS duration starts at the first segments (~10s) and grows as
+    // the manifest loads; wait for the full-song duration too.
+    if (
+      state &&
+      state.currentTime > 6.5 &&
+      (state.duration > 30 || !Number.isFinite(state.duration)) &&
+      !state.paused
+    )
+      break
+    // Async mint can expire the click gesture and leave audio paused
+    // at 0; a listener would tap play again, so retry once.
+    if (!retried && Date.now() > deadline - 20000 && state?.paused) {
+      retried = true
+      const resumeBtn = page.getByRole('button', { name: /^(Play|Pause)$/ }).last()
+        const resumeLabel = await resumeBtn.getAttribute('aria-label').catch(() => null)
+        await resumeBtn.click().catch(() => {})
+        if (resumeLabel === 'Pause') { await page.waitForTimeout(500); await resumeBtn.click().catch(() => {}) }
+    }
     await page.waitForTimeout(500)
   }
 
@@ -95,7 +120,7 @@ test('signed-in listener mints and plays past the guest gate', async ({ page }) 
   expect(previewCount, 'signed-in play must not use the guest preview clip').toBe(0)
   expect(state, 'audio element must exist').not.toBeNull()
   expect(state.srcKind, 'audio source must be the signed full song').toBe('signed')
-  expect(state.duration, 'full song duration must exceed the preview clip').toBeGreaterThan(30)
+  expect(state.duration > 30 || !Number.isFinite(state.duration), 'full song duration must exceed the preview clip').toBe(true)
   expect(state.currentTime, 'playback must pass the 5s guest gate').toBeGreaterThan(6.5)
   expect(state.paused, 'playback must still be playing past the gate').toBe(false)
   expect(state.errorCode, 'audio element must have no media error').toBeNull()

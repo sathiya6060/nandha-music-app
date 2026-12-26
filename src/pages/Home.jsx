@@ -514,7 +514,7 @@ export default function Home() {
                     {t('common.playAll')}
                   </button>
                 </div>
-                <div className="section-row">
+                <div className="section-row" tabIndex={0} role="region" aria-label={t('home.dailyMix')}>
                   {dailyMix.map((track) => (
                     <TrackCard key={track.id} track={track} queue={dailyMix} />
                   ))}

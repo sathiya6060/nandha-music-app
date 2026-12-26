@@ -40,8 +40,8 @@ import {
   clearRecentSearches as clearLocalRecents,
 } from './recentSearches.js'
 
-export const SERVER_SEARCH_LIMIT = 20
-export const SERVER_SEARCH_LIMIT_MAX = 50
+const SERVER_SEARCH_LIMIT = 20
+const SERVER_SEARCH_LIMIT_MAX = 50
 const SUGGESTION_CAP = 5
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -206,7 +206,7 @@ let currentUserId = null
 let remoteOff = false
 
 /** True when the remote recents table is usable for this user now. */
-export function isRecentSyncOn(user) {
+function isRecentSyncOn(user) {
   const id = user?.id || currentUserId
   return isSupabaseConfigured && Boolean(supabase) && isUuid(id) && !remoteOff
 }
