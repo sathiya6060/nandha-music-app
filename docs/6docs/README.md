@@ -50,3 +50,5 @@ Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um a
 
 - **23 Dec 2026 — synthetic Chrome AAC (PR #228):** synthetic uses system Chrome channel; headless-shell Chromium lacks AAC decode so HLS currentTime stayed 0. Gate test locks channel. No change to the other 6 documents.
 
+
+- **26 Dec 2026 — SonarCloud reliability gate:** playSync null guards for localStorage/window/navigator changed from always-true strict null checks to Boolean guards; null-globals regression tests added (docs/test-cases.md PS-NULL-01/02). Other 6 documents checked — no PRD/flow/design/schema change.

@@ -557,3 +557,10 @@ Still outstanding (unchanged): migration 003 not applied live; delete-account Ed
 - **BUG 2 (Medium) — composer fallback misattributes:** `MobilePlayer.jsx:269` + `StoryCard.jsx:16` render 'Siddha Guruji' when composer is blank, so Malaiyoram (composer NULL) shows "Composer: Siddha Guruji". Fix: render nothing when blank.
 - Marakka was deleted by the user mid-verification (19:56 IST) and re-created ~20:06 IST; verified normally after re-creation. Its orphan album card remains in New Releases (0 tracks, cosmetic).
 - Still unverified: signed-in full-song play + synced-lyrics highlight (needs Sathiya's /login sign-in; guest gate stops at 5s, first Malaiyoram line is at 32.56s).
+
+## PlaySync null globals (Sonar reliability, 2026-12-26)
+
+| ID | What is checked | How |
+|---|---|---|
+| PS-NULL-01 | registerPlaySync is safe when window/navigator are null | Unit test stubs both globals to null and expects unsupported |
+| PS-NULL-02 | Play queue falls back to memory when localStorage is null | Unit test stubs localStorage to null, enqueues, reads, and clears |
