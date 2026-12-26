@@ -453,3 +453,16 @@ Version: v1.2.47 state · 18 Dec 2026
 
 
 
+
+## ADLC + RankCLI SEO + Lighthouse gate (added 26 Dec 2026)
+- [x] `rankcli-seo.yml` — RankCLI SEO scan workflow (score>=80 gate, production URL)
+- [x] `rankcliGate.test.js` — RankCLI workflow contract
+- [x] `lighthouseGate.test.js` — Lighthouse CI gate contract (existing lhci autorun + thresholds)
+- [x] `adlcContract.test.js` — ADLC stage files contract
+- [x] `docs/adlc/README.md` — ADLC index
+- [x] `00-intent.md` — ADLC Intent stage
+- [x] `01-spec.md` — ADLC Spec stage
+- [x] `02-build.md` — ADLC Build stage
+- [x] `03-test.md` — ADLC Test stage
+- [x] `04-gate.md` — ADLC Gate stage
+- [x] `05-monitor.md` — ADLC Monitor stage
