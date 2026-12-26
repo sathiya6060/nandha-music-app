@@ -413,6 +413,7 @@ Version: v1.2.47 state · 18 Dec 2026
 - [ ] `wait-preview-assets.mjs` - preview propagation wait gate (version SHA + assets 200)
 - [ ] `api-status-gate.mjs` — all-API read+write status gate
 - [ ] `pagespeedGate.test.js` — gate contract + routes-overlap regression
+- [ ] `syntheticWorkflowContract.test.js` — synthetic.yml must pass every env var its specs require (22 Dec 2026)
 - [ ] `e2e/full-cover.spec.js` — strengthened full-cover E2E (routes, clicks, search, cards, share, next/prev, timing, console zero)
 
 ## Changelog

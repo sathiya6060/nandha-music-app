@@ -17,12 +17,13 @@ on:
         required: false
         type: string
   schedule:
-    # Every 6 hours — free for this public repo, catches a broken
-    # mint path the same day without hammering production.
-    - cron: "17 */6 * * *"
+    # Every 30 minutes — free for this public repo. A broken signed-in
+    # path is found within ~30 min (it was found by hand, days later).
+    - cron: "7,37 * * * *"
 
 permissions:
   contents: read
+  issues: write # alert: open/append a GitHub issue when the live check fails
 
 concurrency:
   group: synthetic-signed-playback
@@ -49,9 +50,32 @@ jobs:
         run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Signed-in playback synthetic
         env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           E2E_LISTENER_EMAIL: ${{ secrets.E2E_LISTENER_EMAIL }}
           E2E_LISTENER_PASSWORD: ${{ secrets.E2E_LISTENER_PASSWORD }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           EXPECTED_COMMIT_SHA: ${{ inputs.expected_sha }}
         run: ./node_modules/.bin/playwright test --config=playwright.synthetic.config.js
+      # Free alert channel: GitHub emails the owner for a new issue/comment.
+      # One open issue per outage (comment on repeat failures, no spam).
+      - name: Alert (GitHub issue) when the live synthetic fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="ALERT: live signed-in synthetic failing"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,updatedAt --jq '.[0] | "\(.number) \(.updatedAt)"' 2>/dev/null || true)
+          body="The live signed-in synthetic failed: $RUN_URL"
+          if [ -n "$existing" ] && [ "$existing" != "null null" ]; then
+            num=${existing%% *}; updated=${existing##* }
+            # at most one repeat comment per 6 hours (30-minute schedule, no spam)
+            age=$(( $(date +%s) - $(date -d "$updated" +%s) ))
+            if [ "$age" -ge 21600 ]; then
+              gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body (still failing)"
+            fi
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi

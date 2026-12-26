@@ -14,6 +14,9 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [Unreleased] - 2026-12-21
+- Fixed the live signed-in synthetic: `synthetic.yml` never passed `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` to Playwright, so every scheduled run failed at its first assertion and signed-in playback on the live site was never checked after any deploy. Regression: `syntheticWorkflowContract.test.js` (fails without the fix). Enterprise upgrade (22 Dec 2026): `deploy.yml` now runs the signed-in synthetic on the live site right after every deploy and rolls back on failure (missing listener secrets = visible UNVERIFIED warning + job summary, never a silent pass); `synthetic.yml` runs every 30 min (was 6 h) and opens/updates a GitHub issue when it fails (free alert, repeat comment at most every 6 h). Still needs `E2E_LISTENER_EMAIL` / `E2E_LISTENER_PASSWORD` secrets (owner) for a first green run.
+
 ## [1.2.71] - 2026-12-23
 
 ### Fixed
