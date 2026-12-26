@@ -1,0 +1,49 @@
+name: RankCLI SEO
+
+# SEO audit of the production site with RankCLI (integrallis/rankcli).
+# Fails on SEO errors; score/grade are printed to the job summary.
+# ADLC Monitor stage: a red run opens an Intent with this run link.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL to audit
+        required: false
+        default: https://nandhamusic.pages.dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rankcli-seo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  seo:
+    name: RankCLI SEO scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: RankCLI SEO audit
+        id: rankcli
+        uses: integrallis/rankcli-action@d771074cd7ff032a529a03d9611d6a86534509ae # v1.3.0
+        with:
+          url: ${{ inputs.url || 'https://nandhamusic.pages.dev' }}
+          fail-on: error
+          summary: 'true'
+      - name: Report SEO result
+        if: always()
+        env:
+          SCORE: ${{ steps.rankcli.outputs.score }}
+          GRADE: ${{ steps.rankcli.outputs.grade }}
+          ERRORS: ${{ steps.rankcli.outputs.errors }}
+          WARNINGS: ${{ steps.rankcli.outputs.warnings }}
+        run: |
+          echo "RankCLI SEO score=${SCORE:-n/a} grade=${GRADE:-n/a} errors=${ERRORS:-n/a} warnings=${WARNINGS:-n/a}" >> "$GITHUB_STEP_SUMMARY"
+          echo "RankCLI SEO score=${SCORE:-n/a} grade=${GRADE:-n/a} errors=${ERRORS:-n/a} warnings=${WARNINGS:-n/a}"
