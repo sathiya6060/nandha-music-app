@@ -18,7 +18,7 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   testMatch: ['**/signed-playback.spec.js', '**/delete-account.spec.js', '**/redis-cache-auth.spec.js'],
-  timeout: 90 * 1000,
+  timeout: 150 * 1000, // 75s signed-playback poll (run 54) + sign-in
   forbidOnly: true,
   retries: 0,
   workers: 1,
