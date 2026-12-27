@@ -1,6 +1,6 @@
 # Nandha Music — 6-Document Pack
 
-Current state: **v1.2.71**. Live commit/build truth is `https://nandhamusic.pages.dev/version.json` — never copy a live SHA into this doc (it goes stale). SW caches v7. Pack stored in GitHub under `docs/6docs/`.
+Current state: **v1.2.73**. Live commit/build truth is `https://nandhamusic.pages.dev/version.json` — never copy a live SHA into this doc (it goes stale). SW caches v7. Pack stored in GitHub under `docs/6docs/`.
 
 | # | Document | File |
 |---|---|---|
@@ -23,6 +23,7 @@ Sources: existing `docs/spec.md`, `docs/architecture.md`, `docs/design-direction
 Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um app-oda connect, ella flow-um irukanum, adha vachi dhaan development. Silent disconnect = FAIL, heartbeat visible. Rules: [DEVELOPMENT-RULES.md](DEVELOPMENT-RULES.md)
 
 ## Changelog
+- **26 Dec 2026 — HLS first-fragment wait (synthetic run 51):** root cause: attachHls resolves only after first fragment buffers, but engine capped HLS try at 800ms, fell back to MP3, late attachMedia hijacked element and late destroy reset src (readyState=0, networkState=2, mint 200). Fix: wait 12s for first fragment before MP3 fallback; syntheticGate locks it. Other 6 documents checked — no PRD/flow/design/schema change. - **26 Dec 2026 — synthetic signed-playback stall (run #50 / 51951081191):** root cause: signed src + full duration but currentTime stayed 0 for 45s; the only resume gesture required paused=true, so an unpaused buffering stall (paused=false, play() pending) never retried and no safe state was logged, and HLS fatal fallback dropped autoplay intent when paused at 0. Fix: retry up to twice below the gate regardless of paused, bound resume clicks, log safe state only (paused/currentTime/duration/readyState/networkState/errorCode/srcKind), keep autoplay intent on HLS fatal at 0. Gate test locks it. Other 6 documents checked — no PRD/flow/design/schema change.
 - **23 Dec 2026 — canplay resume:** player retries play on canplay; synthetic resume gesture clicks Play/Pause. Gate test locks both. No change to the other 6 documents.
 - **23 Dec 2026 — synthetic duration NaN:** HLS duration can be NaN/Infinity in headless; signed-playback accepts non-finite duration with mint+past-gate proof. Gate test locks it. No change to the other 6 documents.
 - **23 Dec 2026 — synthetic retry catch:** signed-playback retry catches play() AbortError and polls 45s so HLS can start. Gate test locks catch. No change to the other 6 documents.
@@ -40,5 +41,15 @@ Architecture dhaan main (Sathiya, 16 Dec 2026): ella architecture component-um a
 - **21 Dec 2026 — PR #174/#175/#178:** gate-impact R3 alert, admin health/mini-player/track-form/update-banner fixes, full architecture component gate.
 
 - **17 Dec 2026 — PR #133 (SEO indexing fix, Search Console audit):** `functions/_middleware.js` now always serves valid XML at `/sitemap.xml` (static-pages fallback when Supabase env/fetch fails, instead of falling through to `context.next()`); unknown/unreleased track/album/artist slugs return 404 instead of a 200 SPA shell; prerendered home and static pages link all public pages (`/discover`, `/epk`, `/privacy`, `/terms`, `/cookies`, `/refund`) via `publicNavLinks()` for Google discovery. Noindex unchanged — private app/admin routes only (`/search`, `/library`, `/profile`, `/login`, `/admin/*`, playlist/mix); no public page carries noindex. Regression test added in `src/lib/__tests__/seoSmallGaps.test.js`. Other 6 documents checked — no change (no PRD, flow, design, schema, or rules impact). Version: next release after merge (live version line above unchanged until deploy).
+
+- **23 Dec 2026 — synthetic autoplay policy:** synthetic Chrome launches with --autoplay-policy=no-user-gesture-required; async mint expires click activation so headless audio stayed paused at 0 (run #38). Gate test locks it. No change to the other 6 documents.
 - **21 Dec 2026 — PR #176 (live CLS + direct routes):** `_redirects` app-route rewrites destination `/index.html` → `/` (Cloudflare 308-redirected /index.html to Home, so /signup, /login, /search, /library, /settings, /admin direct loads landed Home; signup inherited Home CLS 0.052 and deploy 50823286709 rolled back). Artist-loading + EPK async section reserves. CSS raw budget 108,000 → 108,600 B. Regression tests middlewareScope + clsReserves. Other 6 documents checked — App Flow direct-route behaviour now matches doc; no PRD/schema/design change.
 - **21 Dec 2026 — artist Top tracks 0-songs fix:** Artist page rendered header count + empty Top tracks when artists resolved before tracks/albums, and a tracks/albums error latched the false empty state. Now any list loading shows ArtistLoading; tracks/albums error (no cached data) shows retry. Regression test `src/pages/__tests__/artistPage.test.js`. Other 6 documents checked — no PRD/flow/design/schema change.
+
+- **23 Dec 2026 — synthetic Chrome AAC:** synthetic uses system Chrome channel (headless-shell Chromium lacks AAC decode, currentTime stayed 0); gate test locks channel. No change to the other 6 documents.
+
+
+- **23 Dec 2026 — synthetic Chrome AAC (PR #228):** synthetic uses system Chrome channel; headless-shell Chromium lacks AAC decode so HLS currentTime stayed 0. Gate test locks channel. No change to the other 6 documents.
+
+
+- **26 Dec 2026 — SonarCloud reliability gate:** playSync null guards for localStorage/window/navigator changed from always-true strict null checks to Boolean guards; null-globals regression tests added (docs/test-cases.md PS-NULL-01/02). Other 6 documents checked — no PRD/flow/design/schema change.
