@@ -110,8 +110,10 @@ export function useAudioEngine({
     if (!url && !skipHls && isSignedTrack(trackToLoad) && !guestRef.current) {
         // HLS must never delay play: wait for first fragment (12 s cap), then fall
         // back to MP3 (a late HLS handle is destroyed, never attached).
+        let hlsRaceOpen = true
         const hlsTry = attachHls(audio, fileNameOf(trackToLoad), {
           expectedDurationSec: trackToLoad.durationSec,
+          shouldAttach: () => hlsRaceOpen && seq === loadSeqRef.current,
           onFatal: () => {
             if (seq !== loadSeqRef.current) return
             if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
@@ -120,7 +122,7 @@ export function useAudioEngine({
         })
         const handle = await Promise.race([
           hlsTry,
-          new Promise((resolve) => { setTimeout(() => resolve(null), 12000) }),
+          new Promise((resolve) => { setTimeout(() => { hlsRaceOpen = false; resolve(null) }, 12000) }),
         ])
         if (!handle) hlsTry.then((late) => { if (late) late.destroy() }).catch(() => {})
         if (seq !== loadSeqRef.current) {

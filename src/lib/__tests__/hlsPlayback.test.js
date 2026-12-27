@@ -116,3 +116,25 @@ describe('wiring contracts', () => {
     expect(h).not.toContain('unsafe-eval')
   })
 })
+
+describe('late-hijack guard (synthetic #51)', () => {
+  it('first-fragment deadline resolves false before the 12s engine race', async () => {
+    vi.useFakeTimers()
+    try {
+      const handlers = {}
+      const hls = { on: (ev, fn) => { handlers[ev] = fn } }
+      const p = waitForFirstFragment(hls, { FRAG_BUFFERED: 'f', ERROR: 'e' }, vi.fn(), 10_000)
+      vi.advanceTimersByTime(10_000)
+      await expect(p).resolves.toBe(false)
+    } finally { vi.useRealTimers() }
+  })
+  it('attachHls checks shouldAttach before attachMedia; manifest timeout < race', () => {
+    const s = read('../hlsPlayback.js')
+    expect(s).toContain('shouldAttach')
+    expect(s.indexOf('!shouldAttach()')).toBeLessThan(s.indexOf('hls.attachMedia(audio)'))
+    expect(s).toContain('FETCH_TIMEOUT_MS = 8_000')
+    const engine = read('../../player/useAudioEngine.js')
+    expect(engine).toContain('hlsRaceOpen = false')
+    expect(engine).toContain('shouldAttach: () => hlsRaceOpen')
+  })
+})

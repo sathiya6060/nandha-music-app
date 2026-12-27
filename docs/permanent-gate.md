@@ -109,3 +109,4 @@ Mandatory regression gate (CI skill rule): code-fix work must never repeat. Ever
 - Deploy proof before synthetic proof: merge, deploy exact merge commit, then dispatch Synthetic with expected_sha = merged SHA. A synthetic run against stale production is UNVERIFIED, not PASS or FAIL of the fix.
 - Report every verification as PASS, FAIL, or UNVERIFIED with run links. Queued/expected checks are UNVERIFIED, never green.
 - Playlist duration gate (v1.2.72, synthetic #57): HLS attach requires a complete VOD playlist (ENDLIST + EXTINF total matching catalog duration); a truncated/windowed playlist falls back to signed MP3. Synthetic srcKind distinguishes `hls` (blob:) from `signed` (MP3) with buffered/seekable diagnostics.
+- Late-hijack gate (v1.2.73): manifest timeout and first-fragment deadline stay inside the 12s engine race; shouldAttach is checked before attachMedia.

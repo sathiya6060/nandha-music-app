@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.73] - 2026-12-27
+
+### Fixed
+- HLS late-hijack (synthetic #51): shouldAttach guard before attachMedia, manifest timeout 15s->8s and first-fragment deadline 10s, both inside the engine 12s race, so a late HLS destroy can never reset the MP3 fallback src. Regression gate in hlsPlayback.test.js.
+
 ## [1.2.72] - 2026-12-27
 
 ### Fixed
