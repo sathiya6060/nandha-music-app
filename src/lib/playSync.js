@@ -51,7 +51,7 @@ let onlineListenerAttached = false
 
 function lsAvailable() {
   try {
-    return typeof localStorage !== 'undefined' && localStorage !== null
+    return typeof localStorage !== 'undefined' && Boolean(localStorage)
   } catch {
     return false
   }
@@ -226,8 +226,8 @@ function attachOnlineFallback(flushFn) {
 }
 
 export async function registerPlaySync(flushFn) {
-  const hasWindow = typeof window !== 'undefined' && window !== null
-  const hasNavigator = typeof navigator !== 'undefined' && navigator !== null
+  const hasWindow = typeof window !== 'undefined' && Boolean(window)
+  const hasNavigator = typeof navigator !== 'undefined' && Boolean(navigator)
   const canListen = hasWindow && typeof window.addEventListener === 'function'
   if (hasWindow && hasNavigator && 'SyncManager' in window && 'serviceWorker' in navigator) {
     try {

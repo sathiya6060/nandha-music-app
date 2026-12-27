@@ -34,7 +34,7 @@ import {
   accumulateListened,
   hasListenedEnough,
   newListenState,
-  stoppedPlayerState,
+  stoppedPlayerState, displayDuration,
 } from './playerHelpers.js'
 import { useMediaSession } from './useMediaSession.js'
 
@@ -858,7 +858,7 @@ export function PlayerProvider({ children }) {
     }
 
     const onLoadedMetadata = () => {
-      if (Number.isFinite(audio.duration)) setDuration(audio.duration)
+      const d = displayDuration(audio.duration, trackRef.current?.durationSec, guestRef.current); if (d !== null) setDuration(d)
     }
 
     const onEnded = () => {
@@ -1102,7 +1102,7 @@ export function PlayerProvider({ children }) {
     }
 
     audio.addEventListener('timeupdate', onTimeUpdate)
-    audio.addEventListener('loadedmetadata', onLoadedMetadata)
+    audio.addEventListener('loadedmetadata', onLoadedMetadata); audio.addEventListener('durationchange', onLoadedMetadata)
     audio.addEventListener('ended', onEnded)
     audio.addEventListener('error', onError)
     audio.addEventListener('play', onPlay)
@@ -1112,7 +1112,7 @@ export function PlayerProvider({ children }) {
     audio.addEventListener('canplay', onCanPlay)
     return () => {
       audio.removeEventListener('timeupdate', onTimeUpdate)
-      audio.removeEventListener('loadedmetadata', onLoadedMetadata)
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata); audio.removeEventListener('durationchange', onLoadedMetadata)
       audio.removeEventListener('ended', onEnded)
       audio.removeEventListener('error', onError)
       audio.removeEventListener('play', onPlay)

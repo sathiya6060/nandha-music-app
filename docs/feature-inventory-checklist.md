@@ -453,3 +453,28 @@ Version: v1.2.47 state · 18 Dec 2026
 
 
 
+
+## ADLC + RankCLI SEO + Lighthouse gate (added 26 Dec 2026)
+- [x] `rankcli-seo.yml` — RankCLI SEO scan workflow (score>=80 gate, production URL)
+- [x] `rankcliGate.test.js` — RankCLI workflow contract
+- [x] `lighthouseGate.test.js` — Lighthouse CI gate contract (existing lhci autorun + thresholds)
+- [x] `adlcContract.test.js` — ADLC stage files contract
+- [x] `docs/adlc/README.md` — ADLC index
+- [x] `00-intent.md` — ADLC Intent stage
+- [x] `01-spec.md` — ADLC Spec stage
+- [x] `02-build.md` — ADLC Build stage
+- [x] `03-test.md` — ADLC Test stage
+- [x] `04-gate.md` — ADLC Gate stage
+- [x] `05-monitor.md` — ADLC Monitor stage
+
+- [x] `e2eInventoryGate.test.js` — E2E inventory never-miss gate (all 23 specs mapped, no skip/fixme)
+- [x] `admin.spec.js` — admin E2E spec mapped in inventory
+
+
+
+- [x] `visualGate.test.js` — visual regression CI-Linux baseline + mask dynamic gate
+- [x] `update-visual-baselines.yml` — manual CI Linux visual baseline generation workflow
+- [x] `visual-regression.md` — visual regression docs, CI Linux rule, official free limits
+
+
+

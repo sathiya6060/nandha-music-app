@@ -142,3 +142,12 @@ export function formatTime(s) {
   const sec = Math.floor(s % 60)
   return `${m}:${String(sec).padStart(2, '0')}`
 }
+
+/** HLS/MSE duration grows stepwise from a small window (synthetic
+ *  #57); a signed-in listener's displayed duration never shrinks
+ *  below the catalog duration. Guests keep the preview duration. */
+export function displayDuration(audioDuration, catalogDuration, isGuest) {
+  if (!Number.isFinite(audioDuration)) return null
+  if (!isGuest && Number.isFinite(catalogDuration)) return Math.max(catalogDuration, audioDuration)
+  return audioDuration
+}
