@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [Unreleased] - 2026-12-27
+
+### Changed
+- CI: denoland/setup-deno 2.0.2 -> 2.0.5 (Dependabot #187); gate jobs and assertions unchanged.
+
 ## [1.2.73] - 2026-12-27
 
 ### Fixed
