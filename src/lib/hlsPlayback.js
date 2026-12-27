@@ -34,6 +34,34 @@ export function withKeyUri(playlist, keyUrl) {
   return String(playlist).split(`URI="${HLS_KEY_PLACEHOLDER}"`).join(`URI="${keyUrl}"`)
 }
 
+/** Pure: total EXTINF seconds declared by a playlist (0 when none). */
+export function playlistDurationSec(playlist) {
+  let total = 0
+  for (const match of String(playlist).matchAll(/^#EXTINF:([0-9]+(?:\.[0-9]+)?)/gm)) {
+    total += Number.parseFloat(match[1]) || 0
+  }
+  return total
+}
+
+/**
+ * Pure: a protected track's playlist must be a complete VOD whose
+ * declared duration matches the catalog track. Synthetic run #57
+ * (27 Dec 2026) attached HLS whose audio.duration stayed finite
+ * <=30 s for a 224 s track while mint + srcKind passed; a truncated
+ * or windowed playlist must never win over the signed-MP3 fallback.
+ * Tolerance is two 6 s segments for encoder rounding at the tail.
+ */
+export function isCompleteVodPlaylist(playlist, expectedDurationSec) {
+  const text = String(playlist)
+  if (!text.includes('#EXT-X-ENDLIST')) return false
+  const total = playlistDurationSec(text)
+  if (!(total > 30)) return false
+  if (Number.isFinite(expectedDurationSec) && expectedDurationSec > 30) {
+    return total >= expectedDurationSec - 12
+  }
+  return true
+}
+
 export function markNoHls(fileName, now = Date.now()) {
   noHls.set(fileName, now + NO_HLS_TTL_MS)
 }
@@ -104,7 +132,7 @@ export function waitForFirstFragment(hls, Events, onFatal) {
   })
 }
 
-export async function attachHls(audio, fileName, { onFatal } = {}) {
+export async function attachHls(audio, fileName, { onFatal, expectedDurationSec } = {}) {
   if (!audio || !fileName || !supabase) return null
   if (isKnownNoHls(fileName)) return null
   let token = null
@@ -118,6 +146,16 @@ export async function attachHls(audio, fileName, { onFatal } = {}) {
     if (!Hls.isSupported()) return null
     const data = await fetchManifest(fileName, token)
     if (!data) return null
+    if (!isCompleteVodPlaylist(data.manifest, expectedDurationSec)) {
+      // Truncated/windowed playlist: signed-MP3 fallback plays the
+      // full song instead of a <=30 s HLS window (synthetic #57).
+      reportError(new Error('hls_playlist_incomplete'), {
+        source: 'hlsPlayback',
+        op: 'playlist-duration',
+      })
+      markNoHls(fileName)
+      return null
+    }
     const keyUrl = URL.createObjectURL(new Blob([b64ToBytes(data.key)]))
     const listUrl = URL.createObjectURL(
       new Blob([withKeyUri(data.manifest, keyUrl)], { type: 'application/vnd.apple.mpegurl' }),

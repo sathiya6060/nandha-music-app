@@ -14,6 +14,11 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [1.2.72] - 2026-12-27
+
+### Fixed
+- Synthetic #57 signed playback duration <=30s: HLS playlist must now be a complete VOD (ENDLIST + EXTINF total matching catalog duration) or playback falls back to signed MP3; player duration never shrinks below catalog on HLS window/durationchange; synthetic spec distinguishes HLS vs MP3 srcKind and carries final-state in assertion messages. Regression gate: hlsPlayback.test.js isCompleteVodPlaylist forced-failure cases.
+
 ## [1.2.71] - 2026-12-23
 
 ### Fixed

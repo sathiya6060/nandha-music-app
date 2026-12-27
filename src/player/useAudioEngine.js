@@ -111,6 +111,7 @@ export function useAudioEngine({
         // HLS must never delay play: wait for first fragment (12 s cap), then fall
         // back to MP3 (a late HLS handle is destroyed, never attached).
         const hlsTry = attachHls(audio, fileNameOf(trackToLoad), {
+          expectedDurationSec: trackToLoad.durationSec,
           onFatal: () => {
             if (seq !== loadSeqRef.current) return
             if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
