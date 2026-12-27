@@ -38,7 +38,7 @@ describe('weekly mutation gate', () => {
     expect(wf).not.toContain('pull_request')
     expect(wf).toContain('npm run test:mutation')
     expect(wf).toContain('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1')
-    expect(wf).toContain('actions/setup-node@8fccf0ca330d3a1b8d209a36c68a3f9a8a28c9c0')
+    expect(wf).toContain('actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce')
     expect(wf).toContain('contents: read')
   })
 
