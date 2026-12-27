@@ -257,3 +257,36 @@ describe('registerPlaySync', () => {
     expect(addEventListener).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('playSync null globals (Sonar reliability)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('is safe when window / navigator are null', async () => {
+    vi.resetModules()
+    const playSync = await import('../playSync.js')
+    vi.stubGlobal('window', null)
+    vi.stubGlobal('navigator', null)
+    await expect(playSync.registerPlaySync(() => {})).resolves.toEqual({
+      ok: false,
+      method: 'unsupported',
+    })
+  })
+
+  it('falls back to memory when localStorage is null', () => {
+    vi.stubGlobal('localStorage', null)
+    enqueuePlays([{ trackId: 'null-storage', count: 1 }])
+    expect(readPlayQueue()).toEqual([
+      {
+        trackId: 'null-storage',
+        count: 1,
+        queuedAt: expect.any(Number),
+        attempts: 0,
+        nextRetryAt: 0,
+      },
+    ])
+    clearPlayQueue()
+    expect(readPlayQueue()).toEqual([])
+  })
+})
