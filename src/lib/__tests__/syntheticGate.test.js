@@ -59,7 +59,7 @@ describe('synthetic never-repeat permanent regression gate', () => {
     const gateDoc = read('docs/permanent-gate.md')
     expect(workflow).toContain('expected_sha:')
     expect(workflow).toContain('EXPECTED_COMMIT_SHA: ${{ inputs.expected_sha }}')
-    expect(workflow).toContain('cron: "17 */6 * * *"')
+    expect(workflow).toContain('cron: "7,37 * * * *"')
     expect(config).toContain('retries: 0')
     expect(spec).toContain('[signed-playback] stall-retry')
     expect(spec).toContain('[signed-playback] final-state')
