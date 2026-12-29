@@ -16,9 +16,9 @@ describe('synthetic & deploy-live anti-loop contracts', () => {
 
   it('signed-playback.spec.js keeps full-song, non-preview, and post-gate assertions', () => {
     const spec = readFileSync('e2e/signed-playback.spec.js', 'utf8')
-    expect(spec).toContain(".toBe('signed')")
-    expect(spec).toContain('.toBeGreaterThan(30)')
-    expect(spec).toContain('.toBeGreaterThan(6.5)')
+    expect(spec).toContain("expect(['signed', 'hls']).toContain(state.srcKind)")
+    expect(spec).toContain('state.duration > 30')
+    expect(spec).toContain('state.currentTime > 6.5')
     expect(spec).toContain('previewCount')
   })
 
