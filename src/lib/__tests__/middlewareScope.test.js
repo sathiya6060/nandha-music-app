@@ -112,9 +112,9 @@ describe('edge response cache', () => {
     expect(isEdgeCacheable('/login')).toBe(false)
   })
 
-  it('serves stale-while-revalidate and negative-caches unknown slugs', () => {
+  it('serves no-cache, no-store, must-revalidate and negative-caches unknown slugs', () => {
     const mw = read('functions/_middleware.js')
-    expect(mw).toContain('stale-while-revalidate=3600')
+    expect(mw).toContain('no-cache, no-store, must-revalidate')
     expect(mw).toContain('res.status === 200 || res.status === 404')
     expect(mw).toContain("headers.set('cache-control', 'public, max-age=60')")
   })

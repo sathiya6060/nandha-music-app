@@ -5,8 +5,8 @@
 // tested threshold contract that config must match (docs/monitoring.md).
 // Silence/fallback is degraded, never green.
 
-export const HEARTBEAT_MAX_AGE_MS = 30 * 60 * 1000 // monitor cron is 15 min
-export const PLAY_P95_BUDGET_MS = 1500
+const HEARTBEAT_MAX_AGE_MS = 30 * 60 * 1000 // monitor cron is 15 min
+const PLAY_P95_BUDGET_MS = 1500
 
 // Dead-man: no heartbeat (or a stale one) is an alert, not "unknown = ok".
 export function heartbeatAlert(lastBeatAtMs, nowMs) {

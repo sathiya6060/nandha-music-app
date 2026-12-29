@@ -60,6 +60,6 @@ describe('pagespeed + seo deploy gates', () => {
         expect(rule.startsWith(splat.slice(0, -1)), `${rule} overlaps ${splat}`).toBe(false)
       }
     }
-    expect(routes.include).toHaveLength(27)
+    expect(routes.include).toHaveLength(29)
   })
 })

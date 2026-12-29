@@ -429,3 +429,52 @@ Version: v1.2.47 state · 18 Dec 2026
 | docs/6docs/09-E2E-Report.md | E2E file-wise line-wise report |
 | src/lib/__tests__/coverGateLayoutContract.test.js | Async CLS cover gate contract (deploy #40) |
 `workflow-hardening.yml` — actionlint + zizmor on workflow PRs, weekly OpenSSF Scorecard SARIF; not a required check yet, unverified until 
+
+- `validate-sbom.mjs` (`scripts/validate-sbom.mjs`): SBOM validator for Security Scan SBOM job (23 Dec 2026, PR #208).
+
+
+- [x] `scripts/gate-advisor.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+- [x] `danger-osv.test.js` - danger OSV regression: danger >=14 pinned, no parse-git-config in lockfile (v1.2.71)
+
+- [x] `dangerfile.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+
+- [x] `.github/workflows/gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+
+- [x] `gate-advisor.test.js` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+- [x] `gate-advisor-64.contract.test.js` - Gate Advisor 64/64 exact gates, PR #225, v1.2.71; regression: scripts/gate-advisor-64.contract.test.js
+
+- [x] `gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+
+- [x] `gate-advisor.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+
+## Missing-gates gate (added 23 Dec 2026)
+- Workflow: `missing-gates.yml` — docs links + gate inventory on PR/push.
+- Scripts: `check-missing-gates.mjs`, `check-missing-gates.test.js`.
+
+
+
+
+## ADLC + RankCLI SEO + Lighthouse gate (added 26 Dec 2026)
+- [x] `rankcli-seo.yml` — RankCLI SEO scan workflow (score>=80 gate, production URL)
+- [x] `rankcliGate.test.js` — RankCLI workflow contract
+- [x] `lighthouseGate.test.js` — Lighthouse CI gate contract (existing lhci autorun + thresholds)
+- [x] `adlcContract.test.js` — ADLC stage files contract
+- [x] `docs/adlc/README.md` — ADLC index
+- [x] `00-intent.md` — ADLC Intent stage
+- [x] `01-spec.md` — ADLC Spec stage
+- [x] `02-build.md` — ADLC Build stage
+- [x] `03-test.md` — ADLC Test stage
+- [x] `04-gate.md` — ADLC Gate stage
+- [x] `05-monitor.md` — ADLC Monitor stage
+
+- [x] `e2eInventoryGate.test.js` — E2E inventory never-miss gate (all 23 specs mapped, no skip/fixme)
+- [x] `admin.spec.js` — admin E2E spec mapped in inventory
+
+
+
+- [x] `visualGate.test.js` — visual regression CI-Linux baseline + mask dynamic gate
+- [x] `update-visual-baselines.yml` — manual CI Linux visual baseline generation workflow
+- [x] `visual-regression.md` — visual regression docs, CI Linux rule, official free limits
+
+
+

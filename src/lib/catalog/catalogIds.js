@@ -64,7 +64,7 @@ export function registerTrackDbIds(list) {
  *  the returned Map carries `lookupFailed = true`, so callers can tell
  *  "no such track" from "could not ask" and retry instead of dropping. */
 /** Max ids per `.in()` lookup (keeps the request URL well under limits). */
-export const ID_LOOKUP_CHUNK = 100
+const ID_LOOKUP_CHUNK = 100
 
 export async function resolveTrackDbIds(ids) {
   const out = new Map()

@@ -81,7 +81,7 @@ async function attachReviewInfo(rows) {
 
 const tracksRowsPromises = new Map()
 
-export async function fetchTracksRows({ publishedOnly = true } = {}) {
+async function fetchTracksRows({ publishedOnly = true } = {}) {
   // P-H1 (full audit, batch 2): Home mounts two useTracks hooks with
   // different React Query keys (['tracks', { cache: 'home' }] and
   // ['tracks']), so both fired their own tracks query in the same
@@ -441,7 +441,7 @@ async function loadLyricsMap() {
 }
 
 /** Lyrics rows for a track DB uuid -> plain + synced shapes. */
-export async function fetchLyricsForTrack(trackDbId) {
+async function fetchLyricsForTrack(trackDbId) {
   const empty = { ta: [], en: [], synced: null }
   if (!trackDbId || !isSupabaseConfigured || !supabase) return empty
   const { data, error } = await supabase

@@ -10,7 +10,7 @@
 // (a GET — not a mint — so any HTTP response proves reachability).
 import { config, stripTrailingSlashes } from '../../lib/config.js'
 
-export const HEALTH_PROBE_TIMEOUT_MS = 5000
+const HEALTH_PROBE_TIMEOUT_MS = 5000
 
 /**
  * Fold the admin health signals into one snapshot.
@@ -73,7 +73,7 @@ export function getHealthSnapshot({ catalogSource, roleWarning, storage, databas
   }
 }
 
-export const STORAGE_PROBE_TIMEOUT_MS = 5000
+const STORAGE_PROBE_TIMEOUT_MS = 5000
 
 /**
  * Probe database health: a head-count on `tracks` (no rows read —
@@ -106,7 +106,7 @@ export async function checkDatabaseHealth(client, { timeoutMs = HEALTH_PROBE_TIM
 }
 
 /** URL of the get-audio-url Edge Function, or '' when unconfigured. */
-export function getAudioEdgeFunctionUrl() {
+function getAudioEdgeFunctionUrl() {
   if (!config.supabaseUrl) return ''
   return `${stripTrailingSlashes(config.supabaseUrl)}/functions/v1/get-audio-url`
 }

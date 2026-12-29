@@ -108,18 +108,21 @@ export function useAudioEngine({
       ? resolvePlayableUrl(trackToLoad).catch(() => null)
       : null
     if (!url && !skipHls && isSignedTrack(trackToLoad) && !guestRef.current) {
-        // HLS must never delay play: cap the try at 800 ms, then fall
+        // HLS must never delay play: wait for first fragment (12 s cap), then fall
         // back to MP3 (a late HLS handle is destroyed, never attached).
+        let hlsRaceOpen = true
         const hlsTry = attachHls(audio, fileNameOf(trackToLoad), {
+          expectedDurationSec: trackToLoad.durationSec,
+          shouldAttach: () => hlsRaceOpen && seq === loadSeqRef.current,
           onFatal: () => {
             if (seq !== loadSeqRef.current) return
             if (hlsHandle) { hlsHandle.destroy(); hlsHandle = null }
-            void attachSrcImpl(audio, trackToLoad, { autoplay: started ? !audio.paused : autoplay, startAt: audio.currentTime || 0, silent: true, skipHls: true })
+            void attachSrcImpl(audio, trackToLoad, { autoplay: started ? !audio.paused || audio.currentTime === 0 : autoplay, startAt: audio.currentTime || 0, silent: true, skipHls: true })
           },
         })
         const handle = await Promise.race([
           hlsTry,
-          new Promise((resolve) => { setTimeout(() => resolve(null), 800) }),
+          new Promise((resolve) => { setTimeout(() => { hlsRaceOpen = false; resolve(null) }, 12000) }),
         ])
         if (!handle) hlsTry.then((late) => { if (late) late.destroy() }).catch(() => {})
         if (seq !== loadSeqRef.current) {
@@ -173,7 +176,10 @@ export function useAudioEngine({
       const startPlayback = async (attempt = 0) => {
       started = true
         try {
+          const onCanPlay = () => { if (audio.paused) void audio.play().catch(() => {}) }
+          audio.addEventListener('canplay', onCanPlay, { once: true })
           await audio.play()
+          if (audio.paused && audio.readyState >= 3) void audio.play().catch(() => {})
           if (seq !== loadSeqRef.current) return
           setIsPlaying(true)
           setIsLoading(false)
