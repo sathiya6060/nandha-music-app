@@ -254,10 +254,57 @@ describe('permanent boot recovery gate', () => {
     expect(fetchImpl.mock.calls[1][0].cache).toBe('reload')
   })
 
-  it('shell caches are v6 so poisoned v5 entries are dropped on activate', () => {
+  it('never intercepts cross-origin Supabase covers (broken in-page, direct OK)', async () => {
+    // 21 Dec 2026: 3 live-host (qldhyz) covers broken in-page, direct
+    // load 200. Root cause: isApiRequest matched every supabase.co
+    // URL, so covers took the API branch (5s abort) before the cover
+    // branch. Worker must not respondWith cross-origin images at all.
+    const fetchImpl = vi.fn(async () => new Response('img', {
+      headers: { 'content-type': 'image/jpeg' },
+    }))
+    const { handlers } = loadServiceWorker({ cached: undefined, fetchImpl })
+    for (const url of [
+      'https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/marakka-mudiyuma-cover-800.jpg',
+      'https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/malaiyoram-veesiya-kaatre-cover-800.jpg',
+      'https://qldhyzgpxuzpsymongvf.supabase.co/storage/v1/object/public/covers/covers/vaazhvinil-orumurayenum-1795860725160.webp',
+    ]) {
+      const request = new Request(url)
+      Object.defineProperty(request, 'destination', { value: 'image' })
+      const response = await dispatchFetch(handlers, request)
+      expect(response, url).toBeUndefined()
+    }
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('still routes Supabase REST/auth through the API branch', async () => {
+    const fetchImpl = vi.fn(async () => new Response('[]', {
+      headers: { 'content-type': 'application/json' },
+    }))
+    const { handlers } = loadServiceWorker({ cached: undefined, fetchImpl })
+    const request = new Request('https://qldhyzgpxuzpsymongvf.supabase.co/rest/v1/tracks?select=id')
+    const response = await dispatchFetch(handlers, request)
+    expect(response).toBeDefined()
+    expect(await response.text()).toBe('[]')
+    expect(fetchImpl).toHaveBeenCalled()
+  })
+
+  it('still cache-serves same-origin covers', async () => {
+    const cached = new Response('img', { headers: { 'content-type': 'image/webp' } })
+    const fetchImpl = vi.fn(async () => new Response('net', {
+      headers: { 'content-type': 'image/webp' },
+    }))
+    const { handlers } = loadServiceWorker({ cached, fetchImpl })
+    const request = new Request('https://nandhamusic.pages.dev/assets/vaazhvinil-cover-800.webp')
+    Object.defineProperty(request, 'destination', { value: 'image' })
+    const response = await dispatchFetch(handlers, request)
+    expect(await response.text()).toBe('img')
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('shell caches are v7 so poisoned v6 entries are dropped on activate', () => {
     const sw = read('public/sw.js')
-    expect(sw).toContain('nandha-shell-v6')
-    expect(sw).not.toContain('nandha-shell-v4')
+    expect(sw).toContain('nandha-shell-v7')
+    expect(sw).not.toContain('nandha-shell-v6')
     expect(read('src/styles/theme.css')).toContain('--nandha-css-ready: 1')
   })
 })

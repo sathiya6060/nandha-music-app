@@ -120,7 +120,7 @@ async function createGuestPreviewClip(audioFile, saved) {
   }
 }
 
-export const REVIEW_BLOCKS_PUBLISH_ERROR =
+const REVIEW_BLOCKS_PUBLISH_ERROR =
   'This track is an artist submission that has not been approved — approve it in the Review queue before publishing or scheduling it'
 
 export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile = null, writeLyrics = false } = {}) {
@@ -490,7 +490,7 @@ async function storageObjectExists(bucket, path) {
  * just completes the row update. M8: both decisions are audited.
  */
 /** Max length of an admin review note (also the input's maxLength). */
-export const REVIEW_NOTE_MAX = 500
+const REVIEW_NOTE_MAX = 500
 
 export async function reviewTrack(dbId, decision, { note = '', reviewerId = null } = {}) {
   // Bounded + trimmed: the note is shown to the artist and copied into the audit log.

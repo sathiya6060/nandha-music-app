@@ -20,12 +20,19 @@ function liveJwt() {
   const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600, sub: 'user-1' })).toString('base64url')
   return `eyJhbGciOiJIUzI1NiJ9.${payload}.test-signature`
 }
-const mockSession = { value: { access_token: liveJwt(), user: { id: 'user-1' } } }
+const mockSession = { value: { access_token: liveJwt(), user: { id: 'user-1' } }, throws: false }
+const mockReportCalls = []
+const mockApiErrorCalls = []
+vi.mock('../monitoring.js', () => ({ reportError: (...a) => mockReportCalls.push(a) }))
+vi.mock('../posthog.js', () => ({ captureApiError: (...a) => mockApiErrorCalls.push(a) }))
 
 vi.mock('../supabase.js', () => ({
   supabase: {
     auth: {
-      getSession: async () => ({ data: { session: mockSession.value } }),
+      getSession: async () => {
+        if (mockSession.throws) throw new Error('session read failed')
+        return { data: { session: mockSession.value } }
+      },
     },
   },
 }))
@@ -36,6 +43,13 @@ function setGuest() {
 
 function setSignedIn() {
   mockSession.value = { access_token: liveJwt(), user: { id: 'user-1' } }
+}
+function jwtWithExp(expSeconds) {
+  const payload = Buffer.from(JSON.stringify({ exp: expSeconds, sub: 'user-1' })).toString('base64url')
+  return `eyJhbGciOiJIUzI1NiJ9.${payload}.test-signature`
+}
+function setToken(token) {
+  mockSession.value = { access_token: token, user: { id: 'user-1' } }
 }
 
 const SIGNED = { id: 't1', audio128: 'vaazhvinil-orumurayenum.mp3', audio320: 'vaazhvinil-orumurayenum.mp3' }
@@ -49,6 +63,9 @@ let signedAudio
 beforeEach(async () => {
   vi.doMock('../config.js', async (importOriginal) => { const actual = await importOriginal(); return { ...actual, config: { ...actual.config, supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-anon-key' } } })
   vi.resetModules()
+  mockSession.throws = false
+  mockReportCalls.length = 0
+  mockApiErrorCalls.length = 0
   setSignedIn()
   signedAudio = await import('../signedAudio.js')
 })
@@ -362,3 +379,261 @@ describe('resolvePlayableUrl — no Supabase configured', () => {
   })
 })
 
+
+describe('signedAudio boundaries (Stryker weak-gate fix, 22 Dec 2026)', () => {
+  it('fileNameOf / isSignedTrack exact edges', () => {
+    expect(signedAudio.fileNameOf(null)).toBe('')
+    expect(signedAudio.fileNameOf({})).toBe('')
+    expect(signedAudio.fileNameOf({ audio128: '' })).toBe('')
+    expect(signedAudio.fileNameOf({ audio128: 'audio/' })).toBe('audio')
+    expect(signedAudio.fileNameOf({ audio128: '/a/b/c.mp3' })).toBe('c.mp3')
+    expect(signedAudio.isSignedTrack({ audio128: 123 })).toBe(false)
+    expect(signedAudio.isSignedTrack({ audio128: true })).toBe(false)
+    expect(signedAudio.isSignedTrack({ audio128: {} })).toBe(false)
+    expect(signedAudio.isSignedTrack({ audio128: 'HTTP://cdn.example.com/x.mp3' })).toBe(false)
+    expect(signedAudio.isSignedTrack({ audio128: 'HtTpS://cdn.example.com/x.mp3' })).toBe(false)
+    expect(signedAudio.isSignedTrack({ audio128: 'http:/x.mp3' })).toBe(true)
+    expect(signedAudio.isSignedTrack({ audio128: 'ftp://cdn.example.com/x.mp3' })).toBe(true)
+  })
+
+  it('prefetch JWT live window: exp must be > now+60s and < now+2h, exact boundaries rejected', async () => {
+    const nowMs = 1_800_000_000_000
+    const nowSec = nowMs / 1000
+    vi.spyOn(Date, 'now').mockReturnValue(nowMs)
+    try {
+      const cases = [
+        [nowSec - 1, false], [nowSec + 59, false], [nowSec + 60, false],
+        [nowSec + 61, true], [nowSec + 3600, true],
+        [nowSec + 7199, true], [nowSec + 7200, false], [nowSec + 7201, false],
+        [nowSec + 86400, false],
+      ]
+      let n = 0
+      for (const [exp, live] of cases) {
+        n += 1
+        setToken(jwtWithExp(exp))
+        const fetchMock = mockFetch({ ok: true, json: async () => ({ url: `https://signed.example/${n}.mp3`, expiresIn: 60 }) })
+        const track = { id: `jwt${n}`, audio128: `audio/jwt-${n}.mp3` }
+        const out = await signedAudio.prefetchPlayableUrl(track)
+        if (live) {
+          expect(out).toBe(`https://signed.example/${n}.mp3`)
+          expect(fetchMock).toHaveBeenCalledOnce()
+        } else {
+          expect(out).toBeNull()
+          expect(fetchMock).not.toHaveBeenCalled()
+        }
+      }
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('prefetch rejects malformed / non-finite-exp JWTs without minting', async () => {
+    const bad = [
+      'only.two', 'a.b.c.d', 'not-a-jwt',
+      `h.${Buffer.from('not json').toString('base64url')}.s`,
+      jwtWithExp(undefined), jwtWithExp(null), jwtWithExp('9999999999'),
+      jwtWithExp(Number.NaN),
+    ]
+    let n = 0
+    for (const token of bad) {
+      n += 1
+      setToken(token)
+      const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/x.mp3' }) })
+      await expect(signedAudio.prefetchPlayableUrl({ audio128: `audio/bad-${n}.mp3` })).resolves.toBeNull()
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  })
+
+  it('guest prefetch still mints preview, even offline (offline guard is signed-in only)', async () => {
+    setGuest()
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/p.mp3', expiresIn: 30 }) })
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    try {
+      await expect(signedAudio.prefetchPlayableUrl(SIGNED)).resolves.toBe('https://signed.example/p.mp3')
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body).action).toBe('preview')
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    }
+  })
+
+  it('prefetch null / local track never mints', async () => {
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/x.mp3' }) })
+    await expect(signedAudio.prefetchPlayableUrl(null)).resolves.toBeNull()
+    await expect(signedAudio.prefetchPlayableUrl({ audio128: '/assets/x.mp3' })).resolves.toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('session read failure falls back to guest preview mint', async () => {
+    mockSession.throws = true
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/p.mp3', expiresIn: 30 }) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe('https://signed.example/p.mp3')
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).action).toBe('preview')
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer test-anon-key')
+  })
+
+  it('mint request shape is exact POST + JSON + apikey', async () => {
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/x.mp3' }) })
+    await signedAudio.resolvePlayableUrl(SIGNED)
+    const [url, opts] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://example.supabase.co/functions/v1/get-audio-url')
+    expect(opts.method).toBe('POST')
+    expect(opts.headers['Content-Type']).toBe('application/json')
+    expect(opts.headers.apikey).toBe('test-anon-key')
+  })
+
+  it('empty mint payloads resolve null (no dead link)', async () => {
+    for (const data of [{}, { url: '' }, { url: null }, null]) {
+      signedAudio.dropAllSignedAudioUrls()
+      mockFetch({ ok: true, json: async () => data })
+      await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBeNull()
+    }
+  })
+
+  it('mint failure reports exact api_error + op for full and preview', async () => {
+    mockFetch({ ok: false, status: 403, json: async () => ({}) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBeNull()
+    expect(mockApiErrorCalls).toEqual([['get-audio-url', 403, 'full']])
+    expect(mockReportCalls).toHaveLength(1)
+    expect(mockReportCalls[0][1]).toEqual({ source: 'signedAudio', table: 'storage', op: 'signed_url_mint' })
+
+    mockReportCalls.length = 0
+    mockApiErrorCalls.length = 0
+    setGuest()
+    signedAudio.dropAllSignedAudioUrls()
+    mockFetch({ ok: false, status: 401, json: async () => ({}) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBeNull()
+    expect(mockApiErrorCalls).toEqual([['get-audio-url', 401, 'preview']])
+    expect(mockReportCalls[0][1].op).toBe('preview_url_mint')
+  })
+
+  it('reuse cutoff exact: at expiresAt-10s the URL is re-minted, 1ms before it is reused', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/x.mp3', expiresIn: 60 }) })
+      await signedAudio.resolvePlayableUrl(SIGNED)
+      await vi.advanceTimersByTimeAsync(49_999)
+      await signedAudio.resolvePlayableUrl(SIGNED)
+      expect(fetchMock).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(1)
+      await signedAudio.resolvePlayableUrl(SIGNED)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('preview fallback TTL is 30s (reuse 20s), full fallback is 60s', async () => {
+    vi.useFakeTimers()
+    try {
+      setGuest()
+      const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/p.mp3' }) })
+      await signedAudio.resolvePlayableUrl(SIGNED)
+      await vi.advanceTimersByTimeAsync(19_999)
+      await signedAudio.resolvePlayableUrl(SIGNED)
+      expect(fetchMock).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(1)
+      await signedAudio.resolvePlayableUrl(SIGNED)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('non-positive / non-finite / string expiresIn falls back to default TTL', async () => {
+    for (const expiresIn of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, '60', null]) {
+      signedAudio.dropAllSignedAudioUrls()
+      vi.useFakeTimers()
+      try {
+        const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/x.mp3', expiresIn }) })
+        await signedAudio.resolvePlayableUrl(SIGNED)
+        await vi.advanceTimersByTimeAsync(49_999)
+        await signedAudio.resolvePlayableUrl(SIGNED)
+        expect(fetchMock).toHaveBeenCalledOnce()
+        await vi.advanceTimersByTimeAsync(1)
+        await signedAudio.resolvePlayableUrl(SIGNED)
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  })
+
+  it('dropSignedAudioUrl and dropAll force a fresh mint', async () => {
+    const fetchMock = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/x.mp3', expiresIn: 60 }) })
+    await signedAudio.resolvePlayableUrl(SIGNED)
+    signedAudio.dropSignedAudioUrl('vaazhvinil-orumurayenum.mp3')
+    await signedAudio.resolvePlayableUrl(SIGNED)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    signedAudio.dropAllSignedAudioUrls()
+    await signedAudio.resolvePlayableUrl(SIGNED)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('a mint in flight at sign-out (dropAll) is discarded as stale, never cached', async () => {
+    let release
+    const fetchMock = vi.fn(() => new Promise((resolve) => {
+      release = () => resolve({ ok: true, json: async () => ({ url: 'https://signed.example/stale.mp3', expiresIn: 60 }) })
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const pending = signedAudio.resolvePlayableUrl(SIGNED)
+    await new Promise((r) => setTimeout(r, 0))
+    signedAudio.dropAllSignedAudioUrls()
+    release()
+    await expect(pending).resolves.toBeNull()
+    const fetch2 = mockFetch({ ok: true, json: async () => ({ url: 'https://signed.example/fresh.mp3', expiresIn: 60 }) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBe('https://signed.example/fresh.mp3')
+    expect(fetch2).toHaveBeenCalledOnce()
+  })
+
+  it('unconfigured Supabase: signed track falls back to local path, no fetch', async () => {
+    vi.resetModules()
+    vi.doMock('../config.js', async (importOriginal) => {
+      const actual = await importOriginal()
+      return { ...actual, config: { ...actual.config, supabaseUrl: '', supabaseAnonKey: '' } }
+    })
+    const mod = await import('../signedAudio.js')
+    const fetchMock = mockFetch()
+    await expect(mod.resolvePlayableUrl(SIGNED)).resolves.toBe('vaazhvinil-orumurayenum.mp3')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('signedAudio error exactness (Stryker full-list, 22 Dec 2026)', () => {
+  it('mint failure error message + status are exact', async () => {
+    mockFetch({ ok: false, status: 403, json: async () => ({}) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBeNull()
+    expect(mockReportCalls[0][0].message).toBe('signed_url_failed_403')
+    expect(mockReportCalls[0][0].status).toBe(403)
+  })
+
+  it('empty mint error message is exact', async () => {
+    mockFetch({ ok: true, json: async () => ({}) })
+    await expect(signedAudio.resolvePlayableUrl(SIGNED)).resolves.toBeNull()
+    expect(mockReportCalls[0][0].message).toBe('signed_url_empty')
+  })
+
+  it('stalled mint times out, aborts fetch, reports signed_url_timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      let signal
+      vi.stubGlobal('fetch', vi.fn((url, opts) => {
+        signal = opts.signal
+        return new Promise(() => {})
+      }))
+      const pending = signedAudio.resolvePlayableUrl(SIGNED)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await expect(pending).resolves.toBeNull()
+      expect(signal.aborted).toBe(true)
+      expect(mockReportCalls[0][0].message).toBe('signed_url_timeout')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('isSignedTrack: bare https without slashes is signed, protocol-relative is not', () => {
+    expect(signedAudio.isSignedTrack({ audio128: 'https:x.mp3' })).toBe(true)
+    expect(signedAudio.isSignedTrack({ audio128: '//cdn.example.com/x.mp3' })).toBe(false)
+    expect(signedAudio.fileNameOf({ audio128: '///' })).toBe('')
+  })
+})

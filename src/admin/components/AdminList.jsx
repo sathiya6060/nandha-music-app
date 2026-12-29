@@ -305,7 +305,7 @@ export function AdminTrackOrderEditor({ t, orderedTracks, unselectedTracks, onMo
   )
 }
 
-export function AdminSkeleton({ label }) {
+function AdminSkeleton({ label }) {
   return (
     <div className="list-skeleton" aria-busy="true" aria-label={label}>
       {[0, 1, 2, 3, 4].map((i) => (
@@ -315,7 +315,7 @@ export function AdminSkeleton({ label }) {
   )
 }
 
-export function AdminEmpty({ title, hint, actionLabel, onAction }) {
+function AdminEmpty({ title, hint, actionLabel, onAction }) {
   return (
     <div className="admin-empty">
       <h2>{title}</h2>

@@ -257,3 +257,52 @@ describe('reorderPlaylistTracks', () => {
     expect(reorderPlaylistTracks('nope', ['a'])).toBe('missing')
   })
 })
+
+describe('userPlaylists mutation boundaries (Stryker full-list)', () => {
+  beforeEach(() => { stubStorage(); vi.clearAllMocks() })
+  it('title exactly 80 ok, 81 rejected, numeric title stringified', () => {
+    expect(createPlaylist('x'.repeat(80)).playlist.title).toHaveLength(80)
+    expect(createPlaylist('x'.repeat(81))).toEqual({ error: 'nameTooLong' })
+    expect(createPlaylist(123).playlist.title).toBe('123')
+    expect(createPlaylist('   ')).toEqual({ error: 'nameRequired' })
+  })
+  it('created playlist shape exact + unique ids', () => {
+    const a = createPlaylist('A').playlist
+    const b = createPlaylist('B').playlist
+    expect(a).toMatchObject({ title: 'A', description: '', cover: null, trackIds: [], isUser: true })
+    expect(a.id).toMatch(/^user-\d+-[a-z0-9]+$/)
+    expect(a.id).not.toBe(b.id)
+    expect(createPlaylistWithTrack('C', null).playlist.trackIds).toEqual([])
+    expect(createPlaylistWithTrack('D', 42).playlist.trackIds).toEqual(['42'])
+  })
+  it('add/remove/rename/delete sync + exact statuses, other playlists untouched', () => {
+    const a = createPlaylistWithTrack('A', 't1').playlist
+    const b = createPlaylist('B').playlist
+    expect(addTrackToPlaylist(a.id, 't2')).toBe('added')
+    expect(addTrackToPlaylist(a.id, 't2')).toBe('already')
+    expect(getUserPlaylists().find((p) => p.id === b.id).trackIds).toEqual([])
+    expect(removeTrackFromPlaylist(a.id, 't1')).toBe('removed')
+    expect(renamePlaylist(a.id, ' A2 ')).toBe('renamed')
+    expect(getUserPlaylists().find((p) => p.id === a.id).title).toBe('A2')
+    expect(deletePlaylist(a.id)).toBe('deleted')
+    expect(deletePlaylist(a.id)).toBe('missing')
+    expect(syncPlaylists).toHaveBeenCalled()
+    expect(deleteRemotePlaylist).toHaveBeenCalledWith(a.id)
+  })
+  it('reorder permutation exact: duplicate/drop/add invalid, nothing written', () => {
+    const a = createPlaylistWithTrack('A', 't1').playlist
+    addTrackToPlaylist(a.id, 't2')
+    expect(reorderPlaylistTracks(a.id, ['t2', 't1'])).toBe('reordered')
+    expect(reorderPlaylistTracks(a.id, ['t2', 't2'])).toBe('invalid')
+    expect(reorderPlaylistTracks(a.id, ['t2'])).toBe('invalid')
+    expect(reorderPlaylistTracks(a.id, ['t2', 't1', 't3'])).toBe('invalid')
+    expect(reorderPlaylistTracks(a.id, null)).toBe('invalid')
+    expect(getUserPlaylists()[0].trackIds).toEqual(['t2', 't1'])
+  })
+  it('non-array stored value reads []', () => {
+    localStorage.setItem(USER_PLAYLISTS_KEY, '{"x":1}')
+    expect(getUserPlaylists()).toEqual([])
+    localStorage.setItem(USER_PLAYLISTS_KEY, '')
+    expect(getUserPlaylists()).toEqual([])
+  })
+})

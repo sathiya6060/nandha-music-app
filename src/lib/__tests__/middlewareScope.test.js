@@ -69,13 +69,14 @@ describe('static app-route serving (_redirects + _headers + 404)', () => {
       '/settings', '/login', '/forgot-password', '/reset-password', '/admin',
     ]
     for (const route of app) {
-      expect(redirects).toContain(`${route} /index.html 200`)
-      expect(redirects).toContain(`${route}/ /index.html 200`)
+      expect(redirects).toContain(`${route} / 200`)
+      expect(redirects).toContain(`${route}/ / 200`)
     }
-    expect(redirects).toContain('/admin/* /index.html 200')
-    expect(redirects).toContain('/playlist/* /index.html 200')
-    expect(redirects).toContain('/mix/* /index.html 200')
+    expect(redirects).toContain('/admin/* / 200')
+    expect(redirects).toContain('/playlist/* / 200')
+    expect(redirects).toContain('/mix/* / 200')
     expect(redirects).not.toMatch(/^\/\* /m)
+    expect(redirects).not.toContain('/index.html 200')
   })
 
   it('keeps noindex headers for app routes and immutable asset caching', () => {
@@ -111,9 +112,9 @@ describe('edge response cache', () => {
     expect(isEdgeCacheable('/login')).toBe(false)
   })
 
-  it('serves stale-while-revalidate and negative-caches unknown slugs', () => {
+  it('serves no-cache, no-store, must-revalidate and negative-caches unknown slugs', () => {
     const mw = read('functions/_middleware.js')
-    expect(mw).toContain('stale-while-revalidate=3600')
+    expect(mw).toContain('no-cache, no-store, must-revalidate')
     expect(mw).toContain('res.status === 200 || res.status === 404')
     expect(mw).toContain("headers.set('cache-control', 'public, max-age=60')")
   })

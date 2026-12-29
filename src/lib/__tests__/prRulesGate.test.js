@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { evaluateRules } from '../../../scripts/check-pr-rules.mjs'
+import { evaluateRules, prBodyFromEvent, deletedCodeAlerts, parseDiffStats } from '../../../scripts/check-pr-rules.mjs'
 import { runLivePlaybackCheck } from '../../../scripts/live-playback-check.mjs'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +22,77 @@ describe('PR rules gate', () => {
   it('runtime change without docs is rejected (R2)', () => {
     expect(evaluateRules({ title: 'feat: x', files: ['src/player/a.js'] }).join()).toMatch(/R2/)
     expect(evaluateRules({ title: 'feat: x', files: ['supabase/migrations/040_a.sql'] }).join()).toMatch(/R2/)
+  })
+  it('gate-code change without impact ack is rejected (R3 alert)', () => {
+    const p = evaluateRules({ title: 'chore: tweak ci', files: ['.github/workflows/ci.yml'] })
+    expect(p.join()).toMatch(/R3 GATE ALERT/)
+    expect(evaluateRules({ title: 'chore: x', files: ['scripts/check-pr-rules.mjs'] }).join()).toMatch(/R3/)
+    expect(evaluateRules({ title: 'chore: x', files: ['e2e/live-cover.spec.js'] }).join()).toMatch(/R3/)
+    expect(evaluateRules({ title: 'chore: x', files: ['lighthouserc.pagespeed.cjs'] }).join()).toMatch(/R3/)
+    expect(evaluateRules({ title: 'chore: x', files: ['.github/CODEOWNERS'] }).join()).toMatch(/R3/)
+  })
+  it('gate-code change with a real impact ack passes (R3)', () => {
+    const body = '- [x] Gate impact reviewed: adds R3 alert, no existing gate weakened'
+    expect(evaluateRules({ title: 'chore: x', body, files: ['.github/workflows/ci.yml', 'scripts/check-pr-rules.mjs'] })).toEqual([])
+  })
+  it('placeholder or unchecked gate ack still fails (R3, no rubber stamp)', () => {
+    expect(evaluateRules({ title: 'chore: x', body: '- [x] Gate impact reviewed: ok', files: ['e2e/gate.js'] }).join()).toMatch(/R3/)
+    expect(evaluateRules({ title: 'chore: x', body: '- [ ] Gate impact reviewed: real impact text here', files: ['e2e/gate.js'] }).join()).toMatch(/R3/)
+  })
+  it('dependency bump touching a workflow still alerts (R3, no bot bypass)', () => {
+    expect(evaluateRules({ title: 'chore(deps): bump actions', files: ['.github/workflows/ci.yml'] }).join()).toMatch(/R3/)
+  })
+  it('non-gate change needs no gate ack (R3)', () => {
+    expect(evaluateRules({ title: 'docs: x', files: ['docs/6docs/01-PRD.md', 'src/player/a.js', 'src/lib/__tests__/a.test.js'] })).toEqual([])
+  })
+  it('PR body is read from the Actions event payload (R3 without ci.yml edit)', () => {
+    expect(prBodyFromEvent({ pull_request: { body: 'hello' } })).toBe('hello')
+    expect(prBodyFromEvent({})).toBe('')
+    expect(prBodyFromEvent(null)).toBe('')
+  })
+  it('deleting a whole code file without a deleted-code ack is rejected (R4 alert)', () => {
+    const diffStats = [{ file: 'src/lib/redisGuard.js', added: 0, deleted: 120, status: 'D' }]
+    const p = evaluateRules({ title: 'chore: cleanup', files: ['src/lib/redisGuard.js'], diffStats })
+    expect(p.join()).toMatch(/R4 DELETED CODE ALERT/)
+    expect(p.join()).toMatch(/redisGuard\.js/)
+  })
+  it('deleting a test/gate file alerts even when small (R4, gate removal)', () => {
+    const diffStats = [{ file: 'src/lib/__tests__/artistPage.test.js', added: 0, deleted: 5, status: 'D' }]
+    expect(evaluateRules({ title: 'chore: x', diffStats }).join()).toMatch(/R4/)
+  })
+  it('large net deletion from one code file alerts (R4)', () => {
+    const diffStats = [{ file: 'src/pages/Artist.jsx', added: 2, deleted: 40, status: 'M' }]
+    expect(evaluateRules({ title: 'chore: simplify', diffStats }).join()).toMatch(/R4 DELETED CODE ALERT.*Artist\.jsx \(-40\/\+2\)/)
+  })
+  it('many small net deletions totalling >=50 alert (R4, no slice-by-slice bypass)', () => {
+    const diffStats = Array.from({ length: 6 }, (_, i) => ({ file: `src/lib/mod${i}.js`, added: 0, deleted: 10, status: 'M' }))
+    expect(deletedCodeAlerts(diffStats)).toHaveLength(1)
+    expect(evaluateRules({ title: 'chore: trim', diffStats }).join()).toMatch(/R4/)
+  })
+  it('deleted-code ack with a real reason passes; placeholder/unchecked fails (R4)', () => {
+    const diffStats = [{ file: 'src/lib/old.js', added: 0, deleted: 80, status: 'D' }]
+    const body = '- [x] Deleted code reviewed: old.js replaced by new.js, same exports, tests cover it'
+    expect(evaluateRules({ title: 'chore: x', body, diffStats })).toEqual([])
+    expect(evaluateRules({ title: 'chore: x', body: '- [x] Deleted code reviewed: ok', diffStats }).join()).toMatch(/R4/)
+    expect(evaluateRules({ title: 'chore: x', body: '- [ ] Deleted code reviewed: real reason text here', diffStats }).join()).toMatch(/R4/)
+  })
+  it('small edits, line-for-line replacements, docs and lockfile churn do not alert (R4)', () => {
+    const diffStats = [
+      { file: 'src/lib/a.js', added: 30, deleted: 32, status: 'M' },
+      { file: 'src/lib/b.js', added: 1, deleted: 5, status: 'M' },
+      { file: 'docs/6docs/01-PRD.md', added: 0, deleted: 200, status: 'D' },
+      { file: 'package-lock.json', added: 10, deleted: 900, status: 'M' },
+    ]
+    expect(deletedCodeAlerts(diffStats)).toEqual([])
+    expect(evaluateRules({ title: 'chore: x', diffStats })).toEqual([])
+  })
+  it('parseDiffStats reads numstat + name-status incl. binary and deleted files (R4 input)', () => {
+    const stats = parseDiffStats('3\t40\tsrc/a.js\n-\t-\tpublic/x.png\n0\t9\tsrc/gone.js\n', 'M\tsrc/a.js\nM\tpublic/x.png\nD\tsrc/gone.js\n')
+    expect(stats).toEqual([
+      { file: 'src/a.js', added: 3, deleted: 40, status: 'M' },
+      { file: 'public/x.png', added: 0, deleted: 0, status: 'M' },
+      { file: 'src/gone.js', added: 0, deleted: 9, status: 'D' },
+    ])
   })
   it('docs-only, test-only and dependency bumps are exempt', () => {
     expect(evaluateRules({ title: 'docs: x', files: ['docs/6docs/01-PRD.md'] })).toEqual([])

@@ -102,6 +102,7 @@ html, body { overflow-x: clip; }
    is not). Over-padding while the player is hidden is harmless —
    the element simply stops a little higher, still fully visible. */
 html {
+  scroll-padding-top: var(--topbar-h, 60px);
   scroll-padding-bottom: calc(var(--chrome-bottom, 64px) + var(--consent-banner-h, 0px) + env(safe-area-inset-bottom, 0px));
 }
 
@@ -1637,15 +1638,27 @@ a[href^="mailto:"] { display: inline-flex; align-items: center; min-height: 44px
 }
 
 /* ------------------------------------------------------------------ */
-/* Version-update banner (App.jsx) — slim in-flow strip at the top of   */
-/* the viewport. Banner + Refresh button only; it never auto-reloads. */
+/* Version-update banner (App.jsx) — fixed overlay strip at the top of */
+/* the viewport. In-flow it pushed the whole app down when the async   */
+/* version check resolved (CLS > 0.05 gate fail, 22 Dec 2026). Fixed   */
+/* overlay = zero layout shift; CLS budget unchanged. Never auto-reload*/
+.banner-stack {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.banner-stack .update-banner { pointer-events: auto; }
 /* ------------------------------------------------------------------ */
 .update-banner {
   position: relative; 
   top: 0;
   left: 0;
   right: 0;
-  z-index: 200;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2256,3 +2269,4 @@ main { min-height: 100dvh; }
 
 .topbar__auth-loading .btn-primary{min-width:92px}.topbar__auth-loading .btn-ghost{min-width:84px}
 /*cls-source-reserve*/
+/*cls21*/.artist-loading .detail-head{min-height:455px}.artist-loading__about{min-height:234px}.artist-loading__tracks-section,.epk-tracks{min-height:287px}.epk-release{min-height:432px}@media(min-width:640px){.artist-loading .detail-head{min-height:220px}.artist-loading__about{min-height:114px}.epk-release{min-height:0}}@media(min-width:361px) and (max-width:700px){.artist-loading__about{min-height:186px}}

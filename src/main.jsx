@@ -18,6 +18,19 @@ import { initPostHog } from './lib/posthog.js'
 // device). window.nandhaErrors is the live buffer; getErrors() is the
 // same list for code (smoke tests / debugging).
 installErrorHooks()
+// Gap-fix gate: stale shell referencing deleted lazy chunks after a
+// deploy -> one reload to fetch the fresh shell, never a reload loop.
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    try {
+      if (!sessionStorage.getItem('nm:chunk-reload')) {
+        sessionStorage.setItem('nm:chunk-reload', '1')
+        event.preventDefault()
+        window.location.reload()
+      }
+    } catch { /* ignore */ }
+  })
+}
 // Sentry (item #4): inert with no VITE_SENTRY_DSN — init never throws
 // and never blocks boot. v1.2.17 speed: the SDK chunk (~155 KB gz,
 // measured) loads only after window load + idle so it never competes

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
   b64ToBytes, withKeyUri, markNoHls, isKnownNoHls, resetHlsState, HLS_KEY_PLACEHOLDER, waitForFirstFragment,
+  playlistDurationSec, isCompleteVodPlaylist,
 } from '../hlsPlayback.js'
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
@@ -24,6 +25,32 @@ describe('hlsPlayback helpers', () => {
     markNoHls('a.mp3', 1000)
     expect(isKnownNoHls('a.mp3', 1000 + 599_000)).toBe(true)
     expect(isKnownNoHls('a.mp3', 1000 + 601_000)).toBe(false)
+  })
+})
+
+describe('isCompleteVodPlaylist (synthetic #57 duration gate)', () => {
+  const playlist = (segments, endlist = true) =>
+    ['#EXTM3U', ...Array.from({ length: segments }, (_, i) => `#EXTINF:6.000,\nseg-${String(i).padStart(3, '0')}.ts`), ...(endlist ? ['#EXT-X-ENDLIST'] : [])].join('\n')
+  it('sums EXTINF durations', () => {
+    expect(playlistDurationSec(playlist(38))).toBe(228)
+    expect(playlistDurationSec('#EXTM3U')).toBe(0)
+  })
+  it('accepts a complete VOD matching the catalog duration', () => {
+    expect(isCompleteVodPlaylist(playlist(38), 224)).toBe(true)
+  })
+  it('rejects a truncated <=30s window for a full song (forced failure)', () => {
+    expect(isCompleteVodPlaylist(playlist(5), 224)).toBe(false)
+    expect(isCompleteVodPlaylist(playlist(20), 224)).toBe(false)
+  })
+  it('rejects a live/windowed playlist without ENDLIST', () => {
+    expect(isCompleteVodPlaylist(playlist(38, false), 224)).toBe(false)
+  })
+  it('engine passes the catalog duration and spec distinguishes HLS vs MP3', () => {
+    expect(read('../../player/useAudioEngine.js')).toContain('expectedDurationSec: trackToLoad.durationSec')
+    const spec = read('../../../e2e/signed-playback.spec.js')
+    expect(spec).toContain("? 'hls'")
+    expect(spec).toContain('bufferedEnd')
+    expect(spec).toContain('final-state=')
   })
 })
 
@@ -87,5 +114,27 @@ describe('wiring contracts', () => {
     const h = read('../../../public/_headers')
     expect(h).toMatch(/connect-src 'self' blob:/)
     expect(h).not.toContain('unsafe-eval')
+  })
+})
+
+describe('late-hijack guard (synthetic #51)', () => {
+  it('first-fragment deadline resolves false before the 12s engine race', async () => {
+    vi.useFakeTimers()
+    try {
+      const handlers = {}
+      const hls = { on: (ev, fn) => { handlers[ev] = fn } }
+      const p = waitForFirstFragment(hls, { FRAG_BUFFERED: 'f', ERROR: 'e' }, vi.fn(), 10_000)
+      vi.advanceTimersByTime(10_000)
+      await expect(p).resolves.toBe(false)
+    } finally { vi.useRealTimers() }
+  })
+  it('attachHls checks shouldAttach before attachMedia; manifest timeout < race', () => {
+    const s = read('../hlsPlayback.js')
+    expect(s).toContain('shouldAttach')
+    expect(s.indexOf('!shouldAttach()')).toBeLessThan(s.indexOf('hls.attachMedia(audio)'))
+    expect(s).toContain('FETCH_TIMEOUT_MS = 8_000')
+    const engine = read('../../player/useAudioEngine.js')
+    expect(engine).toContain('hlsRaceOpen = false')
+    expect(engine).toContain('shouldAttach: () => hlsRaceOpen')
   })
 })

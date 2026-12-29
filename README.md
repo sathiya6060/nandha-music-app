@@ -181,3 +181,8 @@ Noto Sans Tamil Bold. Tagline: YOUR BEAT. YOUR ECHO.
   API). True background alarms need a push server (P2).
 - BeMusic (CodeCanyon) was a **feature reference only** — no code,
   branding, or assets from it (or Spotify/rithamly) are in this repo.
+
+
+## Copyright
+
+Copyright (c) 2026 Sathiyaseelan S / Nandha Music. All rights reserved. No part of this software, including source code, design, branding, logo, and content, may be copied, downloaded for reuse, modified, distributed, sublicensed, or used commercially or non-commercially without prior written permission. Viewing the public repository does not grant any licence. See [LICENSE](LICENSE).

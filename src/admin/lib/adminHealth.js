@@ -10,7 +10,7 @@
 // (a GET — not a mint — so any HTTP response proves reachability).
 import { config, stripTrailingSlashes } from '../../lib/config.js'
 
-export const HEALTH_PROBE_TIMEOUT_MS = 5000
+const HEALTH_PROBE_TIMEOUT_MS = 5000
 
 /**
  * Fold the admin health signals into one snapshot.
@@ -73,7 +73,7 @@ export function getHealthSnapshot({ catalogSource, roleWarning, storage, databas
   }
 }
 
-export const STORAGE_PROBE_TIMEOUT_MS = 5000
+const STORAGE_PROBE_TIMEOUT_MS = 5000
 
 /**
  * Probe database health: a head-count on `tracks` (no rows read —
@@ -106,7 +106,7 @@ export async function checkDatabaseHealth(client, { timeoutMs = HEALTH_PROBE_TIM
 }
 
 /** URL of the get-audio-url Edge Function, or '' when unconfigured. */
-export function getAudioEdgeFunctionUrl() {
+function getAudioEdgeFunctionUrl() {
   if (!config.supabaseUrl) return ''
   return `${stripTrailingSlashes(config.supabaseUrl)}/functions/v1/get-audio-url`
 }
@@ -200,4 +200,18 @@ export async function checkAuthHealth(client) {
     if (error) return 'fail'
     return data?.session ? 'ok' : 'unknown'
   } catch { return 'fail' }
+}
+
+/** 21 Dec 2026: probes timed out once and strip showed "unknown" for
+ *  60s (flaky). Retry an 'unknown' once; ok/fail are final. */
+export async function probeWithRetry(probeFn, { retries = 1 } = {}) {
+  let status = await probeFn()
+  for (let i = 0; i < retries && status === 'unknown'; i++) status = await probeFn()
+  return status
+}
+/** Never downgrade a proven 'ok' to 'unknown' on a later timeout;
+ *  a real 'fail' always overrides. */
+export function mergeHealthStatus(prev, next) {
+  if (next === 'unknown' && prev === 'ok') return 'ok'
+  return next
 }

@@ -18,7 +18,7 @@ export default function Section({ title, subtitle, children, to }) {
         </div>
         {to ? <Link className="section-link" to={to}>{t('common.seeAll')} →</Link> : null}
       </div>
-      <div className="section-row">{children}</div>
+      <div className="section-row" tabIndex={0} role="region" aria-label={typeof title === 'string' ? title : undefined}>{children}</div>
     </section>
   )
 }

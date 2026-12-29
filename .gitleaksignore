@@ -1,0 +1,13 @@
+# Exact historical false-positive / test-fixture fingerprints triaged 22 Dec 2026 (run 51082029364).
+# Gitleaks remains fully enabled — any new secret fails immediately.
+# 9/10 are unit test mocks (*.test.ts/*.test.js); #3 (wrangler.toml:24 d5cc2f3) is pages_build_output_dir/name.
+70ca92f66b9aae993ab6ebd0b63d2602cfb32d16:supabase/functions/get-audio-url/index.test.ts:generic-api-key:669
+a5bc16166c805b897dec782758d77e5d56045be3:supabase/functions/get-audio-url/index.test.ts:generic-api-key:669
+d5cc2f35f626f090e801ccc3d05c337ff09bf5d2:wrangler.toml:generic-api-key:24
+568e3481b076fd0491b80777c039fc8c1c88cc58:supabase/functions/publish-scheduled/index.test.ts:generic-api-key:132
+568e3481b076fd0491b80777c039fc8c1c88cc58:supabase/functions/publish-scheduled/index.test.ts:generic-api-key:135
+568e3481b076fd0491b80777c039fc8c1c88cc58:supabase/functions/publish-scheduled/index.test.ts:generic-api-key:144
+568e3481b076fd0491b80777c039fc8c1c88cc58:supabase/functions/publish-scheduled/index.test.ts:generic-api-key:146
+5a749030101183e0c1fb8864070fc9e732c69b9d:src/lib/__tests__/monitoring.test.js:generic-api-key:72
+16ee1603be31534686549bc402daefa1cf5b1d85:src/lib/__tests__/previewToken.test.js:generic-api-key:15
+16ee1603be31534686549bc402daefa1cf5b1d85:src/lib/__tests__/previewToken.test.js:generic-api-key:23

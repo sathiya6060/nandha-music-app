@@ -49,7 +49,7 @@ const REDIS_TIMEOUT_MS = 5_000;
 
 // Same key shape as cache.js: `nandha:<CACHE_VERSION>:<key>`.
 // Keep in sync with CACHE_VERSION in src/lib/cache.js.
-const REDIS_PREFIX = 'nandha:nandha-cache-v1:';
+const REDIS_PREFIX = 'nandha:nandha-cache-v2:';
 const BUDGET_KEY_PREFIX = 'nandha-redis-budget:';
 
 /** Full Upstash key for a cache key (shared with cache.js invalidation). */
@@ -241,6 +241,17 @@ async function invokeWriteProxy(body) {
     try {
       const { data } = await supabase.auth.getSession();
       token = data?.session?.access_token;
+      const userId = data?.session?.user?.id;
+    if (!userId) return false; // anonymous: never query profiles with id=undefined (400 console error breaks PageSpeed/synthetic gates)
+      // Non-admin listeners must not call the write proxy: the Edge
+      // function rejects them 403 and the browser logs it as a console
+      // error (synthetic zero-console gate). Admin-only cache fill.
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', userId)
+        .maybeSingle();
+      if (profile?.role !== 'admin') return false;
     } catch {
       return false;
     }
@@ -305,7 +316,7 @@ function memorySet(key, value, ttlSeconds) {
 }
 
 function lsKey(key) {
-  return `nandha-cache-v1:${key}`;
+  return `nandha-cache-v2:${key}`;
 }
 
 function lsGet(key) {

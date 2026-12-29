@@ -152,8 +152,9 @@ Allowlist-only; atomic writes; audit log.
 - [ ] `TracksAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `UsersAdmin.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-## Lib services (src/lib) (55)
+## Lib services (src/lib) (56)
 Unit/contract test or explicit NOT TESTED row in enterprise checklist.
+- [ ] `alertRules.js` — anti-loop alert thresholds (dead-man heartbeat, Redis fallback=degraded, play p95); external firing UNVERIFIED
 - [ ] `AuthProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `ToastProvider.jsx` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `adminGate.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -248,6 +249,8 @@ CI, Lighthouse, Sonar. Scheduled signed-in synthetic re-added 16 Dec 2026 (v1.2.
 - [ ] `encode-hls.yml` — manual job encoding tracks to AES-128 HLS in Tigris; needs 4 secrets; not run against real Tigris; unverified
 - [ ] `publish-scheduled.yml` — 5-minute cron calling publish-scheduled with x-cron-secret; needs secrets; unverified
 - [ ] `synthetic.yml` — 6-hourly signed-in playback synthetic (live site, listener secrets); unverified, not required, not PASS
+- [ ]   `workflow-hardening.yml` - actionlint+zizmor, weekly Scorecard; unverified
+- [ ] `mutation.yml` — weekly Stryker mutation gate scoped to 10 files guestGate/adminGate/redisGuard/signedAudio/coverUrl/queueUtils/playerUtils/playerHelpers/playlistOrder/userPlaylists (stryker.config.mjs, thresholds.break 85, expanded score 86.25% 22 Dec 2026); manual dispatch too; not a PR gate (run ~13 min); unverified until first green scheduled/manual run
 - [ ] `security-scan.yml` — free security scan (ZAP/Nuclei/Katana/ffuf/SQLmap-detection/Dalfox/Trivy/Semgrep/Gitleaks) + k6 light load + axe/bundle-size/broken-links, own site only, PR/push/weekly/manual; unverified until first green run
 
 ## Migrations (supabase/migrations) (22)
@@ -377,6 +380,8 @@ Declare-gate now covers components, e2e specs, scripts, locales and Pages Functi
 - [ ] `e2e-visual-baselines.test.js`
 - [ ] `encode-hls.mjs`
 - [ ] `generate-icons.mjs`
+- [ ] `generate-cover-variants.mjs` — writes shipped 400px WebP card variants to public/assets/covers at prebuild/predev (21 Dec 2026 PageSpeed image delivery)
+- [ ] `coverVariantsData.mjs` — base64 400px WebP variants for pre-v2 live covers, total 89.6 KB (21 Dec 2026)
 - [ ] `generate-sitemap.mjs`
 - [ ] `live-playback-check.mjs`
 - [ ] `pre-deploy-check.sh`
@@ -423,3 +428,53 @@ Version: v1.2.47 state · 18 Dec 2026
 
 | docs/6docs/09-E2E-Report.md | E2E file-wise line-wise report |
 | src/lib/__tests__/coverGateLayoutContract.test.js | Async CLS cover gate contract (deploy #40) |
+`workflow-hardening.yml` — actionlint + zizmor on workflow PRs, weekly OpenSSF Scorecard SARIF; not a required check yet, unverified until 
+
+- `validate-sbom.mjs` (`scripts/validate-sbom.mjs`): SBOM validator for Security Scan SBOM job (23 Dec 2026, PR #208).
+
+
+- [x] `scripts/gate-advisor.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+- [x] `danger-osv.test.js` - danger OSV regression: danger >=14 pinned, no parse-git-config in lockfile (v1.2.71)
+
+- [x] `dangerfile.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+
+- [x] `.github/workflows/gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69; regression: scripts/gate-advisor.test.js
+
+- [x] `gate-advisor.test.js` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+- [x] `gate-advisor-64.contract.test.js` - Gate Advisor 64/64 exact gates, PR #225, v1.2.71; regression: scripts/gate-advisor-64.contract.test.js
+
+- [x] `gate-advisor.yml` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+
+- [x] `gate-advisor.cjs` - Gate Advisor (Danger JS + reviewdog), PR #213, v1.2.69
+
+## Missing-gates gate (added 23 Dec 2026)
+- Workflow: `missing-gates.yml` — docs links + gate inventory on PR/push.
+- Scripts: `check-missing-gates.mjs`, `check-missing-gates.test.js`.
+
+
+
+
+## ADLC + RankCLI SEO + Lighthouse gate (added 26 Dec 2026)
+- [x] `rankcli-seo.yml` — RankCLI SEO scan workflow (score>=80 gate, production URL)
+- [x] `rankcliGate.test.js` — RankCLI workflow contract
+- [x] `lighthouseGate.test.js` — Lighthouse CI gate contract (existing lhci autorun + thresholds)
+- [x] `adlcContract.test.js` — ADLC stage files contract
+- [x] `docs/adlc/README.md` — ADLC index
+- [x] `00-intent.md` — ADLC Intent stage
+- [x] `01-spec.md` — ADLC Spec stage
+- [x] `02-build.md` — ADLC Build stage
+- [x] `03-test.md` — ADLC Test stage
+- [x] `04-gate.md` — ADLC Gate stage
+- [x] `05-monitor.md` — ADLC Monitor stage
+
+- [x] `e2eInventoryGate.test.js` — E2E inventory never-miss gate (all 23 specs mapped, no skip/fixme)
+- [x] `admin.spec.js` — admin E2E spec mapped in inventory
+
+
+
+- [x] `visualGate.test.js` — visual regression CI-Linux baseline + mask dynamic gate
+- [x] `update-visual-baselines.yml` — manual CI Linux visual baseline generation workflow
+- [x] `visual-regression.md` — visual regression docs, CI Linux rule, official free limits
+
+
+

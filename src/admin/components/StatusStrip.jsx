@@ -13,7 +13,7 @@ import { getAdminRoleWarning, onAdminRoleWarning } from '../../lib/supabaseAdmin
 import { getCatalogSource, isCatalogSourceSettled, onCatalogSourceChange } from '../../lib/supabaseCatalog.js'
 import { useAuth } from '../../lib/auth.jsx'
 import { useI18n } from '../../lib/i18n.js'
-import { getHealthSnapshot, checkStorageHealth, checkDatabaseHealth, checkEdgeFunctionHealth, checkRedisHealth, checkAuthHealth } from '../lib/adminHealth.js'
+import { getHealthSnapshot, checkStorageHealth, checkDatabaseHealth, checkEdgeFunctionHealth, checkRedisHealth, checkAuthHealth, probeWithRetry, mergeHealthStatus } from '../lib/adminHealth.js'
 import { getMonitoringStatus } from '../../lib/monitoring.js'
 import { getAnalyticsStatus } from '../../lib/analytics.js'
 import './status-strip.css'
@@ -59,16 +59,16 @@ export default function StatusStrip() {
   useEffect(() => {
     let cancelled = false
     const probe = () => {
-      checkStorageHealth(supabase).then((status) => {
-        if (cancelled) return
-        setStorage(status)
-        setCatalogSource(getCatalogSource())
-      }).catch(() => { if (!cancelled) setStorage('unknown') })
-      checkDatabaseHealth(supabase).then((s2) => { if (!cancelled) setDatabase(s2) }).catch(() => { if (!cancelled) setDatabase('unknown') })
-      checkEdgeFunctionHealth().then((s2) => { if (!cancelled) setEdgeFunction(s2) }).catch(() => { if (!cancelled) setEdgeFunction('unknown') })
-      checkRedisHealth().then((s2) => { if (!cancelled) setRedis(s2) }).catch(() => { if (!cancelled) setRedis('unknown') })
-      checkAuthHealth(supabase).then((s2) => { if (!cancelled) setAuth(s2) }).catch(() => { if (!cancelled) setAuth('unknown') })
-      if (!cancelled) setLastCheckedAt(Date.now())
+      const run = (fn, setter) => probeWithRetry(fn)
+        .then((s2) => { if (!cancelled) setter((prev) => mergeHealthStatus(prev, s2)) })
+        .catch(() => { if (!cancelled) setter((prev) => mergeHealthStatus(prev, 'unknown')) })
+      Promise.allSettled([
+        run(() => checkStorageHealth(supabase), setStorage).then(() => { if (!cancelled) setCatalogSource(getCatalogSource()) }),
+        run(() => checkDatabaseHealth(supabase), setDatabase),
+        run(() => checkEdgeFunctionHealth(), setEdgeFunction),
+        run(() => checkRedisHealth(), setRedis),
+        run(() => checkAuthHealth(supabase), setAuth),
+      ]).then(() => { if (!cancelled) setLastCheckedAt(Date.now()) }).catch(() => {})
     }
     probe()
     const id = setInterval(probe, 60000)

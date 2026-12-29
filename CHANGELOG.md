@@ -14,8 +14,44 @@ Simple maintenance history: which version fixed which issue.
   About → App version must show the same version.
 - After merge + deploy, tag the release `v<version>` in Git.
 
+## [Unreleased] - 2026-12-27
+
+### Changed
+- CI: denoland/setup-deno 2.0.2 -> 2.0.5 (Dependabot #187); gate jobs and assertions unchanged.
+
+## [1.2.73] - 2026-12-27
+
+### Fixed
+- HLS late-hijack (synthetic #51): shouldAttach guard before attachMedia, manifest timeout 15s->8s and first-fragment deadline 10s, both inside the engine 12s race, so a late HLS destroy can never reset the MP3 fallback src. Regression gate in hlsPlayback.test.js.
+
+## [1.2.72] - 2026-12-27
+
+### Fixed
+- Synthetic #57 signed playback duration <=30s: HLS playlist must now be a complete VOD (ENDLIST + EXTINF total matching catalog duration) or playback falls back to signed MP3; player duration never shrinks below catalog on HLS window/durationchange; synthetic spec distinguishes HLS vs MP3 srcKind and carries final-state in assertion messages. Regression gate: hlsPlayback.test.js isCompleteVodPlaylist forced-failure cases.
+
+## [1.2.71] - 2026-12-23
+
+### Fixed
+- OSV: updated pinned devDependency  12.3.3 -> 14.2.0 (latest passing the 24h Deno dependency-age gate; 14.2.1/14.2.2 are under 24h old), removing vulnerable parse-git-config and old @octokit packages; Gate Advisor dangerfile unchanged and still runs (Node >=20.18.1 required by danger 14, repo engines already satisfy it).
+
+## [1.2.70] - 2026-12-23
+- Gate Advisor 64/64 gates (run 51177171693): all 64 findings (dead-code 4, security 12, tests 36, docs 1, workflow 1, performance 10) locked as exact gates in `scripts/gate-advisor-64.contract.test.js` with finding -> gate -> proof mapping in `docs/6docs/gate-advisor.md`, forced-failure proof per category, exact performance line-budget ratchets, job-level workflow permissions lock (S8264), and `editor-sections` docs. Re-scan: 64 -> 0 findings. No seed, no CAPTCHA change.
+
+## [1.2.69] - 23 Dec 2026
+- Gate Advisor (Danger JS + reviewdog) added; see docs/6docs/gate-advisor.md.
+- Gap fix (PageSpeed/ZAP/axe, gate-first): lazy shell chunks (MobilePlayer/Aarti) inside ErrorBoundary so a stale-shell chunk 404 cannot crash the app/remove <main> (landmark-one-main + errors-in-console root cause), vite:preloadError one-reload recovery, build-scoped edge cache key, source maps emitted (valid-source-maps), middleware sitemap security headers (ZAP 10021/10035, bypassed _headers), CSP Sentry ingest host pinned exact (ZAP 10055 wildcard notice; COEP credentialless kept — require-corp would block Supabase covers with no CORP header), axe chromium cache + 25m timeout. Gate: gapFixGate.test.js 7 assertions, RED 7/7 before fix. Synthetic secrets missing (names only): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, E2E_LISTENER_EMAIL, E2E_LISTENER_PASSWORD. Deploy PageSpeed 1.0 + ZAP green = UNVERIFIED until deploy/scan proof.
+- Blocker fix (deploy #63-65 PageSpeed gate + workflow hardening): section-row scroll regions keyboard-focusable labelled regions (axe scrollable-region-focusable, accessibility 0.97 root cause) with sectionRowA11y regression test; workflow fixes zizmor 52->0 (persist-credentials false all checkouts, template-injection env vars, adhoc installs removed), actionlint SC2034 fixed, mutation gate Node 20->22; devDeps @vitest/coverage-v8 + @aws-sdk/client-s3 pinned in lockfile so npm ci provides workflow tools. PageSpeed gate thresholds unchanged, no bypass. Best-practices 0.96 exact audit + deploy/mutation green runs = UNVERIFIED until parent browser deploy proof.
+- Stryker full-list (no version bump, gate/test-only): mutation scope expanded 5 -> 10 files (added queueUtils/playerUtils/playerHelpers/playlistOrder/userPlaylists), boundary tests added (mutationBoundaries + redisGuard/signedAudio/coverUrl/userPlaylists exact edges), expanded score 76.39% -> 86.25% (1126 killed, 162 survived, 18 no-coverage), thresholds.break raised 80 -> 85, forced-failure break=99 exit 1 proof. Anti-loop system: 10 main loop issues table with lock/proof status in docs/6docs/08-Gate-Rules.md, contract-tested none missing. First manual mutation workflow run = UNVERIFIED owner/browser step.
+- Anti-issue-loop chain added with existing tools (no version bump, gate-only): regression/bug issue forms (required buildId/recurrence/gate-missing, labels regression/repeat/gate-missing), PR template root-cause/regression-test/forced-failure fields, DB RLS anti-loop SQL gate (RLS-on every public table, no permissive write policy, two-user IDOR on liked_tracks) in existing CI sql job, workflow-hardening contract (all actions SHA-pinned, permissions, no pull_request_target), Dependabot github-actions ecosystem, alert threshold logic (dead-man heartbeat, Redis fallback=degraded, play p95>1.5s). External alert firing + ruleset enforcement + actionlint/zizmor/Scorecard workflow = UNVERIFIED owner/browser steps, named in docs/6docs/08-Gate-Rules.md.
+- Fixed PageSpeed image delivery 384182 > 131072: cards/Home/Discover/Playlists/Artist now render coverSmall; pre-v2 live covers map to shipped 400px WebP variants under /assets/covers/ (23.6+26.3+39.7 KB, total 89.6 KB vs ~442 KB of 800px covers), Redis Edge mirror updated, budget guard test added. PageSpeed thresholds unchanged, no gate bypass.
+- Fixed live-host covers broken in-page (direct load OK): service worker routed every supabase.co request to the API branch (5s abort) before the cover branch. Worker no longer intercepts cross-origin cover images, caches bumped v6->v7, SW regression tests + live-cover gate scrolls lazy covers (broken=0). Other 6 documents checked, no change.
+- Fixed broken covers permanently: dead old Supabase host cover URLs in stale cache heal to live host in coverUrl.js, cache version bumped v1->v2 to purge stale localStorage/Redis catalogs, regression tests added. Broken-image gate already in live-cover E2E (naturalWidth=0 fails).
+- Added proprietary copyright LICENSE, all rights reserved; no code, design, branding, logo, or content reuse without prior written permission. Docs-only, no version bump.
+
 ## [1.2.68] - 20 Dec 2026
+- PR #165 (Deploy run `50645875250`, live `b1cd89f`): Playwright 25-route × 4-viewport (`1440`, `1280`, `390`, `320`) UI/UX overlap & alignment audit found sticky topbar overlap on scrolled `320×568` `/discover` (`scroll-padding-top: var(--topbar-h, 60px)` added on `html` in `src/styles/theme.css`, regression test in `clsReserves.test.js`). Preserved intentional `<=360px` `101px` topbar reserve (`Sign in` hidden), `61px` mobile topbar CLS reserve, and `404` middleware. Verified **50/50** on preview (`2.8m`) and **50/50** on live (`2.8m`), live `version.json` at `1.2.68` (`b1cd89f`).
 - Deploy #44 CLS: inline reserve styles on topbar/actions/auth (CSS cascade was not applying on signup/artist), login captcha slot height 186 inline. Regression contract. Security Scan disabled preview-only.
+- PR #161 & PR #163 (Deploy #47, run 50635307519): fixed `functions/_middleware.js` `handleRequest()` alias 301 redirects (`/signup`, `/artist`, `/press`, `/about`) to use `url.origin` instead of hardcoded `SITE` (and fixed `reqUrl.origin` ReferenceError); fixed `src/pages/MixPage.jsx` loading skeleton DOM order so `.page-head` (child 0) and `.list-stack` (child 1) stay stable across loading -> loaded; added runtime `onRequest` regression test in `src/lib/__tests__/clsReserves.test.js`. Verified **50/50** on `E2E cover gate on preview`, **50/50** on `E2E cover gate on live site`, and live `https://nandhamusic.pages.dev/version.json` at `1.2.68` (`9cd5864`).
 
 ## [1.2.67] - 20 Dec 2026
 - Deploy #43 cover CLS source fix: topbar actions selector typo (.topbar.topbar__actions never matched) corrected so nowrap/44px reserve applies; auth loading skeleton min-width; detail-head reserve 184px; discover-card body min-height 200px; login captcha slot always reserved (was collapsing when CAPTCHA disabled, shifting submit). Regression contract in clsReserves. Security Scan stays disabled, preview-only.
@@ -634,3 +670,9 @@ version is invented for them. Newest first.
 - Fixed: signed-in playback 500 error codified in migration 021
   (service-role grants for profiles, audio mint log and security
   events) with SQL + CI regression tests.
+
+## [Unreleased] - 2026-12-23
+
+- OSV-Scanner v2.8.1, SBOM generation (Syft SPDX JSON + validator + artifact), and Knip 6.57.0 added as fail-closed Security Scan gates (PR #208). Fixed 16 OSV vulnerabilities via dependency overrides and 43 unused exports / 2 unused dependencies found by Knip. Contract test `osvSbomKnipContract.test.js`; docs in `docs/6docs/08-Gate-Rules.md`.
+- SonarCloud quality gate: fixed 3 Major reliability bugs in src/lib/playSync.js (localStorage/window/navigator null guards) with null-globals regression tests; no code deleted.
+

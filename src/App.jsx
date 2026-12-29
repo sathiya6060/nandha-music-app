@@ -14,7 +14,7 @@ import { useAuth } from './lib/auth.jsx'
 import { PlayerProvider } from './player/PlayerContext.jsx'
 import { usePlayer } from './player/usePlayer.js'
 import { queryClientOptions, bindQueryClient, flushPlays } from './lib/cache.js'
-import { registerServiceWorker } from './lib/pwa.js'
+import { registerServiceWorker, hardRefreshForUpdate } from './lib/pwa.js'
 import Sidebar, { BottomNav } from './components/Sidebar.jsx'
 import TopBar from './components/TopBar.jsx'
 import Footer from './components/Footer.jsx'
@@ -178,7 +178,7 @@ function UpdateBanner() {
       <button
         type="button"
         className="update-banner__btn"
-        onClick={() => window.location.reload()}
+        onClick={() => { hardRefreshForUpdate().catch(() => window.location.reload()) }}
       >
         {t('app.refresh')}
       </button>
@@ -266,8 +266,10 @@ function AppShell() {
   if (isAdminRoute) {
     return (
       <>
-        <UpdateBanner />
-        <SessionExpiredBanner />
+        <div className="banner-stack">
+          <UpdateBanner />
+          <SessionExpiredBanner />
+        </div>
         <ResettableBoundary>
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
@@ -297,8 +299,10 @@ function AppShell() {
 
   return (
     <>
-      <UpdateBanner />
-      <SessionExpiredBanner />
+      <div className="banner-stack">
+        <UpdateBanner />
+        <SessionExpiredBanner />
+      </div>
       <div className={track ? 'app-layout' : 'app-layout no-player'}>
         <a href="#main" className="skip-link">
           Skip to content
@@ -345,15 +349,21 @@ function AppShell() {
         </div>
         <BottomNav />
         <PlayerBar />
-        <Suspense fallback={null}>
-          <MobilePlayer />
-        </Suspense>
+        {/* Gap-fix gate: a lazy shell chunk 404 (stale shell after deploy)
+            must not crash the whole app / remove the <main> landmark. */}
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <MobilePlayer />
+          </Suspense>
+        </ErrorBoundary>
         <ConsentBanner />
         {/* Item 7: the Aarti alarm watches from the shell, on every
             route — it used to live in Home's hero and only fired there. */}
-        <Suspense fallback={null}>
-          <AartiAlarmWatcher />
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <AartiAlarmWatcher />
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </>
   )

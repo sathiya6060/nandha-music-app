@@ -1,0 +1,46 @@
+name: Regression (issue came back)
+description: A bug that was fixed before has returned, or a gate failed to catch it. Recurrence is the signal — the gate was wrong, not only the code.
+title: "[regression] "
+labels: ["regression", "repeat", "gate-missing"]
+body:
+  - type: input
+    id: build
+    attributes:
+      label: Live version / buildId
+      description: From https://nandhamusic.pages.dev/version.json
+      placeholder: "1.2.68 / buildId / commitSha"
+    validations:
+      required: true
+  - type: input
+    id: first-fixed
+    attributes:
+      label: When was this first fixed? (PR / commit / date)
+      placeholder: "#181, 22 Dec 2026"
+    validations:
+      required: true
+  - type: input
+    id: recurrence
+    attributes:
+      label: Recurrence count (how many times has this come back?)
+      placeholder: "2"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: textarea
+    id: gate-missing
+    attributes:
+      label: Which gate should have caught this, and why did it not?
+      description: Name the test/CI job/alert. "None exists" is a valid answer — that becomes the new gate.
+    validations:
+      required: true

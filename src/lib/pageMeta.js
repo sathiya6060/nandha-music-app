@@ -128,7 +128,7 @@ export function setPageMeta({ title, description, image, url, type } = {}) {
 }
 
 /** The canonical URL for the current route (P-M1). */
-export function setCanonical(url) {
+function setCanonical(url) {
   if (typeof document === 'undefined') return
   let el = document.querySelector('link[rel="canonical"]')
   if (!el) {

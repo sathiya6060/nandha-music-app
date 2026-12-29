@@ -14,7 +14,7 @@ import { reportError } from '../monitoring.js'
 // albums, playlists, track detail) re-fetched both tables. Only
 // successful non-empty reads are cached; failures always re-try.
 // Cleared on every admin write (supabaseAdmin.invalidateAfterWrite).
-export const ROW_CACHE_TTL_MS = 5 * 60 * 1000
+const ROW_CACHE_TTL_MS = 5 * 60 * 1000
 let artistsRowsCache = null // { at, rows }
 let albumsRowsCache = null
 // P-H1 (full audit, batch 2): the settled cache above only helps

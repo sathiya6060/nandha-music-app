@@ -34,8 +34,8 @@ export default function Artist() {
   const showToast = useToast()
   // Supabase read layer (B1) only — no static fallback (28 Nov 2026).
   const { data: sbArtists, isLoading: artistsLoading, isError: artistsError, refetch: refetchArtists } = useArtists()
-  const { data: sbAlbums, isLoading: albumsLoading } = useAlbums()
-  const { data: sbTracks, isLoading: tracksLoading } = useTracks()
+  const { data: sbAlbums, isLoading: albumsLoading, isError: albumsError, refetch: refetchAlbums } = useAlbums()
+  const { data: sbTracks, isLoading: tracksLoading, isError: tracksError, refetch: refetchTracks } = useTracks()
   const artists = sbArtists ?? []
   const albums = sbAlbums ?? []
   const tracks = sbTracks ?? []
@@ -66,14 +66,20 @@ export default function Artist() {
     return resetPageMeta
   }, [artist])
 
-  // M17: while the lists are still loading and the artist has not
-  // resolved yet, show a loading state — never "No results found".
-  if ((artistsLoading || albumsLoading || tracksLoading) && !artist) {
+  // M17: while any list is still loading, show a loading state —
+  // never "0 songs" / empty Top tracks. Artists can resolve before
+  // tracks/albums; rendering then flashed a false empty artist
+  // (21 Dec 2026), and a tracks/albums error latched it forever.
+  if (artistsLoading || albumsLoading || tracksLoading) {
     return <ArtistLoading />
   }
 
-  if (artistsError && !artist) {
-    return <DetailLoadError onRetry={() => refetchArtists()} />
+  if ((artistsError && !artist) || (tracksError && !sbTracks) || (albumsError && !sbAlbums)) {
+    return (
+      <DetailLoadError
+        onRetry={() => { refetchArtists(); refetchAlbums(); refetchTracks() }}
+      />
+    )
   }
 
   if (!artist) {
@@ -205,7 +211,7 @@ export default function Artist() {
               <article className="track-card" key={album.id}>
                 <Link to={`/album/${album.slug || album.id}`} className="card-link">
                   {album.cover ? (
-                    <img className="track-card__cover" src={album.cover} alt={`${album.titleTa || album.title || album.titleEn || 'Album'} album cover`} loading="lazy" width={800} height={800} />
+                    <img className="track-card__cover" src={album.coverSmall || album.cover} onError={(e) => { if (album.cover && e.currentTarget.src !== album.cover) e.currentTarget.src = album.cover }} alt={`${album.titleTa || album.title || album.titleEn || 'Album'} album cover`} loading="lazy" width={400} height={400} />
                   ) : (
                     <span className="cover-placeholder track-card__cover" aria-hidden="true" style={{ fontSize: '3rem', aspectRatio: '1', width: '100%', height: 'auto' }}>N</span>
                   )}

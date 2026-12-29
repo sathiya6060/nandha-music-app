@@ -609,3 +609,21 @@ export async function clearAudioCache() {
     return { ok: false, reason: String(err?.message || err) }
   }
 }
+
+/** Hard refresh for update banner: plain reload can serve stale SW
+ *  shell. Clear shell caches (keep pinned audio), unregister SW,
+ *  snapshot playback, reload. Auth/queue in localStorage untouched. */
+export async function hardRefreshForUpdate() {
+  snapshotPlaybackForUpdate()
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys()
+      await Promise.all(keys.filter((k) => k !== AUDIO_CACHE).map((k) => caches.delete(k)))
+    }
+  } catch { /* best effort */ }
+  try {
+    const regs = await navigator.serviceWorker?.getRegistrations?.()
+    await Promise.all((regs || []).map((r) => r.unregister()))
+  } catch { /* best effort */ }
+  window.location.reload()
+}

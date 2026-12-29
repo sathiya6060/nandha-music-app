@@ -52,12 +52,12 @@ export function ArtistLoading() {
           </div>
         </div>
       </div>
-      <section className="section" aria-hidden="true">
+      <section className="section artist-loading__about" aria-hidden="true">
         <div className="section-head"><div><h2 className="section-title">{t('artist.about')}</h2></div></div>
         <div className="loading-skeleton artist-loading__bio" style={artistLoadingStyles.bio} />
         <div className="loading-skeleton artist-loading__bio artist-loading__bio--short" style={{ ...artistLoadingStyles.bio, ...artistLoadingStyles.shortBio }} />
       </section>
-      <section className="section" aria-hidden="true">
+      <section className="section artist-loading__tracks-section" aria-hidden="true">
         <div className="section-head"><div><h2 className="section-title">{t('artist.topTracks')}</h2></div></div>
         <div className="list-stack artist-loading__tracks" style={artistLoadingStyles.tracks}>
           {Array.from({ length: 10 }, (_, index) => (

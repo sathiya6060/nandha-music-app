@@ -21,7 +21,7 @@ import {
 import { handleRequest } from "./index.ts";
 
 const FUNCTION_URL = "https://example.supabase.co/functions/v1/redis-cache";
-const HOME_KEY = "nandha:nandha-cache-v1:home";
+const HOME_KEY = "nandha:nandha-cache-v2:home";
 const VALID_VALUE = JSON.stringify([
   { id: "track-1", titleEn: "Test Song", plays: 0 },
 ]);
@@ -461,7 +461,7 @@ Deno.test("authenticated SET with a non-home key is still rejected with 403", as
   setupEnv();
   stubFetch();
   const res = await handleRequest(
-    post({ op: "set", key: "nandha:nandha-cache-v1:evil", value: VALID_VALUE }, authedHeaders()),
+    post({ op: "set", key: "nandha:nandha-cache-v2:evil", value: VALID_VALUE }, authedHeaders()),
   );
   assertEquals(res.status, 403);
 });

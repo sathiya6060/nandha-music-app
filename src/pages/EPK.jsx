@@ -180,7 +180,7 @@ export default function EPK() {
         </div>
       </section>
 
-      <section className="section" aria-label={t('epk.currentRelease')}>
+      <section className="section epk-release" aria-label={t('epk.currentRelease')}>
         <div className="section-head">
           <div>
             <h2 className="section-title">{t('epk.currentRelease')}</h2>
@@ -234,7 +234,7 @@ export default function EPK() {
         </div>
       </section>
 
-      <section className="section" aria-label={t('epk.music')}>
+      <section className="section epk-tracks" aria-label={t('epk.music')}>
         <div className="section-head">
           <div>
             <h2 className="section-title">{t('home.topTracks')}</h2>

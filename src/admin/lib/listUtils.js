@@ -7,8 +7,8 @@
 import { useEffect, useState } from 'react'
 
 export const LIST_PAGE_SIZES = [25, 50, 100]
-export const DEFAULT_PAGE_SIZE = 25
-export const SEARCH_DEBOUNCE_MS = 200
+const DEFAULT_PAGE_SIZE = 25
+const SEARCH_DEBOUNCE_MS = 200
 
 export function useDebouncedValue(value, delayMs = SEARCH_DEBOUNCE_MS) {
   const [debounced, setDebounced] = useState(value)
