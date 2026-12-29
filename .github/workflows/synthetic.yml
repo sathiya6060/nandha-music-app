@@ -54,8 +54,6 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           E2E_LISTENER_EMAIL: ${{ secrets.E2E_LISTENER_EMAIL }}
           E2E_LISTENER_PASSWORD: ${{ secrets.E2E_LISTENER_PASSWORD }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           EXPECTED_COMMIT_SHA: ${{ inputs.expected_sha }}
         run: ./node_modules/.bin/playwright test --config=playwright.synthetic.config.js
       # Free alert channel: GitHub emails the owner for a new issue/comment.
