@@ -259,7 +259,7 @@ export default function TrackEditor() {
 
   // New tracks have no `existing` row, so the draft check runs here.
   useEffect(() => {
-    if (isNew) maybeOfferDraft(EMPTY_FORM)
+    if (isNew) maybeOfferDraft(EMPTY_FORM) // oxlint-disable-line react/set-state-in-effect -- offer draft from localStorage
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isNew])
 
