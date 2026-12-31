@@ -208,7 +208,7 @@ export default function TrackEditor() {
       const draft = parseDraft(localStorage.getItem(draftKey(draftId)))
       if (draft && draftDiffers(draft, baseForm)) {
         shownDraftRef.current = true
-        // oxlint-disable-next-line react/set-state-in-effect -- offer draft read from localStorage (external system)        setDraftPrompt(draft)
+        setDraftPrompt(draft) // oxlint-disable-line react/set-state-in-effect -- offer draft read from localStorage (external system)        setDraftPrompt(draft)
       }
     } catch {
       // Storage unavailable — the editor still works, just no draft.
@@ -235,7 +235,7 @@ export default function TrackEditor() {
     }
     initializedRef.current = { id: existing.id, fromDb }
     const next = formFromTrack(existing)
-    // oxlint-disable-next-line react/set-state-in-effect -- sync form from external DB row once it loads    setForm(next)
+    setForm(next) // oxlint-disable-line react/set-state-in-effect -- sync form from external DB row once it loads    setForm(next)
     setInitialForm(next)
     initialFormRef.current = next
     if (existing.audioName) {
