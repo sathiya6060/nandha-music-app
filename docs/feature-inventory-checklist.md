@@ -68,6 +68,11 @@ Every route must be exercised guest + signed-in + admin where applicable.
 - [ ] `*` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/admin` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+
+
+## CodeQL advanced setup (added 31 Dec 2026)
+
+- [x] `codeql.yml` — advanced CodeQL workflow (`.github/workflows/codeql.yml`) reporting required `Analyze (actions)`, `Analyze (javascript-typescript)`, and `Analyze (python)` contexts on every PR to main/master with no path filters; replaces CodeQL default setup, which skipped dependency-only PRs.
 - [ ] `/album/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/artist/:id` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/cookies` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
