@@ -2455,6 +2455,13 @@
         "status": "unverified"
       },
       {
+        "category": "Gate files",
+        "evidence": "Written 22 Dec 2026; fails when synthetic.yml omits an env var its specs require (it failed on 22 Dec 2026 without the Supabase pair)",
+        "id": "syntheticWorkflowContract.test.js",
+        "knownGap": "Proves the wiring only; the first green live signed-in run still needs the E2E_LISTENER_* secrets",
+        "status": "unverified"
+      },
+      {
         "category": "Protection-gate inventory extension",
         "evidence": "Declare-gate v1.2.43; CI contract test enforces listing",
         "id": "typecheckContract.test.js",
