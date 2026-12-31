@@ -239,7 +239,7 @@ export default function TrackEditor() {
     setInitialForm(next)
     initialFormRef.current = next
     if (existing.audioName) {
-      setAudioMeta({ name: existing.audioName, size: existing.audioSize || 0 })
+      setAudioMeta({ name: existing.audioName, size: existing.audioSize || 0 }) // oxlint-disable-line react/set-state-in-effect -- sync from external DB row
     } else if (!audioFileRef.current && (existing.audio128 || existing.audio320)) {
       // FIX 4: stored audio (DB storage paths) — show the stored
       // file on reopen so the Media tab does not look empty.
