@@ -136,7 +136,7 @@ export default function TrackEditor() {
   const initializedRef = useRef(null) // { id, fromDb } | null
   const initialFormRef = useRef(EMPTY_FORM)
   const audioFileRef = useRef(null)
-  audioFileRef.current = audioFile
+  useEffect(() => { audioFileRef.current = audioFile }, [audioFile])
   const shownDraftRef = useRef(false)
   const pendingStatusRef = useRef(null)
   const formRef = useRef(null)
@@ -151,7 +151,7 @@ export default function TrackEditor() {
   // fresh slug and insert another duplicate row.
   const newSlugRef = useRef(null) // { title, slug } | null
   const formRefLatest = useRef(form)
-  formRefLatest.current = form
+  useEffect(() => { formRefLatest.current = form }, [form])
 
   // Dirty = the form (or a pending file) differs from the last
   // saved / initialised state. Drives the guard, the dot, autosave.
@@ -208,7 +208,7 @@ export default function TrackEditor() {
       const draft = parseDraft(localStorage.getItem(draftKey(draftId)))
       if (draft && draftDiffers(draft, baseForm)) {
         shownDraftRef.current = true
-        setDraftPrompt(draft)
+        // oxlint-disable-next-line react/set-state-in-effect -- offer draft read from localStorage (external system)        setDraftPrompt(draft)
       }
     } catch {
       // Storage unavailable — the editor still works, just no draft.
@@ -235,7 +235,7 @@ export default function TrackEditor() {
     }
     initializedRef.current = { id: existing.id, fromDb }
     const next = formFromTrack(existing)
-    setForm(next)
+    // oxlint-disable-next-line react/set-state-in-effect -- sync form from external DB row once it loads    setForm(next)
     setInitialForm(next)
     initialFormRef.current = next
     if (existing.audioName) {
@@ -334,7 +334,6 @@ export default function TrackEditor() {
   // audio) — the raw storage path can never be fetched.
   useEffect(() => {
     if (step !== 4 || !playableAudioSrc) {
-      setPeaks(null)
       return undefined
     }
     let cancelled = false
