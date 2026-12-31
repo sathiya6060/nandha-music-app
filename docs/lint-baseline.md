@@ -167,3 +167,8 @@ was fixed in the batch, not documented away:
 | Unused vars in `mobile-verify/` scripts | 13 | Renamed to `_`-prefixed names (`_t`, `_reg`, `_started`, …) or removed the binding (`catch {` for unused catch params — oxlint does not exempt `_`-prefixed catch params). Scripts are ad-hoc headless checks; behaviour unchanged. |
 | `react(use-memo)` in `PlayerContext.jsx` | 1 | `useMemo(readQueue, [])` → `useMemo(() => readQueue(), [])`. |
 | New test exports in `PlayerContext.jsx` | +2 | `guestPreviewEnded` and `stoppedPlayerState` are exported for the Vitest suite; each adds one `only-export-components` warning (accepted, see below). (`PREVIEW_SECONDS` is a const export, allowed by `.oxlintrc.json`.) Net: 233 − 187 − 13 − 1 + 2 = **34**. |
+
+
+## TrackEditor oxlint react rules (31 Dec 2026)
+
+Grouped oxlint bump (PR #244) flagged 5 new warnings in `src/admin/TrackEditor.jsx`: refs accessed during render x2 and setState in effect x3. Fixed in PR #247: ref sync moved to `useEffect`, waveform guard no longer calls setState in the effect, and the two intentional external-system syncs (DB row load, localStorage draft offer) carry justified `oxlint-disable-line react/set-state-in-effect` comments. Lint gate remains max 0 warnings.
