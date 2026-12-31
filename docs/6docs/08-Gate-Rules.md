@@ -261,6 +261,7 @@ commit -> live verify -> close issue only after live proof. Repeat =
 
 - 2026-12-22 (redis-cache HOME_KEY v2 drift fix): aligned `supabase/functions/redis-cache/index.ts` `HOME_KEY` (`nandha:nandha-cache-v2:home`) with `src/lib/redisGuard.js` `REDIS_PREFIX` to eliminate `403 key_not_allowed` seen in synthetic run `51123683638`. Locked in `src/lib/__tests__/redisHomeKeyContract.test.js`.
 
+- 2026-12-22 (synthetic & deploy-live permanent locks): `src/lib/__tests__/syntheticEnvContract.test.js` locks all 4 secret env vars + `EXPECTED_COMMIT_SHA` in `synthetic.yml`, non-relaxed full-song assertions in `e2e/signed-playback.spec.js`, and `github.sha` live check in `deploy.yml`.
 ## OSV-Scanner + SBOM + Knip gates (23 Dec 2026, PR #208)
 
 Free, no-card tools added to Security Scan (`.github/workflows/security-scan.yml`), each job `contents: read`, `timeout-minutes: 10`, actions pinned to full SHAs, no `continue-on-error`:
