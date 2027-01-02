@@ -69,7 +69,7 @@ Every route must be exercised guest + signed-in + admin where applicable.
 - [ ] `/` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/admin` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
-Duplicate-code gate: `scripts/check-duplicate-code.mjs` runs in CI (workflow-hardening `duplicate-code` job on PRs), fails on duplicated blocks of >=10 normalized lines in changed files (shared-helper rule: extract one shared helper, no exclusion weakening) and enforces the SonarCloud duplication-on-new-code limit of 3% for the PR head.
+Duplicate-code gate: `scripts/check-duplicate-code.mjs` (regression test: `check-duplicate-code.test.js`) runs in CI (workflow-hardening `duplicate-code` job on PRs), fails on duplicated blocks of >=10 normalized lines among lines added in the PR (shared-helper rule: extract one shared helper, no exclusion weakening) and enforces the SonarCloud duplication-on-new-code limit of 3% for the PR head.
 
 
 ## CodeQL advanced setup (added 31 Dec 2026)
@@ -435,7 +435,7 @@ Version: v1.2.47 state · 18 Dec 2026
 - [ ] `check-id-security-gate.mjs` — permanent ID security gate: owner_id grants, client owner_id filters, blocked-user write gate and Redis write authorisation must stay fixed (2 Jan 2027, PR #251)
 - [ ] `check-api-contract.mjs` — OpenAPI lint + breaking-change diff gate (v1.2.47)
 - [ ] `check-coverage-floor.mjs` — coverage floor ratchet gate (v1.2.47)
-- [ ] `check-duplicate-code.mjs` — duplicate-code gate: fails on 10-line duplicated blocks in PR-changed files or Sonar duplication over 3% (2 Jan 2027, PR #252)
+- [ ] `check-duplicate-code.mjs` / `check-duplicate-code.test.js` — duplicate-code gate: fails on 10-line duplicated blocks among lines added in the PR, or Sonar duplication-on-new-code over 3% (2 Jan 2027, PR #252; scoped to added lines, PR #254)
 - [ ] `release.yml` — tag-to-release automation with version/changelog gate (v1.2.47)
 
 | clsReserves.test.js | CLS source reserves regression (deploy #34) |
@@ -490,6 +490,5 @@ Version: v1.2.47 state · 18 Dec 2026
 - [x] `visualGate.test.js` — visual regression CI-Linux baseline + mask dynamic gate
 - [x] `update-visual-baselines.yml` — manual CI Linux visual baseline generation workflow
 - [x] `visual-regression.md` — visual regression docs, CI Linux rule, official free limits
-
 
 
