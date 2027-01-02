@@ -12,21 +12,7 @@ const shared = vi.hoisted(() => ({ calls: [], results: new Map() }))
 const calls = shared.calls
 const results = shared.results
 
-function query(table, result) {
-  const q = {
-    select: (...a) => { calls.push([table, 'select', ...a]); return q },
-    eq: (...a) => { calls.push([table, 'eq', ...a]); return q },
-    order: (...a) => { calls.push([table, 'order', ...a]); return q },
-    in: (...a) => { calls.push([table, 'in', ...a]); return q },
-    upsert: (...a) => { calls.push([table, 'upsert', ...a]); return q },
-    insert: (...a) => { calls.push([table, 'insert', ...a]); return q },
-    update: (...a) => { calls.push([table, 'update', ...a]); return q },
-    delete: (...a) => { calls.push([table, 'delete', ...a]); return q },
-    single: (...a) => { calls.push([table, 'single', ...a]); return q },
-    then: (res, rej) => Promise.resolve(result).then(res, rej),
-  }
-  return q
-}
+const query = createQueryBuilder(calls)
 
 vi.mock('../supabase.js', () => ({
   supabase: { from: (table) => query(table, shared.results.get(table) || { data: [], error: null }) },
@@ -38,42 +24,11 @@ vi.mock('../supabaseCatalog.js', () => ({
 }))
 
 import { syncAllOnSignIn, clearSyncUser } from '../userLibrary.js'
+import { createQueryBuilder, LIBRARY_KEYS, seedLibrary, stubStorage } from './libraryTestHelpers.js'
 
 const USER_A = { id: '11111111-2222-3333-4444-555555555555' }
 const USER_B = { id: '22222222-3333-4444-5555-666666666666' }
 const ARTIST = '99999999-8888-7777-6666-555555555555'
-const LIBRARY_KEYS = [
-  'nandha-liked',
-  'nandha-followed-artists',
-  'nandha-user-playlists',
-  'nandha-playlist-remote-ids',
-  'nandha-recent-searches',
-]
-
-function stubStorage() {
-  const store = new Map()
-  const storage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k),
-    get length() { return store.size },
-    key: (i) => [...store.keys()][i] ?? null,
-  }
-  vi.stubGlobal('localStorage', storage)
-  vi.stubGlobal('window', { dispatchEvent: () => {} })
-  return store
-}
-
-function seedLibrary(store, owner) {
-  store.set('nandha-liked', JSON.stringify(['song-one']))
-  store.set('nandha-followed-artists', JSON.stringify([ARTIST]))
-  store.set('nandha-user-playlists', JSON.stringify([
-    { id: 'user-1', title: 'Mine', trackIds: ['song-one'] },
-  ]))
-  store.set('nandha-playlist-remote-ids', JSON.stringify({ 'user-1': ARTIST }))
-  store.set('nandha-recent-searches', JSON.stringify(['murugan']))
-  if (owner) store.set('nandha-library-owner', owner)
-}
 
 function emptyRemote() {
   results.set('liked_tracks', { data: [], error: null })
@@ -84,7 +39,7 @@ function emptyRemote() {
 
 function seededStore(owner = USER_A.id) {
   const store = stubStorage()
-  seedLibrary(store, owner)
+  seedLibrary(store, owner, ARTIST)
   return store
 }
 
