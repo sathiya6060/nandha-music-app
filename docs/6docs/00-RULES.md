@@ -74,3 +74,6 @@ never reverts a good release.
 - 16 Dec 2026 (v1.2.30): rebased onto v1.2.29 main; scheduled synthetic workflow added (rule 12 runner, unverified); N+1 batch fix (admin album membership, sign-in library merge).
 - 16 Dec 2026 (v1.2.29): rules table created; gates R1/R2 and the live playback check added.
 - 16 Dec 2026 (v1.2.29): Sonar fixes in the new scripts (regex grouping, fixed git path/PATH, exact audio-host rebuild); playback budget now includes catalog time; R1 matches fix wording anywhere in the title.
+
+- 2 Jan 2027: duplicate-code gate scoped to lines added in the PR (new code, matching Sonar) with Sonar 3% duplication limit enforced; shared-helper rule, no exclusions. Regression test: scripts/check-duplicate-code.test.js.
+
