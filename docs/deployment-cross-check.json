@@ -2579,6 +2579,13 @@
         "id": "libraryOwner.js",
         "knownGap": "Live shared-device sign-out proof pending; listing is not PASS.",
         "status": "unverified"
+      },
+      {
+        "category": "Gate files",
+        "evidence": "Duplicate-code gate in CI; proof in PR #252 checks",
+        "id": "check-duplicate-code.mjs",
+        "knownGap": "CI proof pending",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [
