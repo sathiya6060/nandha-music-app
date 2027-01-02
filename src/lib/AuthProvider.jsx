@@ -12,6 +12,7 @@ import {
   resolveRole,
 } from './authHelpers.js'
 import { reportError } from './monitoring.js'
+import { clearSyncUser } from './userLibrary.js'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -82,6 +83,10 @@ export function AuthProvider({ children }) {
     const seq = ++applySeqRef.current
     if (!sbUser) {
       signOutGenRef.current += 1
+      // No session (sign-out, expiry, or a restore that found none):
+      // clear the previous account's local library so the next
+      // person on the device inherits nothing. Guest data is kept.
+      clearSyncUser()
       hadSessionRef.current = false
       setUser(null)
       setRole('listener')
@@ -105,6 +110,8 @@ export function AuthProvider({ children }) {
       } catch {
         // Already signed out — the local state below is what matters.
       }
+      // Refused session: its local library must not stay behind.
+      clearSyncUser()
       hadSessionRef.current = false
       setUser(null)
       setRole('listener')
@@ -209,6 +216,7 @@ export function AuthProvider({ children }) {
       } catch {
         // Ignore — the local state below refuses the sign-in.
       }
+      clearSyncUser()
       hadSessionRef.current = false
       setUser(null)
       setRole('listener')
@@ -288,6 +296,8 @@ export function AuthProvider({ children }) {
       // banner for a later real expiry (it used to stay suppressed).
       suppressExpiryRef.current = false
     } else {
+      // Signed out: the next person on this device starts clean.
+      clearSyncUser()
       hadSessionRef.current = false
       setSessionExpired(false)
       setUser(null)

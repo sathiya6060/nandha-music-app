@@ -6,13 +6,17 @@
 //
 // These tests import the REAL handler (handleRequest) — importing the
 // module does not start a server (serve() only runs under
-// import.meta.main). Upstash AND the user_roles PostgREST lookup are
-// stubbed at the fetch boundary, so no network or real Redis is
-// touched. The JWTs here are fake (unsigned): the handler only reads
-// claims from the payload — signature verification is the Supabase
-// gateway's job ("Verify JWT" ON, N3). That is exactly what these
-// tests pin down: the role claim decides SET, the user_roles row
-// decides DEL (item #14), and anything else fails closed.
+// import.meta.main). Upstash, Supabase Auth and the user_roles
+// PostgREST lookup are stubbed at the fetch boundary, so no network
+// or real Redis is touched. The JWTs here are fake (unsigned), so
+// the Auth stub stands in for signature verification: by default it
+// answers /auth/v1/user with the token's sub; authUserMode 'reject'
+// simulates a bad signature (401 from Auth) and 'mismatch' a token
+// whose verified user id differs from the decoded sub. That is
+// exactly what these tests pin down (ID-fix contract, 2 Jan 2027):
+// a signature-verified ADMIN may SET and DEL, a verified non-admin
+// may do neither, a forged token may do neither, there is no GET
+// op, and anything else fails closed.
 
 import {
   assert,
@@ -105,34 +109,10 @@ function post(body: unknown, headers: Record<string, string>): Request {
 // requested user_id: only sub "test-user-id" holds the admin role.
 let fetchCalls: unknown[][] = [];
 let upstashFails = false;
+// 'reject' = Auth refuses the signature; 'mismatch' = Auth verifies
+// a DIFFERENT user than the decoded sub claims (forged sub).
+let authUserMode: "ok" | "reject" | "mismatch" = "ok";
 
-// Review #3: one published row with every column mapTrack reads.
-const TRACK_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const ARTIST_ID = "11111111-1111-4111-8111-111111111111";
-const TRACK_ROW = {
-  id: TRACK_ID,
-  slug: "track-1",
-  title_en: "Test Song",
-  title_ta: null,
-  artist_id: ARTIST_ID,
-  album_id: null,
-  composer: "Composer",
-  lyricist: null,
-  genre: "Devotional",
-  language: "Tamil",
-  duration_sec: 240,
-  cover_url: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
-  audio_128_url: "audio/track-1.mp3",
-  audio_320_url: "audio/track-1.mp3",
-  status: "published",
-  plays: 42,
-  release_date: "2026-11-01",
-  hook_start_sec: 0,
-  hook_duration_sec: 30,
-  description: "Real description",
-  story: null,
-  scheduled_at: null,
-};
 // M2 (batch 2): every fetch URL, so the tests can assert the
 // security_events insert was attempted (the Upstash commands in
 // fetchCalls carry no URL).
@@ -140,6 +120,7 @@ let fetchUrls: string[] = [];
 
 function stubFetch() {
   upstashFails = false;
+  authUserMode = "ok";
   fetchCalls = [];
   fetchUrls = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -157,8 +138,12 @@ function stubFetch() {
       const tok = (h.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
       try {
         const claims = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        if (authUserMode === "reject") {
+          return new Response(JSON.stringify({ msg: "invalid signature" }), { status: 401, headers: { "Content-Type": "application/json" } });
+        }
         if (claims?.role === "authenticated" && typeof claims.sub === "string") {
-          return new Response(JSON.stringify({ id: claims.sub, email: "test@example.com", aud: "authenticated", role: "authenticated" }), { status: 200, headers: { "Content-Type": "application/json" } });
+          const id = authUserMode === "mismatch" ? "someone-else-id" : claims.sub;
+          return new Response(JSON.stringify({ id, email: "test@example.com", aud: "authenticated", role: "authenticated" }), { status: 200, headers: { "Content-Type": "application/json" } });
         }
       } catch { /* fall through */ }
       return new Response(JSON.stringify({ msg: "invalid token" }), { status: 401, headers: { "Content-Type": "application/json" } });
@@ -166,24 +151,6 @@ function stubFetch() {
     if (url.includes("/rest/v1/user_roles")) {
       const sub = new URL(url).searchParams.get("user_id")?.replace(/^eq\./, "") ?? "";
       const rows = sub === "test-user-id" ? [{ user_id: sub }] : [];
-      return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
-    }
-    // 023: non-admin SET is verified against published tracks.
-    // Review #3: the row carries every column mapTrack reads.
-    if (url.includes("/rest/v1/tracks")) {
-      const rows = [TRACK_ROW];
-      return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
-    }
-    // Review #3: artist/album names and lyrics are verified too.
-    if (url.includes("/rest/v1/artists")) {
-      const rows = [{ id: ARTIST_ID, name: "Nandha" }];
-      return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
-    }
-    if (url.includes("/rest/v1/albums")) {
-      return { ok: true, json: async () => [], text: async () => "" } as unknown as Response;
-    }
-    if (url.includes("/rest/v1/lyrics")) {
-      const rows = [{ track_id: TRACK_ID, lang: "ta", lines: ["Line one"], synced: false }];
       return { ok: true, json: async () => rows, text: async () => "" } as unknown as Response;
     }
     // 018 (S1): the blocked check queries profiles for a blocked row.
@@ -276,7 +243,7 @@ Deno.test("malformed Authorization token SET is rejected with 401", async () => 
   assertEquals(fetchCalls.length, 0);
 });
 
-Deno.test("authenticated SET succeeds and writes to Upstash", async () => {
+Deno.test("admin SET succeeds and writes to Upstash", async () => {
   setupEnv();
   stubFetch();
   const res = await handleRequest(
@@ -309,60 +276,34 @@ Deno.test("non-admin DEL (signed-in listener) is rejected with 403 admin_only an
   assertEquals(fetchCalls.length, 0);
 });
 
-Deno.test("non-admin SET still succeeds (cache population stays at the verified-user bar, item #14)", async () => {
+Deno.test("non-admin SET (signed-in listener) is rejected with 403 admin_only and never touches Upstash (2 Jan 2027)", async () => {
   setupEnv();
   stubFetch();
   const res = await handleRequest(
     post({ op: "set", key: HOME_KEY, value: VALID_VALUE }, nonAdminHeaders()),
   );
-  assertEquals(res.status, 200);
-  assertEquals((await res.json() as { ok: boolean }).ok, true);
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as { error: string }).error, "admin_only");
+  assertEquals(fetchCalls.length, 0);
 });
 
-Deno.test("non-admin SET with a track that is not published in the DB is rejected 422 and never touches Upstash (023)", async () => {
+Deno.test("non-admin SET is rejected even with a forged/unpublished feed (admin gate runs first)", async () => {
   setupEnv();
   stubFetch();
-  const fake = JSON.stringify([{ id: "evil-track", titleEn: "Pwned", plays: 0 }]);
-  const res = await handleRequest(
-    post({ op: "set", key: HOME_KEY, value: fake }, nonAdminHeaders()),
-  );
-  assertEquals(res.status, 422);
-  assertEquals((await res.json() as { error: string }).error, "value_not_verified");
-  assert(!fetchCalls.some((c) => c[0] === "SET"));
-});
-
-Deno.test("non-admin SET with a real slug but a forged title is rejected 422 (023)", async () => {
-  setupEnv();
-  stubFetch();
-  const forged = JSON.stringify([{ id: "track-1", titleEn: "Forged", plays: 0 }]);
-  const res = await handleRequest(
-    post({ op: "set", key: HOME_KEY, value: forged }, nonAdminHeaders()),
-  );
-  assertEquals(res.status, 422);
-});
-
-Deno.test("non-admin SET with forged cover/audio URLs is rejected 422 (1.2.7)", async () => {
-  setupEnv();
-  stubFetch();
-  for (const forged of [
-    { cover: "https://evil.example/x.webp" },
-    { coverOg: "https://evil.example/x.webp" },
-    { audio128: "audio/evil.mp3" },
-    { audio320: "https://evil.example/x.mp3" },
+  for (const value of [
+    JSON.stringify([{ id: "evil-track", titleEn: "Pwned", plays: 0 }]),
+    JSON.stringify([{ id: "track-1", titleEn: "Forged", plays: 0, cover: "https://evil.example/x.webp" }]),
   ]) {
-    const value = JSON.stringify([
-      { id: "track-1", titleEn: "Test Song", plays: 0, ...forged },
-    ]);
     const res = await handleRequest(
       post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
     );
-    assertEquals(res.status, 422);
-    await res.text();
+    assertEquals(res.status, 403);
+    assertEquals((await res.json() as { error: string }).error, "admin_only");
   }
-  assert(!fetchCalls.some((c) => c[0] === "SET"));
+  assertEquals(fetchCalls.length, 0);
 });
 
-Deno.test("non-admin SET with DB-matching cover/audio succeeds (1.2.7)", async () => {
+Deno.test("admin SET with coverSmall succeeds (schema allowlist carries it, v1.2.34)", async () => {
   setupEnv();
   stubFetch();
   const value = JSON.stringify([{
@@ -370,42 +311,55 @@ Deno.test("non-admin SET with DB-matching cover/audio succeeds (1.2.7)", async (
     titleEn: "Test Song",
     plays: 0,
     cover: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
+    coverSmall: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
     coverOg: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
-    audio128: "audio/track-1.mp3",
-    audio320: "audio/track-1.mp3",
   }]);
   const res = await handleRequest(
-    post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
+    post({ op: "set", key: HOME_KEY, value }, adminHeaders()),
   );
   assertEquals(res.status, 200);
   assert(fetchCalls.some((c) => c[0] === "SET"));
 });
 
-Deno.test("SET with coverSmall succeeds, forged coverSmall rejected (v1.2.34)", async () => {
-  // Live 400 root cause 16 Dec 2026: mapTrack gained coverSmall in
-  // v1.2.31, TRACK_FIELDS/expected never did, so every signed-in
-  // Home SET failed value_not_allowed while heartbeat ping was OK.
+// --- Forged JWT: signature verification is server-side, not gateway-only ---
+Deno.test("forged admin-sub token (Auth rejects signature) SET and DEL are 401, never touch Upstash", async () => {
   setupEnv();
   stubFetch();
-  const base = {
-    id: "track-1",
-    titleEn: "Test Song",
-    plays: 0,
-    cover: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
-    coverOg: "https://example.supabase.co/storage/v1/object/public/covers/track-1.webp",
-  };
-  const okRes = await handleRequest(post(
-    { op: "set", key: HOME_KEY, value: JSON.stringify([{ ...base, coverSmall: base.cover }]) },
-    nonAdminHeaders(),
-  ));
-  assertEquals(okRes.status, 200);
-  await okRes.text();
-  const forgedRes = await handleRequest(post(
-    { op: "set", key: HOME_KEY, value: JSON.stringify([{ ...base, coverSmall: "https://evil.example/x.webp" }]) },
-    nonAdminHeaders(),
-  ));
-  assertEquals(forgedRes.status, 422);
-  await forgedRes.text();
+  authUserMode = "reject";
+  const setRes = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE }, adminHeaders()),
+  );
+  assertEquals(setRes.status, 401);
+  assertEquals((await setRes.json() as { error: string }).error, "unauthorized");
+  const delRes = await handleRequest(
+    post({ op: "del", keys: [HOME_KEY] }, adminHeaders()),
+  );
+  assertEquals(delRes.status, 401);
+  await delRes.text();
+  assertEquals(fetchCalls.length, 0);
+});
+
+Deno.test("token whose verified user id differs from decoded sub is 401 (forged sub)", async () => {
+  setupEnv();
+  stubFetch();
+  authUserMode = "mismatch";
+  const res = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE }, adminHeaders()),
+  );
+  assertEquals(res.status, 401);
+  await res.text();
+  assertEquals(fetchCalls.length, 0);
+});
+
+Deno.test("there is no GET op: op 'get' is 403 op_not_allowed even for the admin", async () => {
+  setupEnv();
+  stubFetch();
+  const res = await handleRequest(
+    post({ op: "get", key: HOME_KEY }, adminHeaders()),
+  );
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as { error: string }).error, "op_not_allowed");
+  assertEquals(fetchCalls.length, 0);
 });
 
 // --- 018 (S1): blocked users cannot write the cache -----------------------
@@ -466,119 +420,28 @@ Deno.test("authenticated SET with a non-home key is still rejected with 403", as
   assertEquals(res.status, 403);
 });
 
-// --- Review #3: every field is verified; TTL capped for non-admins ---------
-// The mapper-shaped track the client would build from TRACK_ROW.
-function mappedTrack(): Record<string, unknown> {
-  return {
-    id: "track-1",
-    slug: "track-1",
-    dbId: TRACK_ID,
-    titleEn: "Test Song",
-    titleTa: "",
-    artistId: ARTIST_ID,
-    artist: "Nandha",
-    composer: "Composer",
-    lyricist: "",
-    albumId: null,
-    album: "",
-    genre: "Devotional",
-    language: "Tamil",
-    durationSec: 240,
-    audio128: "audio/track-1.mp3",
-    audio320: "audio/track-1.mp3",
-    cover: TRACK_ROW.cover_url,
-    coverOg: TRACK_ROW.cover_url,
-    status: "published",
-    plays: 42,
-    releaseDate: "2026-11-01",
-    hookStartSec: 0,
-    hookDurationSec: 30,
-    description: "Real description",
-    storyTa: "",
-    storyEn: "",
-    scheduledAt: null,
-    lyricsTa: ["Line one"],
-    lyricsEn: [],
-    syncedLyrics: null,
-  };
-}
-
+// --- TTL cap (admin writer) -------------------------------------------------
 function setCommand(): unknown[] | undefined {
   return fetchCalls.find((c) => c[0] === "SET");
 }
 
-Deno.test("review #3: a full mapper-shaped non-admin feed is verified and stored", async () => {
+Deno.test("admin TTL is capped at 1 day; non-admin SET never reaches the TTL logic", async () => {
   setupEnv();
-  stubFetch();
-  const value = JSON.stringify([mappedTrack()]);
-  const res = await handleRequest(
-    post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
-  );
-  assertEquals(res.status, 200);
-  assert(setCommand());
-});
-
-Deno.test("review #3: forged artist/album/description/status/dbId/lyrics are rejected 422", async () => {
-  setupEnv();
-  stubFetch();
-  for (const forged of [
-    { artist: "Someone Else" },
-    { album: "Fake Album" },
-    { description: "Buy pills at evil.example" },
-    { lyricsTa: ["Fake lyric"] },
-    { syncedLyrics: [{ t: 0, ta: "Fake", en: null }] },
-    { status: "draft" },
-    { dbId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
-    { artistId: "22222222-2222-4222-8222-222222222222" },
-    { releaseDate: "2030-01-01" },
-    { durationSec: 1 },
-  ]) {
-    const value = JSON.stringify([{ ...mappedTrack(), ...forged }]);
-    const res = await handleRequest(
-      post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
-    );
-    assertEquals(res.status, 422, JSON.stringify(forged));
-    await res.text();
-  }
-  assert(!setCommand());
-});
-
-Deno.test("review #3: forged plays and static-only story fields are neutralised, never stored", async () => {
-  setupEnv();
-  stubFetch();
-  const value = JSON.stringify([{
-    ...mappedTrack(),
-    plays: 999999,
-    storyTa: "Forged story (DB story is empty)",
-    storyEn: "Forged English story",
-    storyCredit: "Forged credit",
-  }]);
-  const res = await handleRequest(
-    post({ op: "set", key: HOME_KEY, value }, nonAdminHeaders()),
-  );
-  assertEquals(res.status, 200);
-  const stored = JSON.parse(String(setCommand()?.[2])) as Array<Record<string, unknown>>;
-  assertEquals(stored[0].plays, 42);
-  assertEquals(stored[0].storyTa, "");
-  assertEquals(stored[0].storyEn, "");
-  assertEquals("storyCredit" in stored[0], false);
-});
-
-Deno.test("review #3: non-admin TTL is capped at 600 s; admin keeps the 1-day cap", async () => {
-  setupEnv();
-  stubFetch();
-  const res = await handleRequest(
-    post({ op: "set", key: HOME_KEY, value: VALID_VALUE, ttlSeconds: 86_400 }, nonAdminHeaders()),
-  );
-  assertEquals(res.status, 200);
-  assertEquals(setCommand()?.[4], 600);
-
   stubFetch();
   const adminRes = await handleRequest(
-    post({ op: "set", key: HOME_KEY, value: VALID_VALUE, ttlSeconds: 86_400 }, adminHeaders()),
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE, ttlSeconds: 999_999 }, adminHeaders()),
   );
   assertEquals(adminRes.status, 200);
+  await adminRes.text();
   assertEquals(setCommand()?.[4], 86_400);
+
+  stubFetch();
+  const listenerRes = await handleRequest(
+    post({ op: "set", key: HOME_KEY, value: VALID_VALUE, ttlSeconds: 86_400 }, nonAdminHeaders()),
+  );
+  assertEquals(listenerRes.status, 403);
+  await listenerRes.text();
+  assertEquals(setCommand(), undefined);
 });
 
 // --- Review #14: Upstash error text never reaches the client ---------------

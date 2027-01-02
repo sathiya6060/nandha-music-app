@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase.js'
 import { resolveTrackDbIds } from './supabaseCatalog.js'
+import { clearLocalLibrary, libraryBelongsToAccount, prepareLibraryForUser } from './libraryOwner.js'
 
 // Supabase sync for the user's library (item 8, 27 Nov 2026):
 // likes, artist follows and user playlists sync to Supabase for
@@ -29,7 +30,6 @@ const LIKED_KEY = 'nandha-liked' // owned by src/components/TrackRow.jsx
 const FOLLOWED_KEY = 'nandha-followed-artists' // owned by src/pages/Library.jsx
 const USER_PLAYLISTS_KEY = 'nandha-user-playlists' // owned by src/pages/Library.jsx
 const PLAYLIST_REMOTE_IDS_KEY = 'nandha-playlist-remote-ids' // local id -> remote uuid
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v)
 // Max ids per `.in()` request (keeps the URL under proxy limits).
@@ -365,7 +365,6 @@ async function pushOnePlaylist(playlist, mapping) {
       .from('playlists')
       .update({ title_en: mine.title || 'Playlist' })
       .eq('id', remoteId)
-      .eq('owner_id', currentUserId)
     if (error) {
       if (tableMissing(error)) remoteOff = true
       return false
@@ -411,7 +410,6 @@ export async function deleteRemotePlaylist(localId) {
       .from('playlists')
       .delete()
       .eq('id', remoteId)
-      .eq('owner_id', currentUserId)
       .eq('is_curated', false)
     if (error) {
       if (tableMissing(error)) remoteOff = true
@@ -488,6 +486,7 @@ async function runSyncPlaylists() {
  * data is left exactly as it was.
  */
 export async function syncAllOnSignIn(user) {
+  prepareLibraryForUser(user?.id, currentUserId) // sign-out leak fix
   if (!isRemoteSyncOn(user) || !supabase) {
     currentUserId = null; unlikedThisSession.clear()
     return { ok: false, reason: 'local-only' }
@@ -681,7 +680,6 @@ export async function syncAllOnSignIn(user) {
     const { data: remotePlaylists, error: playlistsError } = await supabase
       .from('playlists')
       .select('id, title_en, title_ta')
-      .eq('owner_id', user.id)
       .eq('is_curated', false)
     throwIfMergeStale(signal.signal, user.id)
     if (playlistsError) {
@@ -783,12 +781,14 @@ export async function syncAllOnSignIn(user) {
   }
 }
 
-/** Sign-out: forget the sync user so later write-through calls stay local. */
+/** Sign-out: forget the sync user; clear its local library too. */
 export function clearSyncUser() {
   // M13: cancel any in-flight merge — its later writes must never
   // land after sign-out (cross-account contamination).
   abortMerge()
+  const hadAccount = libraryBelongsToAccount(currentUserId)
   currentUserId = null; unlikedThisSession.clear()
+  if (hadAccount) clearLocalLibrary()
 }
 
 /**

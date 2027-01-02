@@ -23,11 +23,14 @@
 //   from a published track and can never sign the full object on that
 //   path. The anon key is only the public publishable key and grants
 //   no storage access by itself.
-// - isAuthenticatedCaller() decodes the JWT payload and reads `role`
-//   WITHOUT verifying the signature — safe only because the Supabase
-//   gateway's "Verify JWT" is ON (N3). If that toggle were ever
-//   switched off, any caller could forge `role: 'authenticated'`.
-//   Verify the toggle stays ON whenever this function is redeployed.
+// - callerIdentity() decodes the JWT payload and reads `role`/`sub`
+//   WITHOUT verifying the signature, but that decode grants nothing:
+//   the handler then verifies the token server-side via
+//   auth.getUser(token) and requires the verified user id to equal
+//   the decoded `sub`, so a forged `role: 'authenticated'` (or a
+//   forged admin `sub`) fails closed even if the gateway's
+//   "Verify JWT" toggle were ever switched off (N3). Keep the toggle
+//   ON as defence in depth whenever this function is redeployed.
 // - A strictly one-time token would break playback: the browser makes
 //   many Range requests per play (buffering, seeks). A short-lived
 //   signed URL is the correct shape — one URL per play session, dead

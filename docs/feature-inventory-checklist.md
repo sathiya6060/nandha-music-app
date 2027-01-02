@@ -181,6 +181,7 @@ Unit/contract test or explicit NOT TESTED row in enterprise checklist.
 - [ ] `hiddenTracks.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `i18n.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `libraryData.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
+- [ ] `libraryOwner.js` — on-device library owner marker; sign-out/account switch clears shared likes, follows, playlists and recents so the next user inherits nothing (2 Jan 2027); regression: signOutLibraryLeak.test.js
 - [ ] `localData.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `mixes.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `monitoring.js` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
@@ -298,6 +299,9 @@ Ordered, applied live, grant/policy contract.
 - [ ] `034_site_settings.sql` — global site settings + Song of the Day (public read, admin write, audit via log_admin_action); unverified until applied
 - [ ] `026_hide_internal_track_columns.sql` — anon column-level SELECT on tracks (hides review_note/submitted_by/reviewed_*); unverified until applied
 - [ ] `023_p0_catalog_hygiene_and_server_plays.sql` — TEST-track publish guard + record_play/record_plays RPC (direct play_events INSERT revoked); needs SQL test run on staging
+- [ ] `012_hide_playlist_owner_id.sql` — column-level SELECT on playlists excluding owner_id; unverified until applied live and re-checked unauthenticated
+- [ ] `040_hide_artist_owner_id.sql` — column-level SELECT on artists excluding owner_id, owner-update WITH CHECK, my_artist_profiles() RPC; unverified until applied live and re-checked unauthenticated
+- [ ] `041_blocked_write_rpcs.sql` — blocked-user check on log_admin_action() and record_search_miss(), write-policy verification; SQL test supabase/tests/041_blocked_write_rpcs.test.sql; unverified until applied live
 - [ ] `031_search_misses.sql` — server-side no-result search log (query text + time only, no user id); anon/authenticated write only via SECURITY DEFINER record_search_miss() (60 s same-query dedupe, 300/min flood cap), admin-only read for Analytics; SQL test supabase/tests/031_search_misses.test.sql; unverified until applied
 
 ## Coverage count
@@ -425,6 +429,7 @@ Version: v1.2.47 state · 18 Dec 2026
 
 - 18 Dec 2026 (v1.2.46): gate files declared above; deploy-stop preview gates.
 - [ ] `check-architecture.mjs` — architecture layer-violation lint gate (v1.2.47)
+- [ ] `check-id-security-gate.mjs` — permanent ID security gate: owner_id grants, client owner_id filters, blocked-user write gate and Redis write authorisation must stay fixed (2 Jan 2027, PR #251)
 - [ ] `check-api-contract.mjs` — OpenAPI lint + breaking-change diff gate (v1.2.47)
 - [ ] `check-coverage-floor.mjs` — coverage floor ratchet gate (v1.2.47)
 - [ ] `release.yml` — tag-to-release automation with version/changelog gate (v1.2.47)

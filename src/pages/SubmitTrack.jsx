@@ -59,11 +59,12 @@ export default function SubmitTrack() {
   useEffect(() => {
     if (!user?.id || !supabase) return undefined
     let cancelled = false
+    // Migration 040 hides artists.owner_id from API readers, so the
+    // own-profiles lookup goes through the my_artist_profiles() RPC
+    // (returns only the caller's id/name rows) instead of filtering
+    // the artists table by owner_id from the client.
     void supabase
-      .from('artists')
-      .select('id, name')
-      .eq('owner_id', user.id)
-      .order('name', { ascending: true })
+      .rpc('my_artist_profiles')
       .then(({ data, error: fetchError }) => {
         if (cancelled) return
         if (fetchError) {

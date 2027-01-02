@@ -2537,6 +2537,41 @@
         "id": "alertRules.js",
         "knownGap": "PostHog/Sentry/Better Stack dashboard firing not yet forced-failure proven",
         "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 2 Jan 2027 (PR #251): column-level SELECT on playlists excluding owner_id; regression playlistOwnerPrivacy.test.js.",
+        "id": "012_hide_playlist_owner_id.sql",
+        "knownGap": "Not applied live; unauthenticated re-check pending separate approval.",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 2 Jan 2027 (PR #251): column-level SELECT on artists excluding owner_id, owner-update WITH CHECK, my_artist_profiles() RPC; regression artistOwnerPrivacy.test.js.",
+        "id": "040_hide_artist_owner_id.sql",
+        "knownGap": "Not applied live; unauthenticated re-check pending separate approval.",
+        "status": "unverified"
+      },
+      {
+        "category": "Migrations",
+        "evidence": "Written 2 Jan 2027 (PR #251): blocked-user check on log_admin_action() and record_search_miss(); SQL test supabase/tests/041_blocked_write_rpcs.test.sql.",
+        "id": "041_blocked_write_rpcs.sql",
+        "knownGap": "Not applied live; blocked-user live write check pending separate approval.",
+        "status": "unverified"
+      },
+      {
+        "category": "Gate files",
+        "evidence": "Permanent ID security gate in CI (PR #251): owner_id grants, client filters, blocked-user and Redis checks.",
+        "id": "check-id-security-gate.mjs",
+        "knownGap": "CI proof pending first green run on PR #251.",
+        "status": "unverified"
+      },
+      {
+        "category": "Lib services",
+        "evidence": "Library owner marker clearing shared likes/follows/playlists/recents on sign-out and account switch; regression signOutLibraryLeak.test.js.",
+        "id": "libraryOwner.js",
+        "knownGap": "Live shared-device sign-out proof pending; listing is not PASS.",
+        "status": "unverified"
       }
     ],
     "journeyMatrix": [

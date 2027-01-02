@@ -1,0 +1,130 @@
+// Sign-out library leak (2 Jan 2027): the shared localStorage keys
+// (likes, follows, playlists, recent searches) carry no owner, so on
+// a shared device the next account used to inherit — and at its
+// sign-in merge, upload — the previous account's library whenever
+// the player-side clear did not run (direct account switch, session
+// expiry, blocked restore). The library now records its owner and
+// clears before any other account can merge it.
+import { readFileSync } from 'node:fs'
+import { describe, expect, it, beforeEach, vi } from 'vitest'
+
+const shared = vi.hoisted(() => ({ calls: [], results: new Map() }))
+const calls = shared.calls
+const results = shared.results
+
+const query = createQueryBuilder(calls)
+
+vi.mock('../supabase.js', () => ({
+  supabase: { from: (table) => query(table, shared.results.get(table) || { data: [], error: null }) },
+  isSupabaseConfigured: true,
+}))
+vi.mock('../supabaseCatalog.js', () => ({
+  resolveTrackDbIds: async (ids) =>
+    new Map((ids || []).map((id) => [id, 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'])),
+}))
+
+import { syncAllOnSignIn, clearSyncUser } from '../userLibrary.js'
+import { createQueryBuilder, LIBRARY_KEYS, seedLibrary, stubStorage } from './libraryTestHelpers.js'
+
+const USER_A = { id: '11111111-2222-3333-4444-555555555555' }
+const USER_B = { id: '22222222-3333-4444-5555-666666666666' }
+const ARTIST = '99999999-8888-7777-6666-555555555555'
+
+function emptyRemote() {
+  results.set('liked_tracks', { data: [], error: null })
+  results.set('followed_artists', { data: [], error: null })
+  results.set('playlists', { data: [], error: null })
+}
+
+
+function seededStore(owner = USER_A.id) {
+  const store = stubStorage()
+  seedLibrary(store, owner, ARTIST)
+  return store
+}
+
+function expectLibraryCleared(store, owner) {
+  for (const key of LIBRARY_KEYS) expect(store.has(key), key).toBe(false)
+  expect(store.get('nandha-library-owner')).toBe(owner)
+}
+
+describe('sign-out library leak', () => {
+  beforeEach(() => {
+    calls.length = 0
+    results.clear()
+    stubStorage()
+    clearSyncUser()
+    calls.length = 0
+  })
+
+  it('sign-out clears likes, follows, playlists and recents, keeps tombstones', async () => {
+    const store = stubStorage()
+    emptyRemote()
+    await syncAllOnSignIn(USER_A)
+    seedLibrary(store, USER_A.id)
+    store.set('nandha-like-tombstones', JSON.stringify({ [USER_A.id]: ['gone'] }))
+    store.set('nandha-lang-v2', 'ta')
+
+    clearSyncUser()
+
+    expectLibraryCleared(store, 'guest')
+    // Per-user tombstones survive: they are keyed by account and the
+    // next sign-in of the same account still needs them.
+    expect(store.has('nandha-like-tombstones')).toBe(true)
+    expect(store.get('nandha-lang-v2')).toBe('ta')
+  })
+
+  it('a direct account switch inherits nothing and uploads nothing of the old account', async () => {
+    const store = stubStorage()
+    emptyRemote()
+    await syncAllOnSignIn(USER_A)
+    seedLibrary(store, USER_A.id)
+    calls.length = 0
+
+    const summary = await syncAllOnSignIn(USER_B)
+
+    expect(summary.ok).toBe(true)
+    expectLibraryCleared(store, USER_B.id)
+    const writes = calls.filter(([, m]) => m === 'upsert' || m === 'insert')
+    expect(writes).toEqual([])
+  })
+
+  it('an expired or blocked restore (owner marker, no live user) still clears', () => {
+    const store = seededStore()
+
+    clearSyncUser()
+
+    expectLibraryCleared(store, 'guest')
+  })
+
+  it('guest data is not wiped by a no-session restore and still merges at sign-in', async () => {
+    const store = seededStore('guest')
+
+    clearSyncUser()
+    expect(JSON.parse(store.get('nandha-liked'))).toEqual(['song-one'])
+
+    emptyRemote()
+    const summary = await syncAllOnSignIn(USER_B)
+    expect(summary.ok).toBe(true)
+    expect(JSON.parse(store.get('nandha-liked'))).toEqual(['song-one'])
+    expect(store.get('nandha-library-owner')).toBe(USER_B.id)
+  })
+
+  it('the same account signing back in keeps its local library', async () => {
+    const store = seededStore()
+    emptyRemote()
+
+    const summary = await syncAllOnSignIn(USER_A)
+
+    expect(summary.ok).toBe(true)
+    expect(JSON.parse(store.get('nandha-liked'))).toEqual(['song-one'])
+    expect(JSON.parse(store.get('nandha-recent-searches'))).toEqual(['murugan'])
+  })
+
+  it('AuthProvider clears the library on sign-out, expiry and blocked refusal', () => {
+    const provider = readFileSync('src/lib/AuthProvider.jsx', 'utf8')
+    expect(provider).toContain("from './userLibrary.js'")
+    // Null session apply, blocked refusal and explicit sign-out.
+    expect(provider.match(/clearSyncUser\(\)/g)?.length).toBeGreaterThanOrEqual(3)
+  })
+})

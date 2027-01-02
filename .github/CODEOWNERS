@@ -27,3 +27,15 @@ playwright.cover.config.js @sathiya6060
 playwright.synthetic.config.js @sathiya6060
 vitest.config.js @sathiya6060
 .oxlintrc.json @sathiya6060
+
+# ID-security gate paths (2 Jan 2027): owner_id exposure, sign-out leak,
+# blocked-user RLS and Redis cache authorisation must never regress.
+scripts/check-id-security-gate.mjs @sathiya6060
+src/lib/__tests__/playlistOwnerPrivacy.test.js @sathiya6060
+src/lib/__tests__/artistOwnerPrivacy.test.js @sathiya6060
+src/lib/__tests__/signOutLibraryLeak.test.js @sathiya6060
+src/lib/__tests__/blockedWriteGate.test.js @sathiya6060
+src/lib/__tests__/redisGuard.test.js @sathiya6060
+supabase/migrations/012_hide_playlist_owner_id.sql @sathiya6060
+supabase/migrations/040_hide_artist_owner_id.sql @sathiya6060
+supabase/migrations/041_blocked_write_rpcs.sql @sathiya6060

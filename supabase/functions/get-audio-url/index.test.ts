@@ -11,11 +11,14 @@
 // module does not start a server (serve() only runs under
 // import.meta.main). PostgREST + Storage + Auth Admin are stubbed at
 // the fetch boundary, so no network or real Supabase is touched. The
-// JWTs here are fake (unsigned): the handler only reads the role
-// claim from the payload — signature verification is the Supabase
-// gateway's job ("Verify JWT" ON, N3). That is exactly what these
-// tests pin down: a verified user JWT mints, and anything else fails
-// closed with 401 before any DB or storage work happens.
+// JWTs here are fake (unsigned), so the Auth stub stands in for
+// signature verification: the handler verifies the token server-side
+// via auth.getUser(token) and requires the verified user id to equal
+// the decoded sub (stubAuthUserMode 'reject'/'mismatch' simulate a
+// forged token). That is exactly what these tests pin down: a
+// verified user JWT mints, and anything else fails closed with 401
+// before any DB or storage work happens — even if the gateway's
+// "Verify JWT" toggle were ever off (N3).
 //
 // Task 3 additions: the 90 s expiry, the per-user Postgres rate
 // limit (record_audio_mint RPC stub), and the email-confirmation
@@ -104,6 +107,8 @@ let trackExists = true;
 let stubEmailConfirmedAt: string | null = "2026-11-01T00:00:00Z";
 let stubUserCreatedAt = "2026-11-01T00:00:00Z";
 let stubUserCheckFails = false;
+// Forged-token simulation for /auth/v1/user (see header).
+let stubAuthUserMode: "ok" | "reject" | "mismatch" = "ok";
 // Rate-limit stub: allowed, 1 mint this hour, not flagged — unless a
 // test overrides it.
 let stubRateAllowed = true;
@@ -144,6 +149,7 @@ function stubFetch() {
   stubEmailConfirmedAt = "2026-11-01T00:00:00Z";
   stubUserCreatedAt = "2026-11-01T00:00:00Z";
   stubUserCheckFails = false;
+  stubAuthUserMode = "ok";
   stubRateAllowed = true;
   stubRateCount = 1;
   stubRateFlagged = false;
@@ -212,8 +218,14 @@ function stubFetch() {
       const tok = (h.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
       try {
         const claims = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        if (stubAuthUserMode === "reject") {
+          return new Response(JSON.stringify({ msg: "invalid signature" }), { status: 401, headers: { "Content-Type": "application/json" } });
+        }
         if (claims?.role === "authenticated" && typeof claims.sub === "string") {
-          return new Response(JSON.stringify({ id: claims.sub, email: "test@example.com", aud: "authenticated", role: "authenticated" }), { status: 200, headers: { "Content-Type": "application/json" } });
+          const id = stubAuthUserMode === "mismatch"
+            ? "99999999-8888-4777-8666-555555555555"
+            : claims.sub;
+          return new Response(JSON.stringify({ id, email: "test@example.com", aud: "authenticated", role: "authenticated" }), { status: 200, headers: { "Content-Type": "application/json" } });
         }
       } catch { /* fall through */ }
       return new Response(JSON.stringify({ msg: "invalid token" }), { status: 401, headers: { "Content-Type": "application/json" } });
@@ -328,6 +340,41 @@ Deno.test("malformed Authorization token mint is rejected with 401", async () =>
   }));
   assertEquals(res.status, 401);
   assertEquals(fetchCalls.length, 0);
+});
+
+Deno.test("forged authenticated token (Auth rejects signature) mint is 401, no DB/storage work", async () => {
+  setupEnv();
+  stubFetch();
+  stubAuthUserMode = "reject";
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 401);
+  assertEquals((await res.json() as { error: string }).error, "unauthorized");
+  assert(!fetchCalls.some((u) => u.includes("/rest/v1/tracks")));
+  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+  assertEquals(tigrisCalls.length, 0);
+});
+
+Deno.test("token whose verified user id differs from decoded sub is 401 (forged sub)", async () => {
+  setupEnv();
+  stubFetch();
+  stubAuthUserMode = "mismatch";
+  const res = await handleRequest(post({ track: TRACK }, authedHeaders()));
+  assertEquals(res.status, 401);
+  await res.text();
+  assert(!fetchCalls.some((u) => u.includes("/storage/v1/object/sign/")));
+});
+
+Deno.test("forged token cannot mint an admin upload URL either", async () => {
+  setupEnv();
+  stubFetch();
+  stubAuthUserMode = "reject";
+  const res = await handleRequest(post(
+    { action: "upload-url", kind: "admin", slug: "artist-song", size: 1234, contentType: "audio/mpeg" },
+    authedHeaders(),
+  ));
+  assertEquals(res.status, 401);
+  await res.text();
+  assertEquals(tigrisCalls.length, 0);
 });
 
 Deno.test("authenticated mint for a published track succeeds with a 60s URL", async () => {
