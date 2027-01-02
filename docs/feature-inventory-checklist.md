@@ -69,6 +69,8 @@ Every route must be exercised guest + signed-in + admin where applicable.
 - [ ] `/` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/admin` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
+Duplicate-code gate: `scripts/check-duplicate-code.mjs` runs in CI (workflow-hardening `duplicate-code` job on PRs), fails on duplicated blocks of >=10 normalized lines in changed files (shared-helper rule: extract one shared helper, no exclusion weakening) and enforces the SonarCloud duplication-on-new-code limit of 3% for the PR head.
+
 
 ## CodeQL advanced setup (added 31 Dec 2026)
 
