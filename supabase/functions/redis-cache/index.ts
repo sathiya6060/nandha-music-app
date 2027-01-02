@@ -25,11 +25,16 @@
 // user JWT (role 'authenticated') — anonymous writes are rejected
 // with 401. Reads are unaffected: they go direct browser -> Upstash
 // with the read-only token and never touch this function.
-// Item #14 (G2): DEL additionally requires an ADMIN (user_roles row
-// checked server-side via PostgREST with the service_role key) —
-// invalidation is an admin operation and only invalidateCatalog()
-// calls it. SET stays at the verified-user bar (cache population);
-// a non-admin DEL fails closed with 403 'admin_only'.
+// Item #14 (G2) + ID-fix contract (2 Jan 2027): SET and DEL both
+// require an ADMIN (user_roles row checked server-side via PostgREST
+// with the service_role key) — only the admin writes the cache. The
+// client already gates the write proxy on the admin profile
+// (redisGuard.js invokeWriteProxy), so ordinary listeners never call
+// this function; a direct non-admin SET/DEL fails closed with
+// 403 'admin_only'. The home cache is populated on an admin Home
+// load and invalidated by invalidateCatalog() after admin writes;
+// until then readers fall back to Supabase, never to a stale write
+// from an untrusted account.
 // DEL tolerates mixed key arrays: the client sends 'home' together
 // with dead keys ('tracks', 'search', 'track:<id>') that are never
 // SET anywhere (see review M35) — only the home key is deleted, the
@@ -40,14 +45,18 @@
 // - UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN come from the
 //   function's env vars (Supabase dashboard -> Edge Functions ->
 //   redis-cache -> Secrets). NEVER hard-coded, NEVER sent to the client.
-// - WRITES REQUIRE A VERIFIED USER JWT (PR #19): the gateway's
-//   "Verify JWT" must stay ON — it verifies the JWT signature, and
-//   isAuthenticatedCaller() below only reads the role claim from that
-//   already-verified token (N3: if the toggle were ever off, a forged
-//   role claim would pass). The anon key (role 'anon') gets 401.
+// - WRITES REQUIRE A VERIFIED ADMIN JWT (PR #19 + 2 Jan 2027): the
+//   token signature is verified server-side in tokenVerified() via
+//   Supabase Auth (/auth/v1/user) and the returned user id must equal
+//   the token's `sub`, so a forged role/sub claim fails even if the
+//   gateway's "Verify JWT" toggle were ever off (N3). The gateway
+//   toggle must still stay ON as defence in depth. The anon key
+//   (role 'anon') gets 401; a verified non-admin gets 403.
+// - NO GET OP: reads never touch this function. The browser reads
+//   only the home key direct from Upstash with a read-only token;
+//   any other op here is rejected with 403 'op_not_allowed'.
 // - Best-effort per-IP rate limit (30/min) stops casual abuse loops.
-// - Value size capped at 1 MB and TTL at 1 day (10 min for non-admin
-//   writers, review #3); a failed write is
+// - Value size capped at 1 MB and TTL at 1 day; a failed write is
 //   NOT fatal — the app keeps serving from memory/localStorage/source.
 //
 // STORAGE CAP (free tier, enforced here — 28 Nov 2026): the live INFO
@@ -198,15 +207,13 @@ async function tokenVerified(req: Request): Promise<boolean> {
   }
 }
 
-// Item #14 (G2) — is the caller an ADMIN? DEL is cache invalidation,
-// an admin operation (only invalidateCatalog() calls it, after admin
-// writes), so DEL requires a user_roles row with role 'admin' for the
+// Item #14 (G2) + 2 Jan 2027 — is the caller an ADMIN? Both SET
+// (cache population) and DEL (invalidation) are admin operations, so
+// both require a user_roles row with role 'admin' for the verified
 // JWT's `sub`. Checked server-side via PostgREST with the
 // service_role key (same auto-injected env vars get-audio-url uses);
 // the JWT itself carries no admin claim, so it cannot be forged.
-// Fail closed on every error: unknown -> not admin. SET deliberately
-// stays at the authenticated bar (see the handler comment) because
-// the home cache is populated by whoever loads Home first.
+// Fail closed on every error: unknown -> not admin.
 async function isAdminCaller(req: Request): Promise<boolean> {
   const sub = jwtPayload(req)?.sub;
   if (typeof sub !== "string" || sub.length === 0) return false;
@@ -425,255 +432,6 @@ function validHomeValue(value: unknown): boolean {
   });
 }
 
-// 023 (P0-3): non-admin SETs are verified against the database. Every
-// track in the submitted feed must be a PUBLISHED row with the same
-// slug and the same titles, so a signed-up user can no longer inject
-// fake tracks/titles into the shared Home cache. Fails closed: any DB
-// error rejects the write (the app treats that as a cache skip).
-// 1.2.7: cover/coverOg/audio128/audio320 are verified too.
-// Review #3 (10 Dec 2026): EVERY field a track carries is now checked
-// against the value mapTrack (src/lib/catalog/catalogMappers.js) would
-// build from the DB row -- artist/album names (artists/albums rows),
-// description, story, lyrics (lyrics rows), status, dbId, ids, dates,
-// numbers. A present field that differs rejects the write (422).
-// Fields the server cannot verify are neutralised instead of trusted:
-// `plays` is replaced with the DB count (it changes every few seconds,
-// so a strict compare would just fail), storyEn/storyCredit (static
-// catalog fallback only, never DB-backed) are reset/removed, and
-// storyTa is reset when the DB story is empty (it can only have come
-// from that same static fallback). The sanitised value is what gets
-// stored. Returns null when the value must be rejected.
-// Needs service_role SELECT on artists/albums/lyrics (migration 028).
-const TRACK_VERIFY_COLUMNS =
-  "id,slug,title_en,title_ta,artist_id,album_id,composer,lyricist,genre," +
-  "language,duration_sec,audio_128_url,audio_320_url,cover_url,status,plays," +
-  "release_date,hook_start_sec,hook_duration_sec,description,story,scheduled_at";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-type Row = Record<string, unknown>;
-
-async function serviceRest(path: string): Promise<Row[] | null> {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey) return null;
-  const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
-    headers: {
-      apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
-    },
-    signal: typeof AbortSignal?.timeout === "function"
-      ? AbortSignal.timeout(5_000)
-      : undefined,
-  });
-  if (!res.ok) return null;
-  const rows = await res.json().catch(() => null);
-  return Array.isArray(rows) ? rows as Row[] : null;
-}
-
-// Mirrors src/lib/coverUrl.js cardCoverUrl (the mapper's cover).
-function cardCover(cover: unknown): string | null {
-  if (typeof cover !== "string" || !cover) return null;
-  if (!cover.startsWith("/assets/")) return cover;
-  if (/\.webp$/i.test(cover)) return cover;
-  const m = cover.match(/^(.*)\.(jpe?g|png)$/i);
-  return m ? `${m[1]}-800.webp` : cover;
-}
-
-// Mirrors src/lib/coverUrl.js smallCoverUrl (400px card variant,
-// v1.2.31). Missing here until v1.2.34: mapTrack gained coverSmall
-// but TRACK_FIELDS/expected did not, so validHomeValue rejected
-// EVERY signed-in Home SET with 400 value_not_allowed — heartbeat
-// Redis ping stayed OK while writes silently failed (Sathiya
-// DevTools screenshot 16 Dec 2026 20:16 IST).
-const SMALL_COVER_VARIANTS: Record<string, string> = {
-  "marakka-mudiyuma-cover-800.jpg":
-    "/assets/covers/marakka-mudiyuma-cover-400.webp",
-  "malaiyoram-veesiya-kaatre-cover-800.jpg":
-    "/assets/covers/malaiyoram-veesiya-kaatre-cover-400.webp",
-  "vaazhvinil-orumurayenum-1795860725160.webp":
-    "/assets/covers/vaazhvinil-orumurayenum-cover-400.webp",
-  "vaazhvinil-cover-800.webp":
-    "/assets/covers/vaazhvinil-orumurayenum-cover-400.webp",
-};
-function smallCover(cover: unknown): string | null {
-  if (typeof cover !== "string" || !cover) return null;
-  for (const [file, variant] of Object.entries(SMALL_COVER_VARIANTS)) {
-    if (cover.endsWith(file)) return variant;
-  }
-  if (!/-v2\.webp$/i.test(cover)) return cover;
-  return cover.replace(/-v2\.webp$/i, "-v2-400.webp");
-}
-
-// Mirrors shapeLyricsRows in src/lib/catalog/catalogFetch.js (10 Dec
-// 2026 version: either row's synced flag counts, lines pair by index
-// across both rows, invalid/negative startSec -> null). Must match it
-// exactly, or verified Home values would be rejected (422).
-function shapeLyrics(rows: Row[]): { ta: string[]; en: string[]; synced: unknown } {
-  const byLang: Record<string, Row> = {};
-  for (const row of rows) {
-    if (row && typeof row === "object") byLang[String(row.lang)] = row;
-  }
-  const lineText = (l: unknown): string => {
-    if (typeof l === "string") return l;
-    const text = (l as Row | null)?.text;
-    return typeof text === "string" ? text : "";
-  };
-  const lineStartSec = (l: unknown): number | null => {
-    const raw = l && typeof l === "object" ? (l as Row).startSec : null;
-    if (raw === null || raw === undefined || raw === "") return null;
-    const sec = typeof raw === "number" ? raw : Number(raw);
-    return Number.isFinite(sec) && sec >= 0 ? sec : null;
-  };
-  const toTexts = (row?: Row): string[] =>
-    (Array.isArray(row?.lines) ? row!.lines as unknown[] : [])
-      .map(lineText).filter(Boolean);
-  const ta = toTexts(byLang.ta);
-  const en = toTexts(byLang.en);
-  let synced: Array<{ t: number | null; ta: string; en: string | null }> | null = null;
-  if (byLang.ta?.synced || byLang.en?.synced) {
-    const taLines = Array.isArray(byLang.ta?.lines) ? byLang.ta.lines as unknown[] : [];
-    const enLines = Array.isArray(byLang.en?.lines) ? byLang.en.lines as unknown[] : [];
-    const count = Math.max(taLines.length, enLines.length);
-    const lines: Array<{ t: number | null; ta: string; en: string | null }> = [];
-    for (let i = 0; i < count; i += 1) {
-      const taStart = lineStartSec(taLines[i]);
-      lines.push({
-        t: taStart === null ? lineStartSec(enLines[i]) : taStart,
-        ta: lineText(taLines[i]),
-        en: lineText(enLines[i]) || null,
-      });
-    }
-    const kept = lines.filter((l) => l.ta || l.en);
-    synced = kept.length > 0 ? kept : null;
-  }
-  return { ta, en, synced };
-}
-
-const sameJson = (a: unknown, b: unknown): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
-
-async function verifiedHomeValue(value: string): Promise<string | null> {
-  if (!Deno.env.get("SUPABASE_URL") || !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) {
-    return null;
-  }
-  let parsed: Array<Record<string, unknown>>;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    return null;
-  }
-  const slugs = [...new Set(parsed.map((t) => String(t.id)))];
-  if (slugs.length === 0) return value;
-  if (!slugs.every((s) => /^[A-Za-z0-9._-]{1,200}$/.test(s))) return null;
-  try {
-    const rows = await serviceRest(
-      `tracks?select=${TRACK_VERIFY_COLUMNS}&status=eq.published&slug=in.(${
-        slugs.map((s) => `"${s}"`).join(",")
-      })`,
-    );
-    if (!rows) return null;
-    const bySlug = new Map<string, Row>(rows.map((r) => [String(r.slug), r]));
-    if (!slugs.every((s) => bySlug.has(s))) return null;
-
-    const idsOf = (col: string): string[] =>
-      [...new Set(rows.map((r) => r[col]).filter((v): v is string =>
-        typeof v === "string" && UUID_RE.test(v)
-      ))];
-    const artistIds = idsOf("artist_id");
-    const albumIds = idsOf("album_id");
-    const trackIds = idsOf("id");
-    const artistName = new Map<string, string>();
-    const albumTitle = new Map<string, string>();
-    if (artistIds.length > 0) {
-      const a = await serviceRest(`artists?select=id,name&id=in.(${artistIds.join(",")})`);
-      if (!a) return null;
-      for (const r of a) artistName.set(String(r.id), String(r.name || ""));
-    }
-    if (albumIds.length > 0) {
-      const a = await serviceRest(
-        `albums?select=id,title_en,title_ta&id=in.(${albumIds.join(",")})`,
-      );
-      if (!a) return null;
-      for (const r of a) {
-        albumTitle.set(String(r.id), String(r.title_ta || "") || String(r.title_en || ""));
-      }
-    }
-    const lyricsByTrack = new Map<string, Row[]>();
-    const wantsLyrics = parsed.some((t) =>
-      "lyricsTa" in t || "lyricsEn" in t || "syncedLyrics" in t
-    );
-    if (wantsLyrics && trackIds.length > 0) {
-      const l = await serviceRest(
-        `lyrics?select=track_id,lang,lines,synced&track_id=in.(${trackIds.join(",")})`,
-      );
-      if (!l) return null;
-      for (const r of l) {
-        const k = String(r.track_id);
-        if (!lyricsByTrack.has(k)) lyricsByTrack.set(k, []);
-        lyricsByTrack.get(k)!.push(r);
-      }
-    }
-
-    const out: Array<Record<string, unknown>> = [];
-    for (const t of parsed) {
-      const row = bySlug.get(String(t.id))!;
-      const lyr = shapeLyrics(lyricsByTrack.get(String(row.id)) ?? []);
-      const hasLyrics = lyr.ta.length > 0 || lyr.en.length > 0;
-      // The value mapTrack (+ fetchTracks' lyrics attach) builds from
-      // this row. Keep in sync with catalogMappers.js mapTrack.
-      const expected: Record<string, unknown> = {
-        id: row.slug || row.id,
-        slug: row.slug || "",
-        dbId: row.id,
-        titleEn: row.title_en || "",
-        titleTa: row.title_ta || "",
-        artistId: row.artist_id || null,
-        artist: artistName.get(String(row.artist_id)) || "",
-        composer: row.composer || "",
-        lyricist: row.lyricist || "",
-        albumId: row.album_id || null,
-        album: albumTitle.get(String(row.album_id)) || "",
-        genre: row.genre || "",
-        language: row.language || "Tamil",
-        durationSec: Number(row.duration_sec) || 0,
-        audio128: row.audio_128_url || null,
-        audio320: row.audio_320_url || null,
-        cover: cardCover(row.cover_url),
-        coverSmall: smallCover(cardCover(row.cover_url)),
-        coverOg: row.cover_url || null,
-        status: row.status || "draft",
-        releaseDate: row.release_date || null,
-        hookStartSec: row.hook_start_sec ?? 0,
-        hookDurationSec: row.hook_duration_sec ?? 30,
-        description: row.description || "",
-        storyTa: row.story || "",
-        scheduledAt: row.scheduled_at || null,
-        lyricsTa: hasLyrics ? lyr.ta : [],
-        lyricsEn: hasLyrics ? lyr.en : [],
-        syncedLyrics: hasLyrics ? lyr.synced : null,
-      };
-      const clean: Record<string, unknown> = { ...t };
-      for (const [k, v] of Object.entries(t)) {
-        // Not DB-verifiable: neutralised below, never trusted.
-        if (k === "plays" || k === "storyEn" || k === "storyCredit") continue;
-        if (k === "storyTa" && !row.story) continue;
-        // 1.2.7 compatibility: an absent/null media URL is not a forgery.
-        if (v === null && (k === "cover" || k === "coverSmall" || k === "coverOg" ||
-          k === "audio128" || k === "audio320")) continue;
-        if (!(k in expected) || !sameJson(v, expected[k])) return null;
-      }
-      if ("plays" in clean) clean.plays = Number(row.plays) || 0;
-      if ("storyEn" in clean) clean.storyEn = "";
-      delete clean.storyCredit;
-      if (!row.story && "storyTa" in clean) clean.storyTa = "";
-      out.push(clean);
-    }
-    return JSON.stringify(out);
-  } catch {
-    return null;
-  }
-}
-
 // Exported for tests (supabase/functions/redis-cache/index.test.ts):
 // importing this module must NOT start a server — serve() only runs
 // when the file is the Deno entrypoint.
@@ -715,23 +473,18 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ error: "op_not_allowed" }, 403, headers);
   }
 
-  // PR #19 (N1 / C3 residual): SET/DEL require a verified user JWT.
-  // The gateway ("Verify JWT" ON) verifies the JWT signature; the
-  // role claim above only distinguishes a user session (role
-  // 'authenticated') from the public anon key (role 'anon'). Guests
-  // can still READ the home feed — reads go direct browser -> Upstash
-  // with the read-only token and never touch this function — only
-  // writes are gated. Anonymous writes fail closed with 401; the app
-  // treats a failed write as a plain cache skip (never a crash).
-  // Item #14 (G2): DEL additionally requires an admin (see the DEL
-  // branch below) — invalidation is an admin operation. SET stays at
-  // the verified-user bar on purpose: the home cache is populated by
-  // whoever loads Home first, so admin-only SET would stop cache
-  // population on ordinary visits. Residual, documented: open
-  // self-registration means ANY signed-in user can still write a
-  // schema-valid feed. Full closure would need server-side DB
-  // verification of SET values (done: 023 + review #3, see
-  // verifiedHomeValue; non-admin TTL is capped at 600 s).
+  // PR #19 (N1 / C3 residual) + ID-fix contract (2 Jan 2027):
+  // SET/DEL require a signature-verified ADMIN JWT. tokenVerified()
+  // asks Supabase Auth to verify the token and matches its user id
+  // to the decoded `sub` (a forged claim fails even with the gateway
+  // toggle off); isAdminCaller() then requires a user_roles admin
+  // row for that sub. Guests and listeners can still READ the home
+  // feed — reads go direct browser -> Upstash with the read-only
+  // token and never touch this function — only writes are gated.
+  // Anonymous writes fail closed with 401, verified non-admin
+  // writes with 403 'admin_only'; the app treats a failed write as
+  // a plain cache skip (never a crash), and the client only calls
+  // this proxy for the admin profile in the first place.
   // 018 (S1): both SET and DEL additionally refuse blocked callers
   // (profiles.blocked) — a blocked JWT stays valid until expiry, so
   // the client-side sign-in refusal alone does not stop cache writes.
@@ -743,6 +496,9 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
   if (await isBlockedCaller(req)) {
     return json({ error: "user_blocked" }, 403, headers);
+  }
+  if (!(await isAdminCaller(req))) {
+    return json({ error: "admin_only" }, 403, headers);
   }
 
   const restUrl = Deno.env.get("UPSTASH_REDIS_REST_URL");
@@ -767,20 +523,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (!validHomeValue(value)) {
       return json({ error: "value_not_allowed" }, 400, headers);
     }
-    const adminWrite = await isAdminCaller(req);
-    // Review #3: a non-admin value is rebuilt from the verified,
-    // sanitised copy (see verifiedHomeValue); the client body is
-    // never stored as-is.
-    const storedValue = adminWrite ? value : await verifiedHomeValue(value);
-    if (storedValue === null) {
-      return json({ error: "value_not_verified" }, 422, headers);
-    }
-    // Review #3: non-admin TTL is capped at the default 10 min, so a
-    // first writer after expiry cannot pin a feed for a whole day.
-    const maxTtl = adminWrite ? MAX_TTL_SECONDS : DEFAULT_TTL_SECONDS;
     const ttl =
       typeof ttlSeconds === "number" && Number.isFinite(ttlSeconds)
-        ? Math.min(Math.max(Math.floor(ttlSeconds), 60), maxTtl)
+        ? Math.min(Math.max(Math.floor(ttlSeconds), 60), MAX_TTL_SECONDS)
         : DEFAULT_TTL_SECONDS;
     // Free-tier storage cap: refuse the write (507) instead of letting
     // Upstash OOM — the app treats it as a plain cache skip and serves
@@ -788,13 +533,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (await storageFull(restUrl, restToken)) {
       return json({ error: "storage_full" }, 507, headers);
     }
-    // FIX P2-7 (TTL reset): every visitor's SET used to overwrite the
-    // key and RESET its TTL, so a stale (or poisoned-then-verified)
-    // feed could be kept alive forever. Non-admin writes only populate
-    // an EMPTY key (NX); admins (after a catalog write) may overwrite.
-    const command = adminWrite
-      ? ["SET", key, storedValue, "EX", ttl]
-      : ["SET", key, storedValue, "EX", ttl, "NX"];
+    // Admin-only SET (2 Jan 2027): the admin overwrite after a
+    // catalog write is the one legitimate writer, so a plain SET
+    // with TTL is correct — no NX population race remains.
+    const command = ["SET", key, value, "EX", ttl];
     const r = await upstash(restUrl, restToken, command);
     if (!r.ok) {
       // Review #14: Upstash error text stays in the function logs.
@@ -805,20 +547,9 @@ export async function handleRequest(req: Request): Promise<Response> {
   }
 
   // op === 'del' (L28): only the exact home key is ever deleted.
-  // Item #14 (G2): DEL is admin-only. Any signed-in user could
-  // previously delete the home key (minor cache-DoS: every DEL forces
-  // a DB reload on the next Home visit). The only caller is
-  // invalidateCatalog(), which runs after admin writes with the
-  // admin's JWT, so gating DEL on user_roles changes no legitimate
-  // flow — a non-admin DEL fails closed with 403 and the app treats
-  // it as a plain cache skip. Missing Supabase env is a server
-  // misconfiguration (500), not a silent pass.
-  if (!Deno.env.get("SUPABASE_URL") || !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) {
-    return json({ error: "server_misconfigured" }, 500, headers);
-  }
-  if (!(await isAdminCaller(req))) {
-    return json({ error: "admin_only" }, 403, headers);
-  }
+  // Admin-only, like SET — enforced once above for both ops. The
+  // only caller is invalidateCatalog(), which runs after admin
+  // writes with the admin's JWT.
   // The client also sends dead keys ('tracks', 'search', 'track:<id>')
   // that no SET ever creates — those are ignored, not rejected, so
   // invalidateCatalog's mixed ['home', 'tracks', 'search'] call still

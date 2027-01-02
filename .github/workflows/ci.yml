@@ -54,6 +54,25 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/check-pr-rules.mjs
+  id-security:
+    name: id security gate (owner_id + sign-out + blocked + redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: ID security gate (static contract)
+        run: node scripts/check-id-security-gate.mjs
+      - name: ID security regression tests
+        run: ./node_modules/.bin/vitest run src/lib/__tests__/playlistOwnerPrivacy.test.js src/lib/__tests__/artistOwnerPrivacy.test.js src/lib/__tests__/signOutLibraryLeak.test.js src/lib/__tests__/blockedWriteGate.test.js src/lib/__tests__/redisGuard.test.js src/lib/__tests__/grantPolicyContract.test.js
+
   check:
     name: lint + tests + build + e2e
     runs-on: ubuntu-latest

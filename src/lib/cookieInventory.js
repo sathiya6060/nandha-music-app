@@ -51,6 +51,7 @@ export const STORAGE_INVENTORY = [
   ls('nandha-user-playlists', 'Playlists you created, with their track lists. Synced to Supabase when signed in; device-only for guests.', 'src/pages/Library.jsx, src/lib/userLibrary.js'),
   ls('nandha-playlist-remote-ids', 'Map from your on-device playlist ids to their synced Supabase ids, so edits update the same playlist on every device.', 'src/lib/userLibrary.js'),
   ls('nandha-recent-searches', 'Your last 8 searches, most recent first, shown as suggestions on the Search page.', 'src/lib/recentSearches.js'),
+  ls('nandha-library-owner', 'Which account the on-device library (likes, follows, playlists, recents) belongs to, so signing out or switching accounts clears it instead of passing it to the next person.', 'src/lib/libraryOwner.js'),
   ls('nandha-lang-v2', 'Your language choice (English / Tamil / Hindi).', 'src/lib/i18n.js'),
   ls('nandha-player-radio', 'Autoplay (radio) on/off — whether similar songs keep playing after a track ends.', 'src/player/PlayerContext.jsx'),
   ls('nandha-player-volume', 'Your volume level.', 'src/player/PlayerContext.jsx'),
