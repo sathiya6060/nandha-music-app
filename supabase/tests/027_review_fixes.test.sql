@@ -1,5 +1,7 @@
 -- supabase/tests/027_review_fixes.test.sql (gate-rules PR, 2 Jan 2027)
 begin;
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000c001') on conflict do nothing;
+insert into public.user_roles (user_id, role) values ('00000000-0000-0000-0000-00000000c001', 'artist') on conflict do nothing;
 select plan(4);
 
 insert into auth.users (id, email) values
@@ -61,6 +63,7 @@ update public.tracks
    set title_en = 'Mint Fixture (edited)'
  where id = '00000000-0000-0000-0000-0000000000d1';
 
+reset role;
 select is(
   (select review_status from public.tracks where id = '00000000-0000-0000-0000-0000000000d1'),
   'pending',

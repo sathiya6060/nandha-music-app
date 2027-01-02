@@ -6,3 +6,4 @@
 -- rows to the submitter and triggers still force pending / block slug
 -- hijack. Select stays column-restricted; anon and delete get nothing.
 grant insert, update on public.tracks to authenticated;
+grant select (submitted_by) on public.tracks to authenticated;

@@ -1,5 +1,7 @@
 -- supabase/tests/013_release_scheduling.test.sql (gate-rules PR, 2 Jan 2027)
 begin;
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000a001') on conflict do nothing;
+insert into public.user_roles (user_id, role) values ('00000000-0000-0000-0000-00000000a001', 'artist') on conflict do nothing;
 select plan(7);
 
 insert into auth.users (id, email) values
@@ -26,6 +28,7 @@ select is(
   'draft',
   'tracks_review_guard: non-admin INSERT is forced to draft regardless of requested status'
 );
+reset role;
 select is(
   (select review_status from public.tracks where id = '00000000-0000-0000-0000-0000000000b2'),
   'pending',
@@ -36,6 +39,7 @@ update public.tracks
    set review_status = 'approved', status = 'published'
  where id = '00000000-0000-0000-0000-0000000000b2';
 
+reset role;
 select is(
   (select review_status from public.tracks where id = '00000000-0000-0000-0000-0000000000b2'),
   'pending',

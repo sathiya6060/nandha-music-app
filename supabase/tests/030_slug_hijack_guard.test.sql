@@ -1,5 +1,7 @@
 -- supabase/tests/030_slug_hijack_guard.test.sql (gate-rules PR, 2 Jan 2027)
 begin;
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000e001') on conflict do nothing;
+insert into public.user_roles (user_id, role) values ('00000000-0000-0000-0000-00000000e001', 'artist') on conflict do nothing;
 select plan(3);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000e001', 'artist-e@test.local');
@@ -17,7 +19,7 @@ select is(
 );
 
 insert into public.tracks (id, slug, title_en, artist_id, status, review_status, duration_sec, submitted_by)
-values ('00000000-0000-0000-0000-0000000000f2', 'temp-slug-2', 'Track Two', '00000000-0000-0000-0000-0000000000e1', 'draft', 'pending', 60, '00000000-0000-0000-0000-000000000e001');
+values ('00000000-0000-0000-0000-0000000000f2', 'temp-slug-2', 'Track Two', '00000000-0000-0000-0000-0000000000e1', 'draft', 'pending', 60, '00000000-0000-0000-0000-00000000e001');
 reset role;
 
 set local role authenticated;
