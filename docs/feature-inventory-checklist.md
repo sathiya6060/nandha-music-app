@@ -432,6 +432,7 @@ Version: v1.2.47 state · 18 Dec 2026
 
 - 18 Dec 2026 (v1.2.46): gate files declared above; deploy-stop preview gates.
 - [ ] `check-architecture.mjs` — architecture layer-violation lint gate (v1.2.47)
+- [ ] `check-full-scope-review.mjs` — permanent full-scope review gate: every PR body must attest migrations, edge functions, lib, admin, pages, workflows and gap-register were checked.
 - [ ] `check-id-security-gate.mjs` — permanent ID security gate: owner_id grants, client owner_id filters, blocked-user write gate and Redis write authorisation must stay fixed (2 Jan 2027, PR #251)
 - [ ] `check-api-contract.mjs` — OpenAPI lint + breaking-change diff gate (v1.2.47)
 - [ ] `check-coverage-floor.mjs` — coverage floor ratchet gate (v1.2.47)
