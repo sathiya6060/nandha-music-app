@@ -24,7 +24,7 @@ begin
   for i in 1..65 loop
     select allowed into v_allowed from public.record_audio_mint(
       '00000000-0000-0000-0000-00000000c002'::uuid,
-      '00000000-0000-0000-0000-0000000000d1'::uuid,
+      md5(i::text)::uuid,
       format('file-%s.mp3', i),
       3600
     );

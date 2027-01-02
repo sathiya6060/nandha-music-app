@@ -77,5 +77,23 @@ declare
 begin
   execute format('select count(*) from (%s) as _is_empty_check', $1) into v_count;
   if v_count <> 0 then raise exception 'not ok - % (expected 0 rows, got %)', $2, v_count; end if;
+create or replace function public.throws_ok(text, text, text, text) returns text language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    execute $1;
+  exception when others then
+    v_state := sqlstate; v_msg := sqlerrm;
+  end;
+  if v_state is null then raise exception 'not ok - % (no error thrown, want sqlstate %)', $4, $2; end if;
+  if v_state <> $2 then raise exception 'not ok - % (threw sqlstate %, want %: %)', $4, v_state, $2, v_msg; end if;
+  if $3 is not null and v_msg not like '%' || $3 || '%' then raise exception 'not ok - % (message % does not contain %)', $4, v_msg, $3; end if;
+  return 'ok - ' || $4;
+end $$;
+create or replace function public.is_empty(text, text) returns text language plpgsql as $$
+declare v_count bigint;
+begin
+  execute 'select count(*) from (' || $1 || ') _is_empty' into v_count;
+  if v_count <> 0 then raise exception 'not ok - % (% rows, want 0)', $2, v_count; end if;
   return 'ok - ' || $2;
 end $$;
