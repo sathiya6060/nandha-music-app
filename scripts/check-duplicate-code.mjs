@@ -25,7 +25,7 @@ function addedLines() {
     else if (line.startsWith('@@')) lineNo = Number(/\+(\d+)/.exec(line)?.[1] || 0);
     else if (file && CODE_EXT.test(file) && line.startsWith('+') && !line.startsWith('+++')) {
       const text = line.slice(1).trim().replace(/\s+/g, ' ');
-      if (text && !/^(?:\/\/|--|#|\/\*|\*)/.test(text) && !/^[{}()\[\];,]+$/.test(text)) out.push({ file, n: lineNo, text });
+      if (text && !/^(?:\/\/|--|#|\/\*|\*)/.test(text) && !/^[{}()[\];,]+$/.test(text)) out.push({ file, n: lineNo, text });
       lineNo++;
     }
   }
