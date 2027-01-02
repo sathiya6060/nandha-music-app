@@ -4,7 +4,7 @@ insert into auth.users (id) values ('00000000-0000-0000-0000-00000000e001') on c
 insert into public.user_roles (user_id, role) values ('00000000-0000-0000-0000-00000000e001', 'artist') on conflict do nothing;
 select plan(3);
 
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000e001', 'artist-e@test.local');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000e001', 'artist-e@test.local') on conflict do nothing;
 insert into public.artists (id, name, owner_id) values ('00000000-0000-0000-0000-0000000000e1', 'Artist E', '00000000-0000-0000-0000-00000000e001');
 
 set local role service_role;
@@ -34,6 +34,7 @@ select throws_ok(
 
 reset role;
 set local role service_role;
+reset request.jwt.claims;
 update public.tracks set slug = 'old-name' where id = '00000000-0000-0000-0000-0000000000f2';
 
 select is(

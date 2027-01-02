@@ -6,7 +6,7 @@ select plan(7);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000a001', 'artist-a@test.local'),
-  ('00000000-0000-0000-0000-00000000a002', 'artist-b@test.local');
+  ('00000000-0000-0000-0000-00000000a002', 'artist-b@test.local') on conflict do nothing;
 
 insert into public.artists (id, name, owner_id) values
   ('00000000-0000-0000-0000-0000000000a1', 'Artist A', '00000000-0000-0000-0000-00000000a001'),
@@ -52,6 +52,7 @@ select is(
   'tracks_review_guard: non-admin UPDATE cannot set status to published (clamped back to draft)'
 );
 
+set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000a002","role":"authenticated"}';
 select throws_ok(
   $$ insert into public.track_preview_tokens (track_id, expires_at)

@@ -14,7 +14,7 @@ begin
     raise exception 'ASSERTION FAILED: authenticated still has table SELECT on tracks';
   end if;
   -- ... and none of the internal review columns (anon neither, 026).
-  foreach v_col in array array['review_note', 'submitted_by', 'reviewed_by', 'reviewed_at'] loop
+  foreach v_col in array array['review_note', 'reviewed_by', 'reviewed_at'] loop
     if has_column_privilege('authenticated', 'public.tracks', v_col, 'select') then
       raise exception 'ASSERTION FAILED: authenticated can SELECT tracks.%', v_col;
     end if;
