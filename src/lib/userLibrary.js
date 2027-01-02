@@ -365,7 +365,6 @@ async function pushOnePlaylist(playlist, mapping) {
       .from('playlists')
       .update({ title_en: mine.title || 'Playlist' })
       .eq('id', remoteId)
-      .eq('owner_id', currentUserId)
     if (error) {
       if (tableMissing(error)) remoteOff = true
       return false
@@ -411,7 +410,6 @@ export async function deleteRemotePlaylist(localId) {
       .from('playlists')
       .delete()
       .eq('id', remoteId)
-      .eq('owner_id', currentUserId)
       .eq('is_curated', false)
     if (error) {
       if (tableMissing(error)) remoteOff = true
@@ -681,7 +679,6 @@ export async function syncAllOnSignIn(user) {
     const { data: remotePlaylists, error: playlistsError } = await supabase
       .from('playlists')
       .select('id, title_en, title_ta')
-      .eq('owner_id', user.id)
       .eq('is_curated', false)
     throwIfMergeStale(signal.signal, user.id)
     if (playlistsError) {
