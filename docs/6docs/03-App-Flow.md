@@ -1,6 +1,6 @@
 # 3. App Flow — Nandha Music App
 
-Version: v1.2.73 state · 27 Dec 2026
+Version: v1.2.74 state · 02 Jan 2027
 
 ## Guest journey
 Home → song tap → 5-sec preview plays → gate sheet → sign-in → full song unlocks. Guest click-to-play measured 538–945ms (v1.2.28).

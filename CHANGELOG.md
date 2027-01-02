@@ -21,6 +21,11 @@ Simple maintenance history: which version fixed which issue.
 ### Changed
 - CI: denoland/setup-deno 2.0.2 -> 2.0.5 (Dependabot #187); gate jobs and assertions unchanged.
 
+## [1.2.74] - 2027-01-02
+
+### Fixed
+- Gate rules five-scope batch (PR #252): Lighthouse CI job no longer `needs: check`, so it runs on every PR and is never skipped when the check job fails (regression gate in `protectionGatesContract.test.js`); SQL tests 013/027/030 pgTAP assertions run on plain `postgres:16` CI via a raising shim in `supabase/tests/ci/00_supabase_shim.sql` (failed assertion fails psql, never a silent pass); `yaml` is now a direct devDependency for `deployPipelineContract.test.js`; `reviewTrack.contract.test.js` mock/import paths fixed for `src/lib/admin/`; version bump synced in `package-lock.json` and `docs/deployment-cross-check.json` `updatedForVersion` (Danger + pre-deploy gates).
+
 ## [1.2.73] - 2026-12-27
 
 ### Fixed

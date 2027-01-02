@@ -1,6 +1,6 @@
 # 2. TRD — Nandha Music App
 
-Version: v1.2.73 state · 27 Dec 2026
+Version: v1.2.74 state · 02 Jan 2027
 
 ## Frozen architecture (permanent baseline, 28 Nov 2026)
 No new infra/service without Sathiya's say-so. Free tier only.

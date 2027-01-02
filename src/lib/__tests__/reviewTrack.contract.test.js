@@ -7,12 +7,13 @@ const hoisted = vi.hoisted(() => ({
   calls: { updates: [], moveSubmissionAudio: [] },
 }))
 
-vi.mock('../../supabase.js', () => {
+vi.mock('../supabase.js', () => {
   function makeQuery() {
     const q = {
+      eqs: [],
       select: () => q,
       eq: (...args) => { q._eqs = q._eqs || []; q._eqs.push(args); return q },
-      update: (patch) => { hoisted.calls.updates.push({ patch, eqs: q._eqs || [] }); q._isUpdate = true; return q },
+      update: (patch) => { hoisted.calls.updates.push({ patch, eqs: (q._eqs = q._eqs || []) }); q._isUpdate = true; return q },
       single: async () => ({ data: hoisted.state.tracksRow, error: hoisted.state.tracksRow ? null : { code: 'PGRST116' } }),
       then: undefined,
     }
@@ -21,7 +22,7 @@ vi.mock('../../supabase.js', () => {
   }
   return {
     supabase: {
-      from: (table) => {
+      from: (_table) => {
         const q = makeQuery()
         q.select = (...a) => { q._selected = a; return q }
         q.then = (resolve) => resolve(q._isUpdate ? hoisted.state.updateResult : hoisted.state.updateResult)
@@ -35,7 +36,7 @@ vi.mock('../../supabase.js', () => {
   }
 })
 
-vi.mock('../adminUploads.js', () => ({
+vi.mock('../admin/adminUploads.js', () => ({
   uploadAudio: vi.fn(),
   uploadCover: vi.fn(),
   getAudioDurationSec: vi.fn(),
@@ -50,14 +51,14 @@ vi.mock('../adminUploads.js', () => ({
   deleteOrphanAudio: vi.fn(),
   deleteSubmissionOrphanAudio: vi.fn(),
 }))
-vi.mock('../adminResolve.js', () => ({ resolveArtistId: vi.fn(), resolveAlbumId: vi.fn() }))
-vi.mock('../adminErrors.js', () => ({ invalidateAfterWrite: vi.fn(async () => {}) }))
-vi.mock('../../auditLog.js', () => ({ logAdminAction: vi.fn(async () => {}) }))
-vi.mock('../../releaseScheduling.js', () => ({ validateSubmission: vi.fn(() => []) }))
-vi.mock('../../monitoring.js', () => ({ reportError: vi.fn() }))
-vi.mock('../previewClip.js', () => ({ makePreviewClip: vi.fn(), PREVIEW_SECONDS: 5 }))
+vi.mock('../admin/adminResolve.js', () => ({ resolveArtistId: vi.fn(), resolveAlbumId: vi.fn() }))
+vi.mock('../admin/adminErrors.js', () => ({ invalidateAfterWrite: vi.fn(async () => {}) }))
+vi.mock('../auditLog.js', () => ({ logAdminAction: vi.fn(async () => {}) }))
+vi.mock('../releaseScheduling.js', () => ({ validateSubmission: vi.fn(() => []) }))
+vi.mock('../monitoring.js', () => ({ reportError: vi.fn() }))
+vi.mock('../admin/previewClip.js', () => ({ makePreviewClip: vi.fn(), PREVIEW_SECONDS: 5 }))
 
-import { reviewTrack } from '../adminTracks.js'
+import { reviewTrack } from '../admin/adminTracks.js'
 
 beforeEach(() => {
   hoisted.calls.updates = []
