@@ -49,9 +49,8 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000c001","role":"authenticated"}';
 
-update public.tracks
-   set submitted_by = '00000000-0000-0000-0000-00000000c002'
- where id = '00000000-0000-0000-0000-0000000000d1';
+update public.tracks set submitted_by = '00000000-0000-0000-0000-00000000c002' where id = '00000000-0000-0000-0000-0000000000d1';
+reset role;
 
 select is(
   (select submitted_by from public.tracks where id = '00000000-0000-0000-0000-0000000000d1'),

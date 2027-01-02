@@ -55,7 +55,6 @@ create policy "tracks: owner artist update" on public.tracks
 grant delete on public.tracks to authenticated;
 -- Artist UPDATE needs SELECT(submitted_by) (Postgres reads SET columns);
 -- review fields stay hidden (029). Trigger below keeps it immutable.
-grant select (submitted_by) on public.tracks to authenticated;
 drop trigger if exists trg_tracks_force_submitter on public.tracks;
 create trigger trg_tracks_force_submitter
   before insert or update on public.tracks
