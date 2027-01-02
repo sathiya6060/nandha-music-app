@@ -10,8 +10,8 @@ insert into public.artists (id, name, owner_id) values
   ('00000000-0000-0000-0000-0000000000c1', 'Artist C', '00000000-0000-0000-0000-00000000c001');
 
 set local role service_role;
-insert into public.tracks (id, slug, title_en, artist_id, status, review_status, submitted_by)
-values ('00000000-0000-0000-0000-0000000000d1', 'mint-fixture', 'Mint Fixture', '00000000-0000-0000-0000-0000000000c1', 'published', 'approved', '00000000-0000-0000-0000-00000000c001');
+insert into public.tracks (id, slug, title_en, artist_id, status, review_status, submitted_by, duration_sec)
+values ('00000000-0000-0000-0000-0000000000d1', 'mint-fixture', 'Mint Fixture', '00000000-0000-0000-0000-0000000000c1', 'published', 'approved', '00000000-0000-0000-0000-00000000c001', 60);
 reset role;
 
 set local role service_role;

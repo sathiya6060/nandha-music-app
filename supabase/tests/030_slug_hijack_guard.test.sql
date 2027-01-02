@@ -6,8 +6,8 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000e001
 insert into public.artists (id, name, owner_id) values ('00000000-0000-0000-0000-0000000000e1', 'Artist E', '00000000-0000-0000-0000-00000000e001');
 
 set local role service_role;
-insert into public.tracks (id, slug, title_en, artist_id, status, review_status)
-values ('00000000-0000-0000-0000-0000000000f1', 'old-name', 'Track One', '00000000-0000-0000-0000-0000000000e1', 'published', 'approved');
+insert into public.tracks (id, slug, title_en, artist_id, status, review_status, duration_sec)
+values ('00000000-0000-0000-0000-0000000000f1', 'old-name', 'Track One', '00000000-0000-0000-0000-0000000000e1', 'published', 'approved', 60);
 update public.tracks set slug = 'new-name' where id = '00000000-0000-0000-0000-0000000000f1';
 
 select is(
@@ -16,8 +16,8 @@ select is(
   'fixture sanity check: renaming track 1 created a slug_redirects row pointing back at it'
 );
 
-insert into public.tracks (id, slug, title_en, artist_id, status, review_status)
-values ('00000000-0000-0000-0000-0000000000f2', 'temp-slug-2', 'Track Two', '00000000-0000-0000-0000-0000000000e1', 'draft', 'pending');
+insert into public.tracks (id, slug, title_en, artist_id, status, review_status, duration_sec)
+values ('00000000-0000-0000-0000-0000000000f2', 'temp-slug-2', 'Track Two', '00000000-0000-0000-0000-0000000000e1', 'draft', 'pending', 60);
 reset role;
 
 set local role authenticated;

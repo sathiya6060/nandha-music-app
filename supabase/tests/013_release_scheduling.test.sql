@@ -11,15 +11,15 @@ insert into public.artists (id, name, owner_id) values
   ('00000000-0000-0000-0000-0000000000a2', 'Artist B', '00000000-0000-0000-0000-00000000a002');
 
 set local role service_role;
-insert into public.tracks (id, slug, title_en, artist_id, status, review_status)
-values ('00000000-0000-0000-0000-0000000000b1', 'guard-fixture', 'Guard Fixture', '00000000-0000-0000-0000-0000000000a1', 'published', 'approved');
+insert into public.tracks (id, slug, title_en, artist_id, status, review_status, duration_sec)
+values ('00000000-0000-0000-0000-0000000000b1', 'guard-fixture', 'Guard Fixture', '00000000-0000-0000-0000-0000000000a1', 'published', 'approved', 60);
 reset role;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000a001","role":"authenticated"}';
 
-insert into public.tracks (id, slug, title_en, artist_id, status, review_status)
-values ('00000000-0000-0000-0000-0000000000b2', 'artist-new-track', 'Artist New Track', '00000000-0000-0000-0000-0000000000a1', 'published', 'approved');
+insert into public.tracks (id, slug, title_en, artist_id, status, review_status, duration_sec)
+values ('00000000-0000-0000-0000-0000000000b2', 'artist-new-track', 'Artist New Track', '00000000-0000-0000-0000-0000000000a1', 'published', 'approved', 60);
 
 select is(
   (select status from public.tracks where id = '00000000-0000-0000-0000-0000000000b2'),
