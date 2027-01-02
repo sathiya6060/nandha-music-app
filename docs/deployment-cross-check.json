@@ -444,7 +444,7 @@
       "rule": "Every dist/assets/*.css dispatched through public/sw.js in pre-deploy",
       "status": "unverified"
     },
-    "inventoryItems": [
+    "inventoryItems": [{"category":"Gate files","evidence":"Duplicate-code gate (shared-helper rule + Sonar 3% limit) in workflow-hardening CI on PRs","id":"check-duplicate-code.mjs","knownGap":"CI proof pending","status":"unverified"},
       {
         "category": "Gate files",
         "evidence": "Architecture layer-violation gate in pre-deploy",
