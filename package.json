@@ -1,7 +1,7 @@
 {
   "name": "nandha-music-app",
   "private": true,
-  "version": "1.2.73",
+  "version": "1.2.74",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -56,7 +56,8 @@
     "oxlint": "^1.100.0",
     "typescript": "7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   },
   "overrides": {
     "fast-xml-parser": "5.12.1",

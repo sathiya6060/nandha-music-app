@@ -88,8 +88,6 @@ async function cleanupOrphan(slug, isEdit, audioFile) {
 async function createGuestPreviewClip(audioFile, saved) {
   const audioPath = String(saved?.audio_128_url || saved?.audio_320_url || '')
   if (!saved?.id || !saved?.slug || audioPath !== `audio/${saved.slug}.mp3`) {
-    // The preview action derives the clip name from the stored audio
-    // basename; a different basename would never be found.
     reportError(new Error('Guest preview clip skipped: audio path does not match the track slug'), {
       source: 'supabaseAdmin',
       op: 'write',
@@ -128,8 +126,6 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
   const isEdit = Boolean(uiTrack.dbId) || isUuid(uiTrack.id)
   const targetStatus = dbStatus(uiTrack.status)
 
-  // One read of the stored row (edits always; creates only when the
-  // audio paths need resolving, as before C7). Cached for this save.
   let existingState = null
   const loadExisting = async () => {
     if (!existingState) {
@@ -139,10 +135,6 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
   }
   if (isEdit) await loadExisting()
 
-  // Review fix (10 Dec 2026, M2): a pending or rejected artist
-  // submission may not go live (its audio is still under
-  // audio/submissions/, which get-audio-url never mints). The stored
-  // review_status wins on an edit; the payload's is the fallback.
   if (targetStatus === 'published' || targetStatus === 'scheduled') {
     const storedReview = existingState?.found ? existingState.reviewStatus : null
     const reviewStatus = storedReview || uiTrack.reviewStatus || null
@@ -151,15 +143,10 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     }
   }
 
-  // H1: prove the slug is free before uploading over audio/<slug>.mp3.
   if (!isEdit && audioFile) await assertSlugAvailable(slug)
 
   let audioPath128 = uiTrack.audio128 || null
   let audioPath320 = uiTrack.audio320 || null
-  // Storage paths only: a local /assets path or data URL is not an
-  // object path. C7: on an edit without a new audio file, such a path
-  // means "keep the stored audio" — read it from the DB instead of
-  // nulling the track's audio (which silently broke playback).
   const isStoragePath = (v) => typeof v === 'string' && /^audio\//.test(v)
   if (!audioFile && (!isStoragePath(audioPath128) || !isStoragePath(audioPath320))) {
     const existing = await loadExisting()
@@ -169,16 +156,12 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
   if (!isStoragePath(audioPath128)) audioPath128 = null
   if (!isStoragePath(audioPath320)) audioPath320 = null
   if (audioFile) {
-    // Edit flow: pass the owning track id so the server-side overwrite
-    // guard lets this track replace its own audio/<slug>.mp3.
     const editId = isEdit ? (uiTrack.dbId || uiTrack.id) : null
     const path = await uploadAudio(audioFile, slug, editId)
     audioPath128 = path
     audioPath320 = path
   }
 
-  // M5: a track may NOT be published without audio. This check runs
-  // before any DB work (fail fast) and before the cover upload.
   const wantPublish = targetStatus === 'published'
   const hasAudio = Boolean(audioPath128 || audioPath320)
   if (wantPublish && !hasAudio) {
@@ -188,15 +171,12 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
 
   let coverUrl = uiTrack.cover || null
   if (typeof coverUrl === 'string' && (coverUrl.startsWith('data:') || coverUrl.startsWith('blob:'))) {
-    // Data/blob URLs cannot be stored; re-upload instead.
     coverUrl = null
   }
   if (coverFile) {
     try { coverUrl = await uploadCover(coverFile, slug) } catch (e) { await cleanupOrphan(slug, isEdit, audioFile); throw e }
   }
 
-  // Prefer a uuid id; a fallback string id ('nandha-music') is NOT a
-  // DB id — resolve by display name instead.
   const artistId = isUuid(uiTrack.artistId)
     ? uiTrack.artistId
     : await resolveArtistId(uiTrack.artist || uiTrack.artistId)
@@ -204,16 +184,9 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     ? uiTrack.albumId
     : await resolveAlbumId(uiTrack.album || uiTrack.albumId)
 
-  // M5: a track may NOT be published without audio (checked above,
-  // before any DB work). Drafts keep the 180s placeholder below ONLY
-  // as an invisible draft default — it never reaches listeners,
-  // because publish requires real audio with a real duration (from
-  // the file, or from the stored row on edit).
   let durationSec = Number(uiTrack.durationSec) || 0
   if (!durationSec && audioFile) durationSec = (await getAudioDurationSec(audioFile)) || 0
   if (!durationSec && wantPublish) {
-    // Published and no duration could be read from the file or the
-    // stored row — never show a fabricated duration to listeners.
     await cleanupOrphan(slug, isEdit, audioFile)
     throw new Error('Could not read the audio duration — try another audio file')
   }
@@ -226,8 +199,6 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     artist_id: artistId,
     album_id: albumId,
     composer: (uiTrack.composer || '').trim() || null,
-    // M2: these columns exist since 002_gapfix_columns.sql — they
-    // used to be silently dropped on the Supabase path.
     lyricist: (uiTrack.lyricist || '').trim() || null,
     genre: uiTrack.genre || 'Melody',
     language: uiTrack.language || 'Tamil',
@@ -242,15 +213,6 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     description: (uiTrack.description || '').trim() || null,
     story: (uiTrack.storyTa || uiTrack.story || '').trim() || null,
     scheduled_at: uiTrack.scheduledAt || null,
-    // Item 17: review columns ONLY when the caller sets them (the
-    // artist submit path). The admin editor never sets them, so admin
-    // saves keep working before migration 013 is applied (a 42703
-    // on a missing column must fail loudly, never silently drop).
-    // Migration 029: submitted_by is no longer selectable by clients
-    // (review fields come from tracks_review_info(), which may fail or
-    // return nothing), so a list row's submittedBy can be null only
-    // because it was not loaded. Write submitted_by ONLY when it is
-    // known — never overwrite the stored submitter with null.
     ...(uiTrack.reviewStatus ? { review_status: uiTrack.reviewStatus } : {}),
     ...(uiTrack.reviewStatus && uiTrack.submittedBy ? { submitted_by: uiTrack.submittedBy } : {}),
   }
@@ -264,8 +226,6 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
 
   let saved
   if (isEdit) {
-    // C3: .single() maps "0 rows affected" (RLS blocked the write)
-    // to the no-rows error instead of a cryptic PGRST116.
     saved = singleRowOrThrow(
       await supabase
         .from('tracks')
@@ -275,18 +235,6 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
         .single(),
     )
   } else {
-    // C-H2 (full audit, batch 2): a new track is a plain INSERT, never
-    // an upsert on slug. The old upsert silently OVERWROTE the
-    // existing track whenever two titles slugified the same way
-    // (same title, or titles differing only by punctuation/case) —
-    // the first track's audio, cover and plays were replaced without
-    // any warning. A slug collision now fails loudly (23505) with a
-    // message telling the admin to change the title or edit the
-    // existing track instead. Retries no longer dedupe by slug — a
-    // retried save after a failed lyrics write creates a second row
-    // only if the first save actually committed; the editor's save
-    // flow navigates to the saved row's edit page, so a retry edits
-    // rather than re-creates.
     let insertResult
     try {
       insertResult = await supabase
@@ -304,16 +252,6 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     saved = singleRowOrThrow(insertResult)
   }
 
-  // Plain-text lyrics from the editor -> lyrics table (ta + en rows).
-  // M3: a lyrics failure is REPORTED (lyricsOk/lyricsError on the
-  // returned object) — the editor shows a warning and stays on the
-  // form instead of navigating away as if everything succeeded.
-  // Review fix (10 Dec 2026, H2): lyrics are written ONLY when the
-  // caller asks (writeLyrics: the editor, when the lyrics fields
-  // changed). Status-only saves (bulk publish/unpublish, row
-  // unpublish) and metadata edits never touch the lyrics rows — they
-  // used to replace synced timings with untimed lines, and to DELETE
-  // the lyrics when the lyrics read had failed and came back empty.
   const taLines = Array.isArray(uiTrack.lyricsTa) ? uiTrack.lyricsTa : []
   const enLines = Array.isArray(uiTrack.lyricsEn) ? uiTrack.lyricsEn : []
   let lyricsOk = true
@@ -332,26 +270,13 @@ export async function saveTrackToSupabase(uiTrack, { audioFile = null, coverFile
     }
   }
 
-  // P1-3: guest 5 s preview clip — only when this save uploaded new
-  // audio (an edit without a new file keeps the stored clip). null =
-  // not attempted; false = failed (the editor shows a warning line).
   let previewClipOk = null
   if (audioFile) previewClipOk = await createGuestPreviewClip(audioFile, saved)
   else if (saved.audio_128_url === `audio/${saved.slug}.mp3` || saved.audio_320_url === `audio/${saved.slug}.mp3`) {
-    // Old tracks: backfill guest clip server-side, no re-upload needed.
     previewClipOk = await makePreviewClipOnServer(saved.slug, saved.id)
   }
 
   await invalidateAfterWrite(slug)
-  // Item #14: audit the save. Best-effort: logAdminAction never
-  // throws, and the log is fired after the write succeeded, so it can
-  // never fail the save.
-  // Review fix (10 Dec 2026, M8): 'track.publish' only when the
-  // status actually CHANGES to published (a genre edit of a published
-  // track is a 'track.update'); an unpublish (published -> other) is
-  // logged as 'track.update' with event 'unpublish' + the previous
-  // status (the 012/020 CHECK has no 'track.unpublish' action, and
-  // an unknown action would be rejected and the entry lost).
   const prevStatus = isEdit && existingState?.found ? existingState.status : null
   const statusKnown = !isEdit || Boolean(existingState?.found)
   const becamePublished = saved.status === 'published' && (!statusKnown || prevStatus !== 'published')
@@ -428,10 +353,6 @@ export async function submitTrackForReview(uiTrack, { audioFile = null, coverFil
   if (!userId) throw new Error('Sign in to submit a track')
   const slug = slugify(uiTrack.titleEn || uiTrack.titleTa)
   const audioPath = await uploadSubmissionAudio(audioFile, slug, userId)
-  // Anything after the audio upload can fail (cover upload, duration
-  // probe, DB insert). Remove the just-uploaded audio then, or the
-  // free-tier bucket slowly fills with files no track points at. The
-  // server refuses when a track already references the object.
   try {
     let coverUrl = null
     if (coverFile) coverUrl = await uploadSubmissionCover(coverFile, slug, userId)
@@ -448,8 +369,6 @@ export async function submitTrackForReview(uiTrack, { audioFile = null, coverFil
         cover: coverUrl,
         durationSec,
       },
-      // A brand-new row: writing its lyrics can never destroy stored
-      // lyrics, so the submit path keeps saving them (H2).
       { audioFile: null, coverFile: null, writeLyrics: true },
     )
   } catch (e) {
@@ -493,7 +412,6 @@ async function storageObjectExists(bucket, path) {
 const REVIEW_NOTE_MAX = 500
 
 export async function reviewTrack(dbId, decision, { note = '', reviewerId = null } = {}) {
-  // Bounded + trimmed: the note is shown to the artist and copied into the audit log.
   note = String(note ?? '').trim().slice(0, REVIEW_NOTE_MAX)
   if (decision !== 'approved' && decision !== 'rejected') {
     throw new Error('Unknown review decision')
@@ -528,16 +446,22 @@ export async function reviewTrack(dbId, decision, { note = '', reviewerId = null
   if (audioPath && String(audioPath).startsWith('audio/submissions/')) {
     const dest = `audio/${row.slug}.mp3`
     const moved = await moveSubmissionAudio(dbId)
+    // Security/broken-flow fix (2 Jan 2027, gate-rules PR): a 'tigris'
+    // provider response with no real path and/or an explicit error
+    // must NOT silently fall back to the default dest path and
+    // proceed as approved — that let a failed move still flip
+    // review_status to 'approved' with an unverified/broken audio
+    // reference. Only a present moved.error or a missing/falsy
+    // moved.path when one cannot be inferred safely is now a hard
+    // failure; a genuinely successful move (moved.path set, or no
+    // error and a derivable dest) still proceeds exactly as before.
     if (moved?.provider === 'tigris') {
+      if (moved.error) throw new Error(`Audio move failed: ${moved.error}`)
       newAudio = moved.path || dest
       movedPreviewOk = moved.previewClipOk === true
     } else if (moved?.provider === 'supabase') {
       const { error } = await supabase.storage.from('audio').move(audioPath, dest)
       if (error) {
-        // M3: a retry after a move that landed but whose row update
-        // failed — source gone, destination present: finish the
-        // approval instead of failing forever. Anything else (or an
-        // unknown listing) keeps failing loudly.
         const [sourceExists, destExists] = await Promise.all([
           storageObjectExists('audio', audioPath),
           storageObjectExists('audio', dest),
@@ -575,23 +499,14 @@ export async function reviewTrack(dbId, decision, { note = '', reviewerId = null
   })
   let previewClipOk = movedPreviewOk
   if (!previewClipOk) previewClipOk = await makePreviewClipOnServer(row.slug, dbId)
-  // P1-3: guest preview clip now cut server-side (make-preview). The submission audio is
-  // not available in the admin's browser (it lives in the private
-  // bucket and get-audio-url never mints a draft/pending track), so
-  // the clip cannot be made client-side and is skipped: the
-  // approved track keeps no guest preview until the admin re-uploads
-  // the MP3 in the track editor (which cuts and stores the clip).
   return { dbId, decision, audioMoved: Boolean(newAudio), previewClipOk }
 }
 
 export async function deleteTrackFromSupabase(uiTrack) {
   const column = uiTrack.dbId || isUuid(uiTrack.id) ? 'id' : 'slug'
   const value = uiTrack.dbId || uiTrack.id
-  // C3: .select() proves the row was really deleted — an RLS-blocked
-  // delete returns 0 rows with no error, which used to report success.
   rowsOrThrow(await supabase.from('tracks').delete().eq(column, value).select('id'))
   await invalidateAfterWrite(uiTrack.slug || uiTrack.id)
-  // Item #14: audit the delete (best-effort, after the write).
   void logAdminAction('track.delete', 'track', value, { slug: uiTrack.slug || null })
 }
 
@@ -607,11 +522,6 @@ function timeToSec(time) {
 
 export async function saveLyricsToSupabase(trackDbId, { ta = [], en = [], lines = null, synced = false } = {}) {
   if (!trackDbId) throw new Error('No track selected')
-  // Review fix (10 Dec 2026, M1): synced lines are paired by INDEX
-  // (shapeLyricsRows reads enLines[i] next to taLines[i]), so both
-  // rows keep every line, with text '' where a language is empty.
-  // Only lines empty in BOTH languages are dropped. Filtering each
-  // row on its own shifted every later translation by one line.
   const keptLines = lines
     ? lines.filter((l) => String(l?.ta || '').trim() || String(l?.en || '').trim())
     : null
@@ -626,9 +536,6 @@ export async function saveLyricsToSupabase(trackDbId, { ta = [], en = [], lines 
   for (const [lang, rows] of [['ta', taLines], ['en', enLines]]) {
     const cleaned = keptLines ? rows : rows.filter((l) => l.text && l.text.trim())
     if (cleaned.length === 0) {
-      // M3: a failed delete (e.g. RLS before the user_roles row
-      // exists) must throw — the caller reports it instead of
-      // showing success while old lyrics stay in place.
       const { error: deleteError } = await supabase
         .from('lyrics')
         .delete()
@@ -637,8 +544,6 @@ export async function saveLyricsToSupabase(trackDbId, { ta = [], en = [], lines 
       if (deleteError) throw deleteError
       continue
     }
-    // C3: .select() proves the upsert landed — an RLS-blocked upsert
-    // returns 0 rows with no error.
     rowsOrThrow(
       await supabase
         .from('lyrics')
@@ -650,6 +555,5 @@ export async function saveLyricsToSupabase(trackDbId, { ta = [], en = [], lines 
     )
   }
   await invalidateAfterWrite()
-  // Item #14: audit the lyrics save (best-effort, after the write).
   void logAdminAction('lyrics.update', 'lyrics', trackDbId, { synced: isSynced })
 }

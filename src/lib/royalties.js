@@ -21,24 +21,103 @@ function isInRange(dayKey, from, to) {
   return true
 }
 
+// Security fix (2 Jan 2027, gate-rules PR): P2-10 "guest-blind,
+// seek-inflatable, forgeable" — play_events rows were trusted 1:1 with
+// no check that a play was a genuine listen. A listener who seeks/
+// scrubs a track repeatedly generates many play_events rows for the
+// same track in the same session spaced much closer together than a
+// real listen could produce; those were counted as real plays for
+// royalties. This was true for guests too (session_id could be null),
+// which made it guest-blind: a flood of null-session plays bypassed
+// any per-session check entirely.
+//
+// detectSuspiciousPlaySequence groups events by track + session key
+// (a null/missing session_id is bucketed under its own synthesized
+// 'anon:<track>' key per played_at-minute-bucket rather than being
+// exempted, so guest floods are grouped and checked too) and flags any
+// group where two consecutive plays (sorted by time) are closer
+// together than MIN_GAP_FRACTION of the track's own duration — a
+// listener cannot genuinely finish enough of a track to "count" as a
+// new play faster than that. Returns a Set of 'trackId:sessionKey'
+// strings that are suspicious.
+const MIN_GAP_FRACTION = 0.5 // a play counted as "new" must be >= 50% of the track's duration after the previous one
+const DEFAULT_MIN_GAP_SEC = 30 // fallback when a track's duration is unknown
+const ANON_BUCKET_SEC = 60 // guests with no session_id are bucketed per track per minute
+
+function sessionKeyFor(event) {
+  if (event.session_id != null && event.session_id !== '') return String(event.session_id)
+  const d = event.played_at instanceof Date ? event.played_at : new Date(event.played_at)
+  const bucket = Number.isNaN(d.getTime()) ? 0 : Math.floor(d.getTime() / (ANON_BUCKET_SEC * 1000))
+  return `anon:${bucket}`
+}
+
+export function detectSuspiciousPlaySequence(playEvents, tracksById) {
+  const groups = new Map() // 'trackId:sessionKey' -> [{ts}]
+  for (const event of Array.isArray(playEvents) ? playEvents : []) {
+    if (!event || event.track_id == null) continue
+    const trackId = String(event.track_id)
+    const ts = new Date(event.played_at).getTime()
+    if (Number.isNaN(ts)) continue
+    const key = `${trackId}:${sessionKeyFor(event)}`
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(ts)
+  }
+  const flagged = new Set()
+  for (const [key, timestamps] of groups.entries()) {
+    if (timestamps.length < 2) continue
+    const firstColon = key.indexOf(':')
+    const realTrackId = key.slice(0, firstColon)
+    const track = tracksById instanceof Map ? tracksById.get(realTrackId) : null
+    const durationSec = Number(track?.durationSec) || 0
+    const minGapMs = (durationSec > 0 ? durationSec * MIN_GAP_FRACTION : DEFAULT_MIN_GAP_SEC) * 1000
+    const sorted = [...timestamps].sort((a, b) => a - b)
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] - sorted[i - 1] < minGapMs) {
+        flagged.add(key)
+        break
+      }
+    }
+  }
+  return flagged
+}
+
 /**
  * Aggregate play_events into per-track rows for a date range.
- * playEvents: [{ track_id, count, played_at }]; tracksById: Map of
- * DB uuid -> { title, artist, slug }. Returns
+ * playEvents: [{ track_id, count, played_at, session_id }]; tracksById:
+ * Map of DB uuid -> { title, artist, slug, durationSec }. Returns
  * [{ trackId, slug, title, artist, plays }] sorted by plays desc
  * (title asc on ties). Plays for unknown/deleted tracks, unparseable
  * dates and plays outside [from, to] are skipped, never counted;
  * a missing count counts as 1, a non-positive count is skipped.
+ *
+ * Security fix (2 Jan 2027): a track+session run flagged by
+ * detectSuspiciousPlaySequence as seek-inflated contributes at most 1
+ * real play to the total for that run, instead of its raw event
+ * count — closing the "guest-blind, seek-inflatable, forgeable"
+ * royalties gap. A genuine, well-spaced run is counted normally.
  */
 export function aggregateRoyalties(playEvents, tracksById, { from = null, to = null } = {}) {
+  const events = Array.isArray(playEvents) ? playEvents : []
+  const inRangeEvents = events.filter((event) => {
+    if (!event || event.track_id == null) return false
+    if (!(tracksById instanceof Map) || !tracksById.has(String(event.track_id))) return false
+    return isInRange(toDayKey(event.played_at), from, to)
+  })
+  const flagged = detectSuspiciousPlaySequence(inRangeEvents, tracksById)
+
   const totals = new Map()
-  for (const event of Array.isArray(playEvents) ? playEvents : []) {
-    if (!event || event.track_id == null) continue
-    if (!(tracksById instanceof Map) || !tracksById.has(String(event.track_id))) continue
-    if (!isInRange(toDayKey(event.played_at), from, to)) continue
+  const flaggedCounted = new Set() // one discounted play max per flagged group
+  for (const event of inRangeEvents) {
     const id = String(event.track_id)
+    const key = `${id}:${sessionKeyFor(event)}`
     const count = event.count == null ? 1 : Number(event.count) || 0
     if (count <= 0) continue
+    if (flagged.has(key)) {
+      if (flaggedCounted.has(key)) continue // this run already contributed its 1 discounted play
+      flaggedCounted.add(key)
+      totals.set(id, (totals.get(id) || 0) + 1)
+      continue
+    }
     totals.set(id, (totals.get(id) || 0) + count)
   }
   return [...totals.entries()]

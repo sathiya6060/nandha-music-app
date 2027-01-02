@@ -69,6 +69,8 @@ Every route must be exercised guest + signed-in + admin where applicable.
 - [ ] `/` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 - [ ] `/admin` — mapped; evidence status in core/enterprise checklist (not PASS by listing)
 
+Duplicate-code gate: `scripts/check-duplicate-code.mjs` runs in CI (workflow-hardening `duplicate-code` job on PRs), fails on duplicated blocks of >=10 normalized lines in changed files (shared-helper rule: extract one shared helper, no exclusion weakening) and enforces the SonarCloud duplication-on-new-code limit of 3% for the PR head.
+
 
 ## CodeQL advanced setup (added 31 Dec 2026)
 
@@ -295,6 +297,7 @@ Ordered, applied live, grant/policy contract.
 - [ ] `038_audio_keys.sql` — service_role-only AES-128 content keys for HLS tracks; unverified until applied
 - [ ] `039_audit_settings_action.sql` — audit log settings.update action for Site Settings changes (Turnstile toggle v1.2.38); unverified until applied
 - [ ] `039_tamil_lyrics.test.sql` - B10 Tamil lyrics roundtrip + uniqueness; unverified until SQL CI green
+- [ ] `042_authenticated_track_write_grants.sql` - restore authenticated track insert/update + select(submitted_by) removed by 026; RLS/triggers still guard; unverified until SQL CI green
 - [ ] `037_audio_mint_distinct_caps.sql` — anti-scraping: 40 distinct tracks/hour and 150/24 h mint caps; unverified until applied
 - [ ] `034_site_settings.sql` — global site settings + Song of the Day (public read, admin write, audit via log_admin_action); unverified until applied
 - [ ] `026_hide_internal_track_columns.sql` — anon column-level SELECT on tracks (hides review_note/submitted_by/reviewed_*); unverified until applied
@@ -432,6 +435,7 @@ Version: v1.2.47 state · 18 Dec 2026
 - [ ] `check-id-security-gate.mjs` — permanent ID security gate: owner_id grants, client owner_id filters, blocked-user write gate and Redis write authorisation must stay fixed (2 Jan 2027, PR #251)
 - [ ] `check-api-contract.mjs` — OpenAPI lint + breaking-change diff gate (v1.2.47)
 - [ ] `check-coverage-floor.mjs` — coverage floor ratchet gate (v1.2.47)
+- [ ] `check-duplicate-code.mjs` — duplicate-code gate: fails on 10-line duplicated blocks in PR-changed files or Sonar duplication over 3% (2 Jan 2027, PR #252)
 - [ ] `release.yml` — tag-to-release automation with version/changelog gate (v1.2.47)
 
 | clsReserves.test.js | CLS source reserves regression (deploy #34) |

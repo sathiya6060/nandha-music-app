@@ -1,6 +1,7 @@
 import { config } from './config.js'
 import { supabase } from './supabase.js'
 import { captureApiError } from './posthog.js'
+import { clearLocalData } from './localData.js'
 
 /**
  * Delete account (item 7, 27 Nov 2026): the signed-in account is
@@ -20,18 +21,42 @@ import { captureApiError } from './posthog.js'
  * Until the function is deployed this returns { ok:false,
  * reason:'not-deployed' } and the UI shows the honest "email us"
  * message instead of faking a deletion.
+ *
+ * Security/broken-flow fix (2 Jan 2027, gate-rules PR): on a
+ * successful deletion the client used to leave the current Supabase
+ * session signed in and all local player/library caches (queue,
+ * liked, followed, playlists, recent searches, pinned/hidden tracks)
+ * untouched. On a shared/public device that meant a "deleted"
+ * account's session and cached data stayed live in the browser. Now
+ * a successful delete calls supabase.auth.signOut() and
+ * clearLocalData() before returning — both run ONLY on ok:true, never
+ * on a failed/not-deployed/no-session outcome, because the account
+ * was not actually deleted in those cases and the current session
+ * must stay intact.
  */
 export const DELETE_ACCOUNT_TIMEOUT_MS = 15 * 1000
+
+async function finishSuccessfulDeletion() {
+  try {
+    await supabase.auth.signOut()
+  } catch {
+    // Best-effort: the account is already deleted server-side either
+    // way; a sign-out failure must not turn a successful deletion
+    // into a reported failure.
+  }
+  try {
+    clearLocalData()
+  } catch {
+    // Same best-effort rationale as above.
+  }
+  return { ok: true }
+}
 
 export async function deleteAccount() {
   if (!config.supabaseUrl || !supabase) return { ok: false, reason: 'not-deployed' }
   const { data } = await supabase.auth.getSession()
   const token = data?.session?.access_token
   if (!token) return { ok: false, reason: 'no-session' }
-  // M38: the request has a timeout (it used to hang forever), and a
-  // 204 No Content / empty-body success counts as deleted — the old
-  // code required the body to contain { ok: true }, so a successful
-  // deletion was reported as failed.
   const controller =
     typeof AbortController !== 'undefined' ? new AbortController() : null
   const timer =
@@ -49,17 +74,17 @@ export async function deleteAccount() {
     })
     if (res.status === 404) { captureApiError('delete-account', 404, 'not-deployed'); return { ok: false, reason: 'not-deployed' } }
     if (!res.ok) { captureApiError('delete-account', res.status, 'http'); return { ok: false, reason: 'failed' } }
-    if (res.status === 204) return { ok: true }
+    if (res.status === 204) return await finishSuccessfulDeletion()
     const text = await res.text().catch(() => '')
-    if (!text.trim()) return { ok: true }
+    if (!text.trim()) return await finishSuccessfulDeletion()
     let body = null
     try {
       body = JSON.parse(text)
     } catch {
       return { ok: false, reason: 'failed' }
     }
-    if (body?.ok) return { ok: true }
-    if (body && typeof body === 'object' && Object.keys(body).length === 0) return { ok: true }
+    if (body?.ok) return await finishSuccessfulDeletion()
+    if (body && typeof body === 'object' && Object.keys(body).length === 0) return await finishSuccessfulDeletion()
     return { ok: false, reason: 'failed' }
   } catch {
     captureApiError('delete-account', null, 'network')

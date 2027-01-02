@@ -95,3 +95,12 @@ describe('protection gates (all places)', () => {
     expect(lh).toContain('http://localhost:4173/epk')
   })
 })
+
+describe('Lighthouse CI runs on PRs (never skipped behind check)', () => {
+  it('ci.yml lighthouse job has no needs: check gate', () => {
+    const ci = read('.github/workflows/ci.yml')
+    expect(ci).toContain('pull_request:')
+    expect(ci).toContain('name: lighthouse (mobile, Slow 4G)')
+    expect(ci).not.toMatch(/lighthouse:[\s\S]*?needs: check/)
+  })
+})

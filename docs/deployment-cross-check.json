@@ -2518,6 +2518,13 @@
         "status": "unverified"
       },
       {
+        "category": "Migrations",
+        "evidence": "Written 02 Jan 2027 (PR #252): restore authenticated track insert/update grants removed by 026; RLS/triggers still guard.",
+        "id": "042_authenticated_track_write_grants.sql",
+        "knownGap": "Live proof pending SQL CI on PR #252",
+        "status": "unverified"
+      },
+      {
         "category": "Protection-gate inventory extension",
         "evidence": "21 Dec 2026 PageSpeed image-delivery fix; CI contract test enforces listing",
         "id": "generate-cover-variants.mjs",
@@ -2571,6 +2578,13 @@
         "evidence": "Library owner marker clearing shared likes/follows/playlists/recents on sign-out and account switch; regression signOutLibraryLeak.test.js.",
         "id": "libraryOwner.js",
         "knownGap": "Live shared-device sign-out proof pending; listing is not PASS.",
+        "status": "unverified"
+      },
+      {
+        "category": "Gate files",
+        "evidence": "Duplicate-code gate in CI; proof in PR #252 checks",
+        "id": "check-duplicate-code.mjs",
+        "knownGap": "CI proof pending",
         "status": "unverified"
       }
     ],
@@ -3314,5 +3328,5 @@
   ],
   "rule": "Every deployment cross-checks this manifest. Verified rows need evidence and a regression test; broken/unverified rows are known gaps, never PASS. A regression, missing row, stale version, or inventory drift blocks pre-deploy/CI.",
   "schemaVersion": 2,
-  "updatedForVersion": "1.2.73"
+  "updatedForVersion": "1.2.74"
 }

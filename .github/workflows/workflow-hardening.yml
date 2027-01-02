@@ -3,8 +3,6 @@ name: Workflow hardening
 "on":
   pull_request:
     branches: [main]
-    paths:
-      - ".github/workflows/**"
   schedule:
     - cron: "30 3 * * 1"
   workflow_dispatch:
@@ -36,8 +34,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: pipx run zizmor --offline .github/workflows/
   scorecard:
-    name: OpenSSF Scorecard (weekly)
-    if: github.event_name != 'pull_request'
+    name: OpenSSF Scorecard
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -58,3 +55,20 @@ jobs:
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: results.sarif
+  duplicate-code:
+    name: duplicate-code gate (shared helper + Sonar limit)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Run duplicate-code gate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/check-duplicate-code.mjs

@@ -288,7 +288,7 @@ begin
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'artists'
       and policyname = 'artists: owner update'
-      and coalesce(with_check, '') like '%owner_id = auth.uid()%'
+      and coalesce(with_check, '') like '%is_artist_owner%'
       and coalesce(with_check, '') like '%is_artist()%'
   ) then
     raise exception 'ASSERTION F5 FAILED: artists owner update has no ownership WITH CHECK (S6)';

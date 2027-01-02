@@ -1,5 +1,6 @@
 # 00. Code Rules — Nandha Music (enforced, not just written)
 
+Version: v1.2.74 · 2 Jan 2027 · Owner: Sathiya
 Version: v1.2.52 · 20 Dec 2026 · Owner: Sathiya
 Version: v1.2.30 · 21 Dec 2026 · Owner: Sathiya
 
@@ -49,6 +50,20 @@ never reverts a good release.
   any live gate yet (FAIL/UNVERIFIED in the Implementation Plan).
 
 ## Changelog
+- 2 Jan 2027 (v1.2.74): gate-rules fix batch -- royalties play-count forgery
+  (seek/scrub-inflated plays now discounted to at most 1 real play per
+  track+session run, guests included via an anon session bucket, see
+  `royalties.forgery.test.js`); `reviewTrack()` approve path no longer
+  silently proceeds when the Tigris audio move reports an error (see
+  `reviewTrack.contract.test.js`); `deleteAccount()` now signs out and
+  clears local device data on a successful deletion only, never on
+  failure (see `deleteAccount.signout.contract.test.js`); added a
+  structural regression test for `deploy.yml`'s rollback wiring (no real
+  production deploy triggered, see `deployPipelineContract.test.js`);
+  added missing pgTAP regression tests for migrations 013 (review guard +
+  preview-token ownership), 027 (audio-mint rate race + submitted_by
+  anti-forgery) and 030 (slug hijack guard), none of which had automated
+  coverage before this PR.
 - 20 Dec 2026 (v1.2.52): rule 11 corrected to match `deploy.yml` -- the live
   playback gate has been unconditionally enforced since v1.2.46
   (`continue-on-error: false`); the doc and a stale workflow comment still

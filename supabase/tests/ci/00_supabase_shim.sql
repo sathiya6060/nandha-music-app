@@ -33,3 +33,62 @@ grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+
+-- pgTAP shim (CI only): plain postgres:16 has no pgTAP extension, but
+-- tests 013/027/030 use plan/is/ok/lives_ok/throws_ok/finish/is_empty.
+-- Same signatures; a failed assertion RAISES so psql ON_ERROR_STOP fails
+-- the job -- never a silent pass. Real pgTAP (Supabase) is untouched:
+-- this file only runs in CI against the plain postgres service.
+create or replace function public.plan(integer) returns text language sql as $$ select '1..' || $1 $$;
+create or replace function public.finish() returns setof text language sql as $$ select 'ok - finish' $$;
+create or replace function public.ok(boolean, text) returns text language plpgsql as $$
+begin
+  if $1 is distinct from true then raise exception 'not ok - %', $2; end if;
+  return 'ok - ' || $2;
+end $$;
+create or replace function public.is(anyelement, anyelement, text) returns text language plpgsql as $$
+begin
+  if $1 is distinct from $2 then raise exception 'not ok - % (got %, want %)', $3, $1, $2; end if;
+  return 'ok - ' || $3;
+end $$;
+create or replace function public.lives_ok(text, text) returns text language plpgsql as $$
+begin
+  execute $1;
+  return 'ok - ' || $2;
+exception when others then
+  raise exception 'not ok - % (threw %: %)', $2, sqlstate, sqlerrm;
+end $$;
+create or replace function public.throws_ok(text, text, text) returns text language plpgsql as $$
+begin
+  execute $1;
+  raise exception 'not ok - % (no error thrown, want sqlstate %)', $3, $2;
+exception when others then
+  if sqlstate = $2 then return 'ok - ' || $3; end if;
+  raise exception 'not ok - % (threw sqlstate %, want %: %)', $3, sqlstate, $2, sqlerrm;
+end $$;
+-- Fix (2 Jan 2027, PR #252 CI-green follow-up): 013_release_scheduling.test.sql
+-- calls is_empty(sql_text, description) (real pgTAP signature) but this
+-- shim never defined it, so the sql CI job failed with an undefined-
+-- function error on that one assertion. Added with the same raise-on-
+-- failure contract as every other shimmed assertion above.
+create or replace function public.is_empty(text, text) returns text language plpgsql as $$
+declare
+  v_count integer;
+begin
+  execute format('select count(*) from (%s) as _is_empty_check', $1) into v_count;
+  if v_count <> 0 then raise exception 'not ok - % (expected 0 rows, got %)', $2, v_count; end if;
+  return 'ok - ' || $2;
+end $$;
+create or replace function public.throws_ok(text, text, text, text) returns text language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    execute $1;
+  exception when others then
+    v_state := sqlstate; v_msg := sqlerrm;
+  end;
+  if v_state is null then raise exception 'not ok - % (no error thrown, want sqlstate %)', $4, $2; end if;
+  if v_state <> $2 then raise exception 'not ok - % (threw sqlstate %, want %: %)', $4, v_state, $2, v_msg; end if;
+  if $3 is not null and v_msg not like '%' || $3 || '%' then raise exception 'not ok - % (message % does not contain %)', $4, v_msg, $3; end if;
+  return 'ok - ' || $4;
+end $$;
