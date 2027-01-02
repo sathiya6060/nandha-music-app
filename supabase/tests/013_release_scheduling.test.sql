@@ -19,7 +19,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000a001","role":"authenticated"}';
 
 insert into public.tracks (id, slug, title_en, artist_id, status, review_status, submitted_by, duration_sec)
-values ('00000000-0000-0000-0000-0000000000b2', 'artist-new-track', 'Artist New Track', '00000000-0000-0000-0000-0000000000a1', 'published', 'approved', '00000000-0000-0000-0000-000000000a001', 60);
+values ('00000000-0000-0000-0000-0000000000b2', 'artist-new-track', 'Artist New Track', '00000000-0000-0000-0000-0000000000a1', 'published', 'approved', '00000000-0000-0000-0000-00000000a001', 60);
 
 select is(
   (select status from public.tracks where id = '00000000-0000-0000-0000-0000000000b2'),

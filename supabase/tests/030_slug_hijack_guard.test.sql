@@ -16,8 +16,8 @@ select is(
   'fixture sanity check: renaming track 1 created a slug_redirects row pointing back at it'
 );
 
-insert into public.tracks (id, slug, title_en, artist_id, status, review_status, duration_sec)
-values ('00000000-0000-0000-0000-0000000000f2', 'temp-slug-2', 'Track Two', '00000000-0000-0000-0000-0000000000e1', 'draft', 'pending', 60);
+insert into public.tracks (id, slug, title_en, artist_id, status, review_status, duration_sec, submitted_by)
+values ('00000000-0000-0000-0000-0000000000f2', 'temp-slug-2', 'Track Two', '00000000-0000-0000-0000-0000000000e1', 'draft', 'pending', 60, '00000000-0000-0000-0000-000000000e001');
 reset role;
 
 set local role authenticated;
