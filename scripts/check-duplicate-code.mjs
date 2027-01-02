@@ -12,7 +12,7 @@ const head = process.env.HEAD_SHA || 'HEAD';
 const pr = process.env.PR_NUMBER;
 const gitEnv = { ...process.env, PATH: '/usr/local/bin:/usr/bin:/bin' };
 function git(args) {
-  return execFileSync('git', args, { encoding: 'utf8', env: gitEnv, maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync('/usr/bin/git', args, { encoding: 'utf8', env: gitEnv, maxBuffer: 64 * 1024 * 1024 });
 }
 function addedLines() {
   if (!base) return [];
