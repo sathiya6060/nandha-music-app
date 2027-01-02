@@ -54,6 +54,15 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/check-pr-rules.mjs
+  full-scope-review:
+    name: full-scope review gate
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: node scripts/check-full-scope-review.mjs
+
   id-security:
     name: id security gate (owner_id + sign-out + blocked + redis)
     runs-on: ubuntu-latest
