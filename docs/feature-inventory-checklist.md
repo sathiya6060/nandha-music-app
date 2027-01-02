@@ -433,6 +433,7 @@ Version: v1.2.47 state · 18 Dec 2026
 - [ ] `check-id-security-gate.mjs` — permanent ID security gate: owner_id grants, client owner_id filters, blocked-user write gate and Redis write authorisation must stay fixed (2 Jan 2027, PR #251)
 - [ ] `check-api-contract.mjs` — OpenAPI lint + breaking-change diff gate (v1.2.47)
 - [ ] `check-coverage-floor.mjs` — coverage floor ratchet gate (v1.2.47)
+- [ ] check-duplicate-code.mjs — duplicate-code gate: fails on 10-line duplicated blocks in PR-changed files or Sonar duplication over 3% (2 Jan 2027, PR #252)
 - [ ] `release.yml` — tag-to-release automation with version/changelog gate (v1.2.47)
 
 | clsReserves.test.js | CLS source reserves regression (deploy #34) |

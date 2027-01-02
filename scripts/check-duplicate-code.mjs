@@ -13,7 +13,7 @@ const head = process.env.HEAD_SHA || 'HEAD';
 const pr = process.env.PR_NUMBER;
 function changedFiles() {
   if (!base) return [];
-  const out = execFileSync('git', ['diff', '--name-only', `${base}...${head}`], { encoding: 'utf8' });
+  const out = execFileSync('git', ['diff', '--name-only', `${base}...${head}`], { encoding: 'utf8', env: { ...process.env, PATH: '/usr/local/bin:/usr/bin:/bin' } });
   return out.split('\n').filter((f) => CODE_EXT.test(f) && existsSync(f));
 }
 function normalizedLines(file) {
