@@ -398,8 +398,10 @@ describe('redis-cache write 400 is never silent (16 Dec 2026 20:16 IST)', () => 
     const missing = Object.keys(track).filter((k) => !allowed.has(k))
     expect(missing).toEqual([])
     expect(track.coverSmall).toContain('-v2-400.webp')
-    // Verified-value rebuild must carry coverSmall too (non-admin SET).
-    expect(edge).toContain('coverSmall: smallCover(cardCover(row.cover_url))')
+    // Admin-only writes (2 Jan 2027): the Edge function must gate
+    // SET/DEL on the server-side admin check, not the role claim.
+    expect(edge).toContain('admin_only')
+    expect(edge).toContain('tokenVerified')
   })
 })
 

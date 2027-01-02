@@ -111,7 +111,9 @@ const TABLE_MATRIX = [
   ['service_role', 'liked_tracks', ['delete']],
   ['service_role', 'followed_artists', ['delete']],
   ['service_role', 'playlists', ['delete']],
-  // redis-cache non-admin SET verification (028, review #3)
+  // Former redis-cache non-admin SET verification (028, review #3);
+  // SET is admin-only since 2 Jan 2027, grants retained (harmless,
+  // other catalog reads use them) — revoke only with a migration.
   ['service_role', 'artists', ['select']],
   ['service_role', 'albums', ['select']],
   ['service_role', 'lyrics', ['select']],
@@ -167,6 +169,7 @@ const FUNCTION_MATRIX = [
   ['authenticated', 'tracks_review_info'], // 029 (review #6)
   ['anon', 'record_search_miss'], // 031: guests' no-result searches
   ['authenticated', 'record_search_miss'], // 031
+  ['authenticated', 'my_artist_profiles'], // 040: own artist profiles, owner_id hidden
 ]
 
 describe('grant/policy contract', () => {
@@ -194,6 +197,7 @@ describe('grant/policy contract', () => {
     expect(hasFunction('authenticated', 'check_audio_mint_rate')).toBe(false)
     expect(hasFunction('anon', 'track_review_info'), 'anon must not execute track_review_info').toBe(false)
     expect(hasFunction('anon', 'tracks_review_info'), 'anon must not execute tracks_review_info').toBe(false)
+    expect(hasFunction('anon', 'my_artist_profiles'), 'anon must not execute my_artist_profiles').toBe(false)
   })
 
   it('026/029: tracks review columns are hidden from anon AND authenticated (review #6)', () => {
