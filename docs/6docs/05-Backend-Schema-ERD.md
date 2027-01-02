@@ -1,8 +1,8 @@
 # 5. Backend Schema (ERD) — Nandha Music
 
-Version: v1.2.74 state · 02 Jan 2027 · Source: Supabase migrations through 041 (verify against live DB before schema work)
+Version: v1.2.74 state · 02 Jan 2027 · Source: Supabase migrations through 042 (verify against live DB before schema work)
 
-## Entities (public schema, migrations through 041)
+## Entities (public schema, migrations through 042)
 profiles · user_roles · artists · albums · tracks · lyrics · playlists · playlist_tracks · liked_tracks · followed_artists · play_events · admin_audit_log · slug_redirects · track_preview_tokens · recent_searches · audio_mints · audio_mint_flags · audio_mint_log · security_events · search_misses · site_settings · audio_keys
 
 ## ERD (Mermaid)
@@ -36,7 +36,7 @@ erDiagram
 - Before any Postgres change: load supabase-postgres-best-practices skill.
 
 ## Pending / unverified
-Live-DB column-level diff vs migrations through 041 not re-verified in this pack; backup-restore proof pending.
+Live-DB column-level diff vs migrations through 042 not re-verified in this pack; backup-restore proof pending.
 
 ## Changelog
 - 2 Jan 2027: ERD extended to migration 041 (012 playlists owner_id, 040 artists owner_id, 041 blocked-user write RPCs); not applied live, unverified.

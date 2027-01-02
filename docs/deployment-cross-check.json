@@ -2520,7 +2520,7 @@
       {
         "category": "Migrations",
         "evidence": "Written 02 Jan 2027 (PR #252): restore authenticated track insert/update grants removed by 026; RLS/triggers still guard.",
-        "id": "041_authenticated_track_write_grants.sql",
+        "id": "042_authenticated_track_write_grants.sql",
         "knownGap": "Live proof pending SQL CI on PR #252",
         "status": "unverified"
       },
