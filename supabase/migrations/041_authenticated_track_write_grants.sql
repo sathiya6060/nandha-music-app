@@ -60,6 +60,60 @@ create trigger trg_tracks_force_submitter
   before insert or update on public.tracks
   for each row execute function public.tracks_force_submitter();
 drop trigger if exists trg_tracks_force_submitter on public.tracks;
+
+-- 040 hides artists.owner_id from API readers (column grants only), so the
+-- tracks owner-artist policies above/018, which subquery artists.owner_id as
+-- the invoking role, are permission-denied for authenticated. Check artist
+-- ownership via a security definer helper instead of exposing the column
+-- (same pattern as is_track_submitter above).
+create or replace function public.is_artist_owner(p_artist_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.artists
+    where id = p_artist_id and owner_id = auth.uid()
+  );
+$$;
+revoke all on function public.is_artist_owner(uuid) from public;
+grant execute on function public.is_artist_owner(uuid) to authenticated;
+drop policy if exists "tracks: owner artist insert" on public.tracks;
+create policy "tracks: owner artist insert" on public.tracks
+  for insert to authenticated
+  with check (
+    public.is_artist()
+    and public.is_artist_owner(artist_id)
+    and status in ('draft', 'scheduled')
+    and plays = 0
+    and not public.is_blocked()
+  );
+drop policy if exists "tracks: owner artist update" on public.tracks;
+create policy "tracks: owner artist update" on public.tracks
+  for update to authenticated
+  using (
+    public.is_artist()
+    and not public.is_blocked()
+    and public.is_artist_owner(artist_id)
+    and status in ('draft', 'scheduled', 'published')
+  )
+  with check (
+    public.is_artist()
+    and not public.is_blocked()
+    and public.is_artist_owner(artist_id)
+    and status in ('draft', 'scheduled', 'published')
+  );
+drop policy if exists "tracks: owner artist delete" on public.tracks;
+create policy "tracks: owner artist delete" on public.tracks
+  for delete to authenticated
+  using (
+    public.is_artist()
+    and public.is_artist_owner(artist_id)
+    and status in ('draft', 'scheduled')
+    and not public.is_blocked()
+  );
 create trigger trg_tracks_force_submitter before insert or update on public.tracks for each row execute function public.tracks_force_submitter();
 create or replace function public.tracks_force_submitter()
 returns trigger language plpgsql security definer set search_path = public as $$
