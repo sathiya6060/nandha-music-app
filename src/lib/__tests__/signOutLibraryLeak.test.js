@@ -81,6 +81,18 @@ function emptyRemote() {
   results.set('playlists', { data: [], error: null })
 }
 
+
+function seededStore(owner = USER_A.id) {
+  const store = stubStorage()
+  seedLibrary(store, owner)
+  return store
+}
+
+function expectLibraryCleared(store, owner) {
+  for (const key of LIBRARY_KEYS) expect(store.has(key), key).toBe(false)
+  expect(store.get('nandha-library-owner')).toBe(owner)
+}
+
 describe('sign-out library leak', () => {
   beforeEach(() => {
     calls.length = 0
@@ -100,8 +112,7 @@ describe('sign-out library leak', () => {
 
     clearSyncUser()
 
-    for (const key of LIBRARY_KEYS) expect(store.has(key), key).toBe(false)
-    expect(store.get('nandha-library-owner')).toBe('guest')
+    expectLibraryCleared(store, 'guest')
     // Per-user tombstones survive: they are keyed by account and the
     // next sign-in of the same account still needs them.
     expect(store.has('nandha-like-tombstones')).toBe(true)
@@ -118,25 +129,21 @@ describe('sign-out library leak', () => {
     const summary = await syncAllOnSignIn(USER_B)
 
     expect(summary.ok).toBe(true)
-    for (const key of LIBRARY_KEYS) expect(store.has(key), key).toBe(false)
-    expect(store.get('nandha-library-owner')).toBe(USER_B.id)
+    expectLibraryCleared(store, USER_B.id)
     const writes = calls.filter(([, m]) => m === 'upsert' || m === 'insert')
     expect(writes).toEqual([])
   })
 
   it('an expired or blocked restore (owner marker, no live user) still clears', () => {
-    const store = stubStorage()
-    seedLibrary(store, USER_A.id)
+    const store = seededStore()
 
     clearSyncUser()
 
-    for (const key of LIBRARY_KEYS) expect(store.has(key), key).toBe(false)
-    expect(store.get('nandha-library-owner')).toBe('guest')
+    expectLibraryCleared(store, 'guest')
   })
 
   it('guest data is not wiped by a no-session restore and still merges at sign-in', async () => {
-    const store = stubStorage()
-    seedLibrary(store, 'guest')
+    const store = seededStore('guest')
 
     clearSyncUser()
     expect(JSON.parse(store.get('nandha-liked'))).toEqual(['song-one'])
@@ -149,8 +156,7 @@ describe('sign-out library leak', () => {
   })
 
   it('the same account signing back in keeps its local library', async () => {
-    const store = stubStorage()
-    seedLibrary(store, USER_A.id)
+    const store = seededStore()
     emptyRemote()
 
     const summary = await syncAllOnSignIn(USER_A)

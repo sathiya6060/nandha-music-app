@@ -15,7 +15,7 @@
 // playlist keys, recentSearches.js the recents key. If a key ever
 // changes, change it here too.
 const LIBRARY_OWNER_KEY = 'nandha-library-owner'
-export const GUEST_OWNER = 'guest'
+const GUEST_OWNER = 'guest'
 const SHARED_LIBRARY_KEYS = [
   'nandha-liked',
   'nandha-followed-artists',
@@ -25,7 +25,7 @@ const SHARED_LIBRARY_KEYS = [
 ]
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export function readLibraryOwner() {
+function readLibraryOwner() {
   try {
     return localStorage.getItem(LIBRARY_OWNER_KEY)
   } catch {
