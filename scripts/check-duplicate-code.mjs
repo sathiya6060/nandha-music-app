@@ -19,7 +19,7 @@ function changedFiles() {
 function normalizedLines(file) {
   return readFileSync(file, 'utf8').split('\n')
     .map((line, i) => ({ n: i + 1, text: line.trim().replace(/\s+/g, ' ') }))
-    .filter(({ text }) => text && !/^(?:\/\/|--|#|\/\*|\*)/.test(text) && !/^[{}()\[\];,]+$/.test(text));
+    .filter(({ text }) => text && !/^(?:\/\/|--|#|\/\*|\*)/.test(text) && !/^[{}()[\];,]+$/.test(text));
 }
 function findDuplicates(files) {
   const seen = new Map();
